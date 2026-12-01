@@ -94,6 +94,23 @@ SCENARIOS=hello,json FRAMEWORKS=angarika,bare pnpm bench   # быстрая ит
 - оставшийся разрыв — `ctx.text`/`ctx.json` (хендлер возвращает `Response`, его поток
   приходится читать) и 404.
 
+### На VPS (2 ядра, сервер на CPU 0, клиент на CPU 1)
+
+Чтобы клиент не конкурировал с сервером за ядро, на Linux их надо разнести:
+
+```bash
+SERVER_CPUS=0 taskset -c 1 node --import tsx src/run.ts
+```
+
+| Сценарий       | Angarika (fetch) | Angarika (fast) | Hono   |
+| -------------- | ---------------- | --------------- | ------ |
+| GET /json      | 4 885            | 10 094          | 13 204 |
+| GET /users/:id | 4 494            | 11 172          | 13 396 |
+| POST /echo     | 3 820            | 8 198           | 8 343  |
+
+Здесь `fast` в 2.2–2.5 раза быстрее fetch-пути, от Hono отстаёт на 17–24 % на GET
+и практически равен на POST.
+
 Инструменты диагностики:
 
 - `bench/src/micro.ts` — стоимость ядра без HTTP;

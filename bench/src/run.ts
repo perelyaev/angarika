@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -95,6 +95,16 @@ async function startServer(file: string, port: number, middleware: boolean): Pro
     // stderr оставляем себе: при падении сервера его ошибка нужна в выводе.
     stdio: ['ignore', 'ignore', 'inherit'],
   });
+
+  // На сервере клиент и сервер должны жить на разных ядрах, иначе меряем
+  // конкуренцию за CPU, а не фреймворк. Клиент при этом запускается через
+  // `taskset -c 1`, а сервер переносим на ядро из SERVER_CPUS.
+  const cpus = process.env.SERVER_CPUS;
+  if (cpus !== undefined && child.pid !== undefined) {
+    execFile('taskset', ['-p', '-c', cpus, String(child.pid)], () => {
+      /* если taskset недоступен (Windows) — просто меряем как есть */
+    });
+  }
 
   try {
     await waitReady(`http://127.0.0.1:${String(port)}/`);
