@@ -125,4 +125,23 @@ describe('listen()', () => {
     expect(text.headers.get('content-type')).toContain('text/plain');
     await expect(text.text()).resolves.toBe('ok');
   });
+
+  it('выставляет Content-Length и не включает chunked', async () => {
+    const app = createApp()
+      .get('/json', () => ({ ok: true }))
+      .get('/text', (ctx) => ctx.text('ok'));
+
+    for (const fast of [false, true]) {
+      const instance = await startServer(app, fast);
+      running.push(instance);
+
+      for (const path of ['/json', '/text']) {
+        const response = await fetch(`${instance.url}${path}`);
+        await response.text();
+
+        expect(response.headers.get('content-length'), `${path} fast=${String(fast)}`).toBeTruthy();
+        expect(response.headers.get('transfer-encoding')).toBeNull();
+      }
+    }
+  });
 });

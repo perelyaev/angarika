@@ -68,10 +68,18 @@ async function handleRequest(
   );
 
   const response = await app.fetch(request);
+  const buffer = Buffer.from(await response.arrayBuffer());
 
   outgoing.statusCode = response.status;
   response.headers.forEach((value, key) => outgoing.setHeader(key, value));
-  outgoing.end(Buffer.from(await response.arrayBuffer()));
+
+  // Без Content-Length Node включает chunked: лишние заголовки и обработка
+  // на клиенте. Если размер известен — сообщаем его.
+  if (!response.headers.has('content-length') && hasBody(response.status)) {
+    outgoing.setHeader('content-length', buffer.length);
+  }
+
+  outgoing.end(buffer);
 }
 
 /**
@@ -113,7 +121,25 @@ async function handleRequestFast(
   for (const [key, value] of raw.headers) {
     outgoing.setHeader(key, value);
   }
+
+  // Явный Content-Length избавляет от chunked: размер тела нам уже известен.
+  if (raw.body !== null && hasBody(raw.status) && !hasHeader(raw.headers, 'content-length')) {
+    outgoing.setHeader(
+      'content-length',
+      typeof raw.body === 'string' ? Buffer.byteLength(raw.body) : raw.body.byteLength,
+    );
+  }
+
   outgoing.end(raw.body ?? undefined);
+}
+
+/** У 204 и 304 тела нет — Content-Length для них не ставим. */
+function hasBody(status: number): boolean {
+  return status !== 204 && status !== 304;
+}
+
+function hasHeader(headers: readonly (readonly [string, string])[], name: string): boolean {
+  return headers.some(([key]) => key.toLowerCase() === name);
 }
 
 /**

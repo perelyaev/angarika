@@ -2,7 +2,7 @@ import { Context } from './context.js';
 import { HttpError, toRawErrorResponse } from './errors.js';
 import type { RawResponse, RequestLike } from './http.js';
 import { runMiddleware, type Middleware } from './middleware.js';
-import { recallBody } from './raw-body.js';
+import { LiteResponse } from './response.js';
 import { Router, type Handler } from './router.js';
 
 export type RouteMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
@@ -118,11 +118,19 @@ export function createApp(): App {
 /**
  * Результат хендлера -> «сырой» ответ.
  *
- * Для Response, созданных самим ядром (ctx.json/ctx.text), тело берём из
- * кэша — поток читать не нужно. Для чужих Response остаётся честный путь
- * через arrayBuffer. Всё, что можно отдать строкой, отдаём строкой.
+ * Для лёгких Response от ctx.json/ctx.text тело берём без всякой сборки —
+ * в нём уже лежит строка. Настоящий Response (свой или вернувшийся из
+ * materialize) читаем через arrayBuffer, как и раньше.
  */
 async function toRawResponse(result: unknown, requestId: string): Promise<RawResponse> {
+  if (result instanceof LiteResponse) {
+    const raw = result.toRaw();
+
+    if (raw !== null) {
+      return { ...raw, headers: withRequestId(raw.headers, requestId) };
+    }
+  }
+
   if (result instanceof Response) {
     const headers: [string, string][] = [];
 
@@ -130,25 +138,29 @@ async function toRawResponse(result: unknown, requestId: string): Promise<RawRes
       headers.push([key, value]);
     }
 
-    if (!result.headers.has('x-request-id')) {
-      headers.push(['x-request-id', requestId]);
-    }
+    const body = result.body === null ? null : new Uint8Array(await result.arrayBuffer());
 
-    const known = recallBody(result);
-    const body =
-      known ?? (result.body === null ? null : new Uint8Array(await result.arrayBuffer()));
-
-    return { status: result.status, headers, body };
+    return { status: result.status, headers: withRequestId(headers, requestId), body };
   }
 
   return {
     status: 200,
-    headers: [
-      ['content-type', 'application/json; charset=utf-8'],
-      ['x-request-id', requestId],
-    ],
+    headers: withRequestId([['content-type', 'application/json; charset=utf-8']], requestId),
     body: JSON.stringify(result ?? null),
   };
+}
+
+function withRequestId(
+  headers: readonly (readonly [string, string])[],
+  requestId: string,
+): [string, string][] {
+  for (const [key] of headers) {
+    if (key.toLowerCase() === 'x-request-id') {
+      return headers.map(([k, v]): [string, string] => [k, v]);
+    }
+  }
+
+  return [...headers.map(([k, v]): [string, string] => [k, v]), ['x-request-id', requestId]];
 }
 
 function toResponse(raw: RawResponse): Response {

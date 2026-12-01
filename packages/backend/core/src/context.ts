@@ -1,5 +1,5 @@
 import type { RequestLike } from './http.js';
-import { rememberBody } from './raw-body.js';
+import { liteHeaders, LiteResponse } from './response.js';
 
 /** Контекст запроса: то, что видят handler и middleware. */
 export type Params = Record<string, string>;
@@ -79,25 +79,16 @@ export class Context {
   }
 
   json(data: unknown, init?: ResponseInit): Response {
-    const headers = new Headers(init?.headers);
-    // Не перетираем content-type, если хендлер задал свой (например, application/problem+json).
-    if (!headers.has('content-type'))
-      headers.set('content-type', 'application/json; charset=utf-8');
-
     const body = JSON.stringify(data);
-    const response = new Response(body, { ...init, headers });
-    // Ядро заберёт тело отсюда, не читая поток: см. raw-body.ts.
-    rememberBody(response, body);
-    return response;
+    const headers = liteHeaders(init?.headers, 'application/json; charset=utf-8');
+
+    return new LiteResponse(body, init ?? {}, headers) as unknown as Response;
   }
 
   text(data: string, init?: ResponseInit): Response {
-    const headers = new Headers(init?.headers);
-    if (!headers.has('content-type')) headers.set('content-type', 'text/plain; charset=utf-8');
+    const headers = liteHeaders(init?.headers, 'text/plain; charset=utf-8');
 
-    const response = new Response(data, { ...init, headers });
-    rememberBody(response, data);
-    return response;
+    return new LiteResponse(data, init ?? {}, headers) as unknown as Response;
   }
 
   redirect(url: string, status: RedirectStatus = 302): Response {

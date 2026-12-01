@@ -107,4 +107,39 @@ describe('App', () => {
 
     await expect(response.json()).resolves.toEqual({ text: 'привет' });
   });
+
+  it('ctx.text возвращает Response-совместимый объект', async () => {
+    const app = createApp().get('/', (ctx) => ctx.text('ok'));
+
+    const response = await app.fetch(request('/'));
+
+    expect(response).toBeInstanceOf(Response);
+    expect(response.headers.get('content-type')).toContain('text/plain');
+    await expect(response.text()).resolves.toBe('ok');
+  });
+
+  it('заголовки лёгкого ответа читаются и меняются как у Response', async () => {
+    const app = createApp().get('/', (ctx) => {
+      const response = ctx.text('ok');
+      // Обращение к headers превращает лёгкий ответ в настоящий Response,
+      // и правка должна дойти до клиента.
+      response.headers.set('x-custom', 'value');
+      return response;
+    });
+
+    const response = await app.fetch(request('/'));
+
+    expect(response.headers.get('x-custom')).toBe('value');
+    await expect(response.text()).resolves.toBe('ok');
+  });
+
+  it('ctx.json сохраняет свой content-type', async () => {
+    const app = createApp().get('/', (ctx) => ctx.json({ ok: true }, { status: 201 }));
+
+    const response = await app.fetch(request('/'));
+
+    expect(response.status).toBe(201);
+    expect(response.headers.get('content-type')).toContain('application/json');
+    await expect(response.json()).resolves.toEqual({ ok: true });
+  });
 });
