@@ -40,5 +40,12 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Бенчмарки — CLI-скрипты, им console.log — это их вывод, не логи библиотеки.
+    files: ['bench/**/*.ts'],
+    rules: {
+      'no-console': 'off',
+    },
+  },
   prettier,
 );

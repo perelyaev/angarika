@@ -42,13 +42,18 @@ async function handleRequest(
   incoming: IncomingMessage,
   outgoing: ServerResponse,
 ): Promise<void> {
-  const body = await readBody(incoming);
+  // У GET/HEAD тела не бывает, а подписка на 'data'/'end' — это лишний тик
+  // event loop на каждый запрос. На бенчмарке это стоило ~половины скорости.
+  const method = incoming.method ?? 'GET';
+  const mayHaveBody = method !== 'GET' && method !== 'HEAD';
+  const body = mayHaveBody ? await readBody(incoming) : null;
+
   const request = new Request(
     `http://${incoming.headers.host ?? 'localhost'}${incoming.url ?? '/'}`,
     {
-      method: incoming.method ?? 'GET',
+      method,
       headers: toHeaders(incoming),
-      ...(body.length > 0 ? { body } : {}),
+      ...(body !== null && body.length > 0 ? { body } : {}),
       duplex: 'half',
     },
   );

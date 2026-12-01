@@ -75,14 +75,16 @@ export function createApp(): App {
   return new App();
 }
 
+/**
+ * Добавляем requestId прямо в существующий Response.
+ *
+ * Раньше здесь создавался новый Response с тем же телом — это второй стрим
+ * на каждый запрос и заметная просадка на бенчмарке. Заголовки у Response из
+ * конструктора изменяемы, так что копия не нужна.
+ */
 function withRequestId(response: Response, requestId: string): Response {
-  if (response.headers.has('x-request-id')) return response;
-
-  const headers = new Headers(response.headers);
-  headers.set('x-request-id', requestId);
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
+  if (!response.headers.has('x-request-id')) {
+    response.headers.set('x-request-id', requestId);
+  }
+  return response;
 }
