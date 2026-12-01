@@ -2,6 +2,7 @@ import { Context } from './context.js';
 import { HttpError, toRawErrorResponse } from './errors.js';
 import type { RawResponse, RequestLike } from './http.js';
 import { runMiddleware, type Middleware } from './middleware.js';
+import { recallBody } from './raw-body.js';
 import { Router, type Handler } from './router.js';
 
 export type RouteMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
@@ -117,9 +118,9 @@ export function createApp(): App {
 /**
  * Результат хендлера -> «сырой» ответ.
  *
- * Если хендлер вернул Response (например, ctx.json или ctx.text), его тело
- * приходится прочитать: поток уже создан, и обойти это нельзя. Всё, что
- * можно отдать строкой, отдаём строкой — это и есть выигрыш быстрого пути.
+ * Для Response, созданных самим ядром (ctx.json/ctx.text), тело берём из
+ * кэша — поток читать не нужно. Для чужих Response остаётся честный путь
+ * через arrayBuffer. Всё, что можно отдать строкой, отдаём строкой.
  */
 async function toRawResponse(result: unknown, requestId: string): Promise<RawResponse> {
   if (result instanceof Response) {
@@ -133,7 +134,9 @@ async function toRawResponse(result: unknown, requestId: string): Promise<RawRes
       headers.push(['x-request-id', requestId]);
     }
 
-    const body = result.body === null ? null : new Uint8Array(await result.arrayBuffer());
+    const known = recallBody(result);
+    const body =
+      known ?? (result.body === null ? null : new Uint8Array(await result.arrayBuffer()));
 
     return { status: result.status, headers, body };
   }

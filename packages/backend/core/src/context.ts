@@ -1,4 +1,5 @@
 import type { RequestLike } from './http.js';
+import { rememberBody } from './raw-body.js';
 
 /** Контекст запроса: то, что видят handler и middleware. */
 export type Params = Record<string, string>;
@@ -83,14 +84,20 @@ export class Context {
     if (!headers.has('content-type'))
       headers.set('content-type', 'application/json; charset=utf-8');
 
-    return new Response(JSON.stringify(data), { ...init, headers });
+    const body = JSON.stringify(data);
+    const response = new Response(body, { ...init, headers });
+    // Ядро заберёт тело отсюда, не читая поток: см. raw-body.ts.
+    rememberBody(response, body);
+    return response;
   }
 
   text(data: string, init?: ResponseInit): Response {
     const headers = new Headers(init?.headers);
     if (!headers.has('content-type')) headers.set('content-type', 'text/plain; charset=utf-8');
 
-    return new Response(data, { ...init, headers });
+    const response = new Response(data, { ...init, headers });
+    rememberBody(response, data);
+    return response;
   }
 
   redirect(url: string, status: RedirectStatus = 302): Response {
