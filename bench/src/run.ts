@@ -184,10 +184,16 @@ async function main(): Promise<void> {
   const results = new Map<string, Map<string, Sample>>();
 
   for (const framework of frameworks) {
-    const byScenario = new Map<string, Sample>();
-    results.set(framework.key, byScenario);
+    results.set(framework.key, new Map<string, Sample>());
+  }
 
-    for (const scenario of scenarios) {
+  // Сценарий — снаружи: фреймворки для одного и того же запроса меряются
+  // подряд, в одинаковых условиях. Плюс ротация порядка, чтобы первый
+  // в списке не оказывался всегда в самой «свежей» машине.
+  for (const [scenarioIndex, scenario] of scenarios.entries()) {
+    for (let offset = 0; offset < frameworks.length; offset += 1) {
+      const framework = frameworks[(scenarioIndex + offset) % frameworks.length];
+
       const port = portCursor;
       portCursor += 1;
 
@@ -195,7 +201,7 @@ async function main(): Promise<void> {
 
       try {
         const sample = await measure(port, scenario);
-        byScenario.set(scenario.key, sample);
+        results.get(framework.key)?.set(scenario.key, sample);
         console.log(`${framework.title} / ${scenario.title}: ${formatCell(sample)}`);
       } finally {
         await stopServer(child);
