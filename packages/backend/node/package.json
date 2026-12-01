@@ -1,8 +1,8 @@
 {
-  "name": "@angarika/core",
+  "name": "@angarika/backend-node",
   "version": "0.1.0",
   "private": false,
-  "description": "Ядро Angarika: Web Fetch API, роутер, middleware, контекст",
+  "description": "Node-транспорт для Angarika: адаптер node:http поверх стандартных Request/Response",
   "license": "MIT",
   "type": "module",
   "main": "dist/index.js",
@@ -14,6 +14,9 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@angarika/backend-core": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

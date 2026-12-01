@@ -1,0 +1,96 @@
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createApp } from '@angarika/backend-core';
+import { listen } from './index.js';
+
+interface Running {
+  server: Server;
+  url: string;
+}
+
+/**
+ * Поднимаем сервер на случайном порту (0) и ждём onReady — так тест не
+ * зависит от занятости конкретного порта и не конфликтует с параллельными.
+ */
+function startServer(app: ReturnType<typeof createApp>): Promise<Running> {
+  return new Promise((resolve) => {
+    listen(app, {
+      port: 0,
+      host: '127.0.0.1',
+      onReady: (ready) => {
+        const { port } = ready.address() as AddressInfo;
+        resolve({ server: ready, url: `http://127.0.0.1:${String(port)}` });
+      },
+    });
+  });
+}
+
+function stop(server: Server): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    server.close((error) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve();
+    });
+  });
+}
+
+describe('listen()', () => {
+  const running: Running[] = [];
+
+  afterEach(async () => {
+    await Promise.all(running.map((item) => stop(item.server)));
+    running.length = 0;
+  });
+
+  it('отдаёт JSON с заголовком x-request-id', async () => {
+    const app = createApp().get('/health', () => ({ ok: true }));
+    const instance = await startServer(app);
+    running.push(instance);
+
+    const response = await fetch(`${instance.url}/health`);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('application/json');
+    expect(response.headers.get('x-request-id')).toBeTruthy();
+    await expect(response.json()).resolves.toEqual({ ok: true });
+  });
+
+  it('доносит тело POST до ctx.body', async () => {
+    const app = createApp().post('/echo', (ctx) => ctx.body);
+    const instance = await startServer(app);
+    running.push(instance);
+
+    const response = await fetch(`${instance.url}/echo`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'привет' }),
+    });
+
+    await expect(response.json()).resolves.toEqual({ text: 'привет' });
+  });
+
+  it('пробрасывает заголовки исходного запроса', async () => {
+    const app = createApp().get('/', (ctx) => ({ custom: ctx.header('x-custom') }));
+    const instance = await startServer(app);
+    running.push(instance);
+
+    const response = await fetch(`${instance.url}/`, { headers: { 'x-custom': 'value' } });
+
+    await expect(response.json()).resolves.toEqual({ custom: 'value' });
+  });
+
+  it('возвращает 404 в едином формате', async () => {
+    const app = createApp();
+    const instance = await startServer(app);
+    running.push(instance);
+
+    const response = await fetch(`${instance.url}/nope`);
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toMatchObject({ ok: false, code: 'not_found' });
+  });
+});

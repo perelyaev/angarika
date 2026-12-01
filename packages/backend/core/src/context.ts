@@ -1,12 +1,19 @@
 /** Контекст запроса: то, что видят handler и middleware. */
 export type Params = Record<string, string>;
 
+/**
+ * Коды, которые реально поддерживает Response.redirect.
+ * DOM-типы разрешают любой number, а undici (node) — только эти пять,
+ * поэтому сужаем здесь, чтобы не ловить расхождение на границе.
+ */
+export type RedirectStatus = 301 | 302 | 303 | 307 | 308;
+
 export class Context {
   readonly request: Request;
   readonly params: Params;
   readonly requestId: string;
   /** Состояние запроса: сюда middleware кладут user, db, trace и т.п. */
-  readonly state: Map<string, unknown> = new Map();
+  readonly state: Map<string, unknown> = new Map<string, unknown>();
   /** Тело запроса после parseBody (JSON, form, text или null). */
   body: unknown = null;
 
@@ -65,26 +72,22 @@ export class Context {
   }
 
   json(data: unknown, init?: ResponseInit): Response {
-    return new Response(JSON.stringify(data), {
-      ...init,
-      headers: {
-        'content-type': 'application/json; charset=utf-8',
-        ...(init?.headers ?? {}),
-      },
-    });
+    const headers = new Headers(init?.headers);
+    // Не перетираем content-type, если хендлер задал свой (например, application/problem+json).
+    if (!headers.has('content-type'))
+      headers.set('content-type', 'application/json; charset=utf-8');
+
+    return new Response(JSON.stringify(data), { ...init, headers });
   }
 
   text(data: string, init?: ResponseInit): Response {
-    return new Response(data, {
-      ...init,
-      headers: {
-        'content-type': 'text/plain; charset=utf-8',
-        ...(init?.headers ?? {}),
-      },
-    });
+    const headers = new Headers(init?.headers);
+    if (!headers.has('content-type')) headers.set('content-type', 'text/plain; charset=utf-8');
+
+    return new Response(data, { ...init, headers });
   }
 
-  redirect(url: string, status = 302): Response {
+  redirect(url: string, status: RedirectStatus = 302): Response {
     return Response.redirect(url, status);
   }
 }

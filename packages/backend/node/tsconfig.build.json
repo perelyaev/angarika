@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "src",
+    // При сборке берём ядро из dist (pnpm собирает пакеты в топологическом
+    // порядке, core всегда готов раньше). В typecheck-режиме paths указывает
+    // на исходники — так проверка не требует предварительной сборки.
+    "paths": {}
+  },
+  "exclude": ["src/**/*.test.ts", "dist"]
+}

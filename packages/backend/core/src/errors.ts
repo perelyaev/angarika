@@ -45,7 +45,13 @@ export function toErrorResponse(error: unknown, requestId: string): Response {
     return errorResponse(500, 'internal_error', 'Внутренняя ошибка', requestId);
   }
 
-  return errorResponse(httpError.status, httpError.code, httpError.message, requestId, httpError.details);
+  return errorResponse(
+    httpError.status,
+    httpError.code,
+    httpError.message,
+    requestId,
+    httpError.details,
+  );
 }
 
 function errorResponse(

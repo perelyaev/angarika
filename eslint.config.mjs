@@ -1,0 +1,44 @@
+import js from '@eslint/js';
+import prettier from 'eslint-config-prettier';
+import tseslint from 'typescript-eslint';
+
+export default tseslint.config(
+  {
+    ignores: [
+      '**/dist/**',
+      '**/node_modules/**',
+      '**/coverage/**',
+      'pnpm-lock.yaml',
+      '**/*.config.*',
+      '**/vitest.config.ts',
+    ],
+  },
+  js.configs.recommended,
+  ...tseslint.configs.strictTypeChecked,
+  ...tseslint.configs.stylisticTypeChecked,
+  {
+    languageOptions: {
+      parserOptions: {
+        // projectService сам находит ближайший tsconfig по каждому файлу —
+        // в монорепо с разными tsconfig у пакетов это надёжнее ручных списков.
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      // Логи в библиотеке — только через порт: иначе ядро начнёт писать
+      // в stdout у всех потребителей, и это не отключить.
+      'no-console': 'error',
+      // Non-null assertion почти всегда прячет баг; пусть лучше падает typecheck.
+      '@typescript-eslint/no-non-null-assertion': 'error',
+      // Явные return-типы у публичных функций, но не у мелких колбэков.
+      '@typescript-eslint/explicit-module-boundary-types': 'off',
+      // `_ctx` в middleware — намеренно неиспользуемый параметр.
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+    },
+  },
+  prettier,
+);

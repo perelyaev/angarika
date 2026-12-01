@@ -79,7 +79,7 @@ describe('App', () => {
     const app = createApp();
     let handled = false;
 
-    app.use(async (ctx) => {
+    app.use((ctx) => {
       ctx.state.set('blocked', true);
     });
     app.get('/', () => {

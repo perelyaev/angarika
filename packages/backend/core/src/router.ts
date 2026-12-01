@@ -1,20 +1,20 @@
 import type { Context, Params } from './context.js';
 
-export type Handler = (ctx: Context) => unknown | Promise<unknown>;
+export type Handler = (ctx: Context) => unknown;
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
 
-type Node = {
+interface Node {
   static: Map<string, Node>;
   param?: { name: string; node: Node };
   wildcard?: Node;
   handlers: Map<Method, Handler>;
-};
+}
 
-export type Match = {
+export interface Match {
   handler: Handler;
   params: Params;
-};
+}
 
 function createNode(): Node {
   return { static: new Map(), handlers: new Map() };
@@ -43,7 +43,7 @@ export class Router {
 
       if (segment.startsWith(':')) {
         const name = segment.slice(1);
-        if (!node.param) node.param = { name, node: createNode() };
+        node.param ??= { name, node: createNode() };
         node = node.param.node;
         continue;
       }
@@ -84,7 +84,8 @@ export class Router {
       return null;
     }
 
-    const segment = parts[index]!;
+    const segment = parts[index];
+    if (segment === undefined) return null;
 
     const staticNode = node.static.get(segment);
     if (staticNode) {
