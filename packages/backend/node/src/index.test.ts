@@ -13,11 +13,12 @@ interface Running {
  * Поднимаем сервер на случайном порту (0) и ждём onReady — так тест не
  * зависит от занятости конкретного порта и не конфликтует с параллельными.
  */
-function startServer(app: ReturnType<typeof createApp>): Promise<Running> {
+function startServer(app: ReturnType<typeof createApp>, fast = false): Promise<Running> {
   return new Promise((resolve) => {
     listen(app, {
       port: 0,
       host: '127.0.0.1',
+      fast,
       onReady: (ready) => {
         const { port } = ready.address() as AddressInfo;
         resolve({ server: ready, url: `http://127.0.0.1:${String(port)}` });
@@ -92,5 +93,36 @@ describe('listen()', () => {
 
     expect(response.status).toBe(404);
     await expect(response.json()).resolves.toMatchObject({ ok: false, code: 'not_found' });
+  });
+
+  it('быстрый режим отдаёт те же ответы, что обычный', async () => {
+    const app = createApp()
+      .get('/health', () => ({ ok: true }))
+      .post('/echo', (ctx) => ctx.body)
+      .get('/text', (ctx) => ctx.text('ok'));
+
+    const instance = await startServer(app, true);
+    running.push(instance);
+
+    const health = await fetch(`${instance.url}/health`);
+    expect(health.status).toBe(200);
+    expect(health.headers.get('x-request-id')).toBeTruthy();
+    await expect(health.json()).resolves.toEqual({ ok: true });
+
+    const echo = await fetch(`${instance.url}/echo`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'привет' }),
+    });
+    await expect(echo.json()).resolves.toEqual({ text: 'привет' });
+
+    const missing = await fetch(`${instance.url}/nope`);
+    expect(missing.status).toBe(404);
+    await expect(missing.json()).resolves.toMatchObject({ ok: false, code: 'not_found' });
+
+    // Response из хендлера тоже должен работать в быстром режиме.
+    const text = await fetch(`${instance.url}/text`);
+    expect(text.headers.get('content-type')).toContain('text/plain');
+    await expect(text.text()).resolves.toBe('ok');
   });
 });

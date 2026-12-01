@@ -1,3 +1,5 @@
+import type { RequestLike } from './http.js';
+
 /** Контекст запроса: то, что видят handler и middleware. */
 export type Params = Record<string, string>;
 
@@ -9,7 +11,11 @@ export type Params = Record<string, string>;
 export type RedirectStatus = 301 | 302 | 303 | 307 | 308;
 
 export class Context {
-  readonly request: Request;
+  /**
+   * Обычно это настоящий Request. В быстром режиме адаптер может передать
+   * лёгкий объект с тем же минимумом — поэтому тип здесь RequestLike, а не Request.
+   */
+  readonly request: RequestLike;
   readonly params: Params;
   readonly requestId: string;
   /** Состояние запроса: сюда middleware кладут user, db, trace и т.п. */
@@ -17,7 +23,7 @@ export class Context {
   /** Тело запроса после parseBody (JSON, form, text или null). */
   body: unknown = null;
 
-  constructor(request: Request, params: Params, requestId: string) {
+  constructor(request: RequestLike, params: Params, requestId: string) {
     this.request = request;
     this.params = params;
     this.requestId = requestId;

@@ -1,13 +1,25 @@
 import { Context } from './context.js';
-import { HttpError, toErrorResponse } from './errors.js';
+import { HttpError, toRawErrorResponse } from './errors.js';
+import type { RawResponse, RequestLike } from './http.js';
 import { runMiddleware, type Middleware } from './middleware.js';
 import { Router, type Handler } from './router.js';
 
 export type RouteMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
 
 /**
- * Приложение: роуты + middleware + единый fetch(request) → Response.
+ * Маркер «хендлер не выполнялся»: middleware мог не вызвать next().
+ * Символ, а не undefined, чтобы не путать с явным `return undefined` из хендлера.
+ */
+const NOT_HANDLED: unique symbol = Symbol('not-handled');
+
+/**
+ * Приложение: роуты + middleware + обработка запроса.
+ *
  * Ничего не знает про Node, БД и auth — это подключается плагинами.
+ * Два входа:
+ *  - fetch(Request) → Response — переносимый контракт, работает везде;
+ *  - handle(RequestLike) → RawResponse — быстрый путь для транспорта,
+ *    который сам пишет ответ в сокет и не создаёт Response ради этого.
  */
 export class App {
   private readonly router = new Router();
@@ -43,16 +55,28 @@ export class App {
     return this.on('DELETE', path, handler);
   }
 
-  /** Точка входа: чистая функция, удобно тестировать и запускать где угодно. */
+  /** Точка входа для Fetch API: чистая функция, удобно тестировать. */
   async fetch(request: Request): Promise<Response> {
+    return toResponse(await this.handle(request));
+  }
+
+  /**
+   * Быстрый путь: отдаём «сырой» ответ без Response.
+   *
+   * Используется Node-адаптером, чтобы не платить за конструктор Response
+   * и чтение его тела на каждом запросе. Поведение то же, что у fetch —
+   * разница только в том, кто собирает итоговый ответ.
+   */
+  async handle(request: RequestLike): Promise<RawResponse> {
     const requestId = crypto.randomUUID();
     const url = new URL(request.url);
     const match = this.router.match(request.method, url.pathname);
 
     const ctx = new Context(request, match?.params ?? {}, requestId);
-    let response: Response | undefined;
 
     try {
+      let result: unknown = NOT_HANDLED;
+
       await runMiddleware(ctx, this.middlewares, async () => {
         await ctx.parseBody();
 
@@ -60,14 +84,20 @@ export class App {
           throw new HttpError(404, 'Маршрут не найден');
         }
 
-        const result = await match.handler(ctx);
-        response = result instanceof Response ? result : ctx.json(result ?? null);
+        result = await match.handler(ctx);
       });
-    } catch (error) {
-      return withRequestId(toErrorResponse(error, requestId), requestId);
-    }
 
-    return withRequestId(response ?? new Response(null, { status: 204 }), requestId);
+      // Middleware может замкнуть цепочку, не вызвав next(): тогда ответа нет,
+      // и это 204, а не JSON-пустота. Явный return undefined из хендлера —
+      // другое дело, он даёт JSON null.
+      if (result === NOT_HANDLED) {
+        return { status: 204, headers: [['x-request-id', requestId]], body: null };
+      }
+
+      return await toRawResponse(result, requestId);
+    } catch (error) {
+      return toRawErrorResponse(error, requestId);
+    }
   }
 }
 
@@ -76,15 +106,49 @@ export function createApp(): App {
 }
 
 /**
- * Добавляем requestId прямо в существующий Response.
+ * Результат хендлера -> «сырой» ответ.
  *
- * Раньше здесь создавался новый Response с тем же телом — это второй стрим
- * на каждый запрос и заметная просадка на бенчмарке. Заголовки у Response из
- * конструктора изменяемы, так что копия не нужна.
+ * Если хендлер вернул Response (например, ctx.json или ctx.text), его тело
+ * приходится прочитать: поток уже создан, и обойти это нельзя. Всё, что
+ * можно отдать строкой, отдаём строкой — это и есть выигрыш быстрого пути.
  */
-function withRequestId(response: Response, requestId: string): Response {
-  if (!response.headers.has('x-request-id')) {
-    response.headers.set('x-request-id', requestId);
+async function toRawResponse(result: unknown, requestId: string): Promise<RawResponse> {
+  if (result instanceof Response) {
+    const headers: [string, string][] = [];
+
+    for (const [key, value] of result.headers) {
+      headers.push([key, value]);
+    }
+
+    if (!result.headers.has('x-request-id')) {
+      headers.push(['x-request-id', requestId]);
+    }
+
+    const body = result.body === null ? null : new Uint8Array(await result.arrayBuffer());
+
+    return { status: result.status, headers, body };
   }
-  return response;
+
+  return {
+    status: 200,
+    headers: [
+      ['content-type', 'application/json; charset=utf-8'],
+      ['x-request-id', requestId],
+    ],
+    body: JSON.stringify(result ?? null),
+  };
+}
+
+function toResponse(raw: RawResponse): Response {
+  const headers = new Headers();
+
+  for (const [key, value] of raw.headers) {
+    headers.set(key, value);
+  }
+
+  return new Response(raw.body, {
+    status: raw.status,
+    ...(raw.statusText === undefined ? {} : { statusText: raw.statusText }),
+    headers,
+  });
 }

@@ -1,3 +1,5 @@
+import type { RawResponse } from './http.js';
+
 /** HTTP-ошибка с единым JSON-форматом ответа. */
 export class HttpError extends Error {
   readonly status: number;
@@ -34,18 +36,20 @@ function defaultCode(status: number): string {
   }
 }
 
-export function toErrorResponse(error: unknown, requestId: string): Response {
+/**
+ * Ошибка -> «сырой» ответ. Транспорт сам решит, как его записать:
+ * Fetch-путь обернёт в Response, Node-адаптер отправит в сокет напрямую.
+ */
+export function toRawErrorResponse(error: unknown, requestId: string): RawResponse {
   const httpError = error instanceof HttpError ? error : null;
 
-  if (!httpError && !(error instanceof Error)) {
-    return errorResponse(500, 'internal_error', 'Внутренняя ошибка', requestId);
+  if (httpError === null) {
+    // Не-Error и Error без статуса наружу отдаём одинаково: детали падения
+    // не должны утекать клиенту, они уходят в лог транспорта.
+    return rawError(500, 'internal_error', 'Внутренняя ошибка', requestId);
   }
 
-  if (!httpError) {
-    return errorResponse(500, 'internal_error', 'Внутренняя ошибка', requestId);
-  }
-
-  return errorResponse(
+  return rawError(
     httpError.status,
     httpError.code,
     httpError.message,
@@ -54,18 +58,31 @@ export function toErrorResponse(error: unknown, requestId: string): Response {
   );
 }
 
-function errorResponse(
+/** Удобная обёртка для тех, кто работает только с Fetch API. */
+export function toErrorResponse(error: unknown, requestId: string): Response {
+  const raw = toRawErrorResponse(error, requestId);
+  const headers = new Headers();
+
+  for (const [key, value] of raw.headers) {
+    headers.set(key, value);
+  }
+
+  return new Response(raw.body, { status: raw.status, headers });
+}
+
+function rawError(
   status: number,
   code: string,
   message: string,
   requestId: string,
   details?: unknown,
-): Response {
+): RawResponse {
   const body: Record<string, unknown> = { ok: false, error: message, code, requestId };
   if (details !== undefined) body.details = details;
 
-  return new Response(JSON.stringify(body), {
+  return {
     status,
-    headers: { 'content-type': 'application/json; charset=utf-8' },
-  });
+    headers: [['content-type', 'application/json; charset=utf-8']],
+    body: JSON.stringify(body),
+  };
 }
