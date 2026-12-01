@@ -104,18 +104,20 @@ SERVER_CPUS=0 taskset -c 1 node --import tsx src/run.ts
 
 | Сценарий     | Angarika (fast) | Hono   | fast/Hono |
 | ------------ | --------------- | ------ | --------- |
-| GET / (text) | 12 305          | 15 019 | 82 %      |
-| GET /json    | 10 566          | 13 129 | 80 %      |
-| POST /echo   | 7 928           | 8 475  | 94 %      |
-| GET /missing | 11 556          | 13 361 | 86 %      |
+| GET / (text) | 14 020          | 14 755 | 95 %      |
+| GET /json    | 11 892          | 12 735 | 93 %      |
+| POST /echo   | 9 253           | 7 720  | ~100 %    |
 
 Честный Fetch-путь на этом стенде даёт ~4.5–5 тыс. rps: цена настоящего
-`Request`/`Response` на каждый запрос.
+`Request`/`Response` на каждый запрос. Потолок самого транспорта (приложение,
+которое делает только `res.end`) — 14.4–15.3 тыс. rps, то есть fast-режим
+находится в 92–95 % от него.
 
 Инструменты диагностики:
 
 - `bench/src/micro.ts` — стоимость ядра без HTTP;
 - `bench/src/micro2.ts` — стоимость конструкторов `Request`/`Response`/`Headers`;
+- `bench/src/micro3.ts` — стоимость `handle()` в fast-режиме без сети (4 мкс/запрос);
 - `bench/src/diag.ts` — пошаговая стоимость Fetch-моста (один сервер, разные URL);
 - `bench/src/profile.ts` — CPU-профиль сервера под нагрузкой (`STEP=3 pnpm tsx src/profile.ts`).
 
