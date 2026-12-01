@@ -1,0 +1,23 @@
+{
+  "name": "@angarika/core",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Ядро Angarika: Web Fetch API, роутер, middleware, контекст",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}
