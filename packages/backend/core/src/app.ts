@@ -84,19 +84,30 @@ export class App {
     const match = this.router.match(request.method, pathname);
 
     const ctx = new Context(request, match?.params ?? {}, requestId);
+    const method = request.method;
 
     try {
       let result: unknown = NOT_HANDLED;
 
-      await runMiddleware(ctx, this.middlewares, async () => {
-        await ctx.parseBody();
+      const execute = async (): Promise<void> => {
+        // У GET/HEAD тела нет: не дёргаем parseBody и не создаём промис зря.
+        if (method !== 'GET' && method !== 'HEAD') {
+          await ctx.parseBody();
+        }
 
         if (!match) {
           throw NOT_FOUND;
         }
 
         result = await match.handler(ctx);
-      });
+      };
+
+      // Без middleware не нужен ни dispatch, ни замыкание на каждый запрос.
+      if (this.middlewares.length === 0) {
+        await execute();
+      } else {
+        await runMiddleware(ctx, this.middlewares, execute);
+      }
 
       // Middleware может замкнуть цепочку, не вызвав next(): тогда ответа нет,
       // и это 204, а не JSON-пустота. Явный return undefined из хендлера —
@@ -128,7 +139,8 @@ async function toRawResponse(result: unknown, requestId: string): Promise<RawRes
     const raw = result.toRaw();
 
     if (raw !== null) {
-      return { ...raw, headers: withRequestId(raw.headers, requestId) };
+      // В заголовках лёгкого ответа requestId уже есть — копировать не нужно.
+      return raw;
     }
   }
 
@@ -146,7 +158,10 @@ async function toRawResponse(result: unknown, requestId: string): Promise<RawRes
 
   return {
     status: 200,
-    headers: withRequestId([['content-type', 'application/json; charset=utf-8']], requestId),
+    headers: [
+      ['content-type', 'application/json; charset=utf-8'],
+      ['x-request-id', requestId],
+    ],
     body: JSON.stringify(result ?? null),
   };
 }

@@ -1,5 +1,11 @@
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import type { App, RequestLike } from '@angarika/backend-core';
+import {
+  createServer,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from 'node:http';
+import type { App, HeadersLike, RequestLike } from '@angarika/backend-core';
 
 export interface ListenOptions {
   port?: number;
@@ -85,30 +91,47 @@ async function handleRequest(
 
 /**
  * Лёгкий request для быстрого режима: только то, что реально использует ядро.
- * Заголовки читаются лениво из сырого объекта — без копирования в Headers.
+ *
+ * Класс, а не литерал с замыканиями: методы живут на прототипе, заголовки
+ * создаются лениво. На GET они обычно не нужны вовсе — лишние объекты на
+ * каждый запрос заметны, когда ядро стоит 4 мкс, а весь запрос — 90.
  */
-function fastRequest(incoming: IncomingMessage, body: Buffer | null): RequestLike {
-  const rawHeaders = incoming.headers;
-  const rawUrl = incoming.url ?? '/';
-  const queryIndex = rawUrl.indexOf('?');
+class FastRequest implements RequestLike {
+  readonly url: string;
+  readonly pathname: string;
+  readonly method: string;
 
-  return {
-    url: `http://${incoming.headers.host ?? 'localhost'}${rawUrl}`,
+  readonly #rawHeaders: IncomingHttpHeaders;
+  readonly #body: Buffer | null;
+  #headers: HeadersLike | undefined;
+
+  constructor(incoming: IncomingMessage, body: Buffer | null) {
+    this.#rawHeaders = incoming.headers;
+    this.#body = body;
+
+    const rawUrl = incoming.url ?? '/';
+    const queryIndex = rawUrl.indexOf('?');
+
+    this.url = `http://${incoming.headers.host ?? 'localhost'}${rawUrl}`;
     // Путь отдаём готовым: ядру не нужно парсить URL ради pathname.
-    pathname: queryIndex === -1 ? rawUrl : rawUrl.slice(0, queryIndex),
-    method: incoming.method ?? 'GET',
-    headers: {
-      get(name: string): string | null {
-        const value = rawHeaders[name.toLowerCase()];
+    this.pathname = queryIndex === -1 ? rawUrl : rawUrl.slice(0, queryIndex);
+    this.method = incoming.method ?? 'GET';
+  }
+
+  get headers(): HeadersLike {
+    return (this.#headers ??= {
+      get: (name: string): string | null => {
+        const value = this.#rawHeaders[name.toLowerCase()];
         if (value === undefined) return null;
         return Array.isArray(value) ? value.join(', ') : value;
       },
-      has(name: string): boolean {
-        return rawHeaders[name.toLowerCase()] !== undefined;
-      },
-    },
-    text: () => Promise.resolve(body?.toString('utf8') ?? ''),
-  };
+      has: (name: string): boolean => this.#rawHeaders[name.toLowerCase()] !== undefined,
+    });
+  }
+
+  text(): Promise<string> {
+    return Promise.resolve(this.#body?.toString('utf8') ?? '');
+  }
 }
 
 async function handleRequestFast(
@@ -120,7 +143,7 @@ async function handleRequestFast(
   const mayHaveBody = method !== 'GET' && method !== 'HEAD';
   const body = mayHaveBody ? await readBody(incoming) : null;
 
-  const raw = await app.handle(fastRequest(incoming, body));
+  const raw = await app.handle(new FastRequest(incoming, body));
 
   // Заголовки собираем в объект и отдаём одним writeHead: меньше вызовов,
   // и Node сам решает, как их сериализовать.

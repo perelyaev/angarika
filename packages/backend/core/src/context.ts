@@ -86,13 +86,13 @@ export class Context {
 
   json(data: unknown, init?: ResponseInit): Response {
     const body = JSON.stringify(data);
-    const headers = liteHeaders(init?.headers, 'application/json; charset=utf-8');
+    const headers = liteHeaders(init?.headers, 'application/json; charset=utf-8', this.requestId);
 
     return new LiteResponse(body, init ?? {}, headers) as unknown as Response;
   }
 
   text(data: string, init?: ResponseInit): Response {
-    const headers = liteHeaders(init?.headers, 'text/plain; charset=utf-8');
+    const headers = liteHeaders(init?.headers, 'text/plain; charset=utf-8', this.requestId);
 
     return new LiteResponse(data, init ?? {}, headers) as unknown as Response;
   }

@@ -134,14 +134,19 @@ const materialized = new WeakMap<LiteResponse, Response>();
 
 /**
  * Заголовки для лёгкого ответа. В горячем пути init.headers не передан,
- * поэтому получаем готовый массив — без создания Headers.
+ * поэтому получаем готовый массив — без создания Headers. requestId кладём
+ * сюда же, чтобы на выходе не копировать массив ещё раз.
  */
 export function liteHeaders(
   init: HeadersInit | undefined,
   contentType: string,
+  requestId: string,
 ): readonly (readonly [string, string])[] {
   if (init === undefined) {
-    return [['content-type', contentType]];
+    return [
+      ['content-type', contentType],
+      ['x-request-id', requestId],
+    ];
   }
 
   if (init instanceof Headers) {
@@ -149,17 +154,40 @@ export function liteHeaders(
     init.forEach((value, key) => {
       pairs.push([key, value]);
     });
-    if (!init.has('content-type')) pairs.push(['content-type', contentType]);
-    return pairs;
+    return finishHeaders(pairs, contentType, requestId);
   }
 
   if (Array.isArray(init)) {
-    const pairs = init.map(([key, value]) => [key.toLowerCase(), value] as const);
-    const hasContentType = pairs.some(([key]) => key === 'content-type');
-    return hasContentType ? pairs : [...pairs, ['content-type', contentType]];
+    return finishHeaders(
+      init.map(([key, value]) => [key.toLowerCase(), value] as const),
+      contentType,
+      requestId,
+    );
   }
 
-  const pairs = Object.entries(init).map(([key, value]) => [key.toLowerCase(), value] as const);
-  const hasContentType = pairs.some(([key]) => key === 'content-type');
-  return hasContentType ? pairs : [...pairs, ['content-type', contentType]];
+  return finishHeaders(
+    Object.entries(init).map(([key, value]) => [key.toLowerCase(), value] as const),
+    contentType,
+    requestId,
+  );
+}
+
+function finishHeaders(
+  pairs: readonly (readonly [string, string])[],
+  contentType: string,
+  requestId: string,
+): readonly (readonly [string, string])[] {
+  const out: (readonly [string, string])[] = [...pairs];
+  let hasContentType = false;
+  let hasRequestId = false;
+
+  for (const [key] of pairs) {
+    const lower = key.toLowerCase();
+    if (lower === 'content-type') hasContentType = true;
+    if (lower === 'x-request-id') hasRequestId = true;
+  }
+
+  if (!hasContentType) out.push(['content-type', contentType]);
+  if (!hasRequestId) out.push(['x-request-id', requestId]);
+  return out;
 }
