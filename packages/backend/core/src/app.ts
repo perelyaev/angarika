@@ -78,9 +78,10 @@ export class App {
    * разница только в том, кто собирает итоговый ответ.
    */
   async handle(request: RequestLike): Promise<RawResponse> {
-    const requestId = crypto.randomUUID();
-    const url = new URL(request.url);
-    const match = this.router.match(request.method, url.pathname);
+    const requestId = nextRequestId();
+    // Транспорт может отдать путь готовым — тогда не парсим URL ради одного pathname.
+    const pathname = request.pathname ?? new URL(request.url).pathname;
+    const match = this.router.match(request.method, pathname);
 
     const ctx = new Context(request, match?.params ?? {}, requestId);
 
@@ -150,17 +151,37 @@ async function toRawResponse(result: unknown, requestId: string): Promise<RawRes
   };
 }
 
+/**
+ * requestId из счётчика, а не randomUUID на каждый запрос.
+ *
+ * crypto.randomUUID — это генерация 128 случайных бит и строка с дефисами,
+ * заметная цена на горячем пути. Уникальности в пределах процесса хватает:
+ * префикс случайный (не пересечётся между рестартами), счётчик монотонный.
+ * Если понадобится криптостойкость (например, в токенах) — это другой API.
+ */
+const REQUEST_PREFIX = crypto.randomUUID().slice(0, 8);
+let requestCounter = 0;
+
+function nextRequestId(): string {
+  requestCounter += 1;
+  return `${REQUEST_PREFIX}-${String(requestCounter)}`;
+}
+
 function withRequestId(
   headers: readonly (readonly [string, string])[],
   requestId: string,
 ): [string, string][] {
-  for (const [key] of headers) {
-    if (key.toLowerCase() === 'x-request-id') {
-      return headers.map(([k, v]): [string, string] => [k, v]);
-    }
+  // Один проход и одна аллокация: раньше массив копировался дважды.
+  const out: [string, string][] = [];
+  let has = false;
+
+  for (const [key, value] of headers) {
+    if (key.toLowerCase() === 'x-request-id') has = true;
+    out.push([key, value]);
   }
 
-  return [...headers.map(([k, v]): [string, string] => [k, v]), ['x-request-id', requestId]];
+  if (!has) out.push(['x-request-id', requestId]);
+  return out;
 }
 
 function toResponse(raw: RawResponse): Response {

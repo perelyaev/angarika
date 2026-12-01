@@ -19,15 +19,21 @@ export class Context {
   readonly request: RequestLike;
   readonly params: Params;
   readonly requestId: string;
-  /** Состояние запроса: сюда middleware кладут user, db, trace и т.п. */
-  readonly state: Map<string, unknown> = new Map<string, unknown>();
   /** Тело запроса после parseBody (JSON, form, text или null). */
   body: unknown = null;
+
+  /** Ленивый: Map создаётся только если middleware реально положил состояние. */
+  #state?: Map<string, unknown>;
 
   constructor(request: RequestLike, params: Params, requestId: string) {
     this.request = request;
     this.params = params;
     this.requestId = requestId;
+  }
+
+  /** Состояние запроса: сюда middleware кладут user, db, trace и т.п. */
+  get state(): Map<string, unknown> {
+    return (this.#state ??= new Map<string, unknown>());
   }
 
   get method(): string {

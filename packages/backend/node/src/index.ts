@@ -28,7 +28,8 @@ function readBody(request: IncomingMessage): Promise<Buffer> {
       chunks.push(chunk);
     });
     request.on('end', () => {
-      resolve(Buffer.concat(chunks));
+      // Один чанк — обычный случай для JSON: не копируем через concat.
+      resolve(chunks.length === 1 ? (chunks[0] ?? Buffer.alloc(0)) : Buffer.concat(chunks));
     });
     // Не отдаём промис наружу: reject должен быть вызван, иначе запрос повиснет.
     request.on('error', (error) => {
@@ -88,9 +89,13 @@ async function handleRequest(
  */
 function fastRequest(incoming: IncomingMessage, body: Buffer | null): RequestLike {
   const rawHeaders = incoming.headers;
+  const rawUrl = incoming.url ?? '/';
+  const queryIndex = rawUrl.indexOf('?');
 
   return {
-    url: `http://${incoming.headers.host ?? 'localhost'}${incoming.url ?? '/'}`,
+    url: `http://${incoming.headers.host ?? 'localhost'}${rawUrl}`,
+    // Путь отдаём готовым: ядру не нужно парсить URL ради pathname.
+    pathname: queryIndex === -1 ? rawUrl : rawUrl.slice(0, queryIndex),
     method: incoming.method ?? 'GET',
     headers: {
       get(name: string): string | null {
@@ -117,29 +122,31 @@ async function handleRequestFast(
 
   const raw = await app.handle(fastRequest(incoming, body));
 
-  outgoing.statusCode = raw.status;
+  // Заголовки собираем в объект и отдаём одним writeHead: меньше вызовов,
+  // и Node сам решает, как их сериализовать.
+  const headers: Record<string, string | string[]> = {};
+
   for (const [key, value] of raw.headers) {
-    outgoing.setHeader(key, value);
+    const existing = headers[key];
+    if (existing === undefined) headers[key] = value;
+    else if (Array.isArray(existing)) existing.push(value);
+    else headers[key] = [existing, value];
   }
 
   // Явный Content-Length избавляет от chunked: размер тела нам уже известен.
-  if (raw.body !== null && hasBody(raw.status) && !hasHeader(raw.headers, 'content-length')) {
-    outgoing.setHeader(
-      'content-length',
+  if (raw.body !== null && hasBody(raw.status) && headers['content-length'] === undefined) {
+    headers['content-length'] = String(
       typeof raw.body === 'string' ? Buffer.byteLength(raw.body) : raw.body.byteLength,
     );
   }
 
+  outgoing.writeHead(raw.status, headers);
   outgoing.end(raw.body ?? undefined);
 }
 
 /** У 204 и 304 тела нет — Content-Length для них не ставим. */
 function hasBody(status: number): boolean {
   return status !== 204 && status !== 304;
-}
-
-function hasHeader(headers: readonly (readonly [string, string])[], name: string): boolean {
-  return headers.some(([key]) => key.toLowerCase() === name);
 }
 
 /**
