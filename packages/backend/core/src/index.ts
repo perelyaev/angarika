@@ -1,10 +1,11 @@
-export { createApp, App, type RouteMethod } from './app.js';
+export { createApp, App, type RouteMethod, type RouteOptions } from './app.js';
 export { Context, type Params, type RedirectStatus } from './context.js';
 export { HttpError, toErrorResponse, toRawErrorResponse } from './errors.js';
 export type { HeadersLike, RawBody, RawResponse, RequestLike } from './http.js';
 export { runMiddleware, type Middleware, type Next } from './middleware.js';
 export type { CryptoPort, JsonSchema, QueuePort, ValidatorPort } from './ports.js';
-export { Router, type Handler, type Match } from './router.js';
+export { Router, type Handler, type Match, type RouteSchemas } from './router.js';
+export type { SchemaIssues, StandardSchemaV1 } from './schema.js';
 export {
   SEND_BACKPRESSURED,
   SEND_CLOSED,

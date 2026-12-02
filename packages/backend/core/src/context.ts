@@ -1,5 +1,7 @@
 import type { RequestLike } from './http.js';
+import { HttpError } from './errors.js';
 import { liteHeaders, LiteResponse } from './response.js';
+import type { StandardSchemaV1 } from './schema.js';
 import type { WebSocketHandshakeOptions } from './ws.js';
 
 /** Контекст запроса: то, что видят handler и middleware. */
@@ -22,6 +24,12 @@ export class Context {
   readonly requestId: string;
   /** Тело запроса после parseBody (JSON, form, text или null). */
   body: unknown = null;
+
+  /**
+   * Значения, прошедшие схемы роута (после middleware, до хендлера).
+   * body дублируется в ctx.body для привычного доступа.
+   */
+  readonly input: { body?: unknown; query?: unknown; headers?: unknown } = {};
 
   /** Ленивый: Map создаётся только если middleware реально положил состояние. */
   #state?: Map<string, unknown>;
@@ -50,6 +58,32 @@ export class Context {
 
   get webSocketOptions(): WebSocketHandshakeOptions | undefined {
     return this.#wsOptions;
+  }
+
+  /**
+   * Ручная валидация — для нестандартных случаев: проверка в middleware,
+   * частичная проверка внутри хендлера. Основной путь — схема на роуте.
+   *
+   * Sync-only по той же причине, что и декларативный режим: Promise в
+   * горячем пути — лишнее ветвление на каждый запрос.
+   */
+  validate<T>(schema: StandardSchemaV1<unknown, T>, value: unknown): T {
+    const result = schema['~standard'].validate(value);
+
+    if (result instanceof Promise) {
+      throw new HttpError(500, 'Async-схемы не поддерживаются; используйте синхронную валидацию', {
+        code: 'async_schema',
+      });
+    }
+
+    if ('issues' in result) {
+      throw new HttpError(400, 'Ошибка валидации', {
+        code: 'validation_error',
+        issues: result.issues,
+      });
+    }
+
+    return result.value;
   }
 
   get method(): string {

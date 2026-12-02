@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+import { createApp } from './app.js';
+import { HttpError } from './errors.js';
+import type { StandardSchemaV1 } from './schema.js';
+
+function request(path: string, init?: RequestInit): Request {
+  return new Request(`http://localhost${path}`, init);
+}
+
+function jsonInit(body: string): RequestInit {
+  return { method: 'POST', headers: { 'content-type': 'application/json' }, body };
+}
+
+function objectSchema<T>(check: (value: unknown) => T | undefined): StandardSchemaV1<unknown, T> {
+  return {
+    '~standard': {
+      version: 1,
+      vendor: 'test',
+      validate(value) {
+        const output = check(value);
+        if (output === undefined) return { issues: [{ message: 'invalid' }] };
+        return { value: output };
+      },
+    },
+  };
+}
+
+interface UserInput {
+  name: string;
+}
+
+const userSchema = objectSchema<UserInput>((value) => {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const name = (value as { name?: unknown }).name;
+  if (typeof name !== 'string' || name.length === 0) return undefined;
+  return { name };
+});
+
+describe('валидация роутов', () => {
+  it('валидирует body до хендлера', async () => {
+    const app = createApp().post('/users', {
+      body: userSchema,
+      handler: (ctx) => ({ name: (ctx.body as UserInput).name }),
+    });
+
+    const response = await app.fetch(request('/users', jsonInit('{"name":"Аня"}')));
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ name: 'Аня' });
+  });
+
+  it('невалидное тело — 400 с issues и requestId', async () => {
+    const app = createApp().post('/users', {
+      body: userSchema,
+      handler: () => ({ ok: true }),
+    });
+
+    const response = await app.fetch(request('/users', jsonInit('{}')));
+    const body = (await response.json()) as Record<string, unknown>;
+
+    expect(response.status).toBe(400);
+    expect(body).toMatchObject({ ok: false, code: 'validation_error' });
+    expect(body.requestId).toBeTruthy();
+    expect(body.issues).toEqual([{ message: 'invalid' }]);
+  });
+
+  it('middleware отвечает 401 раньше валидации', async () => {
+    const app = createApp();
+    app.use(async (ctx, next) => {
+      if (ctx.header('authorization') === null) throw new HttpError(401, 'Нет токена');
+      await next();
+    });
+
+    app.post('/users', { body: userSchema, handler: () => ({ ok: true }) });
+
+    // Тело тоже невалидно, но 401 должен победить.
+    const response = await app.fetch(request('/users', jsonInit('{}')));
+
+    expect(response.status).toBe(401);
+  });
+
+  it('ctx.validate — ручной путь', async () => {
+    const app = createApp().post('/manual', (ctx) => {
+      const value = ctx.validate(userSchema, { name: 'Боря' });
+      return { name: value.name };
+    });
+
+    const response = await app.fetch(request('/manual', jsonInit('{}')));
+
+    await expect(response.json()).resolves.toEqual({ name: 'Боря' });
+  });
+
+  it('ctx.validate на невалидных данных — 400', async () => {
+    const app = createApp().post('/manual', (ctx) => ctx.validate(userSchema, { name: '' }));
+
+    const response = await app.fetch(request('/manual', jsonInit('{}')));
+
+    expect(response.status).toBe(400);
+  });
+
+  it('async-схема в декларативном режиме — понятная ошибка 500', async () => {
+    const asyncSchema: StandardSchemaV1 = {
+      '~standard': {
+        version: 1,
+        vendor: 'test',
+        // eslint-disable-next-line @typescript-eslint/require-await
+        async validate(value) {
+          return { value };
+        },
+      },
+    };
+
+    const app = createApp().post('/async', {
+      body: asyncSchema,
+      handler: () => ({ ok: true }),
+    });
+
+    const response = await app.fetch(request('/async', jsonInit('{"a":1}')));
+    const body = (await response.json()) as Record<string, unknown>;
+
+    expect(response.status).toBe(500);
+    expect(body.code).toBe('async_schema');
+  });
+
+  it('валидирует query в ctx.input.query', async () => {
+    const pageSchema = objectSchema<{ page: number }>((value) => {
+      if (typeof value !== 'object' || value === null) return undefined;
+      const raw = (value as { page?: unknown }).page;
+      const page = Number(raw);
+      if (!Number.isInteger(page) || page < 1) return undefined;
+      return { page };
+    });
+
+    const app = createApp().get('/list', {
+      query: pageSchema,
+      handler: (ctx) => ({ page: (ctx.input.query as { page: number }).page }),
+    });
+
+    const response = await app.fetch(request('/list?page=3'));
+
+    await expect(response.json()).resolves.toEqual({ page: 3 });
+  });
+
+  it('без схемы тело не валидируется', async () => {
+    const app = createApp().post('/raw', (ctx) => ({ body: ctx.body }));
+
+    const response = await app.fetch(request('/raw', jsonInit('{"any":"thing"}')));
+
+    await expect(response.json()).resolves.toEqual({ body: { any: 'thing' } });
+  });
+});

@@ -216,6 +216,17 @@ class FastRequest implements RequestLike {
     });
   }
 
+  headersEntries(): Iterable<[string, string]> {
+    const entries: [string, string][] = [];
+
+    for (const [key, value] of Object.entries(this.#rawHeaders)) {
+      if (value === undefined) continue;
+      entries.push([key, Array.isArray(value) ? value.join(', ') : value]);
+    }
+
+    return entries;
+  }
+
   text(): Promise<string> {
     return Promise.resolve(this.#body?.toString('utf8') ?? '');
   }

@@ -2,11 +2,29 @@ import { Context } from './context.js';
 import { HttpError, toRawErrorResponse } from './errors.js';
 import type { RawBody, RawResponse, RequestLike } from './http.js';
 import { runMiddleware, type Middleware } from './middleware.js';
+import { standardSchemaValidator, type ValidatorPort } from './ports.js';
 import { LiteResponse } from './response.js';
-import { Router, type Handler } from './router.js';
+import { Router, type Handler, type RouteSchemas } from './router.js';
+import type { StandardSchemaV1 } from './schema.js';
 import type { SocketHandler, UpgradeDecision } from './ws.js';
 
 export type RouteMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
+
+/** Опции приложения: сейчас только подмена исполнения валидатора. */
+export interface AppOptions {
+  /** Порт валидации: TS по умолчанию, Rust/WASM — подменой этого объекта. */
+  validator?: ValidatorPort;
+}
+
+/**
+ * Декларативный роут: схемы входа + хендлер.
+ *
+ * Валидация выполняется после middleware и до хендлера: auth отвечает 401
+ * раньше, а хендлер гарантированно получает проверенные данные.
+ */
+export interface RouteOptions extends RouteSchemas {
+  handler: Handler;
+}
 
 /**
  * Маркер «хендлер не выполнялся»: middleware мог не вызвать next().
@@ -39,6 +57,11 @@ const NOT_FOUND: HttpError = Object.freeze(new HttpError(404, 'Маршрут н
 export class App {
   private readonly router = new Router();
   private readonly middlewares: Middleware[] = [];
+  private readonly validator: ValidatorPort;
+
+  constructor(options: AppOptions = {}) {
+    this.validator = options.validator ?? standardSchemaValidator;
+  }
 
   use(...items: Middleware[]): this {
     this.middlewares.push(...items);
@@ -46,9 +69,19 @@ export class App {
   }
 
   on(method: 'WS', path: string, handler: SocketHandler): this;
-  on(method: RouteMethod, path: string, handler: Handler): this;
-  on(method: RouteMethod | 'WS', path: string, handler: Handler | SocketHandler): this {
-    this.router.add(method, path, handler as unknown as Handler);
+  on(method: RouteMethod, path: string, handlerOrOptions: Handler | RouteOptions): this;
+  on(
+    method: RouteMethod | 'WS',
+    path: string,
+    handlerOrOptions: Handler | SocketHandler | RouteOptions,
+  ): this {
+    if (typeof handlerOrOptions === 'function') {
+      this.router.add(method, path, handlerOrOptions as unknown as Handler);
+      return this;
+    }
+
+    const { handler, ...schemas } = handlerOrOptions;
+    this.router.add(method, path, handler, schemas);
     return this;
   }
 
@@ -62,24 +95,24 @@ export class App {
     return this.router.hasWebSocketRoutes();
   }
 
-  get(path: string, handler: Handler): this {
-    return this.on('GET', path, handler);
+  get(path: string, handlerOrOptions: Handler | RouteOptions): this {
+    return this.on('GET', path, handlerOrOptions as Handler);
   }
 
-  post(path: string, handler: Handler): this {
-    return this.on('POST', path, handler);
+  post(path: string, handlerOrOptions: Handler | RouteOptions): this {
+    return this.on('POST', path, handlerOrOptions as Handler);
   }
 
-  put(path: string, handler: Handler): this {
-    return this.on('PUT', path, handler);
+  put(path: string, handlerOrOptions: Handler | RouteOptions): this {
+    return this.on('PUT', path, handlerOrOptions as Handler);
   }
 
-  patch(path: string, handler: Handler): this {
-    return this.on('PATCH', path, handler);
+  patch(path: string, handlerOrOptions: Handler | RouteOptions): this {
+    return this.on('PATCH', path, handlerOrOptions as Handler);
   }
 
-  delete(path: string, handler: Handler): this {
-    return this.on('DELETE', path, handler);
+  delete(path: string, handlerOrOptions: Handler | RouteOptions): this {
+    return this.on('DELETE', path, handlerOrOptions as Handler);
   }
 
   /** Точка входа для Fetch API: чистая функция, удобно тестировать. */
@@ -198,6 +231,12 @@ export class App {
           throw NOT_FOUND;
         }
 
+        // Валидация — после middleware и до хендлера: auth отвечает 401 раньше,
+        // а хендлер гарантированно получает проверенные данные.
+        if (match.schemas !== undefined) {
+          validateSchemas(ctx, match.schemas, this.validator);
+        }
+
         result = await match.handler(ctx);
       };
 
@@ -222,8 +261,8 @@ export class App {
   }
 }
 
-export function createApp(): App {
-  return new App();
+export function createApp(options: AppOptions = {}): App {
+  return new App(options);
 }
 
 /**
@@ -364,6 +403,65 @@ const textEncoder = new TextEncoder();
 
 function byteLength(value: string): number {
   return textEncoder.encode(value).byteLength;
+}
+
+/**
+ * Прогоняет схемы роута. Sync-only: спецификация Standard Schema допускает
+ * промис, но в декларативном режиме async-схемы дают ветвление в горячем пути.
+ * Для них есть контекстный `ctx.validate()` — он тоже sync, но позиция явная.
+ */
+function validateSchemas(ctx: Context, schemas: RouteSchemas, validator: ValidatorPort): void {
+  if (schemas.body !== undefined) {
+    ctx.body = runSchema(validator, schemas.body, ctx.body);
+  }
+
+  if (schemas.query !== undefined) {
+    ctx.input.query = runSchema(validator, schemas.query, Object.fromEntries(ctx.query));
+  }
+
+  if (schemas.headers !== undefined) {
+    ctx.input.headers = runSchema(validator, schemas.headers, headerObject(ctx.request));
+  }
+}
+
+function runSchema(validator: ValidatorPort, schema: StandardSchemaV1, value: unknown): unknown {
+  let result: ReturnType<ValidatorPort['validate']>;
+
+  try {
+    result = validator.validate(schema, value);
+  } catch (error) {
+    // Порт сигнализирует о неподдержанной async-схеме TypeError'ом: это не
+    // ошибка клиента, а ошибка конфигурации роута.
+    if (error instanceof TypeError && error.message.includes('Async-схемы')) {
+      throw new HttpError(500, error.message, { code: 'async_schema' });
+    }
+    throw error;
+  }
+
+  if (!result.ok) {
+    throw new HttpError(400, 'Ошибка валидации', {
+      code: 'validation_error',
+      issues: result.issues,
+    });
+  }
+
+  return result.value;
+}
+
+/** Заголовки как объект для схемы: нужен перебор, а HeadersLike его не обещает. */
+function headerObject(request: RequestLike): Record<string, string> {
+  if (request.headersEntries !== undefined) {
+    return Object.fromEntries(request.headersEntries());
+  }
+
+  const headers = request.headers as unknown as Headers;
+  if (typeof headers.entries === 'function') {
+    return Object.fromEntries(headers.entries());
+  }
+
+  throw new HttpError(500, 'Схема headers требует перечислимых заголовков', {
+    code: 'headers_not_enumerable',
+  });
 }
 
 /** Из запроса: какие subprotocol'ы клиент предложил в Sec-WebSocket-Protocol. */

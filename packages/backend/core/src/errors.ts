@@ -1,17 +1,25 @@
 import type { RawResponse } from './http.js';
+import type { SchemaIssues } from './schema.js';
 
 /** HTTP-ошибка с единым JSON-форматом ответа. */
 export class HttpError extends Error {
   readonly status: number;
   readonly code: string;
   readonly details?: unknown;
+  /** Ошибки валидации: уходят в корень ответа полем issues. */
+  readonly issues?: SchemaIssues;
 
-  constructor(status: number, message: string, options?: { code?: string; details?: unknown }) {
+  constructor(
+    status: number,
+    message: string,
+    options?: { code?: string; details?: unknown; issues?: SchemaIssues },
+  ) {
     super(message);
     this.name = 'HttpError';
     this.status = status;
     this.code = options?.code ?? defaultCode(status);
     if (options?.details !== undefined) this.details = options.details;
+    if (options?.issues !== undefined) this.issues = options.issues;
   }
 }
 
@@ -55,6 +63,7 @@ export function toRawErrorResponse(error: unknown, requestId: string): RawRespon
     httpError.message,
     requestId,
     httpError.details,
+    httpError.issues,
   );
 }
 
@@ -80,9 +89,11 @@ function rawError(
   message: string,
   requestId: string,
   details?: unknown,
+  issues?: SchemaIssues,
 ): RawResponse {
   const body: Record<string, unknown> = { ok: false, error: message, code, requestId };
   if (details !== undefined) body.details = details;
+  if (issues !== undefined) body.issues = issues;
 
   return {
     status,

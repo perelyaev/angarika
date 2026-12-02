@@ -16,6 +16,8 @@ export interface RequestLike {
   /** Готовый путь без query. Транспорт может отдать его, чтобы ядро не парсило URL. */
   readonly pathname?: string;
   readonly headers: HeadersLike;
+  /** Перечислимые заголовки — нужны схемам headers и будущим интеграциям. */
+  headersEntries?(): Iterable<readonly [string, string]>;
   text(): Promise<string>;
 }
 

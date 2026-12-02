@@ -1,6 +1,14 @@
 import type { Context, Params } from './context.js';
+import type { StandardSchemaV1 } from './schema.js';
 
 export type Handler = (ctx: Context) => unknown;
+
+/** Схемы входа для роута: Standard Schema, проверяются после middleware. */
+export interface RouteSchemas {
+  body?: StandardSchemaV1;
+  query?: StandardSchemaV1;
+  headers?: StandardSchemaV1;
+}
 
 /**
  * 'WS' — отдельный метод в том же trie, а не вторая таблица маршрутизации.
@@ -13,15 +21,17 @@ interface Node {
   param?: { name: string; node: Node };
   wildcard?: Node;
   handlers: Map<Method, Handler>;
+  schemas: Map<Method, RouteSchemas>;
 }
 
 export interface Match {
   handler: Handler;
   params: Params;
+  schemas?: RouteSchemas;
 }
 
 function createNode(): Node {
-  return { static: new Map(), handlers: new Map() };
+  return { static: new Map(), handlers: new Map(), schemas: new Map() };
 }
 
 function segments(path: string): string[] {
@@ -36,7 +46,7 @@ export class Router {
   private readonly root = createNode();
   private wsRoutes = 0;
 
-  add(method: Method, path: string, handler: Handler): void {
+  add(method: Method, path: string, handler: Handler, schemas?: RouteSchemas): void {
     if (method === 'WS') this.wsRoutes += 1;
     let node = this.root;
 
@@ -63,6 +73,7 @@ export class Router {
     }
 
     node.handlers.set(method, handler);
+    if (schemas !== undefined) node.schemas.set(method, schemas);
   }
 
   match(method: string, path: string): Match | null {
@@ -84,12 +95,12 @@ export class Router {
   ): Match | null {
     if (index === parts.length) {
       const handler = node.handlers.get(method);
-      if (handler) return { handler, params };
+      if (handler) return this.matchAt(node, handler, params, method);
 
       // HEAD обслуживаем GET-ом.
       if (method === 'HEAD') {
         const get = node.handlers.get('GET');
-        if (get) return { handler: get, params };
+        if (get) return this.matchAt(node, get, params, 'GET');
       }
 
       return null;
@@ -121,10 +132,20 @@ export class Router {
         (method === 'HEAD' ? node.wildcard.handlers.get('GET') : undefined);
 
       if (handler) {
-        return { handler, params: { ...params, '*': parts.slice(index).join('/') } };
+        const match: Match = { handler, params: { ...params, '*': parts.slice(index).join('/') } };
+        const schemas = node.wildcard.schemas.get(method);
+        if (schemas !== undefined) match.schemas = schemas;
+        return match;
       }
     }
 
     return null;
+  }
+
+  private matchAt(node: Node, handler: Handler, params: Params, method: Method): Match {
+    const match: Match = { handler, params };
+    const schemas = node.schemas.get(method);
+    if (schemas !== undefined) match.schemas = schemas;
+    return match;
   }
 }

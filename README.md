@@ -8,14 +8,13 @@
 
 ## Пакеты
 
-| Пакет                          | Что внутри                                                                          |
-| ------------------------------ | ----------------------------------------------------------------------------------- |
-| `@angarika/backend-core`       | `App`, `Router`, `Context`, `HttpError`, middleware, контракты портов. Без `node:*` |
-| `@angarika/backend-node`       | Транспорт `node:http` поверх стандартных `Request`/`Response`, graceful shutdown    |
-| `@angarika/backend-node-ws`    | WebSocket-транспорт для Node на основе `ws`                                         |
-| `@angarika/backend-testing`    | `MemoryTransport`: виртуальные сокеты и апгрейды без сети                           |
-| `@angarika/backend-validation` | Свой валидатор со скомпилированными схемами (в работе)                              |
-| `@angarika/backend-auth`       | JWT и middleware аутентификации (план)                                              |
+| Пакет                       | Что внутри                                                                          |
+| --------------------------- | ----------------------------------------------------------------------------------- |
+| `@angarika/backend-core`    | `App`, `Router`, `Context`, `HttpError`, middleware, валидация, порты. Без `node:*` |
+| `@angarika/backend-node`    | Транспорт `node:http` поверх стандартных `Request`/`Response`, graceful shutdown    |
+| `@angarika/backend-node-ws` | WebSocket-транспорт для Node на основе `ws`                                         |
+| `@angarika/backend-testing` | `MemoryTransport`: виртуальные сокеты и апгрейды без сети                           |
+| `@angarika/backend-auth`    | JWT и middleware аутентификации (план)                                              |
 
 Позже по той же схеме: `@angarika/frontend-*`, `@angarika/cms-*`.
 
@@ -87,6 +86,34 @@ app.get('/export', () => {
 
 Для потокового ответа `Content-Length` не ставится (chunked), backpressure
 соблюдается: если сокет не принимает, запись ждёт `drain`.
+
+## Валидация
+
+Схемы — на роуте, по стандарту **Standard Schema V1** (zod, valibot, arktype,
+superstruct — без адаптеров под каждую библиотеку):
+
+```ts
+import { z } from 'zod';
+
+app.post('/users', {
+  body: z.object({ email: z.string().email(), age: z.number().min(18) }),
+  handler: (ctx) => {
+    // ctx.body уже проверен и типизирован схемой
+  },
+});
+```
+
+- валидация выполняется **после middleware и до хендлера**: auth отвечает 401
+  раньше, хендлер не может получить невалидные данные;
+- невалидный вход — **400** с `issues` и `requestId` в едином формате ошибок;
+- **sync-only** в декларативном режиме: async-схема даёт понятную ошибку 500
+  (`async_schema`), а не тихое ветвление в горячем пути;
+- `body` не указан — тело не валидируется (бинарные и «сырые» запросы работают);
+- `query` и `headers` валидируются в `ctx.input.query` / `ctx.input.headers`;
+- `ctx.validate(schema, value)` — ручной путь для нестандартных случаев
+  (middleware, частичная проверка в хендлере);
+- исполнение идёт через `ValidatorPort`: `createApp({ validator })` подменяет
+  реализацию, объявления роутов не меняются — это точка для Rust/WASM.
 
 ## Границы (важно знать)
 
