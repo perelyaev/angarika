@@ -1,49 +1,31 @@
-import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '@angarika/backend-core';
-import { listen } from './index.js';
+import { listen, type ListenHandle } from './index.js';
 
 interface Running {
-  server: Server;
+  handle: ListenHandle;
   url: string;
 }
 
 /**
- * Поднимаем сервер на случайном порту (0) и ждём onReady — так тест не
+ * Поднимаем сервер на случайном порту (0) и ждём ready — так тест не
  * зависит от занятости конкретного порта и не конфликтует с параллельными.
  */
-function startServer(app: ReturnType<typeof createApp>, fast = false): Promise<Running> {
-  return new Promise((resolve) => {
-    listen(app, {
-      port: 0,
-      host: '127.0.0.1',
-      fast,
-      onReady: (ready) => {
-        const { port } = ready.address() as AddressInfo;
-        resolve({ server: ready, url: `http://127.0.0.1:${String(port)}` });
-      },
-    });
-  });
+async function startServer(app: ReturnType<typeof createApp>, fast = false): Promise<Running> {
+  const handle = listen(app, { port: 0, host: '127.0.0.1', fast });
+  await handle.ready();
+  return { handle, url: `http://127.0.0.1:${String(handle.port)}` };
 }
 
-function stop(server: Server): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    server.close((error) => {
-      if (error) {
-        reject(error);
-        return;
-      }
-      resolve();
-    });
-  });
+function stop(handle: ListenHandle): Promise<void> {
+  return handle.shutdown({ signal: AbortSignal.timeout(1000) }).then(() => undefined);
 }
 
 describe('listen()', () => {
   const running: Running[] = [];
 
   afterEach(async () => {
-    await Promise.all(running.map((item) => stop(item.server)));
+    await Promise.all(running.map((item) => stop(item.handle)));
     running.length = 0;
   });
 

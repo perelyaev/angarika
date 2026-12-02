@@ -28,8 +28,25 @@ const app = createApp();
 app.get('/health', () => ({ ok: true }));
 app.get('/users/:id', (ctx) => ({ id: ctx.params.id }));
 
-listen(app, { port: 3000 });
+const server = listen(app, { port: 3000, shutdownTimeout: 10_000 });
+await server.ready();
+
+process.on('SIGTERM', () => {
+  void server.shutdown().then((result) => {
+    console.log(result); // 'drained' | 'timeout'
+    process.exit(result === 'drained' ? 0 : 1);
+  });
+});
 ```
+
+`listen()` возвращает `ListenHandle`:
+
+| Метод                   | Что делает                                                                                |
+| ----------------------- | ----------------------------------------------------------------------------------------- |
+| `ready()`               | резолвится, когда сервер слушает                                                          |
+| `port`                  | фактический порт (при `port: 0` — выданный ОС)                                            |
+| `shutdown({ signal? })` | перестать принимать, закрыть idle, довести in-flight, по таймауту — прибить. Идемпотентен |
+| `stats()`               | `{ connections, inFlight }` — для метрик и тестов                                         |
 
 ## Быстрый режим
 

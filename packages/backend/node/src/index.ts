@@ -6,7 +6,34 @@ import {
   type Server,
   type ServerResponse,
 } from 'node:http';
+import type { Socket } from 'node:net';
 import type { App, HeadersLike, RawBody, RequestLike } from '@angarika/backend-core';
+
+export type ShutdownResult = 'drained' | 'timeout';
+
+export interface ShutdownOptions {
+  /** Прерывает ожидание и закрывает всё жёстко — на случай SIGKILL-дедлайна. */
+  signal?: AbortSignal;
+}
+
+export interface ListenStats {
+  connections: number;
+  inFlight: number;
+}
+
+export interface ListenHandle {
+  readonly server: Server;
+  /** Фактический порт: при port: 0 подставляет выданный ОС. */
+  readonly port: number;
+  /** Резолвится, когда сервер реально слушает (или reject при ошибке). */
+  ready(): Promise<void>;
+  /**
+   * Graceful shutdown: перестать принимать, закрыть idle, довести in-flight,
+   * по таймауту — прибить всё. Идемпотентен: повторный вызов вернёт тот же промис.
+   */
+  shutdown(options?: ShutdownOptions): Promise<ShutdownResult>;
+  stats(): ListenStats;
+}
 
 export interface ListenOptions {
   port?: number;
@@ -19,6 +46,8 @@ export interface ListenOptions {
    * Request (нет clone(), formData(), signal и т.п.). Включай осознанно.
    */
   fast?: boolean;
+  /** Сколько ждать in-flight при shutdown. По умолчанию 10 секунд. */
+  shutdownTimeout?: number;
   onReady?: (server: Server) => void;
 }
 
@@ -58,6 +87,7 @@ async function handleRequest(
   app: App,
   incoming: IncomingMessage,
   outgoing: ServerResponse,
+  isShuttingDown: () => boolean,
 ): Promise<void> {
   // У GET/HEAD тела не бывает, а подписка на 'data'/'end' — это лишний тик
   // event loop на каждый запрос. На бенчмарке это стоило ~половины скорости.
@@ -80,6 +110,9 @@ async function handleRequest(
 
   outgoing.statusCode = response.status;
   response.headers.forEach((value, key) => outgoing.setHeader(key, value));
+
+  // Во время остановки просим клиента не переиспользовать соединение.
+  if (isShuttingDown()) outgoing.setHeader('connection', 'close');
 
   if (skipBody) {
     outgoing.end();
@@ -154,6 +187,7 @@ async function handleRequestFast(
   app: App,
   incoming: IncomingMessage,
   outgoing: ServerResponse,
+  isShuttingDown: () => boolean,
 ): Promise<void> {
   const method = incoming.method ?? 'GET';
   const mayHaveBody = method !== 'GET' && method !== 'HEAD';
@@ -164,6 +198,10 @@ async function handleRequestFast(
   // Заголовки собираем в объект и отдаём одним writeHead: меньше вызовов,
   // и Node сам решает, как их сериализовать.
   const headers = collectHeaders(raw.headers);
+
+  // Во время остановки просим клиента не переиспользовать соединение.
+  if (isShuttingDown()) headers.connection = 'close';
+
   // Для HEAD заголовки как у GET (включая Content-Length), но тело не отправляем.
   const hasResponseBody = raw.body !== null;
   const skipBody = method === 'HEAD' || !hasResponseBody;
@@ -236,6 +274,11 @@ function hasBody(status: number): boolean {
   return status !== 204 && status !== 304;
 }
 
+interface ConnectionState {
+  /** Сколько запросов сейчас обрабатывается на этом сокете. */
+  active: number;
+}
+
 /**
  * Node-адаптер: превращает http-запрос в Request (или лёгкий объект) и обратно.
  *
@@ -243,23 +286,135 @@ function hasBody(status: number): boolean {
  * опционален: Bun/Deno используют своё, а те, кому не нужен сервер (CF Workers,
  * тесты), не тащат node:http вообще.
  */
-export function listen(app: App, options: ListenOptions = {}): Server {
+export function listen(app: App, options: ListenOptions = {}): ListenHandle {
   const run = options.fast === true ? handleRequestFast : handleRequest;
+  const shutdownTimeout = options.shutdownTimeout ?? 10_000;
+
+  // Реестр соединений: closeIdleConnections не знает ни про наши стримы, ни
+  // (в будущем) про WebSocket. Shutdown ходит по этому реестру, и он же даст
+  // честные метрики «сколько соединений открыто».
+  const connections = new Map<Socket, ConnectionState>();
+
+  let shuttingDown = false;
+  let shutdownPromise: Promise<ShutdownResult> | null = null;
+  const isShuttingDown = (): boolean => shuttingDown;
 
   const server = createServer((incoming, outgoing) => {
+    const state = connections.get(incoming.socket);
+    if (state) state.active += 1;
+
     // createServer не умеет ждать промисы: ошибка внутри обработчика стала бы
     // unhandled rejection и уронила процесс. Ловим её здесь, а не в ядре —
     // само ядро ошибки хендлеров уже превратило в ответ.
-    run(app, incoming, outgoing).catch(() => {
-      if (outgoing.headersSent) {
-        outgoing.destroy();
-        return;
-      }
-      outgoing.statusCode = 500;
-      outgoing.end(JSON.stringify({ ok: false, error: 'Внутренняя ошибка' }));
+    run(app, incoming, outgoing, isShuttingDown)
+      .catch(() => {
+        if (outgoing.headersSent) {
+          outgoing.destroy();
+          return;
+        }
+        outgoing.statusCode = 500;
+        outgoing.end(JSON.stringify({ ok: false, error: 'Внутренняя ошибка' }));
+      })
+      .finally(() => {
+        if (state) state.active -= 1;
+      });
+  });
+
+  server.on('connection', (socket: Socket) => {
+    connections.set(socket, { active: 0 });
+    socket.once('close', () => {
+      connections.delete(socket);
     });
   });
 
-  server.listen(options.port ?? 3000, options.host ?? '0.0.0.0', () => options.onReady?.(server));
-  return server;
+  const readyPromise = new Promise<void>((resolve, reject) => {
+    const onError = (error: Error): void => {
+      reject(error);
+    };
+
+    server.once('error', onError);
+    server.listen(options.port ?? 3000, options.host ?? '0.0.0.0', () => {
+      server.off('error', onError);
+      options.onReady?.(server);
+      resolve();
+    });
+  });
+
+  function forceClose(): void {
+    server.closeAllConnections();
+    for (const socket of connections.keys()) socket.destroy();
+  }
+
+  function shutdown(shutdownOptions: ShutdownOptions = {}): Promise<ShutdownResult> {
+    if (shutdownPromise !== null) return shutdownPromise;
+    shuttingDown = true;
+
+    shutdownPromise = new Promise<ShutdownResult>((resolve) => {
+      let settled = false;
+      // Таймер живёт в контейнере: settle() вызывается и до его создания
+      // (когда соединений не осталось), а const-переменная в этот момент
+      // была бы в TDZ.
+      const timerSlot: { value?: ReturnType<typeof setTimeout> } = {};
+
+      const settle = (result: ShutdownResult): void => {
+        if (settled) return;
+        settled = true;
+        if (timerSlot.value !== undefined) clearTimeout(timerSlot.value);
+        shutdownOptions.signal?.removeEventListener('abort', onAbort);
+        resolve(result);
+      };
+
+      const onAbort = (): void => {
+        forceClose();
+        settle('timeout');
+      };
+
+      if (shutdownOptions.signal?.aborted === true) {
+        forceClose();
+        settle('timeout');
+        return;
+      }
+
+      shutdownOptions.signal?.addEventListener('abort', onAbort, { once: true });
+
+      server.close();
+      server.closeIdleConnections();
+
+      const check = (): void => {
+        if (connections.size === 0) settle('drained');
+      };
+
+      if (connections.size === 0) {
+        settle('drained');
+        return;
+      }
+
+      // Стрим без конца (SSE, прокси) держит in-flight бесконечно, поэтому
+      // таймаут — единственный механизм, который гарантирует завершение.
+      timerSlot.value = setTimeout(() => {
+        forceClose();
+        settle('timeout');
+      }, shutdownTimeout);
+
+      for (const socket of connections.keys()) socket.once('close', check);
+    });
+
+    return shutdownPromise;
+  }
+
+  return {
+    server,
+    get port(): number {
+      const address = server.address();
+      if (typeof address === 'object' && address !== null) return address.port;
+      return options.port ?? 3000;
+    },
+    ready: () => readyPromise,
+    shutdown,
+    stats(): ListenStats {
+      let inFlight = 0;
+      for (const state of connections.values()) inFlight += state.active;
+      return { connections: connections.size, inFlight };
+    },
+  };
 }
