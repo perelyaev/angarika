@@ -20,6 +20,17 @@ export interface RequestLike {
 }
 
 /**
+ * Тело ответа.
+ *
+ * Строка и байты — горячий путь: размер известен, Content-Length ставится,
+ * копий нет. AsyncIterable — для потоков (файлы, SSE, проксирование):
+ * транспорт пишет чанки в сокет без буферизации всего ответа в памяти.
+ * Контракт расширен сейчас, пока внешних потребителей нет: добавить вариант
+ * позже было бы ломающим изменением.
+ */
+export type RawBody = string | Uint8Array<ArrayBuffer> | AsyncIterable<Uint8Array> | null;
+
+/**
  * «Сырой» ответ: данные, которые ядро отдаёт транспорту.
  *
  * Fetch-путь превращает его в `Response`, Node-адаптер пишет прямо в сокет.
@@ -29,9 +40,5 @@ export interface RawResponse {
   status: number;
   statusText?: string;
   headers: readonly (readonly [string, string])[];
-  /**
-   * Тело строкой — самый дешёвый путь. Uint8Array<ArrayBuffer> нужен для
-   * хендлеров, вернувших Response: его поток приходится прочитать заранее.
-   */
-  body: string | Uint8Array<ArrayBuffer> | null;
+  body: RawBody;
 }

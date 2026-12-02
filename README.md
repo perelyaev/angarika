@@ -48,6 +48,37 @@ listen(app, { port: 3000, fast: true });
 `headers.get/has`, `text()` работают, но `clone()`, `formData()`, `signal` и прочее —
 нет. Поэтому режим опционален, а не по умолчанию.
 
+## Стриминг
+
+`RawResponse.body` — это `string | Uint8Array | AsyncIterable<Uint8Array> | null`.
+Хендлер может вернуть `Response` с потоком, и транспорт отправит его чанками,
+не собирая в памяти: файлы, SSE, проксирование.
+
+```ts
+app.get('/export', () => {
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      for await (const row of queryRows()) controller.enqueue(encode(row));
+      controller.close();
+    },
+  });
+  return new Response(stream, { headers: { 'content-type': 'text/csv' } });
+});
+```
+
+Для потокового ответа `Content-Length` не ставится (chunked), backpressure
+соблюдается: если сокет не принимает, запись ждёт `drain`.
+
+## Границы (важно знать)
+
+- `ctx.request` в быстром режиме — `RequestLike`, не полный `Request`.
+- `ctx.text()`/`ctx.json()` возвращают `LiteResponse`: `instanceof Response` верен,
+  но настоящий `Response` создаётся только при обращении к `headers`/`body`/`clone()`.
+  Прямое чтение через `Object.getPrototypeOf(resp).headers` не поддерживается —
+  используйте свойства объекта.
+- Кэшированный 404-объект заморожен (`Object.freeze`): middleware не может дописать
+  в него `details`, не испортив следующие ответы.
+
 ## Команды
 
 ```bash

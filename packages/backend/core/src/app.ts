@@ -1,6 +1,6 @@
 import { Context } from './context.js';
 import { HttpError, toRawErrorResponse } from './errors.js';
-import type { RawResponse, RequestLike } from './http.js';
+import type { RawBody, RawResponse, RequestLike } from './http.js';
 import { runMiddleware, type Middleware } from './middleware.js';
 import { LiteResponse } from './response.js';
 import { Router, type Handler } from './router.js';
@@ -19,8 +19,12 @@ const NOT_HANDLED: unique symbol = Symbol('not-handled');
  * `new Error()` снимает стек — на маршруте, который бьют тысячами запросов
  * в секунду, это заметная цена (бенчмарк: 12.4k → 19k+ после кэша).
  * Стеком первого создания тут можно пренебречь: это штатный ответ, а не баг.
+ *
+ * Object.freeze обязателен: это общий объект на все запросы. Если middleware
+ * поймает его и допишет `details`, состояние испортится для всех следующих
+ * 404. Заморозка превращает такую мутацию в ошибку сразу, а не через неделю.
  */
-const NOT_FOUND = new HttpError(404, 'Маршрут не найден');
+const NOT_FOUND: HttpError = Object.freeze(new HttpError(404, 'Маршрут не найден'));
 
 /**
  * Приложение: роуты + middleware + обработка запроса.
@@ -116,7 +120,7 @@ export class App {
         return { status: 204, headers: [['x-request-id', requestId]], body: null };
       }
 
-      return await toRawResponse(result, requestId);
+      return toRawResponse(result, requestId);
     } catch (error) {
       return toRawErrorResponse(error, requestId);
     }
@@ -131,10 +135,10 @@ export function createApp(): App {
  * Результат хендлера -> «сырой» ответ.
  *
  * Для лёгких Response от ctx.json/ctx.text тело берём без всякой сборки —
- * в нём уже лежит строка. Настоящий Response (свой или вернувшийся из
- * materialize) читаем через arrayBuffer, как и раньше.
+ * в нём уже лежит строка. Настоящий Response с телом отдаём потоком: читать
+ * его в память целиком нельзя — хендлер мог вернуть прокси или файл.
  */
-async function toRawResponse(result: unknown, requestId: string): Promise<RawResponse> {
+function toRawResponse(result: unknown, requestId: string): RawResponse {
   if (result instanceof LiteResponse) {
     const raw = result.toRaw();
 
@@ -151,9 +155,13 @@ async function toRawResponse(result: unknown, requestId: string): Promise<RawRes
       headers.push([key, value]);
     }
 
-    const body = result.body === null ? null : new Uint8Array(await result.arrayBuffer());
+    const outHeaders = withRequestId(headers, requestId);
 
-    return { status: result.status, headers: withRequestId(headers, requestId), body };
+    if (result.body === null) {
+      return { status: result.status, headers: outHeaders, body: null };
+    }
+
+    return { status: result.status, headers: outHeaders, body: readStream(result.body) };
   }
 
   return {
@@ -164,6 +172,26 @@ async function toRawResponse(result: unknown, requestId: string): Promise<RawRes
     ],
     body: JSON.stringify(result ?? null),
   };
+}
+
+/**
+ * ReadableStream -> AsyncIterable без буферизации.
+ *
+ * Symbol.asyncIterator у ReadableStream есть не во всех средах, поэтому
+ * используем reader напрямую — это работает везде, где есть Web Streams.
+ */
+async function* readStream(stream: ReadableStream<Uint8Array>): AsyncGenerator<Uint8Array> {
+  const reader = stream.getReader();
+
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) return;
+      yield chunk.value;
+    }
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 /**
@@ -206,9 +234,58 @@ function toResponse(raw: RawResponse): Response {
     headers.set(key, value);
   }
 
-  return new Response(raw.body, {
+  const init: ResponseInit = {
     status: raw.status,
     ...(raw.statusText === undefined ? {} : { statusText: raw.statusText }),
     headers,
+  };
+
+  const body = raw.body;
+
+  if (isByteBody(body)) {
+    // Размер известен — Content-Length экономит chunked.
+    if (!headers.has('content-length')) {
+      headers.set(
+        'content-length',
+        String(typeof body === 'string' ? byteLength(body) : body.byteLength),
+      );
+    }
+    return new Response(body, init);
+  }
+
+  if (body === null) {
+    return new Response(null, init);
+  }
+
+  return new Response(iterableToStream(body), init);
+}
+
+function isByteBody(body: RawBody): body is string | Uint8Array<ArrayBuffer> {
+  return typeof body === 'string' || body instanceof Uint8Array;
+}
+
+// Один энкодер на модуль: TextEncoder — Web-стандарт, node:* в ядре нет.
+const textEncoder = new TextEncoder();
+
+function byteLength(value: string): number {
+  return textEncoder.encode(value).byteLength;
+}
+
+/** AsyncIterable -> ReadableStream: тело уходит клиенту по мере готовности. */
+function iterableToStream(body: AsyncIterable<Uint8Array>): ReadableStream<Uint8Array> {
+  const iterator = body[Symbol.asyncIterator]();
+
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const chunk = await iterator.next();
+      if (chunk.done === true) {
+        controller.close();
+        return;
+      }
+      controller.enqueue(chunk.value);
+    },
+    async cancel() {
+      await iterator.return?.();
+    },
   });
 }

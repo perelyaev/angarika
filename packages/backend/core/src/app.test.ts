@@ -142,4 +142,49 @@ describe('App', () => {
     expect(response.headers.get('content-type')).toContain('application/json');
     await expect(response.json()).resolves.toEqual({ ok: true });
   });
+
+  it('отдаёт тело Response потоком, не собирая его целиком', async () => {
+    const app = createApp().get('/stream', () => {
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode('первый '));
+          controller.enqueue(encoder.encode('второй'));
+          controller.close();
+        },
+      });
+
+      return new Response(stream, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    });
+
+    const response = await app.fetch(request('/stream'));
+
+    await expect(response.text()).resolves.toBe('первый второй');
+  });
+
+  it('кэшированный 404 не портится middleware', async () => {
+    const app = createApp();
+
+    app.use(async (_ctx, next) => {
+      try {
+        await next();
+      } catch (error) {
+        // Пытаемся испортить общий объект ошибки — Object.freeze должен помешать.
+        try {
+          (error as { details?: unknown }).details = { leaked: true };
+        } catch {
+          /* ожидаемо: объект заморожен */
+        }
+        throw error;
+      }
+    });
+
+    await (await app.fetch(request('/nope'))).json();
+    const second = await app.fetch(request('/nope'));
+    const body = (await second.json()) as Record<string, unknown>;
+
+    expect(second.status).toBe(404);
+    expect(body).toMatchObject({ ok: false, code: 'not_found' });
+    expect(body).not.toHaveProperty('details');
+  });
 });

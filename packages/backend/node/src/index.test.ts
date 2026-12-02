@@ -144,4 +144,45 @@ describe('listen()', () => {
       }
     }
   });
+
+  it('HEAD отдаёт заголовки без тела', async () => {
+    const app = createApp().get('/json', () => ({ ok: true, payload: 'x'.repeat(100) }));
+
+    for (const fast of [false, true]) {
+      const instance = await startServer(app, fast);
+      running.push(instance);
+
+      const response = await fetch(`${instance.url}/json`, { method: 'HEAD' });
+      const text = await response.text();
+
+      expect(response.status).toBe(200);
+      expect(text).toBe('');
+      expect(response.headers.get('content-length')).toBeTruthy();
+    }
+  });
+
+  it('стримит тело Response в обоих режимах', async () => {
+    const encoder = new TextEncoder();
+    const app = createApp().get('/stream', () => {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode('раз '));
+          controller.enqueue(encoder.encode('два'));
+          controller.close();
+        },
+      });
+
+      return new Response(stream, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    });
+
+    for (const fast of [false, true]) {
+      const instance = await startServer(app, fast);
+      running.push(instance);
+
+      const response = await fetch(`${instance.url}/stream`);
+
+      expect(response.headers.get('content-length'), `fast=${String(fast)}`).toBeNull();
+      await expect(response.text()).resolves.toBe('раз два');
+    }
+  });
 });

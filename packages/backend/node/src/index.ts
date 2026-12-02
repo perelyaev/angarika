@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import {
   createServer,
   type IncomingHttpHeaders,
@@ -5,7 +6,7 @@ import {
   type Server,
   type ServerResponse,
 } from 'node:http';
-import type { App, HeadersLike, RequestLike } from '@angarika/backend-core';
+import type { App, HeadersLike, RawBody, RequestLike } from '@angarika/backend-core';
 
 export interface ListenOptions {
   port?: number;
@@ -75,18 +76,33 @@ async function handleRequest(
   );
 
   const response = await app.fetch(request);
-  const buffer = Buffer.from(await response.arrayBuffer());
+  const skipBody = method === 'HEAD' || response.body === null;
 
   outgoing.statusCode = response.status;
   response.headers.forEach((value, key) => outgoing.setHeader(key, value));
 
-  // Без Content-Length Node включает chunked: лишние заголовки и обработка
-  // на клиенте. Если размер известен — сообщаем его.
-  if (!response.headers.has('content-length') && hasBody(response.status)) {
-    outgoing.setHeader('content-length', buffer.length);
+  if (skipBody) {
+    outgoing.end();
+    return;
   }
 
-  outgoing.end(buffer);
+  // Если размер известен (ctx.json/ctx.text выставляют его), забираем тело
+  // одним куском — это быстрее потока. Иначе пишем потоком, не буферизуя.
+  if (response.headers.has('content-length')) {
+    outgoing.end(Buffer.from(await response.arrayBuffer()));
+    return;
+  }
+
+  try {
+    for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+      if (!outgoing.write(chunk)) {
+        await once(outgoing, 'drain');
+      }
+    }
+    outgoing.end();
+  } catch {
+    outgoing.destroy();
+  }
 }
 
 /**
@@ -147,24 +163,72 @@ async function handleRequestFast(
 
   // Заголовки собираем в объект и отдаём одним writeHead: меньше вызовов,
   // и Node сам решает, как их сериализовать.
+  const headers = collectHeaders(raw.headers);
+  // Для HEAD заголовки как у GET (включая Content-Length), но тело не отправляем.
+  const hasResponseBody = raw.body !== null;
+  const skipBody = method === 'HEAD' || !hasResponseBody;
+
+  // Явный Content-Length избавляет от chunked: если размер известен, сообщаем его.
+  // Для HEAD он тоже нужен — по стандарту заголовки должны совпадать с GET.
+  if (hasResponseBody && hasBody(raw.status) && headers['content-length'] === undefined) {
+    const length = knownLength(raw.body);
+    if (length !== null) headers['content-length'] = String(length);
+  }
+
+  outgoing.writeHead(raw.status, headers);
+
+  if (skipBody) {
+    outgoing.end();
+    return;
+  }
+
+  await writeBody(outgoing, raw.body);
+}
+
+function collectHeaders(
+  pairs: readonly (readonly [string, string])[],
+): Record<string, string | string[]> {
   const headers: Record<string, string | string[]> = {};
 
-  for (const [key, value] of raw.headers) {
+  for (const [key, value] of pairs) {
     const existing = headers[key];
     if (existing === undefined) headers[key] = value;
     else if (Array.isArray(existing)) existing.push(value);
     else headers[key] = [existing, value];
   }
 
-  // Явный Content-Length избавляет от chunked: размер тела нам уже известен.
-  if (raw.body !== null && hasBody(raw.status) && headers['content-length'] === undefined) {
-    headers['content-length'] = String(
-      typeof raw.body === 'string' ? Buffer.byteLength(raw.body) : raw.body.byteLength,
-    );
+  return headers;
+}
+
+function knownLength(body: RawBody): number | null {
+  if (typeof body === 'string') return Buffer.byteLength(body);
+  if (body instanceof Uint8Array) return body.byteLength;
+  return null;
+}
+
+/** Пишет тело в сокет: строку/байты одним куском, поток — чанками с backpressure. */
+async function writeBody(outgoing: ServerResponse, body: RawBody): Promise<void> {
+  if (body === null) {
+    outgoing.end();
+    return;
   }
 
-  outgoing.writeHead(raw.status, headers);
-  outgoing.end(raw.body ?? undefined);
+  if (typeof body === 'string' || body instanceof Uint8Array) {
+    outgoing.end(body);
+    return;
+  }
+
+  // Поток: не собираем ответ в памяти. Если клиент отвалился — прекращаем.
+  try {
+    for await (const chunk of body) {
+      if (!outgoing.write(chunk)) {
+        await once(outgoing, 'drain');
+      }
+    }
+    outgoing.end();
+  } catch {
+    outgoing.destroy();
+  }
 }
 
 /** У 204 и 304 тела нет — Content-Length для них не ставим. */

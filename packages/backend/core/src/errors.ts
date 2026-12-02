@@ -67,7 +67,11 @@ export function toErrorResponse(error: unknown, requestId: string): Response {
     headers.set(key, value);
   }
 
-  return new Response(raw.body, { status: raw.status, headers });
+  // Ошибки всегда отдаются JSON-строкой (см. rawError), потоков здесь не бывает.
+  return new Response(typeof raw.body === 'string' ? raw.body : null, {
+    status: raw.status,
+    headers,
+  });
 }
 
 function rawError(
