@@ -464,7 +464,14 @@ export function listen(app: App, options: ListenOptions = {}): ListenHandle {
       shutdownOptions.signal?.addEventListener('abort', onAbort, { once: true });
 
       server.close();
-      server.closeIdleConnections();
+
+      // Собственный sweep вместо closeIdleConnections: Node не знает про
+      // наши состояния, стримы и (позже) WS. Idle по нашему реестру —
+      // единственное надёжное определение; остальным ответ уйдёт с
+      // Connection: close и они доработают сами.
+      for (const [socket, connection] of connections) {
+        if (connection.state === 'idle') socket.destroy();
+      }
 
       const check = (): void => {
         if (connections.size === 0) settle('drained');
@@ -475,8 +482,8 @@ export function listen(app: App, options: ListenOptions = {}): ListenHandle {
         return;
       }
 
-      // Стрим без конца (SSE, прокси) держит in-flight бесконечно, поэтому
-      // таймаут — единственный механизм, который гарантирует завершение.
+      // Стрим без конца (SSE, прокси) и WS держат in-flight бесконечно,
+      // поэтому таймаут — единственный механизм, который гарантирует завершение.
       timerSlot.value = setTimeout(() => {
         forceClose();
         settle('timeout');

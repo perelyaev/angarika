@@ -22,10 +22,19 @@ export interface WebSocketOptions extends WsSocketOptions {
 export function upgradeWebSockets(app: App, options: WebSocketOptions = {}): UpgradeListener {
   // handleProtocols видит только request, а выбранный ядром subprotocol
   // известен на момент апгрейда — передаём его через WeakMap.
+  //
+  // ВНИМАНИЕ: это зона, зависящая от внутренностей ws — что handleProtocols
+  // вызывается синхронно внутри handleUpgrade и что request доживает до этого
+  // момента. При переходе на Rust-фреймкодек subprotocol реализуется напрямую,
+  // без этого трюка. Не расширять: любые новые поля handshake — через
+  // UpgradeAccept и явную запись в handshake-ответ.
   const selectedSubprotocols = new WeakMap<object, string>();
 
   const wss = new WebSocketServer({
     noServer: true,
+    // Явно, а не по умолчанию: дефолты ws менялись между версиями, а
+    // «включившееся после обновления зависимости» сжатие — тихий регресс
+    // производительности и класс атак на сжатые потоки.
     perMessageDeflate: options.perMessageDeflate ?? false,
     handleProtocols: (_protocols, request) => selectedSubprotocols.get(request) ?? false,
   });

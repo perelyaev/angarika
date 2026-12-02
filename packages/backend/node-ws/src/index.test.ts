@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { createApp, type App } from '@angarika/backend-core';
+import {
+  SEND_BACKPRESSURED,
+  SEND_CLOSED,
+  SEND_OK,
+  createApp,
+  type App,
+  type SocketLike,
+} from '@angarika/backend-core';
 import { listen, type ListenHandle } from '@angarika/backend-node';
 import { upgradeWebSockets } from './index.js';
 
@@ -162,4 +169,161 @@ describe('upgradeWebSockets', () => {
 
     expect(() => listen(app, { port: 0 })).toThrow(/backend-node-ws/);
   });
+
+  it('send после close возвращает SEND_CLOSED', async () => {
+    // Контейнер, а не let: присваивание в колбэке, а TypeScript иначе сузит
+    // переменную до null и будет ругаться на обращения.
+    const holder: { socket?: SocketLike } = {};
+    const app = createApp().ws('/x', (socket) => {
+      holder.socket = socket;
+    });
+
+    const handle = await start(app);
+    await connect(handle, '/x');
+    await waitFor(() => holder.socket !== undefined);
+    const socket = holder.socket;
+    if (socket === undefined) throw new Error('сокет не создан');
+
+    socket.close();
+    await waitFor(() => socket.send('после') === SEND_CLOSED);
+
+    expect(socket.send('после')).toBe(SEND_CLOSED);
+  });
+
+  it('onMessage перезаписывается, а не накапливается', async () => {
+    const calls: string[] = [];
+    const app = createApp().ws('/x', (socket) => {
+      socket.onMessage(() => {
+        calls.push('first');
+      });
+      socket.onMessage(() => {
+        calls.push('second');
+      });
+    });
+
+    const handle = await start(app);
+    const client = await connect(handle, '/x');
+    client.send('раз');
+    await waitFor(() => calls.length > 0);
+
+    expect(calls).toEqual(['second']);
+  });
+
+  it('невалидный код закрытия — TypeError', async () => {
+    const holder: { socket?: SocketLike } = {};
+    const app = createApp().ws('/x', (socket) => {
+      holder.socket = socket;
+    });
+
+    const handle = await start(app);
+    await connect(handle, '/x');
+    await waitFor(() => holder.socket !== undefined);
+
+    expect(() => holder.socket?.close(1234)).toThrow(TypeError);
+  });
+
+  it('закрытие клиентом доходит до onClose', async () => {
+    const closes: number[] = [];
+    const app = createApp().ws('/x', (socket) => {
+      socket.onClose((code) => {
+        closes.push(code);
+      });
+    });
+
+    const handle = await start(app);
+    const client = await connect(handle, '/x');
+    client.close(1000, 'bye');
+
+    await waitFor(() => closes.length > 0);
+    expect(closes[0]).toBe(1000);
+  });
+
+  it('пропажа клиента без close-фрейма — 1006', async () => {
+    const closes: number[] = [];
+    const app = createApp().ws('/x', (socket) => {
+      socket.onClose((code) => {
+        closes.push(code);
+      });
+    });
+
+    const handle = await start(app);
+    const client = await connect(handle, '/x');
+    client.terminate();
+
+    await waitFor(() => closes.length > 0);
+    expect(closes[0]).toBe(1006);
+  });
+
+  it('backpressure: SEND_BACKPRESSURED, затем onDrain → SEND_OK', async () => {
+    const holder: { socket?: SocketLike } = {};
+    const app = createApp().ws('/x', (socket) => {
+      holder.socket = socket;
+    });
+
+    const handle = listen(app, {
+      port: 0,
+      host: '127.0.0.1',
+      shutdownTimeout: 500,
+      upgrade: upgradeWebSockets(app, { backpressureLimit: 1024 }),
+    });
+    await handle.ready();
+    handles.push(handle);
+
+    const client = await connect(handle, '/x');
+    await waitFor(() => holder.socket !== undefined);
+    const socket = holder.socket;
+    if (socket === undefined) throw new Error('сокет не создан');
+
+    // Клиент перестаёт читать сокет — серверный буфер заполняется.
+    const raw = (client as unknown as { _socket: { pause(): void; resume(): void } })._socket;
+    raw.pause();
+
+    const chunk = 'x'.repeat(64 * 1024);
+    let status = SEND_OK;
+    for (let i = 0; i < 200 && status === SEND_OK; i += 1) {
+      status = socket.send(chunk);
+    }
+
+    expect(status).toBe(SEND_BACKPRESSURED);
+
+    const drained = new Promise<void>((resolve) => {
+      socket.onDrain(resolve);
+    });
+
+    raw.resume();
+    await drained;
+
+    expect(socket.send('small')).toBe(SEND_OK);
+  });
+
+  it('permessage-deflate не согласуется по умолчанию', async () => {
+    const app = createApp().ws('/x', () => undefined);
+    const handle = await start(app);
+
+    const client = new WebSocket(`ws://127.0.0.1:${String(handle.port)}/x`, {
+      perMessageDeflate: true,
+    });
+    clients.push(client);
+
+    await new Promise<void>((resolve, reject) => {
+      client.once('open', () => {
+        resolve();
+      });
+      client.once('error', reject);
+    });
+
+    expect(client.extensions).toBe('');
+    client.close();
+  });
 });
+
+async function waitFor(check: () => boolean, timeoutMs = 2000): Promise<void> {
+  const started = Date.now();
+
+  while (!check()) {
+    if (Date.now() - started > timeoutMs) {
+      throw new Error('условие не выполнилось за отведённое время');
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
