@@ -2,7 +2,11 @@ import type { Context, Params } from './context.js';
 
 export type Handler = (ctx: Context) => unknown;
 
-type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
+/**
+ * 'WS' — отдельный метод в том же trie, а не вторая таблица маршрутизации.
+ * GET /chat и WS /chat легально сосуществуют: это разные методы на одном узле.
+ */
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS' | 'WS';
 
 interface Node {
   static: Map<string, Node>;

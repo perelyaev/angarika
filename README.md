@@ -11,7 +11,8 @@
 | Пакет                          | Что внутри                                                                          |
 | ------------------------------ | ----------------------------------------------------------------------------------- |
 | `@angarika/backend-core`       | `App`, `Router`, `Context`, `HttpError`, middleware, контракты портов. Без `node:*` |
-| `@angarika/backend-node`       | Транспорт `node:http` поверх стандартных `Request`/`Response`                       |
+| `@angarika/backend-node`       | Транспорт `node:http` поверх стандартных `Request`/`Response`, graceful shutdown    |
+| `@angarika/backend-testing`    | `MemoryTransport`: виртуальные сокеты и апгрейды без сети                           |
 | `@angarika/backend-validation` | Свой валидатор со скомпилированными схемами (в работе)                              |
 | `@angarika/backend-auth`       | JWT и middleware аутентификации (план)                                              |
 
@@ -95,6 +96,21 @@ app.get('/export', () => {
   используйте свойства объекта.
 - Кэшированный 404-объект заморожен (`Object.freeze`): middleware не может дописать
   в него `details`, не испортив следующие ответы.
+
+## WebSocket
+
+Контракт описан в `docs/ws-contract.md`, типы — в `@angarika/backend-core`
+(`SocketLike`, `SendStatus`, `UpgradeDecision`, `isValidCloseCode`).
+
+- Апгрейд идёт через тот же middleware-пайплайн: auth на `/chat` работает без
+  спец-кода, 401 из middleware — обычный HTTP-ответ, сокет не создаётся.
+- `WS` — отдельный метод в том же trie: `GET /chat` и `WS /chat` сосуществуют.
+- `send()` возвращает число`SEND_OK | SEND_BACKPRESSURED | SEND_CLOSED`, а не Promise.
+- `@angarika/backend-testing` даёт `MemoryTransport` — полный путь апгрейда,
+  детерминированный backpressure, полузакрытие и пропажу клиента без сети.
+
+Нативный WS-транспорт для Node — следующий шаг; от него требуется пройти те же
+сценарии, что и `MemoryTransport`.
 
 ## Команды
 

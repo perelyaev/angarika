@@ -4,6 +4,7 @@ import type { RawBody, RawResponse, RequestLike } from './http.js';
 import { runMiddleware, type Middleware } from './middleware.js';
 import { LiteResponse } from './response.js';
 import { Router, type Handler } from './router.js';
+import type { SocketHandler, UpgradeDecision } from './ws.js';
 
 export type RouteMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
 
@@ -44,9 +45,16 @@ export class App {
     return this;
   }
 
-  on(method: RouteMethod, path: string, handler: Handler): this {
-    this.router.add(method, path, handler);
+  on(method: 'WS', path: string, handler: SocketHandler): this;
+  on(method: RouteMethod, path: string, handler: Handler): this;
+  on(method: RouteMethod | 'WS', path: string, handler: Handler | SocketHandler): this {
+    this.router.add(method, path, handler as unknown as Handler);
     return this;
+  }
+
+  /** WebSocket-роут — сахар над on('WS', ...), но именно он задаёт DX. */
+  ws(path: string, handler: SocketHandler): this {
+    return this.on('WS', path, handler);
   }
 
   get(path: string, handler: Handler): this {
@@ -72,6 +80,61 @@ export class App {
   /** Точка входа для Fetch API: чистая функция, удобно тестировать. */
   async fetch(request: Request): Promise<Response> {
     return toResponse(await this.handle(request));
+  }
+
+  /**
+   * Апгрейд WebSocket: тот же middleware-пайплайн, что и у обычных запросов.
+   *
+   * Auth на сокете работает бесплатно: middleware на /chat бросает 401 —
+   * апгрейд отклоняется обычным HTTP-ответом, сокет не создаётся.
+   * WS-хендлер здесь не вызывается — его вызовет транспорт после 101.
+   */
+  async upgrade(request: RequestLike): Promise<UpgradeDecision> {
+    const requestId = nextRequestId();
+    const url = new URL(request.url);
+    const pathname = request.pathname ?? url.pathname;
+    const match = this.router.match('WS', pathname);
+    const ctx = new Context(request, match?.params ?? {}, requestId);
+
+    try {
+      if (!match) {
+        throw NOT_FOUND;
+      }
+
+      const result = await runMiddleware(ctx, this.middlewares, () => Promise.resolve());
+
+      if (!result.reached) {
+        // Middleware замкнул цепочку, не пустив апгрейд: отвечаем обычным HTTP.
+        return {
+          type: 'reject',
+          response: {
+            status: 403,
+            headers: [
+              ['content-type', 'application/json; charset=utf-8'],
+              ['x-request-id', requestId],
+            ],
+            body: JSON.stringify({
+              ok: false,
+              error: 'Апгрейд отклонён',
+              code: 'forbidden',
+              requestId,
+            }),
+          },
+        };
+      }
+
+      return {
+        type: 'accept',
+        handler: match.handler as unknown as SocketHandler,
+        handshake: {
+          params: match.params,
+          query: url.searchParams,
+          headers: request.headers,
+        },
+      };
+    } catch (error) {
+      return { type: 'reject', response: toRawErrorResponse(error, requestId) };
+    }
   }
 
   /**

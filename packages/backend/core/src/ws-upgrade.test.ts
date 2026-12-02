@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { createApp } from './app.js';
+import { HttpError } from './errors.js';
+import type { RequestLike } from './http.js';
+
+function upgradeRequest(path: string, headers: Record<string, string> = {}): RequestLike {
+  const normalized = Object.fromEntries(
+    Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]),
+  );
+
+  const [pathname = '/'] = path.split('?');
+
+  return {
+    url: `http://localhost${path}`,
+    pathname,
+    method: 'GET',
+    headers: {
+      get: (name: string): string | null => normalized[name.toLowerCase()] ?? null,
+      has: (name: string): boolean => normalized[name.toLowerCase()] !== undefined,
+    },
+    text: () => Promise.resolve(''),
+  };
+}
+
+describe('App.upgrade()', () => {
+  it('принимает апгрейд и отдаёт params/query/headers', async () => {
+    const app = createApp().ws('/chat/:room', () => undefined);
+
+    const decision = await app.upgrade(upgradeRequest('/chat/general?token=abc'));
+
+    expect(decision.type).toBe('accept');
+    if (decision.type !== 'accept') return;
+
+    expect(decision.handshake.params).toEqual({ room: 'general' });
+    expect(decision.handshake.query.get('token')).toBe('abc');
+    expect(typeof decision.handler).toBe('function');
+  });
+
+  it('отклоняет апгрейд без WS-роута', async () => {
+    const app = createApp();
+
+    const decision = await app.upgrade(upgradeRequest('/nope'));
+
+    expect(decision.type).toBe('reject');
+    if (decision.type !== 'reject') return;
+
+    expect(decision.response.status).toBe(404);
+  });
+
+  it('middleware может отклонить апгрейд через HttpError', async () => {
+    const app = createApp();
+
+    app.use(async (ctx, next) => {
+      if (ctx.header('authorization') === null) {
+        throw new HttpError(401, 'Нет токена');
+      }
+      await next();
+    });
+    app.ws('/chat', () => undefined);
+
+    const decision = await app.upgrade(upgradeRequest('/chat'));
+
+    expect(decision.type).toBe('reject');
+    if (decision.type !== 'reject') return;
+
+    expect(decision.response.status).toBe(401);
+  });
+
+  it('middleware с токеном пропускает апгрейд', async () => {
+    const app = createApp();
+
+    app.use(async (ctx, next) => {
+      if (ctx.header('authorization') === null) {
+        throw new HttpError(401, 'Нет токена');
+      }
+      await next();
+    });
+    app.ws('/chat', () => undefined);
+
+    const decision = await app.upgrade(upgradeRequest('/chat', { authorization: 'Bearer token' }));
+
+    expect(decision.type).toBe('accept');
+  });
+
+  it('middleware, замкнувший цепочку, отклоняет апгрейд', async () => {
+    const app = createApp();
+
+    app.use(async () => {
+      // Не вызываем next() — апгрейд не должен пройти.
+    });
+    app.ws('/chat', () => undefined);
+
+    const decision = await app.upgrade(upgradeRequest('/chat'));
+
+    expect(decision.type).toBe('reject');
+    if (decision.type !== 'reject') return;
+
+    expect(decision.response.status).toBe(403);
+  });
+
+  it('GET и WS на одном пути сосуществуют', async () => {
+    const app = createApp()
+      .get('/chat', () => ({ http: true }))
+      .ws('/chat', () => undefined);
+
+    const http = await app.fetch(new Request('http://localhost/chat'));
+    expect(http.status).toBe(200);
+    await expect(http.json()).resolves.toEqual({ http: true });
+
+    const decision = await app.upgrade(upgradeRequest('/chat'));
+    expect(decision.type).toBe('accept');
+  });
+
+  it('прогоняет общий middleware на апгрейде', async () => {
+    const seen: string[] = [];
+    const app = createApp();
+
+    app.use(async (_ctx, next) => {
+      seen.push('middleware');
+      await next();
+    });
+    app.ws('/chat', () => undefined);
+
+    await app.upgrade(upgradeRequest('/chat'));
+
+    expect(seen).toEqual(['middleware']);
+  });
+});

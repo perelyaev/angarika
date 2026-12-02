@@ -1,0 +1,160 @@
+import {
+  SEND_BACKPRESSURED,
+  SEND_CLOSED,
+  SEND_OK,
+  isValidCloseCode,
+  type App,
+  type Handshake,
+  type RequestLike,
+  type SendStatus,
+  type SocketLike,
+  type UpgradeDecision,
+} from '@angarika/backend-core';
+
+/**
+ * Виртуальный сокет: без сети, с детерминированным управлением.
+ *
+ * Нужен для честного стресс-теста контракта: реальный сокет делает
+ * backpressure и полузакрытие недетерминированными, а здесь их можно
+ * вызвать вручную — и проверить логику, а не удачу.
+ */
+export class MemorySocket implements SocketLike {
+  readonly id: string;
+  readonly data = new Map<string, unknown>();
+
+  #closed = false;
+  #backpressured = false;
+  #buffered = 0;
+
+  #messageHandler: ((data: string | Uint8Array) => void) | undefined;
+  #errorHandler: ((error: Error) => void) | undefined;
+  #closeHandler: ((code: number, reason: string) => void) | undefined;
+  #drainHandler: (() => void) | undefined;
+
+  readonly sent: (string | Uint8Array)[] = [];
+
+  constructor(id: string = crypto.randomUUID()) {
+    this.id = id;
+  }
+
+  get closed(): boolean {
+    return this.#closed;
+  }
+
+  get bufferedAmount(): number {
+    return this.#buffered;
+  }
+
+  send(data: string | Uint8Array): SendStatus {
+    if (this.#closed) return SEND_CLOSED;
+
+    if (this.#backpressured) {
+      this.#buffered += typeof data === 'string' ? data.length : data.byteLength;
+      this.sent.push(data);
+      return SEND_BACKPRESSURED;
+    }
+
+    this.sent.push(data);
+    return SEND_OK;
+  }
+
+  close(code = 1000, reason = ''): void {
+    if (!isValidCloseCode(code)) {
+      throw new TypeError(`Недопустимый код закрытия: ${String(code)}`);
+    }
+
+    if (this.#closed) return;
+
+    this.#closed = true;
+    this.#closeHandler?.(code, reason);
+  }
+
+  onDrain(handler: () => void): void {
+    this.#drainHandler = handler;
+  }
+
+  /** Перезапись, а не накопление: три подписчика на onClose — почти всегда баг. */
+  onMessage(handler: (data: string | Uint8Array) => void): void {
+    this.#messageHandler = handler;
+  }
+
+  onError(handler: (error: Error) => void): void {
+    this.#errorHandler = handler;
+  }
+
+  onClose(handler: (code: number, reason: string) => void): void {
+    this.#closeHandler = handler;
+  }
+
+  // --- Драйверы для тестов ------------------------------------------------
+
+  /** Доставить сообщение «от клиента». После закрытия — игнорируется. */
+  emitMessage(data: string | Uint8Array): void {
+    if (this.#closed) return;
+    this.#messageHandler?.(data);
+  }
+
+  /** Включить backpressure: следующие send() вернут SEND_BACKPRESSURED. */
+  enableBackpressure(): void {
+    this.#backpressured = true;
+  }
+
+  /** Буфер опустел: onDrain вызывается один раз, подписка сбрасывается. */
+  drain(): void {
+    this.#backpressured = false;
+    this.#buffered = 0;
+
+    const handler = this.#drainHandler;
+    this.#drainHandler = undefined;
+    handler?.();
+  }
+
+  /**
+   * Пропажа клиента без close-фрейма: сначала ошибка, затем закрытие.
+   * Порядок зафиксирован контрактом.
+   */
+  simulateDrop(): void {
+    if (this.#closed) return;
+
+    this.#errorHandler?.(new Error('connection lost'));
+    this.#closed = true;
+    this.#closeHandler?.(1006, 'abnormal closure');
+  }
+
+  /** Клиент закрыл соединение штатно (close-фрейм дошёл). */
+  remoteClose(code = 1000, reason = ''): void {
+    if (this.#closed) return;
+
+    this.#closed = true;
+    this.#closeHandler?.(code, reason);
+  }
+}
+
+export interface UpgradeResult {
+  decision: UpgradeDecision;
+  /** Создан только при accept. */
+  socket?: MemorySocket;
+  handshake?: Handshake;
+}
+
+/**
+ * Транспорт в памяти: проходит полный путь App.upgrade() → middleware →
+ * accept/reject, как это сделает реальный транспорт. Если WS поднимается
+ * здесь без правок ядра — контракт апгрейда подтверждён.
+ */
+export class MemoryTransport {
+  constructor(private readonly app: App) {}
+
+  async upgrade(request: RequestLike): Promise<UpgradeResult> {
+    const decision = await this.app.upgrade(request);
+
+    if (decision.type !== 'accept') {
+      return { decision };
+    }
+
+    const socket = new MemorySocket();
+    decision.handler(socket, decision.handshake);
+
+    return { decision, socket, handshake: decision.handshake };
+  }
+}
