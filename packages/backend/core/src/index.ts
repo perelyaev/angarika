@@ -5,5 +5,20 @@ export type { HeadersLike, RawBody, RawResponse, RequestLike } from './http.js';
 export { runMiddleware, type Middleware, type Next } from './middleware.js';
 export type { CryptoPort, JsonSchema, QueuePort, ValidatorPort } from './ports.js';
 export { Router, type Handler, type Match } from './router.js';
+export {
+  SEND_BACKPRESSURED,
+  SEND_CLOSED,
+  SEND_OK,
+  isValidCloseCode,
+  type CloseCode,
+  type Handshake,
+  type SendStatus,
+  type SocketHandler,
+  type SocketLike,
+  type UpgradeAccept,
+  type UpgradeDecision,
+  type UpgradeReject,
+  type WebSocketPort,
+} from './ws.js';
 
 export const VERSION = '0.1.0';
