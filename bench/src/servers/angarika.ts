@@ -1,5 +1,6 @@
 import { createApp, type Middleware } from '@angarika/backend-core';
 import { listen } from '@angarika/backend-node';
+import { z } from 'zod';
 
 const port = Number(process.env.PORT ?? 4000);
 
@@ -24,5 +25,11 @@ for (let i = 0; i < 100; i += 1) {
 }
 
 app.post('/echo', (ctx) => ctx.body);
+
+const echoSchema = z.object({ text: z.string().min(1) });
+app.post('/validated', {
+  body: echoSchema,
+  handler: (ctx) => ctx.body,
+});
 
 listen(app, { port });

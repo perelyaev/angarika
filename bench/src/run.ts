@@ -11,6 +11,8 @@ interface Scenario {
   path: string;
   middleware?: boolean;
   body?: string;
+  /** Сценарий актуален только для перечисленных фреймворков. */
+  onlyFor?: string[];
 }
 
 interface Framework {
@@ -43,6 +45,15 @@ const SCENARIOS: Scenario[] = [
     method: 'POST',
     path: '/echo',
     body: JSON.stringify({ text: 'привет' }),
+  },
+  {
+    key: 'validated',
+    title: 'POST /validated (Zod)',
+    method: 'POST',
+    path: '/validated',
+    body: JSON.stringify({ text: 'привет' }),
+    // Схемы есть только у наших серверов: у конкурентов этого маршрута нет.
+    onlyFor: ['angarika', 'fast'],
   },
   { key: 'notFound', title: 'GET /missing (404)', method: 'GET', path: '/missing' },
 ];
@@ -203,6 +214,10 @@ async function main(): Promise<void> {
   for (const [scenarioIndex, scenario] of scenarios.entries()) {
     for (let offset = 0; offset < frameworks.length; offset += 1) {
       const framework = frameworks[(scenarioIndex + offset) % frameworks.length];
+
+      if (scenario.onlyFor !== undefined && !scenario.onlyFor.includes(framework.key)) {
+        continue;
+      }
 
       const port = portCursor;
       portCursor += 1;
