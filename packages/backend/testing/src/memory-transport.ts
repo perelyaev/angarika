@@ -126,6 +126,11 @@ export class MemorySocket implements SocketLike {
     if (this.#closed) return;
 
     this.#closed = true;
+    // Штатное закрытие означает, что клиент уже не читает: неотправленная
+    // очередь дропается без доставки. Симметрично правилу «close() ставится
+    // в очередь транспорта» для нашего close().
+    this.sent.length = 0;
+    this.#buffered = 0;
     this.#closeHandler?.(code, reason);
   }
 }

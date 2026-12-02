@@ -193,6 +193,23 @@ describe('MemoryTransport', () => {
     expect(calls).toEqual(['second']);
   });
 
+  it('remoteClose дропает неотправленную очередь', async () => {
+    const app = createApp().ws('/chat', () => undefined);
+    const transport = new MemoryTransport(app);
+    const { socket } = await transport.upgrade(upgradeRequest('/chat'));
+    if (socket === undefined) throw new Error('сокет не создан');
+
+    socket.enableBackpressure();
+    expect(socket.send('в буфере')).toBe(SEND_BACKPRESSURED);
+    expect(socket.sent).toHaveLength(1);
+
+    socket.remoteClose();
+
+    expect(socket.sent).toHaveLength(0);
+    expect(socket.bufferedAmount).toBe(0);
+    expect(socket.send('после')).toBe(SEND_CLOSED);
+  });
+
   it('невалидный код закрытия — TypeError', async () => {
     const app = createApp().ws('/chat', () => undefined);
     const transport = new MemoryTransport(app);

@@ -123,6 +123,31 @@ export class App {
         };
       }
 
+      const options = ctx.webSocketOptions;
+      const subprotocol = options?.subprotocol;
+
+      if (subprotocol !== undefined && !offeredSubprotocols(request).includes(subprotocol)) {
+        // Клиент не предлагал этот subprotocol — договариваться не о чем.
+        return {
+          type: 'reject',
+          response: {
+            status: 400,
+            headers: [
+              ['content-type', 'application/json; charset=utf-8'],
+              ['x-request-id', requestId],
+            ],
+            body: JSON.stringify({
+              ok: false,
+              error: 'Клиент не предлагал этот subprotocol',
+              code: 'invalid_subprotocol',
+              requestId,
+            }),
+          },
+        };
+      }
+
+      const handshakeHeaders = filterHandshakeHeaders(options?.headers);
+
       return {
         type: 'accept',
         handler: match.handler as unknown as SocketHandler,
@@ -131,6 +156,8 @@ export class App {
           query: url.searchParams,
           headers: request.headers,
         },
+        ...(subprotocol === undefined ? {} : { subprotocol }),
+        ...(handshakeHeaders.length === 0 ? {} : { headers: handshakeHeaders }),
       };
     } catch (error) {
       return { type: 'reject', response: toRawErrorResponse(error, requestId) };
@@ -332,6 +359,31 @@ const textEncoder = new TextEncoder();
 
 function byteLength(value: string): number {
   return textEncoder.encode(value).byteLength;
+}
+
+/** Из запроса: какие subprotocol'ы клиент предложил в Sec-WebSocket-Protocol. */
+function offeredSubprotocols(request: RequestLike): string[] {
+  const header = request.headers.get('sec-websocket-protocol');
+  if (header === null) return [];
+
+  return header
+    .split(',')
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0);
+}
+
+/**
+ * Whitelist заголовков handshake-ответа. Сейчас разрешён только subprotocol:
+ * расширения (permessage-deflate) — позже, отдельным решением.
+ */
+const HANDSHAKE_HEADER_WHITELIST = new Set(['sec-websocket-protocol']);
+
+function filterHandshakeHeaders(
+  headers: readonly (readonly [string, string])[] | undefined,
+): (readonly [string, string])[] {
+  if (headers === undefined) return [];
+
+  return headers.filter(([key]) => HANDSHAKE_HEADER_WHITELIST.has(key.toLowerCase()));
 }
 
 /** AsyncIterable -> ReadableStream: тело уходит клиенту по мере готовности. */

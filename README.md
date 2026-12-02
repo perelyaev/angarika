@@ -106,6 +106,9 @@ app.get('/export', () => {
   спец-кода, 401 из middleware — обычный HTTP-ответ, сокет не создаётся.
 - `WS` — отдельный метод в том же trie: `GET /chat` и `WS /chat` сосуществуют.
 - `send()` возвращает число`SEND_OK | SEND_BACKPRESSURED | SEND_CLOSED`, а не Promise.
+- subprotocol выбирается из middleware через `ctx.webSocket({ subprotocol })` —
+  ядро проверит, что клиент его предлагал, и пропустит в handshake только
+  whitelist-заголовки.
 - `@angarika/backend-testing` даёт `MemoryTransport` — полный путь апгрейда,
   детерминированный backpressure, полузакрытие и пропажу клиента без сети.
 

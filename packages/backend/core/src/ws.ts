@@ -68,12 +68,28 @@ export interface SocketLike {
 
 export type SocketHandler = (socket: SocketLike, handshake: Handshake) => void;
 
+/** Что приложение может попросить у handshake-ответа (из middleware). */
+export interface WebSocketHandshakeOptions {
+  subprotocol?: string;
+  headers?: readonly (readonly [string, string])[];
+}
+
 // --- Апгрейд -----------------------------------------------------------------
 
 export interface UpgradeAccept {
   type: 'accept';
   handler: SocketHandler;
   handshake: Handshake;
+  /**
+   * Выбранный subprotocol. Ядро проверяет, что клиент его предлагал
+   * (Sec-WebSocket-Protocol), иначе апгрейд отклоняется.
+   */
+  subprotocol?: string;
+  /**
+   * Безопасные заголовки handshake-ответа. Ядро пропускает только whitelist,
+   * всё остальное молча отбрасывает: «иногда доходящие» заголовки — худший вид бага.
+   */
+  headers?: readonly (readonly [string, string])[];
 }
 
 /** Апгрейд отклонён (404, 401 из middleware и т.п.) — клиент получает HTTP-ответ. */

@@ -166,14 +166,41 @@ type CloseCode = 1000 | 1001 | 1011 | number; // + рантайм-валидац
 4. **API регистрации** — оба варианта: метод-ключ `'WS'` в общем trie
    (`app.on('WS', path, handler)`) и сахар `app.ws(path, handler)`.
 
-### Заголовки, установленные middleware до апгрейда
+### Канал handshake-ответа
 
-В нашей модели middleware не имеет API для записи заголовков ответа — он может
-только бросить `HttpError` или замкнуть цепочку. Поэтому handshake-ответ
-формирует транспорт, а не ядро: заголовки «иногда доходящие до WS-клиента»
-получиться не могут. Если позже появится `ctx.setHeader()`, для апгрейда будет
-разрешён только явно безопасный набор (subprotocol, auth), остальное —
-отбрасывать.
+Решение «middleware не пишет заголовки» исключало грязные баги, но оставляло
+приложение без выбора subprotocol. Канал добавлен явно и узко:
+
+```ts
+app.use(async (ctx, next) => {
+  ctx.webSocket({ subprotocol: 'v2' }); // из middleware, до апгрейда
+  await next();
+});
+```
+
+- `UpgradeAccept` получает `subprotocol?: string` и `headers?: readonly [string, string][]`.
+- Ядро валидирует: subprotocol, которого клиент не предлагал в
+  `Sec-WebSocket-Protocol`, — `reject 400` (`invalid_subprotocol`).
+- Заголовки пропускаются только по whitelist (сейчас — `sec-websocket-protocol`),
+  остальные молча отбрасываются. «Иногда доходящие» заголовки — худший вид бага.
+
+### Кто что валидирует
+
+| Зона                                                                                         | Ответственный                 |
+| -------------------------------------------------------------------------------------------- | ----------------------------- |
+| RFC 6455 handshake: `Upgrade: websocket`, `Connection: upgrade`, `Sec-WebSocket-Key`, версия | транспорт (это байты и ключ)  |
+| Есть ли WS-роут для пути, прошёл ли middleware, какой subprotocol выбрать                    | ядро (`App.upgrade`)          |
+| `101 Switching Protocols`, Sec-WebSocket-Accept, выбор subprotocol-заголовка                 | транспорт, по `UpgradeAccept` |
+
+`App.upgrade()` асинхронен (middleware с `await`), поэтому `WebSocketPort.upgrade`
+асинхронный: транспорт не решает «это не WS» сам — он вызывает ядро и получает
+`UpgradeDecision`.
+
+### 204 против 403
+
+На HTTP-пути middleware без `next()` даёт `204`: запрос обработан, тела нет.
+На апгрейде — `403`: handshake-ответ обязан быть терминальным, `204` без тела
+для него бессмыслен. Это осознанное расхождение двух путей, а не случайность.
 
 ## 11. MemoryTransport (реализовано)
 
@@ -187,9 +214,10 @@ const { decision, socket } = await transport.upgrade(request);
 - проходит полный путь `App.upgrade()` → middleware → accept/reject;
 - `socket.enableBackpressure()` / `socket.drain()` — детерминированный backpressure;
 - `socket.emitMessage()` — входящие сообщения;
-- `socket.remoteClose(code, reason)` — штатное закрытие клиентом;
+- `socket.remoteClose(code, reason)` — штатное закрытие клиентом; неотправленная
+  очередь при этом дропается без доставки (клиент уже не читает);
 - `socket.simulateDrop()` — пропажа без close-фрейма (`onError` → `onClose`);
 - `close()` в `onMessage` — второе сообщение в очереди не доставляется.
 
-Покрыто 10 тестами. Нативный WS-транспорт должен пройти те же сценарии —
+Покрыто 11 тестами. Нативный WS-транспорт должен пройти те же сценарии —
 это и есть проверка контракта на прочность.

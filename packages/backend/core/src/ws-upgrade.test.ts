@@ -125,4 +125,66 @@ describe('App.upgrade()', () => {
 
     expect(seen).toEqual(['middleware']);
   });
+
+  it('принимает subprotocol, который предложил клиент', async () => {
+    const app = createApp();
+
+    app.use(async (ctx, next) => {
+      ctx.webSocket({ subprotocol: 'v2' });
+      await next();
+    });
+    app.ws('/chat', () => undefined);
+
+    const decision = await app.upgrade(
+      upgradeRequest('/chat', { 'sec-websocket-protocol': 'v1, v2' }),
+    );
+
+    expect(decision.type).toBe('accept');
+    if (decision.type !== 'accept') return;
+
+    expect(decision.subprotocol).toBe('v2');
+  });
+
+  it('отклоняет subprotocol, которого клиент не предлагал', async () => {
+    const app = createApp();
+
+    app.use(async (ctx, next) => {
+      ctx.webSocket({ subprotocol: 'v3' });
+      await next();
+    });
+    app.ws('/chat', () => undefined);
+
+    const decision = await app.upgrade(
+      upgradeRequest('/chat', { 'sec-websocket-protocol': 'v1, v2' }),
+    );
+
+    expect(decision.type).toBe('reject');
+    if (decision.type !== 'reject') return;
+
+    expect(decision.response.status).toBe(400);
+    expect(decision.response.body).toContain('invalid_subprotocol');
+  });
+
+  it('пропускает в handshake только whitelist-заголовки', async () => {
+    const app = createApp();
+
+    app.use(async (ctx, next) => {
+      ctx.webSocket({
+        subprotocol: 'v2',
+        headers: [
+          ['sec-websocket-protocol', 'v2'],
+          ['x-evil', '1'],
+        ],
+      });
+      await next();
+    });
+    app.ws('/chat', () => undefined);
+
+    const decision = await app.upgrade(upgradeRequest('/chat', { 'sec-websocket-protocol': 'v2' }));
+
+    expect(decision.type).toBe('accept');
+    if (decision.type !== 'accept') return;
+
+    expect(decision.headers).toEqual([['sec-websocket-protocol', 'v2']]);
+  });
 });

@@ -1,5 +1,6 @@
 import type { RequestLike } from './http.js';
 import { liteHeaders, LiteResponse } from './response.js';
+import type { WebSocketHandshakeOptions } from './ws.js';
 
 /** Контекст запроса: то, что видят handler и middleware. */
 export type Params = Record<string, string>;
@@ -34,6 +35,21 @@ export class Context {
   /** Состояние запроса: сюда middleware кладут user, db, trace и т.п. */
   get state(): Map<string, unknown> {
     return (this.#state ??= new Map<string, unknown>());
+  }
+
+  #wsOptions: WebSocketHandshakeOptions | undefined;
+
+  /**
+   * Параметры handshake-ответа при апгрейде: выбор subprotocol и безопасные
+   * заголовки. Вызывается из middleware до апгрейда — это единственная
+   * легальная точка, где приложение договаривается о протоколе.
+   */
+  webSocket(options: WebSocketHandshakeOptions): void {
+    this.#wsOptions = options;
+  }
+
+  get webSocketOptions(): WebSocketHandshakeOptions | undefined {
+    return this.#wsOptions;
   }
 
   get method(): string {
