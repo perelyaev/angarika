@@ -34,8 +34,10 @@ function segments(path: string): string[] {
  */
 export class Router {
   private readonly root = createNode();
+  private wsRoutes = 0;
 
   add(method: Method, path: string, handler: Handler): void {
+    if (method === 'WS') this.wsRoutes += 1;
     let node = this.root;
 
     for (const segment of segments(path)) {
@@ -66,6 +68,11 @@ export class Router {
   match(method: string, path: string): Match | null {
     const parts = segments(path);
     return this.walk(this.root, parts, 0, {}, method as Method);
+  }
+
+  /** Есть ли WS-роуты: нужно транспорту для диагностики при старте. */
+  hasWebSocketRoutes(): boolean {
+    return this.wsRoutes > 0;
   }
 
   private walk(

@@ -59,8 +59,29 @@ export interface ListenOptions {
   fast?: boolean;
   /** Сколько ждать in-flight при shutdown. По умолчанию 10 секунд. */
   shutdownTimeout?: number;
+  /**
+   * Обработчик WebSocket-апгрейдов. Сюда передаётся то, что возвращает
+   * `upgradeWebSockets()` из @angarika/backend-node-ws. Без него апгрейды
+   * не обслуживаются, а наличие WS-роутов в приложении — ошибка старта.
+   */
+  upgrade?: UpgradeListener;
   onReady?: (server: Server) => void;
 }
+
+/** Контекст апгрейда для WS-транспорта: сырые node-объекты, не типы ядра. */
+export interface UpgradeContext {
+  readonly request: RequestLike;
+  readonly incoming: IncomingMessage;
+  readonly socket: Socket;
+  readonly head: Buffer;
+  /**
+   * Пометить TCP-соединение как WS. Именно метка на существующем соединении,
+   * а не запись нового: WS-сокет на том же TCP не должен выглядеть вторым in-flight.
+   */
+  setState(state: SocketState): void;
+}
+
+export type UpgradeListener = (context: UpgradeContext) => Promise<void> | void;
 
 /**
  * Собираем тело запроса целиком.
@@ -355,6 +376,40 @@ export function listen(app: App, options: ListenOptions = {}): ListenHandle {
     connections.set(socket, { state: 'idle' });
     socket.once('close', () => {
       connections.delete(socket);
+    });
+  });
+
+  // Диагностика при старте: WS-роуты есть, а транспорта нет — падаем сразу
+  // с подсказкой, а не на первом апгрейде в рантайме.
+  if (app.hasWebSocketRoutes() && options.upgrade === undefined) {
+    throw new Error(
+      'app.ws() зарегистрировал WS-роуты, но WS-транспорт не подключён. ' +
+        'Установите @angarika/backend-node-ws и передайте его в listen({ upgrade }).',
+    );
+  }
+
+  const upgradeListener = options.upgrade;
+
+  server.on('upgrade', (incoming: IncomingMessage, socket: Socket, head: Buffer) => {
+    if (upgradeListener === undefined) {
+      socket.destroy();
+      return;
+    }
+
+    const connection = connections.get(socket);
+
+    const context: UpgradeContext = {
+      request: new FastRequest(incoming, null),
+      incoming,
+      socket,
+      head,
+      setState: (state: SocketState): void => {
+        if (connection) connection.state = state;
+      },
+    };
+
+    void Promise.resolve(upgradeListener(context)).catch(() => {
+      socket.destroy();
     });
   });
 

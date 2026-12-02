@@ -221,3 +221,29 @@ const { decision, socket } = await transport.upgrade(request);
 
 Покрыто 11 тестами. Нативный WS-транспорт должен пройти те же сценарии —
 это и есть проверка контракта на прочность.
+
+## 12. Нативная реализация на Node (`@angarika/backend-node-ws`)
+
+Отдельный пакет с жёсткой зависимостью `ws` (не optional peer: «optional» у npm
+не optional — peer ставится автоматически с npm 7 и даёт класс багов
+«у меня WS не работает»).
+
+Что реальный транспорт потребовал, чего MemoryTransport «прощал»:
+
+| Место             | MemoryTransport                        | Реальный `ws`                                                                                                                            |
+| ----------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| handshake         | отсутствует                            | `WebSocketServer({ noServer: true })` + `handleUpgrade`                                                                                  |
+| выбор subprotocol | поле в decision, никто не проверяет    | `handleProtocols` — единственный доступ к handshake-ответу; выбранный ядром протокол передаётся через `WeakMap<IncomingMessage, string>` |
+| отказ апгрейда    | просто `decision.type === 'reject'`    | ручной HTTP-ответ в сокет (`STATUS_CODES`, `Content-Length`, `Connection: close`), иначе клиент висит                                    |
+| backpressure      | `drain()` вызывает `onDrain` мгновенно | у `ws` нет события drain — порог `bufferedAmount` + опрос каждые 10 мс                                                                   |
+| состояние         | не применимо                           | `setState('ws')` на существующем TCP: `stats().connections` остаётся 1, `states.ws = 1`, `inFlight = 0`                                  |
+| shutdown          | не применимо                           | `closeIdleConnections` не закрывает WS (соединение не idle для Node) — срабатывает таймаут                                               |
+
+Прочее:
+
+- `perMessageDeflate` отключён по умолчанию;
+- `WsSocket.onMessage` перезаписывает поле, а не добавляет слушателя — контракт
+  «последняя регистрация выигрывает» соблюдён и на `ws`;
+- при `readyState !== OPEN` `send()` возвращает `SEND_CLOSED`;
+- тест `shutdown` подтвердил: открытый WS закрывается по таймауту (500 мс в тесте),
+  а не мгновенно — это ожидаемое поведение «стрим без конца».

@@ -1,0 +1,29 @@
+{
+  "name": "@angarika/backend-node-ws",
+  "version": "0.1.0",
+  "private": false,
+  "description": "WebSocket-транспорт Angarika для Node на основе ws",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@angarika/backend-core": "workspace:*",
+    "@angarika/backend-node": "workspace:*",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/ws": "^8.5.13",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

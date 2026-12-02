@@ -1,0 +1,71 @@
+import { STATUS_CODES } from 'node:http';
+import type { Socket } from 'node:net';
+import { WebSocketServer } from 'ws';
+import type { App, RawResponse } from '@angarika/backend-core';
+import type { UpgradeContext, UpgradeListener } from '@angarika/backend-node';
+import { WsSocket, type WsSocketOptions } from './ws-socket.js';
+
+export interface WebSocketOptions extends WsSocketOptions {
+  /**
+   * permessage-deflate отключён по умолчанию: это и скорость, и класс
+   * известных атак на сжатые потоки. Включать осознанно, отдельным флагом.
+   */
+  perMessageDeflate?: boolean;
+}
+
+/**
+ * WebSocket-транспорт поверх ws.
+ *
+ * Апгрейд идёт через App.upgrade(): middleware, auth, выбор subprotocol —
+ * всё в ядре. Здесь только handshake по RFC 6455 и SocketLike.
+ */
+export function upgradeWebSockets(app: App, options: WebSocketOptions = {}): UpgradeListener {
+  // handleProtocols видит только request, а выбранный ядром subprotocol
+  // известен на момент апгрейда — передаём его через WeakMap.
+  const selectedSubprotocols = new WeakMap<object, string>();
+
+  const wss = new WebSocketServer({
+    noServer: true,
+    perMessageDeflate: options.perMessageDeflate ?? false,
+    handleProtocols: (_protocols, request) => selectedSubprotocols.get(request) ?? false,
+  });
+
+  return async (context: UpgradeContext): Promise<void> => {
+    const decision = await app.upgrade(context.request);
+
+    if (decision.type === 'reject') {
+      writeReject(context.socket, decision.response);
+      return;
+    }
+
+    if (decision.subprotocol !== undefined) {
+      selectedSubprotocols.set(context.incoming, decision.subprotocol);
+    }
+
+    wss.handleUpgrade(context.incoming, context.socket, context.head, (ws) => {
+      // Метка на существующем TCP-соединении: WS не становится вторым in-flight.
+      context.setState('ws');
+
+      const socket = new WsSocket(ws, options);
+      decision.handler(socket, decision.handshake);
+    });
+  };
+}
+
+/** Отклонённый апгрейд — обычный HTTP-ответ, после которого сокет закрывается. */
+function writeReject(socket: Socket, response: RawResponse): void {
+  const body = typeof response.body === 'string' ? response.body : '';
+
+  const head = [
+    `HTTP/1.1 ${String(response.status)} ${STATUS_CODES[response.status] ?? ''}`,
+    ...response.headers.map(([key, value]) => `${key}: ${value}`),
+    `content-length: ${String(Buffer.byteLength(body))}`,
+    'connection: close',
+    '',
+    body,
+  ].join('\r\n');
+
+  socket.end(head);
+}
+
+export { WsSocket, type WsSocketOptions } from './ws-socket.js';

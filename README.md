@@ -12,6 +12,7 @@
 | ------------------------------ | ----------------------------------------------------------------------------------- |
 | `@angarika/backend-core`       | `App`, `Router`, `Context`, `HttpError`, middleware, контракты портов. Без `node:*` |
 | `@angarika/backend-node`       | Транспорт `node:http` поверх стандартных `Request`/`Response`, graceful shutdown    |
+| `@angarika/backend-node-ws`    | WebSocket-транспорт для Node на основе `ws`                                         |
 | `@angarika/backend-testing`    | `MemoryTransport`: виртуальные сокеты и апгрейды без сети                           |
 | `@angarika/backend-validation` | Свой валидатор со скомпилированными схемами (в работе)                              |
 | `@angarika/backend-auth`       | JWT и middleware аутентификации (план)                                              |
@@ -102,6 +103,29 @@ app.get('/export', () => {
 Контракт описан в `docs/ws-contract.md`, типы — в `@angarika/backend-core`
 (`SocketLike`, `SendStatus`, `UpgradeDecision`, `isValidCloseCode`).
 
+WS-транспорт — отдельный пакет, чтобы ядро и `backend-node` оставались без
+зависимостей:
+
+```bash
+pnpm add @angarika/backend-core @angarika/backend-node @angarika/backend-node-ws
+```
+
+```ts
+import { upgradeWebSockets } from '@angarika/backend-node-ws';
+
+const app = createApp();
+
+app.ws('/chat/:room', (socket, handshake) => {
+  socket.data.set('room', handshake.params.room);
+  socket.onMessage((data) => socket.send(data));
+});
+
+const server = listen(app, {
+  port: 3000,
+  upgrade: upgradeWebSockets(app),
+});
+```
+
 - Апгрейд идёт через тот же middleware-пайплайн: auth на `/chat` работает без
   спец-кода, 401 из middleware — обычный HTTP-ответ, сокет не создаётся.
 - `WS` — отдельный метод в том же trie: `GET /chat` и `WS /chat` сосуществуют.
@@ -109,11 +133,14 @@ app.get('/export', () => {
 - subprotocol выбирается из middleware через `ctx.webSocket({ subprotocol })` —
   ядро проверит, что клиент его предлагал, и пропустит в handshake только
   whitelist-заголовки.
-- `@angarika/backend-testing` даёт `MemoryTransport` — полный путь апгрейда,
-  детерминированный backpressure, полузакрытие и пропажу клиента без сети.
+- Забыли передать `upgrade`, а WS-роуты есть — `listen()` падает на старте
+  с подсказкой, какой пакет поставить, а не падает в рантайме на первом апгрейде.
+- `permessage-deflate` отключён по умолчанию (скорость и атаки на сжатые потоки),
+  включается опцией.
 
-Нативный WS-транспорт для Node — следующий шаг; от него требуется пройти те же
-сценарии, что и `MemoryTransport`.
+`@angarika/backend-testing` даёт `MemoryTransport` — те же сценарии без сети:
+полный путь апгрейда, детерминированный backpressure, полузакрытие и пропажа
+клиента.
 
 ## Команды
 

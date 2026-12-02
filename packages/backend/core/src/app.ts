@@ -57,6 +57,11 @@ export class App {
     return this.on('WS', path, handler);
   }
 
+  /** Есть ли WS-роуты: транспорт использует это для диагностики при старте. */
+  hasWebSocketRoutes(): boolean {
+    return this.router.hasWebSocketRoutes();
+  }
+
   get(path: string, handler: Handler): this {
     return this.on('GET', path, handler);
   }
