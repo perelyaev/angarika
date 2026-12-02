@@ -16,9 +16,21 @@ export interface ShutdownOptions {
   signal?: AbortSignal;
 }
 
+/**
+ * Состояние сокета описывает, что он делает с сетью, а не что происходит
+ * в приложении. Переходы линейные: idle → reading → writing → idle,
+ * плюс две ветки в streaming/ws, откуда один выход — закрытие.
+ *
+ * streaming — не отдельная точка входа, а ветка внутри writing: пока тело
+ * не начали писать, ответ не отличим от обычного. Практически это одно
+ * присваивание в момент, когда тело оказалось AsyncIterable.
+ */
+export type SocketState = 'idle' | 'reading' | 'writing' | 'streaming' | 'ws';
+
 export interface ListenStats {
   connections: number;
   inFlight: number;
+  states: Record<SocketState, number>;
 }
 
 export interface ListenHandle {
@@ -26,8 +38,7 @@ export interface ListenHandle {
   /** Фактический порт: при port: 0 подставляет выданный ОС. */
   readonly port: number;
   /** Резолвится, когда сервер реально слушает (или reject при ошибке). */
-  ready(): Promise<void>;
-  /**
+  ready(): Promise<void>; /**
    * Graceful shutdown: перестать принимать, закрыть idle, довести in-flight,
    * по таймауту — прибить всё. Идемпотентен: повторный вызов вернёт тот же промис.
    */
@@ -88,6 +99,7 @@ async function handleRequest(
   incoming: IncomingMessage,
   outgoing: ServerResponse,
   isShuttingDown: () => boolean,
+  onState: (state: SocketState) => void,
 ): Promise<void> {
   // У GET/HEAD тела не бывает, а подписка на 'data'/'end' — это лишний тик
   // event loop на каждый запрос. На бенчмарке это стоило ~половины скорости.
@@ -108,6 +120,9 @@ async function handleRequest(
   const response = await app.fetch(request);
   const skipBody = method === 'HEAD' || response.body === null;
 
+  // Парсинг закончен, начинаем писать ответ.
+  onState('writing');
+
   outgoing.statusCode = response.status;
   response.headers.forEach((value, key) => outgoing.setHeader(key, value));
 
@@ -125,6 +140,8 @@ async function handleRequest(
     outgoing.end(Buffer.from(await response.arrayBuffer()));
     return;
   }
+
+  onState('streaming');
 
   try {
     for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
@@ -188,12 +205,16 @@ async function handleRequestFast(
   incoming: IncomingMessage,
   outgoing: ServerResponse,
   isShuttingDown: () => boolean,
+  onState: (state: SocketState) => void,
 ): Promise<void> {
   const method = incoming.method ?? 'GET';
   const mayHaveBody = method !== 'GET' && method !== 'HEAD';
   const body = mayHaveBody ? await readBody(incoming) : null;
 
   const raw = await app.handle(new FastRequest(incoming, body));
+
+  // Парсинг закончен, начинаем писать ответ.
+  onState('writing');
 
   // Заголовки собираем в объект и отдаём одним writeHead: меньше вызовов,
   // и Node сам решает, как их сериализовать.
@@ -220,7 +241,7 @@ async function handleRequestFast(
     return;
   }
 
-  await writeBody(outgoing, raw.body);
+  await writeBody(outgoing, raw.body, onState);
 }
 
 function collectHeaders(
@@ -245,7 +266,11 @@ function knownLength(body: RawBody): number | null {
 }
 
 /** Пишет тело в сокет: строку/байты одним куском, поток — чанками с backpressure. */
-async function writeBody(outgoing: ServerResponse, body: RawBody): Promise<void> {
+async function writeBody(
+  outgoing: ServerResponse,
+  body: RawBody,
+  onState: (state: SocketState) => void,
+): Promise<void> {
   if (body === null) {
     outgoing.end();
     return;
@@ -257,6 +282,9 @@ async function writeBody(outgoing: ServerResponse, body: RawBody): Promise<void>
   }
 
   // Поток: не собираем ответ в памяти. Если клиент отвалился — прекращаем.
+  // streaming ставим здесь, а не заранее: до записи ответ неотличим от обычного.
+  onState('streaming');
+
   try {
     for await (const chunk of body) {
       if (!outgoing.write(chunk)) {
@@ -275,8 +303,7 @@ function hasBody(status: number): boolean {
 }
 
 interface ConnectionState {
-  /** Сколько запросов сейчас обрабатывается на этом сокете. */
-  active: number;
+  state: SocketState;
 }
 
 /**
@@ -300,13 +327,17 @@ export function listen(app: App, options: ListenOptions = {}): ListenHandle {
   const isShuttingDown = (): boolean => shuttingDown;
 
   const server = createServer((incoming, outgoing) => {
-    const state = connections.get(incoming.socket);
-    if (state) state.active += 1;
+    const connection = connections.get(incoming.socket);
+    if (connection) connection.state = 'reading';
+
+    const onState = (state: SocketState): void => {
+      if (connection) connection.state = state;
+    };
 
     // createServer не умеет ждать промисы: ошибка внутри обработчика стала бы
     // unhandled rejection и уронила процесс. Ловим её здесь, а не в ядре —
     // само ядро ошибки хендлеров уже превратило в ответ.
-    run(app, incoming, outgoing, isShuttingDown)
+    run(app, incoming, outgoing, isShuttingDown, onState)
       .catch(() => {
         if (outgoing.headersSent) {
           outgoing.destroy();
@@ -316,12 +347,12 @@ export function listen(app: App, options: ListenOptions = {}): ListenHandle {
         outgoing.end(JSON.stringify({ ok: false, error: 'Внутренняя ошибка' }));
       })
       .finally(() => {
-        if (state) state.active -= 1;
+        if (connection) connection.state = 'idle';
       });
   });
 
   server.on('connection', (socket: Socket) => {
-    connections.set(socket, { active: 0 });
+    connections.set(socket, { state: 'idle' });
     socket.once('close', () => {
       connections.delete(socket);
     });
@@ -412,9 +443,28 @@ export function listen(app: App, options: ListenOptions = {}): ListenHandle {
     ready: () => readyPromise,
     shutdown,
     stats(): ListenStats {
+      const states: Record<SocketState, number> = {
+        idle: 0,
+        reading: 0,
+        writing: 0,
+        streaming: 0,
+        ws: 0,
+      };
       let inFlight = 0;
-      for (const state of connections.values()) inFlight += state.active;
-      return { connections: connections.size, inFlight };
+
+      for (const connection of connections.values()) {
+        states[connection.state] += 1;
+
+        if (
+          connection.state === 'reading' ||
+          connection.state === 'writing' ||
+          connection.state === 'streaming'
+        ) {
+          inFlight += 1;
+        }
+      }
+
+      return { connections: connections.size, inFlight, states };
     },
   };
 }
