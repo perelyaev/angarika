@@ -65,16 +65,23 @@ export function upgradeWebSockets(app: App, options: WebSocketOptions = {}): Upg
 function writeReject(socket: Socket, response: RawResponse): void {
   const body = typeof response.body === 'string' ? response.body : '';
 
-  const head = [
-    `HTTP/1.1 ${String(response.status)} ${STATUS_CODES[response.status] ?? ''}`,
-    ...response.headers.map(([key, value]) => `${key}: ${value}`),
-    `content-length: ${String(Buffer.byteLength(body))}`,
-    'connection: close',
-    '',
-    body,
-  ].join('\r\n');
+  // Content-Length ставим только если ядро его не поставило: дубль заголовка
+  // ломает часть прокси и клиентов, а RawResponse этого не запрещает.
+  const hasContentLength = response.headers.some(([key]) => key.toLowerCase() === 'content-length');
 
-  socket.end(head);
+  const lines = [`HTTP/1.1 ${String(response.status)} ${STATUS_CODES[response.status] ?? ''}`];
+
+  for (const [key, value] of response.headers) {
+    lines.push(`${key}: ${value}`);
+  }
+
+  if (!hasContentLength) {
+    lines.push(`content-length: ${String(Buffer.byteLength(body))}`);
+  }
+
+  lines.push('connection: close', '', body);
+
+  socket.end(lines.join('\r\n'));
 }
 
 export { WsSocket, type WsSocketOptions } from './ws-socket.js';

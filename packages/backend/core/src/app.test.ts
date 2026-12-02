@@ -7,6 +7,13 @@ function request(path: string, init?: RequestInit): Request {
 }
 
 describe('App', () => {
+  it('бросает при конфликте имён параметров на одном уровне', () => {
+    const app = createApp();
+    app.get('/users/:id', () => 'ok');
+
+    expect(() => app.get('/users/:name', () => 'ok')).toThrow(TypeError);
+  });
+
   it('возвращает JSON с GET', async () => {
     const app = createApp();
     app.get('/health', () => ({ ok: true }));

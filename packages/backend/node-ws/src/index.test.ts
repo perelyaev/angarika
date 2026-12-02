@@ -159,7 +159,9 @@ describe('upgradeWebSockets', () => {
     });
 
     const result = await handle.shutdown();
-    expect(['drained', 'timeout']).toContain(result);
+    // Контракт: WS — «стрим без конца», поэтому shutdown уходит в таймаут,
+    // а не в drained. Тест охраняет именно это поведение.
+    expect(result).toBe('timeout');
 
     await closed;
   });

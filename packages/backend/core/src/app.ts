@@ -129,6 +129,8 @@ export class App {
    */
   async upgrade(request: RequestLike): Promise<UpgradeDecision> {
     const requestId = nextRequestId();
+    // URL нужен не только для pathname, но и для query в handshake, поэтому
+    // парсится всегда; pathname берём готовым, если транспорт его отдал.
     const url = new URL(request.url);
     const pathname = request.pathname ?? url.pathname;
     const match = this.router.match('WS', pathname);

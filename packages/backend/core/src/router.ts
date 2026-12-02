@@ -59,6 +59,16 @@ export class Router {
 
       if (segment.startsWith(':')) {
         const name = segment.slice(1);
+
+        // Два разных имени параметра на одном уровне — не «переиспользовать
+        // узел», а ошибка регистрации: иначе хендлер молча получает
+        // ctx.params с чужим ключом и undefined вместо значения.
+        if (node.param !== undefined && node.param.name !== name) {
+          throw new TypeError(
+            `Конфликт имён параметров на одном уровне: :${node.param.name} и :${name}`,
+          );
+        }
+
         node.param ??= { name, node: createNode() };
         node = node.param.node;
         continue;

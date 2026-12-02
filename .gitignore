@@ -7,3 +7,4 @@ dist
 coverage
 .npmrc
 bench/results.json
+docs/backend-source.md
