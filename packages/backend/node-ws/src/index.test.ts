@@ -298,6 +298,23 @@ describe('upgradeWebSockets', () => {
     expect(socket.send('small')).toBe(SEND_OK);
   });
 
+  it('onDrain до первого backpressure не срабатывает', async () => {
+    let drained = 0;
+    const app = createApp().ws('/x', (socket) => {
+      // Естественный порядок: подписка сразу после подключения.
+      socket.onDrain(() => {
+        drained += 1;
+      });
+      socket.send('small');
+    });
+
+    const handle = await start(app);
+    await connect(handle, '/x');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(drained).toBe(0);
+  });
+
   it('permessage-deflate не согласуется по умолчанию', async () => {
     const app = createApp().ws('/x', () => undefined);
     const handle = await start(app);

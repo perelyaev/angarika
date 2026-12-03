@@ -1,7 +1,7 @@
 import type { RequestLike } from './http.js';
-import { HttpError } from './errors.js';
+import { toHttpError } from './errors.js';
 import { liteHeaders, LiteResponse } from './response.js';
-import type { StandardSchemaV1 } from './schema.js';
+import { validateStandardSchema, type StandardSchemaV1 } from './schema.js';
 import type { WebSocketHandshakeOptions } from './ws.js';
 
 /** Контекст запроса: то, что видят handler и middleware. */
@@ -65,25 +65,17 @@ export class Context {
    * частичная проверка внутри хендлера. Основной путь — схема на роуте.
    *
    * Sync-only по той же причине, что и декларативный режим: Promise в
-   * горячем пути — лишнее ветвление на каждый запрос.
+   * горячем пути — лишнее ветвление на каждый запрос. Классификация ошибок
+   * общая с декларативным путём (toHttpError), а не своя копия.
    */
   validate<T>(schema: StandardSchemaV1<unknown, T>, value: unknown): T {
-    const result = schema['~standard'].validate(value);
-
-    if (result instanceof Promise) {
-      throw new HttpError(500, 'Async-схемы не поддерживаются; используйте синхронную валидацию', {
-        code: 'async_schema',
-      });
+    try {
+      return validateStandardSchema(schema, value);
+    } catch (error) {
+      const httpError = toHttpError(error);
+      if (httpError !== null) throw httpError;
+      throw error;
     }
-
-    if ('issues' in result) {
-      throw new HttpError(400, 'Ошибка валидации', {
-        code: 'validation_error',
-        issues: result.issues,
-      });
-    }
-
-    return result.value;
   }
 
   get method(): string {

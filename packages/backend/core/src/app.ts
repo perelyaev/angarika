@@ -1,5 +1,5 @@
 import { Context } from './context.js';
-import { HttpError, toRawErrorResponse } from './errors.js';
+import { HttpError, toHttpError, toRawErrorResponse } from './errors.js';
 import type { RawBody, RawResponse, RequestLike } from './http.js';
 import { runMiddleware, type Middleware } from './middleware.js';
 import { standardSchemaValidator, type ValidatorPort } from './ports.js';
@@ -418,6 +418,9 @@ function validateSchemas(ctx: Context, schemas: RouteSchemas, validator: Validat
   }
 
   if (schemas.query !== undefined) {
+    // Object.fromEntries: при дублях ключей (?a=1&a=2) побеждает последний.
+    // Это осознанное решение и задокументировано в README; для массивов в
+    // query остаётся ctx.query.getAll() внутри ручного ctx.validate().
     ctx.input.query = runSchema(validator, schemas.query, Object.fromEntries(ctx.query));
   }
 
@@ -427,27 +430,22 @@ function validateSchemas(ctx: Context, schemas: RouteSchemas, validator: Validat
 }
 
 function runSchema(validator: ValidatorPort, schema: StandardSchemaV1, value: unknown): unknown {
-  let result: ReturnType<ValidatorPort['validate']>;
-
   try {
-    result = validator.validate(schema, value);
-  } catch (error) {
-    // Порт сигнализирует о неподдержанной async-схеме TypeError'ом: это не
-    // ошибка клиента, а ошибка конфигурации роута.
-    if (error instanceof TypeError && error.message.includes('Async-схемы')) {
-      throw new HttpError(500, error.message, { code: 'async_schema' });
+    const result = validator.validate(schema, value);
+
+    if (!result.ok) {
+      throw new HttpError(400, 'Ошибка валидации', {
+        code: 'validation_error',
+        issues: result.issues,
+      });
     }
+
+    return result.value;
+  } catch (error) {
+    const httpError = toHttpError(error);
+    if (httpError !== null) throw httpError;
     throw error;
   }
-
-  if (!result.ok) {
-    throw new HttpError(400, 'Ошибка валидации', {
-      code: 'validation_error',
-      issues: result.issues,
-    });
-  }
-
-  return result.value;
 }
 
 /** Заголовки как объект для схемы: нужен перебор, а HeadersLike его не обещает. */

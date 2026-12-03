@@ -36,6 +36,8 @@ export class WsSocket implements SocketLike {
   #closeHandler: ((code: number, reason: string) => void) | undefined;
   #drainHandler: (() => void) | undefined;
   #drainTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Был ли SEND_BACKPRESSURED с момента последнего опустошения буфера. */
+  #backpressured = false;
 
   constructor(ws: WebSocket, options: WsSocketOptions = {}) {
     this.#ws = ws;
@@ -52,6 +54,8 @@ export class WsSocket implements SocketLike {
     });
 
     ws.on('close', (code: number, reason: Buffer) => {
+      this.#stopTimer();
+      this.#backpressured = false;
       this.#closeHandler?.(code, reason.toString());
     });
   }
@@ -65,7 +69,13 @@ export class WsSocket implements SocketLike {
 
     this.#ws.send(data);
 
-    return this.#ws.bufferedAmount > this.#limit ? SEND_BACKPRESSURED : SEND_OK;
+    if (this.#ws.bufferedAmount <= this.#limit) return SEND_OK;
+
+    // Статус backpressure — единственное событие, после которого onDrain
+    // имеет смысл: до переполнения «drain» не наступал.
+    this.#backpressured = true;
+    this.#watchDrain();
+    return SEND_BACKPRESSURED;
   }
 
   close(code = 1000, reason = ''): void {
@@ -80,7 +90,11 @@ export class WsSocket implements SocketLike {
 
   onDrain(handler: () => void): void {
     this.#drainHandler = handler;
-    this.#watchDrain();
+
+    // До первого SEND_BACKPRESSURED подписка просто ждёт. Раньше onDrain,
+    // зарегистрированный сразу после подключения, срабатывал на пустом
+    // буфере, «сгорал» — и настоящее переполнение оставалось без watcher'а.
+    if (this.#backpressured) this.#watchDrain();
   }
 
   onMessage(handler: (data: string | Uint8Array) => void): void {
@@ -97,14 +111,16 @@ export class WsSocket implements SocketLike {
 
   /**
    * У ws нет события drain, поэтому ждём опустошения буфера опросом.
-   * Подписка одноразовая, как в контракте.
+   * Watcher активен только при реальном backpressure и одноразовый, как в контракте.
    */
   #watchDrain(): void {
     const handler = this.#drainHandler;
-    if (handler === undefined) return;
+    if (!this.#backpressured || handler === undefined) return;
 
     if (this.#ws.bufferedAmount <= this.#limit) {
+      this.#backpressured = false;
       this.#drainHandler = undefined;
+      this.#stopTimer();
       handler();
       return;
     }
@@ -115,6 +131,12 @@ export class WsSocket implements SocketLike {
       this.#drainTimer = undefined;
       this.#watchDrain();
     }, 10);
+  }
+
+  #stopTimer(): void {
+    if (this.#drainTimer === undefined) return;
+    clearTimeout(this.#drainTimer);
+    this.#drainTimer = undefined;
   }
 }
 

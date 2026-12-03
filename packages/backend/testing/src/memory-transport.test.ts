@@ -193,6 +193,23 @@ describe('MemoryTransport', () => {
     expect(calls).toEqual(['second']);
   });
 
+  it('onDrain до drain() не срабатывает', async () => {
+    const app = createApp().ws('/chat', () => undefined);
+    const transport = new MemoryTransport(app);
+    const { socket } = await transport.upgrade(upgradeRequest('/chat'));
+    if (socket === undefined) throw new Error('сокет не создан');
+
+    let drained = 0;
+    socket.onDrain(() => {
+      drained += 1;
+    });
+
+    expect(drained).toBe(0);
+
+    socket.drain();
+    expect(drained).toBe(1);
+  });
+
   it('remoteClose дропает неотправленную очередь', async () => {
     const app = createApp().ws('/chat', () => undefined);
     const transport = new MemoryTransport(app);

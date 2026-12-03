@@ -1,5 +1,5 @@
 import type { RawResponse } from './http.js';
-import type { SchemaIssues } from './schema.js';
+import { AsyncSchemaError, SchemaIssuesError, type SchemaIssues } from './schema.js';
 
 /** HTTP-ошибка с единым JSON-форматом ответа. */
 export class HttpError extends Error {
@@ -42,6 +42,27 @@ function defaultCode(status: number): string {
     default:
       return 'internal_error';
   }
+}
+
+/**
+ * Единая классификация ошибок валидации.
+ *
+ * AsyncSchemaError — ошибка конфигурации роута (500), SchemaIssuesError —
+ * невалидный вход (400). Различение по типу, а не по подстроке, как требует api.md.
+ */
+export function toHttpError(error: unknown): HttpError | null {
+  if (error instanceof AsyncSchemaError) {
+    return new HttpError(500, error.message, { code: 'async_schema' });
+  }
+
+  if (error instanceof SchemaIssuesError) {
+    return new HttpError(400, 'Ошибка валидации', {
+      code: 'validation_error',
+      issues: error.issues,
+    });
+  }
+
+  return null;
 }
 
 /**

@@ -1,4 +1,9 @@
-import type { SchemaIssues, StandardSchemaV1 } from './schema.js';
+import {
+  SchemaIssuesError,
+  validateStandardSchema,
+  type SchemaIssues,
+  type StandardSchemaV1,
+} from './schema.js';
 
 /** Порты, за которыми могут стоять TS, Rust/WASM или Go-sidecar. */
 
@@ -23,18 +28,16 @@ export interface ValidatorPort {
  */
 export const standardSchemaValidator: ValidatorPort = {
   validate(schema, value) {
-    const result = (schema as StandardSchemaV1)['~standard'].validate(value);
-
-    if (result instanceof Promise) {
-      // Не бросаем отсюда: порт не знает про HttpError, решение — за ядром.
-      throw new TypeError('Async-схемы не поддерживаются в декларативном режиме');
+    try {
+      return { ok: true, value: validateStandardSchema(schema as StandardSchemaV1, value) };
+    } catch (error) {
+      // Issues — штатный результат валидации; async-схема — ошибка конфигурации,
+      // её классифицирует ядро через AsyncSchemaError.
+      if (error instanceof SchemaIssuesError) {
+        return { ok: false, issues: error.issues };
+      }
+      throw error;
     }
-
-    if ('issues' in result) {
-      return { ok: false, issues: result.issues };
-    }
-
-    return { ok: true, value: result.value };
   },
 };
 

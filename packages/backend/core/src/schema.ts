@@ -47,3 +47,49 @@ export interface StandardSchemaV1PathSegment {
 }
 
 export type SchemaIssues = readonly StandardSchemaV1Issue[];
+
+/**
+ * Схема вернула промис: в декларативном режиме async-валидация не поддерживается.
+ *
+ * Типизированный класс, а не подстрока в тексте: по api.md ошибки различаются
+ * по instanceof/code, иначе первая же правка сообщения ломает классификацию.
+ */
+export class AsyncSchemaError extends Error {
+  constructor(
+    message = 'Async-схемы не поддерживаются в декларативном режиме; используйте ctx.validate()',
+  ) {
+    super(message);
+    this.name = 'AsyncSchemaError';
+  }
+}
+
+/** Схема вернула issues: для тех, кто вызывает стандарт напрямую, а не через порт. */
+export class SchemaIssuesError extends Error {
+  readonly issues: SchemaIssues;
+
+  constructor(issues: SchemaIssues) {
+    super('Ошибка валидации');
+    this.name = 'SchemaIssuesError';
+    this.issues = issues;
+  }
+}
+
+/**
+ * Единственная точка вызова Standard Schema в sync-режиме.
+ *
+ * И порт (ValidatorPort), и ctx.validate() идут через неё — проверка «это
+ * промис?» живёт здесь, а не в трёх местах с разным поведением.
+ */
+export function validateStandardSchema<T>(schema: StandardSchemaV1<unknown, T>, value: unknown): T {
+  const result = schema['~standard'].validate(value);
+
+  if (result instanceof Promise) {
+    throw new AsyncSchemaError();
+  }
+
+  if ('issues' in result) {
+    throw new SchemaIssuesError(result.issues);
+  }
+
+  return result.value;
+}
