@@ -1,5 +1,6 @@
 import type { RequestLike } from './http.js';
 import { toHttpError } from './errors.js';
+import { defaultMessages, type Messages } from './messages.js';
 import { liteHeaders, LiteResponse } from './response.js';
 import { validateStandardSchema, type StandardSchemaV1 } from './schema.js';
 import type { WebSocketHandshakeOptions } from './ws.js';
@@ -34,10 +35,19 @@ export class Context {
   /** Ленивый: Map создаётся только если middleware реально положил состояние. */
   #state?: Map<string, unknown>;
 
-  constructor(request: RequestLike, params: Params, requestId: string) {
+  /** Словарь приложения: сообщения для клиента, не логи. */
+  readonly #messages: Messages;
+
+  constructor(
+    request: RequestLike,
+    params: Params,
+    requestId: string,
+    messages: Messages = defaultMessages,
+  ) {
     this.request = request;
     this.params = params;
     this.requestId = requestId;
+    this.#messages = messages;
   }
 
   /** Состояние запроса: сюда middleware кладут user, db, trace и т.п. */
@@ -72,7 +82,7 @@ export class Context {
     try {
       return validateStandardSchema(schema, value);
     } catch (error) {
-      const httpError = toHttpError(error);
+      const httpError = toHttpError(error, this.#messages);
       if (httpError !== null) throw httpError;
       throw error;
     }

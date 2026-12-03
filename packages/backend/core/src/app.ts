@@ -1,5 +1,6 @@
 import { Context } from './context.js';
 import { HttpError, toHttpError, toRawErrorResponse } from './errors.js';
+import { defaultMessages, type Messages, type MessagesOverride } from './messages.js';
 import type { RawBody, RawResponse, RequestLike } from './http.js';
 import { runMiddleware, type Middleware } from './middleware.js';
 import { standardSchemaValidator, type ValidatorPort } from './ports.js';
@@ -10,10 +11,12 @@ import type { SocketHandler, UpgradeDecision } from './ws.js';
 
 export type RouteMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
 
-/** Опции приложения: сейчас только подмена исполнения валидатора. */
+/** Опции приложения: подмена исполнения валидатора и словарь сообщений. */
 export interface AppOptions {
   /** Порт валидации: TS по умолчанию, Rust/WASM — подменой этого объекта. */
   validator?: ValidatorPort;
+  /** Частичный override сообщений для клиента; остальные остаются дефолтными. */
+  messages?: MessagesOverride;
 }
 
 /**
@@ -49,19 +52,6 @@ export interface RouteOptions<B = unknown, Q = undefined, H = undefined> {
 const NOT_HANDLED: unique symbol = Symbol('not-handled');
 
 /**
- * Готовый 404- объект создаётся один раз.
- *
- * `new Error()` снимает стек — на маршруте, который бьют тысячами запросов
- * в секунду, это заметная цена (бенчмарк: 12.4k → 19k+ после кэша).
- * Стеком первого создания тут можно пренебречь: это штатный ответ, а не баг.
- *
- * Object.freeze обязателен: это общий объект на все запросы. Если middleware
- * поймает его и допишет `details`, состояние испортится для всех следующих
- * 404. Заморозка превращает такую мутацию в ошибку сразу, а не через неделю.
- */
-const NOT_FOUND: HttpError = Object.freeze(new HttpError(404, 'Маршрут не найден'));
-
-/**
  * Приложение: роуты + middleware + обработка запроса.
  *
  * Ничего не знает про Node, БД и auth — это подключается плагинами.
@@ -74,9 +64,21 @@ export class App {
   private readonly router = new Router();
   private readonly middlewares: Middleware[] = [];
   private readonly validator: ValidatorPort;
+  /** Итоговый словарь: дефолты + частичный override приложения. */
+  private readonly messages: Messages;
+  /**
+   * 404 создаётся один раз на приложение: `new Error()` снимает стек, а
+   * маршрут бьют тысячами запросов в секунду. Object.freeze — потому что
+   * объект общий: middleware не должен дописывать в него details.
+   */
+  private readonly notFound: HttpError;
 
   constructor(options: AppOptions = {}) {
     this.validator = options.validator ?? standardSchemaValidator;
+    this.messages = { ...defaultMessages, ...options.messages };
+    this.notFound = Object.freeze(
+      new HttpError(404, this.messages.not_found, { code: 'not_found' }),
+    );
   }
 
   use(...items: Middleware[]): this {
@@ -213,14 +215,19 @@ export class App {
     const url = new URL(request.url);
     const pathname = request.pathname ?? url.pathname;
     const match = this.router.match('WS', pathname);
-    const ctx = new Context(request, match?.params ?? {}, requestId);
+    const ctx = new Context(request, match?.params ?? {}, requestId, this.messages);
 
     try {
       if (!match) {
-        throw NOT_FOUND;
+        throw this.notFound;
       }
 
-      const result = await runMiddleware(ctx, this.middlewares, () => Promise.resolve());
+      const result = await runMiddleware(
+        ctx,
+        this.middlewares,
+        () => Promise.resolve(),
+        this.messages,
+      );
 
       if (!result.reached) {
         // Middleware замкнул цепочку, не пустив апгрейд: отвечаем обычным HTTP.
@@ -234,7 +241,7 @@ export class App {
             ],
             body: JSON.stringify({
               ok: false,
-              error: 'Апгрейд отклонён',
+              error: this.messages.upgrade_forbidden,
               code: 'forbidden',
               requestId,
             }),
@@ -257,7 +264,7 @@ export class App {
             ],
             body: JSON.stringify({
               ok: false,
-              error: 'Клиент не предлагал этот subprotocol',
+              error: this.messages.invalid_subprotocol,
               code: 'invalid_subprotocol',
               requestId,
             }),
@@ -279,7 +286,7 @@ export class App {
         ...(handshakeHeaders.length === 0 ? {} : { headers: handshakeHeaders }),
       };
     } catch (error) {
-      return { type: 'reject', response: toRawErrorResponse(error, requestId) };
+      return { type: 'reject', response: toRawErrorResponse(error, requestId, this.messages) };
     }
   }
 
@@ -296,7 +303,7 @@ export class App {
     const pathname = request.pathname ?? new URL(request.url).pathname;
     const match = this.router.match(request.method, pathname);
 
-    const ctx = new Context(request, match?.params ?? {}, requestId);
+    const ctx = new Context(request, match?.params ?? {}, requestId, this.messages);
     const method = request.method;
 
     try {
@@ -309,13 +316,13 @@ export class App {
         }
 
         if (!match) {
-          throw NOT_FOUND;
+          throw this.notFound;
         }
 
         // Валидация — после middleware и до хендлера: auth отвечает 401 раньше,
         // а хендлер гарантированно получает проверенные данные.
         if (match.schemas !== undefined) {
-          validateSchemas(ctx, match.schemas, this.validator);
+          validateSchemas(ctx, match.schemas, this.validator, this.messages);
         }
 
         result = await match.handler(ctx);
@@ -325,7 +332,7 @@ export class App {
       if (this.middlewares.length === 0) {
         await execute();
       } else {
-        await runMiddleware(ctx, this.middlewares, execute);
+        await runMiddleware(ctx, this.middlewares, execute, this.messages);
       }
 
       // Middleware может замкнуть цепочку, не вызвав next(): тогда ответа нет,
@@ -337,7 +344,7 @@ export class App {
 
       return toRawResponse(result, requestId);
     } catch (error) {
-      return toRawErrorResponse(error, requestId);
+      return toRawErrorResponse(error, requestId, this.messages);
     }
   }
 }
@@ -491,29 +498,39 @@ function byteLength(value: string): number {
  * промис, но в декларативном режиме async-схемы дают ветвление в горячем пути.
  * Для них есть контекстный `ctx.validate()` — он тоже sync, но позиция явная.
  */
-function validateSchemas(ctx: Context, schemas: RouteSchemas, validator: ValidatorPort): void {
+function validateSchemas(
+  ctx: Context,
+  schemas: RouteSchemas,
+  validator: ValidatorPort,
+  messages: Messages,
+): void {
   if (schemas.body !== undefined) {
-    ctx.body = runSchema(validator, schemas.body, ctx.body);
+    ctx.body = runSchema(validator, schemas.body, ctx.body, messages);
   }
 
   if (schemas.query !== undefined) {
     // Object.fromEntries: при дублях ключей (?a=1&a=2) побеждает последний.
     // Это осознанное решение и задокументировано в README; для массивов в
     // query остаётся ctx.query.getAll() внутри ручного ctx.validate().
-    ctx.input.query = runSchema(validator, schemas.query, Object.fromEntries(ctx.query));
+    ctx.input.query = runSchema(validator, schemas.query, Object.fromEntries(ctx.query), messages);
   }
 
   if (schemas.headers !== undefined) {
-    ctx.input.headers = runSchema(validator, schemas.headers, headerObject(ctx.request));
+    ctx.input.headers = runSchema(validator, schemas.headers, headerObject(ctx.request), messages);
   }
 }
 
-function runSchema(validator: ValidatorPort, schema: StandardSchemaV1, value: unknown): unknown {
+function runSchema(
+  validator: ValidatorPort,
+  schema: StandardSchemaV1,
+  value: unknown,
+  messages: Messages,
+): unknown {
   try {
     const result = validator.validate(schema, value);
 
     if (!result.ok) {
-      throw new HttpError(400, 'Ошибка валидации', {
+      throw new HttpError(400, messages.validation_error, {
         code: 'validation_error',
         issues: result.issues,
       });
@@ -521,7 +538,7 @@ function runSchema(validator: ValidatorPort, schema: StandardSchemaV1, value: un
 
     return result.value;
   } catch (error) {
-    const httpError = toHttpError(error);
+    const httpError = toHttpError(error, messages);
     if (httpError !== null) throw httpError;
     throw error;
   }

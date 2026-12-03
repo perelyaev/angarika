@@ -1,4 +1,5 @@
 import type { RawResponse } from './http.js';
+import { defaultMessages, type Messages } from './messages.js';
 import { AsyncSchemaError, SchemaIssuesError, type SchemaIssues } from './schema.js';
 
 /** HTTP-ошибка с единым JSON-форматом ответа. */
@@ -49,14 +50,18 @@ function defaultCode(status: number): string {
  *
  * AsyncSchemaError — ошибка конфигурации роута (500), SchemaIssuesError —
  * невалидный вход (400). Различение по типу, а не по подстроке, как требует api.md.
+ * Тексты берутся из словаря сообщений приложения.
  */
-export function toHttpError(error: unknown): HttpError | null {
+export function toHttpError(
+  error: unknown,
+  messages: Messages = defaultMessages,
+): HttpError | null {
   if (error instanceof AsyncSchemaError) {
-    return new HttpError(500, error.message, { code: 'async_schema' });
+    return new HttpError(500, messages.async_schema, { code: 'async_schema' });
   }
 
   if (error instanceof SchemaIssuesError) {
-    return new HttpError(400, 'Ошибка валидации', {
+    return new HttpError(400, messages.validation_error, {
       code: 'validation_error',
       issues: error.issues,
     });
@@ -69,13 +74,17 @@ export function toHttpError(error: unknown): HttpError | null {
  * Ошибка -> «сырой» ответ. Транспорт сам решит, как его записать:
  * Fetch-путь обернёт в Response, Node-адаптер отправит в сокет напрямую.
  */
-export function toRawErrorResponse(error: unknown, requestId: string): RawResponse {
+export function toRawErrorResponse(
+  error: unknown,
+  requestId: string,
+  messages: Messages = defaultMessages,
+): RawResponse {
   const httpError = error instanceof HttpError ? error : null;
 
   if (httpError === null) {
     // Не-Error и Error без статуса наружу отдаём одинаково: детали падения
     // не должны утекать клиенту, они уходят в лог транспорта.
-    return rawError(500, 'internal_error', 'Внутренняя ошибка', requestId);
+    return rawError(500, 'internal_error', messages.internal_error, requestId);
   }
 
   return rawError(
@@ -89,8 +98,12 @@ export function toRawErrorResponse(error: unknown, requestId: string): RawRespon
 }
 
 /** Удобная обёртка для тех, кто работает только с Fetch API. */
-export function toErrorResponse(error: unknown, requestId: string): Response {
-  const raw = toRawErrorResponse(error, requestId);
+export function toErrorResponse(
+  error: unknown,
+  requestId: string,
+  messages: Messages = defaultMessages,
+): Response {
+  const raw = toRawErrorResponse(error, requestId, messages);
   const headers = new Headers();
 
   for (const [key, value] of raw.headers) {

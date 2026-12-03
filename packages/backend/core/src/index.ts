@@ -13,6 +13,7 @@ export type { CryptoPort, JsonSchema, QueuePort, ValidatorPort } from './ports.j
 export { Router, type Handler, type Match, type RouteInfo, type RouteSchemas } from './router.js';
 export type { SchemaIssues, StandardSchemaV1 } from './schema.js';
 export { AsyncSchemaError, SchemaIssuesError } from './schema.js';
+export { defaultMessages, type Messages, type MessagesOverride } from './messages.js';
 export {
   SEND_BACKPRESSURED,
   SEND_CLOSED,

@@ -25,6 +25,12 @@ const WS_CLOSED = 3;
  * требует «последняя регистрация выигрывает».
  */
 export class WsSocket implements SocketLike {
+  /**
+   * Интервал опроса буфера. Внутренняя деталь, не контракт: менять можно
+   * без semver-изменений, менять поведение «drain» — нельзя.
+   */
+  static readonly #DRAIN_POLL_INTERVAL_MS = 10;
+
   readonly id: string;
   readonly data = new Map<string, unknown>();
 
@@ -136,7 +142,7 @@ export class WsSocket implements SocketLike {
     this.#drainTimer = setTimeout(() => {
       this.#drainTimer = undefined;
       this.#watchDrain();
-    }, 10);
+    }, WsSocket.#DRAIN_POLL_INTERVAL_MS);
   }
 
   #stopTimer(): void {

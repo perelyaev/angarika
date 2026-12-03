@@ -1,5 +1,6 @@
 import type { Context } from './context.js';
 import { HttpError } from './errors.js';
+import { defaultMessages, type Messages } from './messages.js';
 
 export type Next = () => Promise<void>;
 export type Middleware = (ctx: Context, next: Next) => Promise<void> | void;
@@ -22,13 +23,14 @@ export async function runMiddleware(
   ctx: Context,
   middlewares: Middleware[],
   handler: () => Promise<void>,
+  messages: Messages = defaultMessages,
 ): Promise<MiddlewareResult> {
   let index = -1;
   let reached = false;
 
   async function dispatch(current: number): Promise<void> {
     if (current <= index) {
-      throw new HttpError(500, 'next() вызван дважды', { code: 'middleware_error' });
+      throw new HttpError(500, messages.middleware_error, { code: 'middleware_error' });
     }
 
     index = current;
