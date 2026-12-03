@@ -2,6 +2,27 @@ import type { RawResponse } from './http.js';
 import { defaultMessages, type Messages } from './messages.js';
 import { AsyncSchemaError, SchemaIssuesError, type SchemaIssues } from './schema.js';
 
+/**
+ * Единый список кодов ошибок: он же enum в OpenAPI-компоненте ошибок.
+ * Тексты для клиента — отдельно, в словаре messages (9a).
+ */
+export const errorCodes = [
+  'bad_request',
+  'unauthorized',
+  'forbidden',
+  'not_found',
+  'conflict',
+  'validation_error',
+  'too_many_requests',
+  'internal_error',
+  'async_schema',
+  'middleware_error',
+  'invalid_subprotocol',
+  'headers_not_enumerable',
+] as const;
+
+export type ErrorCode = (typeof errorCodes)[number];
+
 /** HTTP-ошибка с единым JSON-форматом ответа. */
 export class HttpError extends Error {
   readonly status: number;

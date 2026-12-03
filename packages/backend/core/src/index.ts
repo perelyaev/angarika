@@ -7,7 +7,13 @@ export {
 } from './app.js';
 export { requireAuth, requireRole, type AuthPort, type Guard, type Principal } from './auth.js';
 export { Context, type Params, type RedirectStatus } from './context.js';
-export { HttpError, toErrorResponse, toRawErrorResponse } from './errors.js';
+export {
+  HttpError,
+  toErrorResponse,
+  toRawErrorResponse,
+  errorCodes,
+  type ErrorCode,
+} from './errors.js';
 export type { HeadersLike, RawBody, RawResponse, RequestLike } from './http.js';
 export { runMiddleware, type Middleware, type Next } from './middleware.js';
 export type { CryptoPort, JsonSchema, QueuePort, ValidatorPort } from './ports.js';

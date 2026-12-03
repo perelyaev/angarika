@@ -45,6 +45,11 @@ export interface RouteOptions<B = unknown, Q = undefined, H = undefined> {
   body?: StandardSchemaV1<unknown, B>;
   query?: StandardSchemaV1<unknown, Q>;
   headers?: StandardSchemaV1<unknown, H>;
+  /**
+   * Схема ответа: попадает в IR для OpenAPI и типизированного клиента.
+   * Рантайм-валидации ответа нет — горячий путь не платит за неё.
+   */
+  response?: StandardSchemaV1;
   /** Декларативные проверки доступа: метаданные уходят в IR. */
   guards?: readonly Guard[];
   handler: (ctx: TypedRouteContext<B, Q, H>) => unknown;
@@ -136,7 +141,10 @@ export class App {
     // Rest-объект всегда непустой по типу, но без схем он пуст — в IR
     // пустой schemas: {} выглядел бы как объявленная схема.
     const routeSchemas =
-      schemas.body !== undefined || schemas.query !== undefined || schemas.headers !== undefined
+      schemas.body !== undefined ||
+      schemas.query !== undefined ||
+      schemas.headers !== undefined ||
+      schemas.response !== undefined
         ? schemas
         : undefined;
 
@@ -588,7 +596,7 @@ function headerObject(request: RequestLike): Record<string, string> {
 
 /** Регистрация схемы: не-схема должна падать здесь, а не на первом запросе. */
 function assertSchemas(path: string, schemas: RouteSchemas): void {
-  for (const field of ['body', 'query', 'headers'] as const) {
+  for (const field of ['body', 'query', 'headers', 'response'] as const) {
     const schema = schemas[field];
     if (schema === undefined) continue;
 

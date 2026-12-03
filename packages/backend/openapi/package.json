@@ -1,0 +1,26 @@
+{
+  "name": "@angarika/backend-openapi",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Генератор OpenAPI 3.1 из инспекции роутов Angarika (IR)",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@angarika/backend-core": "workspace:*"
+  },
+  "devDependencies": {
+    "ajv": "^8.17.1",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

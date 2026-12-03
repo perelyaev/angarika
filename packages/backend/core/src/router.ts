@@ -4,11 +4,13 @@ import type { StandardSchemaV1 } from './schema.js';
 
 export type Handler = (ctx: Context) => unknown;
 
-/** Схемы входа для роута: Standard Schema, проверяются после middleware. */
+/** Схемы входа и ответа для роута: Standard Schema, проверяются после middleware. */
 export interface RouteSchemas {
   body?: StandardSchemaV1;
   query?: StandardSchemaV1;
   headers?: StandardSchemaV1;
+  /** Схема ответа — только метаданные для артефактов, без рантайм-валидации. */
+  response?: StandardSchemaV1;
 }
 
 /**

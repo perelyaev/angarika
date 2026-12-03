@@ -14,6 +14,7 @@
 | `@angarika/backend-node`    | Транспорт `node:http` поверх стандартных `Request`/`Response`, graceful shutdown    |
 | `@angarika/backend-node-ws` | WebSocket-транспорт для Node на основе `ws`                                         |
 | `@angarika/backend-auth`    | JWT HS256 и `AuthPort`, guards (`requireAuth`, `requireRole`)                       |
+| `@angarika/backend-openapi` | Генератор OpenAPI 3.1 из IR (`generateOpenApi`)                                     |
 | `@angarika/backend-testing` | `MemoryTransport`: виртуальные сокеты и апгрейды без сети                           |
 
 Позже по той же схеме: `@angarika/frontend-*`, `@angarika/cms-*`.
@@ -133,6 +134,25 @@ app.routes();
 
 Форма экспериментальная; спецификация нигде не пишется руками — только роуты
 со схемами.
+
+### OpenAPI 3.1 из IR
+
+```ts
+import { generateOpenApi } from '@angarika/backend-openapi';
+import { z } from 'zod';
+
+const spec = generateOpenApi(app.routes(), {
+  info: { title: 'Angarika API', version: '1.0.0' },
+  // zod 4: конвертер схем в JSON Schema 2020-12 — одной строкой.
+  toJsonSchema: (schema) => z.toJSONSchema(schema),
+});
+```
+
+- генератор — чистая функция над `app.routes()`, без I/O;
+- WS-роуты отсекаются: их контракт живёт в `docs/ws-contract.md`;
+- path-параметры описываются строками (`required: true`);
+- guards → `security`, 401/403/400/500 — по реальным метаданным роута;
+- схема без JSON Schema — `TypeError` с путём и полем (ограничение экспорта, не ядра).
 
 ### Сообщения ошибок
 
