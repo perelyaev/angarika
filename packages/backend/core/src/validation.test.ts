@@ -40,7 +40,8 @@ describe('валидация роутов', () => {
   it('валидирует body до хендлера', async () => {
     const app = createApp().post('/users', {
       body: userSchema,
-      handler: (ctx) => ({ name: (ctx.body as UserInput).name }),
+      // Тип ctx.body выведен из схемы — каст больше не нужен.
+      handler: (ctx) => ({ name: ctx.body.name }),
     });
 
     const response = await app.fetch(request('/users', jsonInit('{"name":"Аня"}')));
@@ -133,7 +134,8 @@ describe('валидация роутов', () => {
 
     const app = createApp().get('/list', {
       query: pageSchema,
-      handler: (ctx) => ({ page: (ctx.input.query as { page: number }).page }),
+      // ctx.input.query выведен из схемы.
+      handler: (ctx) => ({ page: ctx.input.query.page }),
     });
 
     const response = await app.fetch(request('/list?page=3'));

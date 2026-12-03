@@ -4,7 +4,7 @@ import type { RawBody, RawResponse, RequestLike } from './http.js';
 import { runMiddleware, type Middleware } from './middleware.js';
 import { standardSchemaValidator, type ValidatorPort } from './ports.js';
 import { LiteResponse } from './response.js';
-import { Router, type Handler, type RouteSchemas } from './router.js';
+import { Router, type Handler, type RouteInfo, type RouteSchemas } from './router.js';
 import type { StandardSchemaV1 } from './schema.js';
 import type { SocketHandler, UpgradeDecision } from './ws.js';
 
@@ -17,13 +17,29 @@ export interface AppOptions {
 }
 
 /**
+ * Контекст роута с типами, выведенными из схем.
+ *
+ * B — из body-схемы (без схемы остаётся unknown: тело всё равно распарсено).
+ * Q/H — из query/headers; без схемы это undefined, потому что значения не
+ * заполняются. Conditional types здесь намеренно нет: пересечение с Context
+ * сохраняет вывод и не превращает ошибки в never.
+ */
+export type TypedRouteContext<B = unknown, Q = undefined, H = undefined> = Context & {
+  body: B;
+  input: { query: Q; headers: H };
+};
+
+/**
  * Декларативный роут: схемы входа + хендлер.
  *
  * Валидация выполняется после middleware и до хендлера: auth отвечает 401
  * раньше, а хендлер гарантированно получает проверенные данные.
  */
-export interface RouteOptions extends RouteSchemas {
-  handler: Handler;
+export interface RouteOptions<B = unknown, Q = undefined, H = undefined> {
+  body?: StandardSchemaV1<unknown, B>;
+  query?: StandardSchemaV1<unknown, Q>;
+  headers?: StandardSchemaV1<unknown, H>;
+  handler: (ctx: TypedRouteContext<B, Q, H>) => unknown;
 }
 
 /**
@@ -68,21 +84,39 @@ export class App {
     return this;
   }
 
+  on<B = unknown, Q = undefined, H = undefined>(
+    method: RouteMethod,
+    path: string,
+    options: RouteOptions<B, Q, H>,
+  ): this;
   on(method: 'WS', path: string, handler: SocketHandler): this;
-  on(method: RouteMethod, path: string, handlerOrOptions: Handler | RouteOptions): this;
+  on(method: RouteMethod, path: string, handler: Handler): this;
   on(
     method: RouteMethod | 'WS',
     path: string,
     handlerOrOptions: Handler | SocketHandler | RouteOptions,
   ): this {
+    this.addRoute(method, path, handlerOrOptions);
+    return this;
+  }
+
+  /** Единая точка регистрации: разбирает форму «хендлер или конфиг». */
+  private addRoute(
+    method: RouteMethod | 'WS',
+    path: string,
+    handlerOrOptions: Handler | SocketHandler | RouteOptions,
+  ): void {
     if (typeof handlerOrOptions === 'function') {
       this.router.add(method, path, handlerOrOptions as unknown as Handler);
-      return this;
+      return;
     }
 
     const { handler, ...schemas } = handlerOrOptions;
-    this.router.add(method, path, handler, schemas);
-    return this;
+    // TypedRouteContext уже, чем Context (body/query выведены из схем), поэтому
+    // приведение действительно нужно: внутри ядра хендлер вызывается с обычным
+    // Context. Линтер сравнивает сигнатуры без учёта Q=undefined.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- см. комментарий выше
+    this.router.add(method, path, handler as unknown as Handler, schemas as RouteSchemas);
   }
 
   /** WebSocket-роут — сахар над on('WS', ...), но именно он задаёт DX. */
@@ -95,24 +129,64 @@ export class App {
     return this.router.hasWebSocketRoutes();
   }
 
+  /**
+   * IR: пути, методы и схемы без рантайма.
+   *
+   * Один обход trie — источник для генератора клиента, OpenAPI, админки и MCP.
+   * Форма зафиксирована в api.md (experimental).
+   */
+  routes(): RouteInfo[] {
+    return this.router.inspect();
+  }
+
+  get<B = unknown, Q = undefined, H = undefined>(
+    path: string,
+    options: RouteOptions<B, Q, H>,
+  ): this;
+  get(path: string, handler: Handler): this;
   get(path: string, handlerOrOptions: Handler | RouteOptions): this {
-    return this.on('GET', path, handlerOrOptions as Handler);
+    this.addRoute('GET', path, handlerOrOptions);
+    return this;
   }
 
+  post<B = unknown, Q = undefined, H = undefined>(
+    path: string,
+    options: RouteOptions<B, Q, H>,
+  ): this;
+  post(path: string, handler: Handler): this;
   post(path: string, handlerOrOptions: Handler | RouteOptions): this {
-    return this.on('POST', path, handlerOrOptions as Handler);
+    this.addRoute('POST', path, handlerOrOptions);
+    return this;
   }
 
+  put<B = unknown, Q = undefined, H = undefined>(
+    path: string,
+    options: RouteOptions<B, Q, H>,
+  ): this;
+  put(path: string, handler: Handler): this;
   put(path: string, handlerOrOptions: Handler | RouteOptions): this {
-    return this.on('PUT', path, handlerOrOptions as Handler);
+    this.addRoute('PUT', path, handlerOrOptions);
+    return this;
   }
 
+  patch<B = unknown, Q = undefined, H = undefined>(
+    path: string,
+    options: RouteOptions<B, Q, H>,
+  ): this;
+  patch(path: string, handler: Handler): this;
   patch(path: string, handlerOrOptions: Handler | RouteOptions): this {
-    return this.on('PATCH', path, handlerOrOptions as Handler);
+    this.addRoute('PATCH', path, handlerOrOptions);
+    return this;
   }
 
+  delete<B = unknown, Q = undefined, H = undefined>(
+    path: string,
+    options: RouteOptions<B, Q, H>,
+  ): this;
+  delete(path: string, handler: Handler): this;
   delete(path: string, handlerOrOptions: Handler | RouteOptions): this {
-    return this.on('DELETE', path, handlerOrOptions as Handler);
+    this.addRoute('DELETE', path, handlerOrOptions);
+    return this;
   }
 
   /** Точка входа для Fetch API: чистая функция, удобно тестировать. */

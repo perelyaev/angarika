@@ -16,12 +16,22 @@ export interface RouteSchemas {
  */
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS' | 'WS';
 
+/**
+ * Одна запись на метод: handler и схемы вместе.
+ *
+ * Раньше это были две Map на узел (handlers и schemas) — два поиска на матч
+ * и лишняя память. Для IR (инспекции роутов) схема нужна рядом с хендлером.
+ */
+interface RouteEntry {
+  handler: Handler;
+  schemas?: RouteSchemas;
+}
+
 interface Node {
   static: Map<string, Node>;
   param?: { name: string; node: Node };
   wildcard?: Node;
-  handlers: Map<Method, Handler>;
-  schemas: Map<Method, RouteSchemas>;
+  routes: Map<Method, RouteEntry>;
 }
 
 export interface Match {
@@ -30,8 +40,15 @@ export interface Match {
   schemas?: RouteSchemas;
 }
 
+/** Информация о роуте для IR: без рантайма, только данные для генераторов. */
+export interface RouteInfo {
+  method: Method;
+  path: string;
+  schemas?: RouteSchemas;
+}
+
 function createNode(): Node {
-  return { static: new Map(), handlers: new Map(), schemas: new Map() };
+  return { static: new Map(), routes: new Map() };
 }
 
 function segments(path: string): string[] {
@@ -82,8 +99,8 @@ export class Router {
       node = next;
     }
 
-    node.handlers.set(method, handler);
-    if (schemas !== undefined) node.schemas.set(method, schemas);
+    const entry: RouteEntry = schemas === undefined ? { handler } : { handler, schemas };
+    node.routes.set(method, entry);
   }
 
   match(method: string, path: string): Match | null {
@@ -96,6 +113,27 @@ export class Router {
     return this.wsRoutes > 0;
   }
 
+  /** IR: один обход trie — карта путей, методов и схем для генераторов. */
+  inspect(): RouteInfo[] {
+    const result: RouteInfo[] = [];
+
+    const visit = (node: Node, path: string): void => {
+      for (const [method, entry] of node.routes) {
+        const info: RouteInfo = { method, path: path === '' ? '/' : path };
+        if (entry.schemas !== undefined) info.schemas = entry.schemas;
+        result.push(info);
+      }
+
+      for (const [segment, child] of node.static) visit(child, `${path}/${segment}`);
+
+      if (node.param !== undefined) visit(node.param.node, `${path}/:${node.param.name}`);
+      if (node.wildcard !== undefined) visit(node.wildcard, `${path}/*`);
+    };
+
+    visit(this.root, '');
+    return result;
+  }
+
   private walk(
     node: Node,
     parts: string[],
@@ -104,13 +142,13 @@ export class Router {
     method: Method,
   ): Match | null {
     if (index === parts.length) {
-      const handler = node.handlers.get(method);
-      if (handler) return this.matchAt(node, handler, params, method);
+      const entry = node.routes.get(method);
+      if (entry) return toMatch(entry, params);
 
       // HEAD обслуживаем GET-ом.
       if (method === 'HEAD') {
-        const get = node.handlers.get('GET');
-        if (get) return this.matchAt(node, get, params, 'GET');
+        const get = node.routes.get('GET');
+        if (get) return toMatch(get, params);
       }
 
       return null;
@@ -137,25 +175,22 @@ export class Router {
     }
 
     if (node.wildcard) {
-      const handler =
-        node.wildcard.handlers.get(method) ??
-        (method === 'HEAD' ? node.wildcard.handlers.get('GET') : undefined);
+      const entry =
+        node.wildcard.routes.get(method) ??
+        (method === 'HEAD' ? node.wildcard.routes.get('GET') : undefined);
 
-      if (handler) {
-        const match: Match = { handler, params: { ...params, '*': parts.slice(index).join('/') } };
-        const schemas = node.wildcard.schemas.get(method);
-        if (schemas !== undefined) match.schemas = schemas;
+      if (entry) {
+        const match = toMatch(entry, { ...params, '*': parts.slice(index).join('/') });
         return match;
       }
     }
 
     return null;
   }
+}
 
-  private matchAt(node: Node, handler: Handler, params: Params, method: Method): Match {
-    const match: Match = { handler, params };
-    const schemas = node.schemas.get(method);
-    if (schemas !== undefined) match.schemas = schemas;
-    return match;
-  }
+function toMatch(entry: RouteEntry, params: Params): Match {
+  const match: Match = { handler: entry.handler, params };
+  if (entry.schemas !== undefined) match.schemas = entry.schemas;
+  return match;
 }
