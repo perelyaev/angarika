@@ -112,6 +112,11 @@ export class App {
     }
 
     const { handler, ...schemas } = handlerOrOptions;
+
+    // Правило «валидация аргументов на границе»: не-схема падает при
+    // регистрации, с именем роута и поля, а не TypeError из глубины валидатора.
+    assertSchemas(path, schemas);
+
     // TypedRouteContext уже, чем Context (body/query выведены из схем), поэтому
     // приведение действительно нужно: внутри ядра хендлер вызывается с обычным
     // Context. Линтер сравнивает сигнатуры без учёта Q=undefined.
@@ -536,6 +541,21 @@ function headerObject(request: RequestLike): Record<string, string> {
   throw new HttpError(500, 'Схема headers требует перечислимых заголовков', {
     code: 'headers_not_enumerable',
   });
+}
+
+/** Регистрация схемы: не-схема должна падать здесь, а не на первом запросе. */
+function assertSchemas(path: string, schemas: RouteSchemas): void {
+  for (const field of ['body', 'query', 'headers'] as const) {
+    const schema = schemas[field];
+    if (schema === undefined) continue;
+
+    const props = (schema as { '~standard'?: { validate?: unknown } })['~standard'];
+    if (typeof props?.validate !== 'function') {
+      throw new TypeError(
+        `Роут ${path}: поле ${field} должно быть Standard Schema (объект с ~standard.validate)`,
+      );
+    }
+  }
 }
 
 /** Из запроса: какие subprotocol'ы клиент предложил в Sec-WebSocket-Protocol. */

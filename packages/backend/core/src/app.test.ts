@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
 import { HttpError } from './errors.js';
+import type { StandardSchemaV1 } from './schema.js';
 
 function request(path: string, init?: RequestInit): Request {
   return new Request(`http://localhost${path}`, init);
@@ -12,6 +13,17 @@ describe('App', () => {
     app.get('/users/:id', () => 'ok');
 
     expect(() => app.get('/users/:name', () => 'ok')).toThrow(TypeError);
+  });
+
+  it('не-схема в роуте — TypeError при регистрации, с именем поля', () => {
+    const app = createApp();
+
+    expect(() =>
+      app.post('/users', {
+        body: { not: 'a schema' } as unknown as StandardSchemaV1,
+        handler: () => 'ok',
+      }),
+    ).toThrow(/body.*Standard Schema/u);
   });
 
   it('возвращает JSON с GET', async () => {

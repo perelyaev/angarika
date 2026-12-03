@@ -69,7 +69,13 @@ export class WsSocket implements SocketLike {
 
     this.#ws.send(data);
 
-    if (this.#ws.bufferedAmount <= this.#limit) return SEND_OK;
+    if (this.#ws.bufferedAmount <= this.#limit) {
+      // Буфер осушен, а подписки нет — эпизод backpressure закончился сам.
+      // Без сброса флаг «висел» бы до следующего onDrain и тот сработал бы
+      // мгновенно спустя час, хотя переполнения уже нет.
+      if (this.#drainHandler === undefined) this.#backpressured = false;
+      return SEND_OK;
+    }
 
     // Статус backpressure — единственное событие, после которого onDrain
     // имеет смысл: до переполнения «drain» не наступал.

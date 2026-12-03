@@ -210,6 +210,32 @@ describe('MemoryTransport', () => {
     expect(drained).toBe(1);
   });
 
+  it('onDrain: два эпизода с перерегистрацией', async () => {
+    const app = createApp().ws('/chat', () => undefined);
+    const transport = new MemoryTransport(app);
+    const { socket } = await transport.upgrade(upgradeRequest('/chat'));
+    if (socket === undefined) throw new Error('сокет не создан');
+
+    let drained = 0;
+
+    socket.enableBackpressure();
+    expect(socket.send('a')).toBe(SEND_BACKPRESSURED);
+    socket.onDrain(() => {
+      drained += 1;
+    });
+    socket.drain();
+    expect(drained).toBe(1);
+
+    // Второй эпизод: подписка перерегистрируется, контракт не накапливает.
+    socket.enableBackpressure();
+    expect(socket.send('b')).toBe(SEND_BACKPRESSURED);
+    socket.onDrain(() => {
+      drained += 1;
+    });
+    socket.drain();
+    expect(drained).toBe(2);
+  });
+
   it('remoteClose дропает неотправленную очередь', async () => {
     const app = createApp().ws('/chat', () => undefined);
     const transport = new MemoryTransport(app);
