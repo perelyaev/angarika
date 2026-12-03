@@ -330,6 +330,9 @@ Express на этом стенде медленнее нас в ~5 раз (p99 1
 - `bench/src/micro2.ts` — стоимость конструкторов `Request`/`Response`/`Headers`;
 - `bench/src/micro3.ts` — стоимость `handle()` в fast-режиме без сети (4 мкс/запрос);
 - `bench/src/diag.ts` — пошаговая стоимость Fetch-моста (один сервер, разные URL);
+- `bench/src/ws-throughput.ts` — WS-эхо: 16 Б / 256 Б / 64 КБ, msg/s и MB/s;
+- `bench/src/ws-profile.ts` — разбор `.cpuprofile`: receiver/sender/websocket;
+- `docs/bench-ws.md` — базовая линия WS и решение по Rust-порту (отложен).
 - `bench/src/profile.ts` — CPU-профиль сервера под нагрузкой (`STEP=3 pnpm tsx src/profile.ts`).
 
 ## Принципы
