@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+import { encodeBase64Url } from '@angarika/backend-core';
+import { nodeCrypto } from '@angarika/backend-node';
+import { jwtAuth } from './auth.js';
+import { signJwt, verifyJwt } from './jwt.js';
+
+const encoder = new TextEncoder();
+const key = encoder.encode('0123456789abcdef0123456789abcdef');
+const otherKey = encoder.encode('fedcba9876543210fedcba9876543210');
+const now = 1_700_000_000_000;
+
+function segment(value: unknown): string {
+  return encodeBase64Url(encoder.encode(JSON.stringify(value)));
+}
+
+/** Токен с произвольным header/payload — для негативных сценариев. */
+function forge(header: unknown, payload: unknown, signingKey: Uint8Array = key): string {
+  const head = segment(header);
+  const body = segment(payload);
+  const signature = nodeCrypto.sign(encoder.encode(`${head}.${body}`), signingKey);
+  return `${head}.${body}.${encodeBase64Url(signature)}`;
+}
+
+const basePayload = { sub: 'user-1', roles: ['admin'], exp: Math.floor(now / 1000) + 60 };
+
+describe('JWT HS256', () => {
+  it('sign → verify возвращает Principal', () => {
+    const token = signJwt({ id: 'user-1', roles: ['admin'] }, key, nodeCrypto, {
+      expiresInSeconds: 60,
+      now,
+    });
+
+    expect(verifyJwt(token, key, nodeCrypto, { now })).toEqual({
+      id: 'user-1',
+      roles: ['admin'],
+    });
+  });
+
+  it('principal без ролей', () => {
+    const token = signJwt({ id: 'user-2' }, key, nodeCrypto, { expiresInSeconds: 60, now });
+
+    expect(verifyJwt(token, key, nodeCrypto, { now })).toEqual({ id: 'user-2' });
+  });
+
+  it('alg: none — отказ до проверки подписи', () => {
+    const token = forge({ alg: 'none', typ: 'JWT' }, basePayload);
+
+    expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
+  });
+
+  it('подмена alg на HS512 — отказ', () => {
+    const token = forge({ alg: 'HS512', typ: 'JWT' }, basePayload);
+
+    expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
+  });
+
+  it('битая подпись — null', () => {
+    const token = forge({ alg: 'HS256', typ: 'JWT' }, basePayload);
+    const broken = `${token.slice(0, -2)}AA`;
+
+    expect(verifyJwt(broken, key, nodeCrypto, { now })).toBeNull();
+  });
+
+  it('подпись чужим ключом — null', () => {
+    const token = forge({ alg: 'HS256', typ: 'JWT' }, basePayload, otherKey);
+
+    expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
+  });
+
+  it('истёкший exp — null', () => {
+    const token = forge(
+      { alg: 'HS256', typ: 'JWT' },
+      { ...basePayload, exp: Math.floor(now / 1000) - 1 },
+    );
+
+    expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
+  });
+
+  it('просроченный токен с битой подписью — null по обоим основаниям', () => {
+    const token = forge(
+      { alg: 'HS256', typ: 'JWT' },
+      { ...basePayload, exp: Math.floor(now / 1000) - 1 },
+      otherKey,
+    );
+
+    expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
+  });
+
+  it('без exp — null: бессрочных токенов не принимаем', () => {
+    const token = forge({ alg: 'HS256', typ: 'JWT' }, { sub: 'user-1' });
+
+    expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
+  });
+
+  it('роли не массив — null', () => {
+    const token = forge({ alg: 'HS256', typ: 'JWT' }, { ...basePayload, roles: 'admin' });
+
+    expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
+  });
+
+  it('битый JSON в payload при валидной подписи — null', () => {
+    const head = segment({ alg: 'HS256', typ: 'JWT' });
+    const body = encodeBase64Url(encoder.encode('not-json'));
+    const signature = nodeCrypto.sign(encoder.encode(`${head}.${body}`), key);
+    const token = `${head}.${body}.${encodeBase64Url(signature)}`;
+
+    expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
+  });
+
+  it('структурные отказы — null без throw', () => {
+    const cases: unknown[] = [
+      undefined,
+      null,
+      42,
+      {},
+      '',
+      'a',
+      'a.b',
+      'a.b.c.d',
+      ' a.b.c ',
+      'a.b.c',
+      `${segment({ alg: 'HS256' })}.${segment(basePayload)}.`,
+    ];
+
+    for (const token of cases) {
+      expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
+    }
+  });
+
+  it('padding и чужие символы в подписи — null', () => {
+    const head = segment({ alg: 'HS256', typ: 'JWT' });
+    const body = segment(basePayload);
+    const signature = nodeCrypto.sign(encoder.encode(`${head}.${body}`), key);
+
+    expect(
+      verifyJwt(`${head}.${body}.${encodeBase64Url(signature)}=`, key, nodeCrypto, { now }),
+    ).toBeNull();
+    expect(verifyJwt(`${head}.${body}.ab+cd`, key, nodeCrypto, { now })).toBeNull();
+  });
+
+  it('jwtAuth отдаёт AuthPort', () => {
+    const auth = jwtAuth({ key, crypto: nodeCrypto, now: () => now });
+    const token = signJwt({ id: 'user-3', roles: ['user'] }, key, nodeCrypto, {
+      expiresInSeconds: 60,
+      now,
+    });
+
+    expect(auth.verify(token)).toEqual({ id: 'user-3', roles: ['user'] });
+    expect(auth.verify('мусор')).toBeNull();
+  });
+});

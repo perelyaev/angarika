@@ -13,8 +13,8 @@
 | `@angarika/backend-core`    | `App`, `Router`, `Context`, `HttpError`, middleware, валидация, порты. Без `node:*` |
 | `@angarika/backend-node`    | Транспорт `node:http` поверх стандартных `Request`/`Response`, graceful shutdown    |
 | `@angarika/backend-node-ws` | WebSocket-транспорт для Node на основе `ws`                                         |
+| `@angarika/backend-auth`    | JWT HS256 и `AuthPort`, guards (`requireAuth`, `requireRole`)                       |
 | `@angarika/backend-testing` | `MemoryTransport`: виртуальные сокеты и апгрейды без сети                           |
-| `@angarika/backend-auth`    | JWT и middleware аутентификации (план)                                              |
 
 Позже по той же схеме: `@angarika/frontend-*`, `@angarika/cms-*`.
 
@@ -146,6 +146,29 @@ const app = createApp({
 
 `defaultMessages` экспортируются из ядра; неизменённые коды остаются
 дефолтными. Это сообщения для клиента, не логирование.
+
+### Auth
+
+```ts
+import { nodeCrypto } from '@angarika/backend-node';
+import { jwtAuth, signJwt } from '@angarika/backend-auth';
+import { requireAuth, requireRole } from '@angarika/backend-core';
+
+const app = createApp({ auth: jwtAuth({ key, crypto: nodeCrypto }) });
+
+app.get('/admin', {
+  guards: [requireAuth(), requireRole('admin')],
+  handler: (ctx) => ({ id: ctx.principal?.id }),
+});
+```
+
+- порядок: `app.use` → guards → валидация → хендлер (401 раньше 400);
+- `ctx.principal` вычисляется лениво — роуты без guards не платят за `verify`;
+- guards видны в IR (`{ name, roles? }`) — OpenAPI/админка/MCP читают без вызова;
+- JWT HS256: `exp` обязателен, `alg` — allowlist; подпись сравнивается
+  `timingSafeEqual`; `alg: none` и подмена алгоритма отклоняются.
+
+Детали и скоуп-гейт — `docs/auth.md`.
 
 ## Границы (важно знать)
 

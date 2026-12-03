@@ -1,0 +1,27 @@
+{
+  "name": "@angarika/backend-auth",
+  "version": "0.1.0",
+  "private": false,
+  "description": "JWT HS256 и AuthPort для Angarika",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@angarika/backend-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@angarika/backend-node": "workspace:*",
+    "@types/node": "^26.6.11",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}
