@@ -212,6 +212,9 @@ const server = listen(app, {
   спец-кода, 401 из middleware — обычный HTTP-ответ, сокет не создаётся.
 - `WS` — отдельный метод в том же trie: `GET /chat` и `WS /chat` сосуществуют.
 - `send()` возвращает число`SEND_OK | SEND_BACKPRESSURED | SEND_CLOSED`, а не Promise.
+- записи батчатся на синхронный сегмент (cork/uncork): пакет из K сообщений
+  уходит меньшим числом `writev` — на VPS K=16 даёт ×6.5 throughput;
+  эхо 1:1 не выигрывает по построению.
 - subprotocol выбирается из middleware через `ctx.webSocket({ subprotocol })` —
   ядро проверит, что клиент его предлагал, и пропустит в handshake только
   whitelist-заголовки.
