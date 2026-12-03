@@ -17,7 +17,9 @@ const HEADER = encodeBase64Url(
 );
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder();
+// fatal: битый UTF-8 — отказ, а не замена на U+FFFD: JSON.parse не должен
+// получать «исправленные» байты.
+const decoder = new TextDecoder('utf-8', { fatal: true });
 
 /** Единственный алгоритм, который мы принимаем: allowlist, не «выбор по заголовку». */
 const ALGORITHM = 'HS256';

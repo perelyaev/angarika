@@ -54,6 +54,27 @@ describe('JWT HS256', () => {
     expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
   });
 
+  it('alg чувствителен к регистру: hs256 — отказ', () => {
+    const token = forge({ alg: 'hs256', typ: 'JWT' }, basePayload);
+
+    expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
+  });
+
+  it('exp строкой не проходит: NumericDate — число', () => {
+    const token = forge(
+      { alg: 'HS256', typ: 'JWT' },
+      { ...basePayload, exp: String(Math.floor(now / 1000) + 60) },
+    );
+
+    expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
+  });
+
+  it('отсутствующий sub — null, без частично заполненного principal', () => {
+    const token = forge({ alg: 'HS256', typ: 'JWT' }, { exp: Math.floor(now / 1000) + 60 });
+
+    expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
+  });
+
   it('битая подпись — null', () => {
     const token = forge({ alg: 'HS256', typ: 'JWT' }, basePayload);
     const broken = `${token.slice(0, -2)}AA`;
@@ -105,6 +126,16 @@ describe('JWT HS256', () => {
     const token = `${head}.${body}.${encodeBase64Url(signature)}`;
 
     expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
+  });
+
+  it('битый UTF-8 в payload — null, без нормализации', () => {
+    const head = segment({ alg: 'HS256', typ: 'JWT' });
+    const body = encodeBase64Url(new Uint8Array([0xff, 0xfe, 0xfd]));
+    const signature = nodeCrypto.sign(encoder.encode(`${head}.${body}`), key);
+
+    expect(
+      verifyJwt(`${head}.${body}.${encodeBase64Url(signature)}`, key, nodeCrypto, { now }),
+    ).toBeNull();
   });
 
   it('структурные отказы — null без throw', () => {
