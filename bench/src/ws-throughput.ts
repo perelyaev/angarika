@@ -15,15 +15,25 @@ const port = Number(process.env.PORT ?? 4800);
 const host = '127.0.0.1';
 
 if (mode === 'server') {
+  const k = Number(process.env.K ?? 1);
+  // BATCH=0 — контроль: тот же сервер без cork/uncork.
+  const batching = process.env.BATCH !== '0';
+
   const app = createApp().ws('/echo', (socket) => {
     socket.onMessage((data) => {
-      socket.send(data);
+      for (let index = 0; index < k; index += 1) socket.send(data);
     });
   });
 
-  const handle = listen(app, { port, host, upgrade: upgradeWebSockets(app) });
+  const handle = listen(app, {
+    port,
+    host,
+    upgrade: upgradeWebSockets(app, { batching }),
+  });
   await handle.ready();
-  console.log(`ws echo server on ws://${host}:${String(port)}`);
+  console.log(
+    `ws echo server on ws://${host}:${String(port)} (K=${String(k)}, batching=${String(batching)})`,
+  );
 
   const stop = (): void => {
     void handle.shutdown().then(() => {
@@ -42,14 +52,16 @@ async function runClient(): Promise<void> {
   const connections = Number(process.env.CONNECTIONS ?? 8);
   const duration = Number(process.env.DURATION ?? 3000);
   const windowSize = Number(process.env.WINDOW ?? 32);
+  // K — сколько эхо-сообщений сервер шлёт на одно входящее (пакетный сценарий).
+  const k = Number(process.env.K ?? 1);
 
   for (const size of sizes) {
-    const messages = await measure(size, connections, duration, windowSize);
+    const messages = await measure(size, connections, duration, windowSize, k);
     const perSecond = messages / (duration / 1000);
     const megabytes = (perSecond * size) / (1024 * 1024);
 
     console.log(
-      `${String(size).padStart(6)} B: ${String(Math.round(perSecond)).padStart(8)} msg/s, ` +
+      `${String(size).padStart(6)} B (K=${String(k)}): ${String(Math.round(perSecond)).padStart(8)} msg/s, ` +
         `${megabytes.toFixed(1).padStart(7)} MB/s`,
     );
   }
@@ -60,6 +72,7 @@ function measure(
   connections: number,
   duration: number,
   windowSize: number,
+  k: number,
 ): Promise<number> {
   const payload = 'x'.repeat(size);
   // Крупные фреймы держим малым окном: иначе клиент копит гигабайты в буфере.
@@ -81,7 +94,8 @@ function measure(
 
         client.on('message', () => {
           received += 1;
-          client.send(payload);
+          // На каждые K принятых — одно новое, чтобы окно не росло с K.
+          if (received % k === 0) client.send(payload);
         });
 
         client.on('error', reject);

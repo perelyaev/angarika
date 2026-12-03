@@ -12,10 +12,18 @@ import {
 export interface WsSocketOptions {
   /** Порог буфера в байтах, после которого send() возвращает SEND_BACKPRESSURED. */
   backpressureLimit?: number;
+  /** Батчинг записей через cork/uncork. По умолчанию включён, если сокет умеет. */
+  batching?: boolean;
 }
 
 const WS_OPEN = 1;
 const WS_CLOSED = 3;
+
+/** Текущий внутренний сокет ws: cork/uncork объединяют записи в меньше writev. */
+interface CorkableSocket {
+  cork(): void;
+  uncork(): void;
+}
 
 /**
  * SocketLike поверх ws.
@@ -31,11 +39,17 @@ export class WsSocket implements SocketLike {
    */
   static readonly #DRAIN_POLL_INTERVAL_MS = 10;
 
+  /** Досрочный flush, чтобы cork-окно не копило больше этого. */
+  static readonly #BATCH_FLUSH_BYTES = 32 * 1024;
+
   readonly id: string;
   readonly data = new Map<string, unknown>();
 
   readonly #ws: WebSocket;
   readonly #limit: number;
+  /** null — сокет не умеет cork/uncork: батчинг выключен, поведение как раньше. */
+  readonly #cork: CorkableSocket | null;
+  #corked = false;
 
   #messageHandler: ((data: string | Uint8Array) => void) | undefined;
   #errorHandler: ((error: Error) => void) | undefined;
@@ -49,6 +63,7 @@ export class WsSocket implements SocketLike {
     this.#ws = ws;
     this.#limit = options.backpressureLimit ?? 1024 * 1024;
     this.id = randomUUID();
+    this.#cork = options.batching === false ? null : corkOf(ws);
 
     ws.on('message', (data: RawData, isBinary: boolean) => {
       const bytes = toBytes(data);
@@ -60,6 +75,7 @@ export class WsSocket implements SocketLike {
     });
 
     ws.on('close', (code: number, reason: Buffer) => {
+      this.#flush();
       this.#stopTimer();
       this.#backpressured = false;
       this.#closeHandler?.(code, reason.toString());
@@ -73,9 +89,18 @@ export class WsSocket implements SocketLike {
   send(data: string | Uint8Array): SendStatus {
     if (this.#ws.readyState !== WS_OPEN) return SEND_CLOSED;
 
+    // Cork-first: записи в пределах синхронного сегмента копятся в буфере
+    // сокета и уходят меньшим числом writev. Массив не нужен — данные уже
+    // в буфере ws, а bufferedAmount отражает их честно.
+    this.#corkBatch();
     this.#ws.send(data);
 
-    if (this.#ws.bufferedAmount <= this.#limit) {
+    const buffered = this.#ws.bufferedAmount;
+
+    // Порог: не копим больше окна, даже если backpressure ещё не наступил.
+    if (buffered > WsSocket.#BATCH_FLUSH_BYTES) this.#flush();
+
+    if (buffered <= this.#limit) {
       // Буфер осушен, а подписки нет — эпизод backpressure закончился сам.
       // Без сброса флаг «висел» бы до следующего onDrain и тот сработал бы
       // мгновенно спустя час, хотя переполнения уже нет.
@@ -87,6 +112,7 @@ export class WsSocket implements SocketLike {
     // имеет смысл: до переполнения «drain» не наступал.
     this.#backpressured = true;
     this.#watchDrain();
+    this.#flush();
     return SEND_BACKPRESSURED;
   }
 
@@ -97,7 +123,37 @@ export class WsSocket implements SocketLike {
 
     if (this.#ws.readyState === WS_CLOSED) return;
 
+    // Отложенные записи уходят до close-фрейма: очередь не теряется.
+    this.#flush();
     this.#ws.close(code, reason);
+  }
+
+  /**
+   * Открывает cork-окно на синхронный сегмент.
+   *
+   * Окно закрывается микротаской: цикл send в хендлере — один flush,
+   * `await` разрывает окно (это контрактное поведение, см. ws-contract.md).
+   */
+  #corkBatch(): void {
+    if (this.#cork === null || this.#corked) return;
+
+    this.#corked = true;
+    this.#cork.cork();
+    queueMicrotask(() => {
+      this.#flush();
+    });
+  }
+
+  #flush(): void {
+    if (!this.#corked) return;
+
+    this.#corked = false;
+
+    try {
+      this.#cork?.uncork();
+    } catch {
+      // Сокет уже закрыт — uncork не нужен, записи некуда доставлять.
+    }
   }
 
   onDrain(handler: () => void): void {
@@ -156,4 +212,19 @@ function toBytes(data: RawData): Uint8Array {
   if (data instanceof Uint8Array) return data;
   if (data instanceof ArrayBuffer) return new Uint8Array(data);
   return new Uint8Array(Buffer.concat(data));
+}
+
+/**
+ * cork/uncork — приватное поле ws (`_socket`). Feature-detect, а не расчёт
+ * на внутренности: без него батчинг просто выключен, а не падает в проде
+ * после обновления ws. При переходе на Rust-транспорт делается нативно.
+ */
+function corkOf(ws: WebSocket): CorkableSocket | null {
+  const raw = (ws as unknown as { _socket?: { cork?: unknown; uncork?: unknown } })._socket;
+
+  if (raw === undefined || typeof raw.cork !== 'function' || typeof raw.uncork !== 'function') {
+    return null;
+  }
+
+  return raw as CorkableSocket;
 }
