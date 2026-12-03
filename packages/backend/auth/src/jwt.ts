@@ -32,6 +32,7 @@ export interface JwtSignOptions {
 }
 
 export interface JwtVerifyOptions {
+  /** Текущее время в миллисекундах (как Date.now()), не в секундах. */
   now?: number;
 }
 
@@ -106,8 +107,12 @@ export function verifyJwt(
 
   const expires = payload.exp;
   // exp обязателен: токен без срока жизни — бессрочный, отклоняем.
-  if (typeof expires !== 'number' || !Number.isFinite(expires)) return null;
-  if (expires * 1000 <= (options.now ?? Date.now())) return null;
+  // NumericDate — целые секунды в безопасном диапазоне: Number.MAX_VALUE
+  // формально «не истёк», но это не дата, а мусор; за 2^53 точность теряется.
+  if (typeof expires !== 'number' || !Number.isSafeInteger(expires) || expires < 0) return null;
+  // Сравниваем в секундах, как NumericDate: умножение на 1000 уводило бы
+  // большие exp за 2^53 (Number.MAX_VALUE * 1000 = Infinity).
+  if (expires <= Math.floor((options.now ?? Date.now()) / 1000)) return null;
 
   const rolesResult = parseRoles(payload.roles);
   if (!rolesResult.ok) return null;
@@ -139,8 +144,9 @@ function parseRoles(value: unknown): RolesResult {
   if (value === undefined) return { ok: true };
   if (!Array.isArray(value)) return { ok: false };
 
-  return {
-    ok: true,
-    roles: value.filter((role): role is string => typeof role === 'string'),
-  };
+  // Строго: roles: ["admin", 42] — некорректный клейм целиком, а не частичное
+  // принятие. Тот же принцип, что TextDecoder({ fatal: true }).
+  if (!value.every((role): role is string => typeof role === 'string')) return { ok: false };
+
+  return { ok: true, roles: value };
 }

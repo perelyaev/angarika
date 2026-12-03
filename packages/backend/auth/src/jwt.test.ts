@@ -97,6 +97,12 @@ describe('JWT HS256', () => {
     expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
   });
 
+  it('exp = Number.MAX_VALUE — null: конечное число не должно «никогда не истекать»', () => {
+    const token = forge({ alg: 'HS256', typ: 'JWT' }, { ...basePayload, exp: Number.MAX_VALUE });
+
+    expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
+  });
+
   it('просроченный токен с битой подписью — null по обоим основаниям', () => {
     const token = forge(
       { alg: 'HS256', typ: 'JWT' },
@@ -115,6 +121,12 @@ describe('JWT HS256', () => {
 
   it('роли не массив — null', () => {
     const token = forge({ alg: 'HS256', typ: 'JWT' }, { ...basePayload, roles: 'admin' });
+
+    expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
+  });
+
+  it('смешанные роли ["admin", 42] — null, без частичного принятия', () => {
+    const token = forge({ alg: 'HS256', typ: 'JWT' }, { ...basePayload, roles: ['admin', 42] });
 
     expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
   });

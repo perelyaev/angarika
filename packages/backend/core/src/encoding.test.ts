@@ -37,4 +37,14 @@ describe('base64url', () => {
     expect(decodeBase64Url('a')).toBeNull();
     expect(decodeBase64Url('abcde')).toBeNull();
   });
+
+  it('неканонические остатки бит — null', () => {
+    // "AB" и "AC" дали бы один и тот же байт: мягкое кодирование запрещено,
+    // у байтов должно быть ровно одно текстовое представление.
+    expect(decodeBase64Url('AA')).toEqual(new Uint8Array([0]));
+    expect(decodeBase64Url('AB')).toBeNull();
+    expect(decodeBase64Url('AC')).toBeNull();
+    expect(decodeBase64Url('AAB')).toBeNull();
+    expect(decodeBase64Url('AAA')).toEqual(new Uint8Array([0, 0]));
+  });
 });

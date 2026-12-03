@@ -58,5 +58,10 @@ export function decodeBase64Url(value: string): Uint8Array | null {
     }
   }
 
+  // Неканонические остатки: "AB" и "AC" декодируются в один байт, то есть
+  // у одних и тех же байт было бы несколько текстовых представлений.
+  // Отвергаем — у подписи должно быть ровно одно представление.
+  if (bits > 0 && (buffer & ((1 << bits) - 1)) !== 0) return null;
+
   return Uint8Array.from(bytes);
 }
