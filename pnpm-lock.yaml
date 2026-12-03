@@ -33,6 +33,9 @@ importers:
         specifier: workspace:*
         version: link:../packages/backend/node
     devDependencies:
+      '@angarika/backend-node-ws':
+        specifier: workspace:*
+        version: link:../packages/backend/node-ws
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
@@ -45,6 +48,9 @@ importers:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
+      '@types/ws':
+        specifier: ^8.5.13
+        version: 8.18.2
       autocannon:
         specifier: ^9.0.0
         version: 9.0.0
@@ -63,6 +69,9 @@ importers:
       typescript:
         specifier: 5.9.3
         version: 5.9.3
+      ws:
+        specifier: ^8.18.0
+        version: 8.23.1
       zod:
         specifier: ^4.6.7
         version: 4.6.7
