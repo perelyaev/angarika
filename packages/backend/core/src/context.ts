@@ -1,5 +1,6 @@
-import type { RequestLike } from './http.js';
+import type { AuthPort, Principal } from './auth.js';
 import { toHttpError } from './errors.js';
+import type { RequestLike } from './http.js';
 import { defaultMessages, type Messages } from './messages.js';
 import { liteHeaders, LiteResponse } from './response.js';
 import { validateStandardSchema, type StandardSchemaV1 } from './schema.js';
@@ -38,16 +39,44 @@ export class Context {
   /** Словарь приложения: сообщения для клиента, не логи. */
   readonly #messages: Messages;
 
+  /** Порт аутентификации: один на приложение, guard'ы его не видят. */
+  readonly #auth: AuthPort | undefined;
+
+  /** Кэш ленивого principal: undefined — ещё не вычисляли, null — не аутентифицирован. */
+  #principal: Principal | null | undefined;
+
   constructor(
     request: RequestLike,
     params: Params,
     requestId: string,
     messages: Messages = defaultMessages,
+    auth?: AuthPort,
   ) {
     this.request = request;
     this.params = params;
     this.requestId = requestId;
     this.#messages = messages;
+    this.#auth = auth;
+  }
+
+  /** Тексты для клиента — guard'ы бросают HttpError с ними. */
+  get messages(): Messages {
+    return this.#messages;
+  }
+
+  /**
+   * Аутентифицированный субъект, лениво: verify — чистые вычисления (HMAC),
+   * поэтому sync допустим. Кэш на запрос; роуты без auth-логики не платят
+   * за verify, а токен при этом валиден для любого роута — семантика ровнее,
+   * чем «principal только там, где guards».
+   */
+  get principal(): Principal | null {
+    if (this.#principal !== undefined) return this.#principal;
+
+    const token = extractBearerToken(this.request);
+    this.#principal = token === null || this.#auth === undefined ? null : this.#auth.verify(token);
+
+    return this.#principal;
   }
 
   /** Состояние запроса: сюда middleware кладут user, db, trace и т.п. */
@@ -152,4 +181,19 @@ export class Context {
   redirect(url: string, status: RedirectStatus = 302): Response {
     return Response.redirect(url, status);
   }
+}
+
+/**
+ * Токен из `Authorization: Bearer ...`; null — токена нет или схема другая.
+ * Cookie и прочие источники — позже, отдельным решением (свой парсер — код
+ * безопасности, делаем, когда реально понадобится).
+ */
+function extractBearerToken(request: RequestLike): string | null {
+  const header = request.headers.get('authorization');
+  if (header === null) return null;
+
+  const [scheme, ...rest] = header.trim().split(/\s+/);
+  if (scheme?.toLowerCase() !== 'bearer' || rest.length === 0) return null;
+
+  return rest.join(' ');
 }

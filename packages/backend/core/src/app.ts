@@ -1,4 +1,5 @@
 import { Context } from './context.js';
+import type { AuthPort, Guard } from './auth.js';
 import { HttpError, toHttpError, toRawErrorResponse } from './errors.js';
 import { defaultMessages, type Messages, type MessagesOverride } from './messages.js';
 import type { RawBody, RawResponse, RequestLike } from './http.js';
@@ -11,10 +12,12 @@ import type { SocketHandler, UpgradeDecision } from './ws.js';
 
 export type RouteMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
 
-/** Опции приложения: подмена исполнения валидатора и словарь сообщений. */
+/** Опции приложения: порты и словарь сообщений. */
 export interface AppOptions {
   /** Порт валидации: TS по умолчанию, Rust/WASM — подменой этого объекта. */
   validator?: ValidatorPort;
+  /** Порт аутентификации: один на приложение, guard'ы его не видят. */
+  auth?: AuthPort;
   /** Частичный override сообщений для клиента; остальные остаются дефолтными. */
   messages?: MessagesOverride;
 }
@@ -33,15 +36,17 @@ export type TypedRouteContext<B = unknown, Q = undefined, H = undefined> = Conte
 };
 
 /**
- * Декларативный роут: схемы входа + хендлер.
+ * Декларативный роут: схемы входа, guard'ы и хендлер.
  *
- * Валидация выполняется после middleware и до хендлера: auth отвечает 401
- * раньше, а хендлер гарантированно получает проверенные данные.
+ * Порядок исполнения: app.use → guards → валидация → хендлер. Auth отвечает
+ * 401 раньше 400, хендлер гарантированно получает проверенные данные.
  */
 export interface RouteOptions<B = unknown, Q = undefined, H = undefined> {
   body?: StandardSchemaV1<unknown, B>;
   query?: StandardSchemaV1<unknown, Q>;
   headers?: StandardSchemaV1<unknown, H>;
+  /** Декларативные проверки доступа: метаданные уходят в IR. */
+  guards?: readonly Guard[];
   handler: (ctx: TypedRouteContext<B, Q, H>) => unknown;
 }
 
@@ -64,6 +69,8 @@ export class App {
   private readonly router = new Router();
   private readonly middlewares: Middleware[] = [];
   private readonly validator: ValidatorPort;
+  /** Один порт на приложение: guard'ы получают результат через ctx.principal. */
+  private readonly auth: AuthPort | undefined;
   /** Итоговый словарь: дефолты + частичный override приложения. */
   private readonly messages: Messages;
   /**
@@ -75,6 +82,7 @@ export class App {
 
   constructor(options: AppOptions = {}) {
     this.validator = options.validator ?? standardSchemaValidator;
+    this.auth = options.auth;
     this.messages = { ...defaultMessages, ...options.messages };
     this.notFound = Object.freeze(
       new HttpError(404, this.messages.not_found, { code: 'not_found' }),
@@ -113,17 +121,29 @@ export class App {
       return;
     }
 
-    const { handler, ...schemas } = handlerOrOptions;
+    const { handler, guards, ...schemas } = handlerOrOptions;
 
     // Правило «валидация аргументов на границе»: не-схема падает при
     // регистрации, с именем роута и поля, а не TypeError из глубины валидатора.
     assertSchemas(path, schemas);
 
+    // Guards без auth-порта — ошибка конфигурации: guard'ы читают ctx.principal,
+    // а без порта он всегда null и любой requireAuth даст 401 на каждом запросе.
+    if (guards !== undefined && guards.length > 0 && this.auth === undefined) {
+      throw new TypeError(`Роут ${path}: guards требуют auth-порт в createApp({ auth })`);
+    }
+
+    // Rest-объект всегда непустой по типу, но без схем он пуст — в IR
+    // пустой schemas: {} выглядел бы как объявленная схема.
+    const routeSchemas =
+      schemas.body !== undefined || schemas.query !== undefined || schemas.headers !== undefined
+        ? schemas
+        : undefined;
+
     // TypedRouteContext уже, чем Context (body/query выведены из схем), поэтому
     // приведение действительно нужно: внутри ядра хендлер вызывается с обычным
     // Context. Линтер сравнивает сигнатуры без учёта Q=undefined.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- см. комментарий выше
-    this.router.add(method, path, handler as unknown as Handler, schemas as RouteSchemas);
+    this.router.add(method, path, handler as unknown as Handler, routeSchemas, guards);
   }
 
   /** WebSocket-роут — сахар над on('WS', ...), но именно он задаёт DX. */
@@ -215,7 +235,7 @@ export class App {
     const url = new URL(request.url);
     const pathname = request.pathname ?? url.pathname;
     const match = this.router.match('WS', pathname);
-    const ctx = new Context(request, match?.params ?? {}, requestId, this.messages);
+    const ctx = new Context(request, match?.params ?? {}, requestId, this.messages, this.auth);
 
     try {
       if (!match) {
@@ -303,7 +323,7 @@ export class App {
     const pathname = request.pathname ?? new URL(request.url).pathname;
     const match = this.router.match(request.method, pathname);
 
-    const ctx = new Context(request, match?.params ?? {}, requestId, this.messages);
+    const ctx = new Context(request, match?.params ?? {}, requestId, this.messages, this.auth);
     const method = request.method;
 
     try {
@@ -317,6 +337,12 @@ export class App {
 
         if (!match) {
           throw this.notFound;
+        }
+
+        // Порядок: app.use → guards → валидация → хендлер.
+        // 401 раньше 400, хендлер получает и проверенный доступ, и данные.
+        if (match.guards !== undefined) {
+          for (const guard of match.guards) guard.check(ctx);
         }
 
         // Валидация — после middleware и до хендлера: auth отвечает 401 раньше,

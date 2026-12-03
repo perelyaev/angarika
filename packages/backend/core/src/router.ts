@@ -1,3 +1,4 @@
+import type { Guard } from './auth.js';
 import type { Context, Params } from './context.js';
 import type { StandardSchemaV1 } from './schema.js';
 
@@ -17,14 +18,15 @@ export interface RouteSchemas {
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS' | 'WS';
 
 /**
- * Одна запись на метод: handler и схемы вместе.
+ * Одна запись на метод: handler, схемы и guards вместе.
  *
  * Раньше это были две Map на узел (handlers и schemas) — два поиска на матч
- * и лишняя память. Для IR (инспекции роутов) схема нужна рядом с хендлером.
+ * и лишняя память. Для IR (инспекции роутов) схемы и guards нужны рядом.
  */
 interface RouteEntry {
   handler: Handler;
   schemas?: RouteSchemas;
+  guards?: readonly Guard[];
 }
 
 interface Node {
@@ -38,6 +40,13 @@ export interface Match {
   handler: Handler;
   params: Params;
   schemas?: RouteSchemas;
+  guards?: readonly Guard[];
+}
+
+/** Метаданные guard'а для IR: только данные, функции не утекают. */
+export interface GuardInfo {
+  readonly name: string;
+  readonly roles?: readonly string[];
 }
 
 /** Информация о роуте для IR: без рантайма, только данные для генераторов. */
@@ -45,6 +54,7 @@ export interface RouteInfo {
   method: Method;
   path: string;
   schemas?: RouteSchemas;
+  guards?: readonly GuardInfo[];
 }
 
 function createNode(): Node {
@@ -63,7 +73,13 @@ export class Router {
   private readonly root = createNode();
   private wsRoutes = 0;
 
-  add(method: Method, path: string, handler: Handler, schemas?: RouteSchemas): void {
+  add(
+    method: Method,
+    path: string,
+    handler: Handler,
+    schemas?: RouteSchemas,
+    guards?: readonly Guard[],
+  ): void {
     if (method === 'WS') this.wsRoutes += 1;
     let node = this.root;
 
@@ -99,7 +115,9 @@ export class Router {
       node = next;
     }
 
-    const entry: RouteEntry = schemas === undefined ? { handler } : { handler, schemas };
+    const entry: RouteEntry = { handler };
+    if (schemas !== undefined) entry.schemas = schemas;
+    if (guards !== undefined) entry.guards = guards;
     node.routes.set(method, entry);
   }
 
@@ -121,6 +139,7 @@ export class Router {
       for (const [method, entry] of node.routes) {
         const info: RouteInfo = { method, path: path === '' ? '/' : path };
         if (entry.schemas !== undefined) info.schemas = entry.schemas;
+        if (entry.guards !== undefined) info.guards = toGuardInfo(entry.guards);
         result.push(info);
       }
 
@@ -192,5 +211,13 @@ export class Router {
 function toMatch(entry: RouteEntry, params: Params): Match {
   const match: Match = { handler: entry.handler, params };
   if (entry.schemas !== undefined) match.schemas = entry.schemas;
+  if (entry.guards !== undefined) match.guards = entry.guards;
   return match;
+}
+
+/** Guards -> сериализуемые метаданные: IR не должен видеть функции. */
+function toGuardInfo(guards: readonly Guard[]): GuardInfo[] {
+  return guards.map((guard) =>
+    guard.roles === undefined ? { name: guard.name } : { name: guard.name, roles: guard.roles },
+  );
 }

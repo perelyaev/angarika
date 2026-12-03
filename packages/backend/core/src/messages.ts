@@ -14,6 +14,8 @@ export interface Messages {
   middleware_error: string;
   upgrade_forbidden: string;
   invalid_subprotocol: string;
+  unauthorized: string;
+  forbidden: string;
 }
 
 export const defaultMessages: Messages = {
@@ -24,6 +26,8 @@ export const defaultMessages: Messages = {
   middleware_error: 'next() вызван дважды',
   upgrade_forbidden: 'Апгрейд отклонён',
   invalid_subprotocol: 'Клиент не предлагал этот subprotocol',
+  unauthorized: 'Требуется аутентификация',
+  forbidden: 'Недостаточно прав',
 };
 
 /** Частичный override: неизменённые коды остаются дефолтными. */
