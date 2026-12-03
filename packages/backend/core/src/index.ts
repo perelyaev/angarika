@@ -28,6 +28,7 @@ export {
 export type { SchemaIssues, StandardSchemaV1 } from './schema.js';
 export { AsyncSchemaError, SchemaIssuesError } from './schema.js';
 export { decodeBase64Url, encodeBase64Url } from './encoding.js';
+export { operationIdOf } from './naming.js';
 export { defaultMessages, type Messages, type MessagesOverride } from './messages.js';
 export {
   SEND_BACKPRESSURED,

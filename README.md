@@ -15,6 +15,7 @@
 | `@angarika/backend-node-ws` | WebSocket-транспорт для Node на основе `ws`                                         |
 | `@angarika/backend-auth`    | JWT HS256 и `AuthPort`, guards (`requireAuth`, `requireRole`)                       |
 | `@angarika/backend-openapi` | Генератор OpenAPI 3.1 из IR (`generateOpenApi`)                                     |
+| `@angarika/backend-mcp`     | MCP-инструменты из IR: JSON-RPC over stdio, `tools/call` через `app.handle`         |
 | `@angarika/backend-testing` | `MemoryTransport`: виртуальные сокеты и апгрейды без сети                           |
 
 Позже по той же схеме: `@angarika/frontend-*`, `@angarika/cms-*`.
@@ -153,6 +154,23 @@ const spec = generateOpenApi(app.routes(), {
 - path-параметры описываются строками (`required: true`);
 - guards → `security`, 401/403/400/500 — по реальным метаданным роута;
 - схема без JSON Schema — `TypeError` с путём и полем (ограничение экспорта, не ядра).
+
+### MCP-инструменты
+
+```ts
+import { createMcpServer, serveStdio } from '@angarika/backend-mcp';
+
+const server = createMcpServer(app, {
+  toJsonSchema: (schema) => z.toJSONSchema(schema),
+  authToken: process.env['MCP_TOKEN'], // Bearer для app.handle()
+  mutations: false, // по умолчанию — только чтение
+});
+
+serveStdio(server);
+```
+
+`tools/call` выполняет роут через `app.handle()`: guards, валидация и словарь
+ошибок — как у HTTP-клиента. Детали — `docs/mcp.md`.
 
 ### Сообщения ошибок
 

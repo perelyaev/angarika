@@ -1,4 +1,9 @@
-import { errorCodes, type RouteInfo, type StandardSchemaV1 } from '@angarika/backend-core';
+import {
+  errorCodes,
+  operationIdOf,
+  type RouteInfo,
+  type StandardSchemaV1,
+} from '@angarika/backend-core';
 import type { JsonSchema, OpenApiDocument, OpenApiInfo, OpenApiServer } from './types.js';
 
 export interface OpenApiOptions {
@@ -88,10 +93,11 @@ function buildOperation(route: RouteInfo, options: OpenApiOptions): Record<strin
   }
 
   const operation: Record<string, unknown> = {
-    operationId: operationId(route),
+    operationId: operationIdOf(route.method, route.path),
     responses,
   };
 
+  if (route.description !== undefined) operation.description = route.description;
   if (parameters.length > 0) operation.parameters = parameters;
   if (body !== undefined) {
     operation.requestBody = { required: true, content: jsonContent(body) };
@@ -162,11 +168,6 @@ function toOpenApiPath(path: string): string {
       return segment;
     })
     .join('/');
-}
-
-function operationId(route: RouteInfo): string {
-  const suffix = route.path.replace(/[^a-zA-Z0-9]+/gu, '_').replace(/^_+|_+$/gu, '');
-  return `${route.method.toLowerCase()}_${suffix}`;
 }
 
 function jsonContent(schema: JsonSchema): Record<string, unknown> {

@@ -50,6 +50,8 @@ export interface RouteOptions<B = unknown, Q = undefined, H = undefined> {
    * Рантайм-валидации ответа нет — горячий путь не платит за неё.
    */
   response?: StandardSchemaV1;
+  /** Человеческое описание: OpenAPI, MCP-инструменты, админка. */
+  description?: string;
   /** Декларативные проверки доступа: метаданные уходят в IR. */
   guards?: readonly Guard[];
   handler: (ctx: TypedRouteContext<B, Q, H>) => unknown;
@@ -126,7 +128,7 @@ export class App {
       return;
     }
 
-    const { handler, guards, ...schemas } = handlerOrOptions;
+    const { handler, guards, description, ...schemas } = handlerOrOptions;
 
     // Правило «валидация аргументов на границе»: не-схема падает при
     // регистрации, с именем роута и поля, а не TypeError из глубины валидатора.
@@ -151,7 +153,7 @@ export class App {
     // TypedRouteContext уже, чем Context (body/query выведены из схем), поэтому
     // приведение действительно нужно: внутри ядра хендлер вызывается с обычным
     // Context. Линтер сравнивает сигнатуры без учёта Q=undefined.
-    this.router.add(method, path, handler as unknown as Handler, routeSchemas, guards);
+    this.router.add(method, path, handler as unknown as Handler, routeSchemas, guards, description);
   }
 
   /** WebSocket-роут — сахар над on('WS', ...), но именно он задаёт DX. */

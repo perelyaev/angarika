@@ -29,6 +29,7 @@ interface RouteEntry {
   handler: Handler;
   schemas?: RouteSchemas;
   guards?: readonly Guard[];
+  description?: string;
 }
 
 interface Node {
@@ -57,6 +58,7 @@ export interface RouteInfo {
   path: string;
   schemas?: RouteSchemas;
   guards?: readonly GuardInfo[];
+  description?: string;
 }
 
 function createNode(): Node {
@@ -81,6 +83,7 @@ export class Router {
     handler: Handler,
     schemas?: RouteSchemas,
     guards?: readonly Guard[],
+    description?: string,
   ): void {
     if (method === 'WS') this.wsRoutes += 1;
     let node = this.root;
@@ -120,6 +123,7 @@ export class Router {
     const entry: RouteEntry = { handler };
     if (schemas !== undefined) entry.schemas = schemas;
     if (guards !== undefined) entry.guards = guards;
+    if (description !== undefined) entry.description = description;
     node.routes.set(method, entry);
   }
 
@@ -142,6 +146,7 @@ export class Router {
         const info: RouteInfo = { method, path: path === '' ? '/' : path };
         if (entry.schemas !== undefined) info.schemas = entry.schemas;
         if (entry.guards !== undefined) info.guards = toGuardInfo(entry.guards);
+        if (entry.description !== undefined) info.description = entry.description;
         result.push(info);
       }
 
