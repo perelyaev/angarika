@@ -8,3 +8,4 @@ coverage
 .npmrc
 bench/results.json
 docs/backend-source.md
+.commit-msg.tmp
