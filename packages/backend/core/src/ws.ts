@@ -1,3 +1,4 @@
+import type { Principal } from './auth.js';
 import type { HeadersLike, RawResponse, RequestLike } from './http.js';
 
 /**
@@ -46,6 +47,12 @@ export interface Handshake {
   readonly params: Record<string, string>;
   readonly query: URLSearchParams;
   readonly headers: HeadersLike;
+  /**
+   * Снимок principal на момент апгрейда. Живёт столько же, сколько сокет:
+   * отзыв роли снимок не меняет — критичные действия перепроверяют права
+   * (docs/auth.md, «Долгоживущие сокеты»).
+   */
+  readonly principal: Principal | null;
 }
 
 export interface SocketLike {
@@ -64,6 +71,12 @@ export interface SocketLike {
   /** Транспортные ошибки живут между onMessage и onClose. */
   onError(handler: (error: Error) => void): void;
   onClose(handler: (code: number, reason: string) => void): void;
+  /**
+   * Множественная подписка на закрытие (hub, метрики). Не пересекается
+   * с onClose («последняя регистрация выигрывает») — иначе hub сломал бы
+   * пользовательский обработчик.
+   */
+  onDispose(handler: () => void): void;
 }
 
 export type SocketHandler = (socket: SocketLike, handshake: Handshake) => void;

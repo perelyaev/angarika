@@ -1,0 +1,26 @@
+{
+  "name": "@angarika/backend-hub",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Комнаты и broadcast для Angarika: BrokerPort + LocalBroker",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@angarika/backend-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@angarika/backend-testing": "workspace:*",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

@@ -16,6 +16,7 @@
 | `@angarika/backend-auth`    | JWT HS256 и `AuthPort`, guards (`requireAuth`, `requireRole`)                       |
 | `@angarika/backend-openapi` | Генератор OpenAPI 3.1 из IR (`generateOpenApi`)                                     |
 | `@angarika/backend-mcp`     | MCP-инструменты из IR: JSON-RPC over stdio, `tools/call` через `app.handle`         |
+| `@angarika/backend-hub`     | Комнаты и broadcast: `BrokerPort`, `LocalBroker`, авто-leave через `onDispose`      |
 | `@angarika/backend-testing` | `MemoryTransport`: виртуальные сокеты и апгрейды без сети                           |
 
 Позже по той же схеме: `@angarika/frontend-*`, `@angarika/cms-*`.
@@ -199,6 +200,28 @@ serveStdio(server);
 
 `tools/call` выполняет роут через `app.handle()`: guards, валидация и словарь
 ошибок — как у HTTP-клиента. Детали — `docs/mcp.md`.
+
+### Комнаты (hub)
+
+```ts
+import { createHub } from '@angarika/backend-hub';
+
+const hub = createHub();
+
+app.ws('/chat/:room', {
+  guards: [requireAuth()],
+  handler: (socket, handshake) => {
+    hub.join(handshake.params.room ?? 'general', socket);
+    socket.onMessage((data) => hub.broadcast(handshake.params.room ?? 'general', String(data)));
+  },
+});
+```
+
+- guards исполняются на upgrade: без токена апгрейд отклоняется `401`;
+- `Handshake.principal` — снимок на момент апгрейда;
+- закрытие сокета убирает его из комнат автоматически (`onDispose`);
+- `broker` по умолчанию — `LocalBroker`; сетевой брокер подключается тем же
+  контрактом, когда появится вторая нода. Детали — `docs/hub.md`.
 
 ### Сообщения ошибок
 

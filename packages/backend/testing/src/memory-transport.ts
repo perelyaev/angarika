@@ -30,6 +30,7 @@ export class MemorySocket implements SocketLike {
   #errorHandler: ((error: Error) => void) | undefined;
   #closeHandler: ((code: number, reason: string) => void) | undefined;
   #drainHandler: (() => void) | undefined;
+  #disposeHandlers: (() => void)[] = [];
 
   readonly sent: (string | Uint8Array)[] = [];
 
@@ -66,6 +67,7 @@ export class MemorySocket implements SocketLike {
     if (this.#closed) return;
 
     this.#closed = true;
+    this.#dispose();
     this.#closeHandler?.(code, reason);
   }
 
@@ -84,6 +86,24 @@ export class MemorySocket implements SocketLike {
 
   onClose(handler: (code: number, reason: string) => void): void {
     this.#closeHandler = handler;
+  }
+
+  onDispose(handler: () => void): void {
+    this.#disposeHandlers.push(handler);
+  }
+
+  /** Множественные подписчики жизненного цикла: вызываются до onClose. */
+  #dispose(): void {
+    const handlers = this.#disposeHandlers;
+    this.#disposeHandlers = [];
+
+    for (const handler of handlers) {
+      try {
+        handler();
+      } catch {
+        // Ошибка подписчика жизненного цикла не должна ломать закрытие.
+      }
+    }
   }
 
   // --- Драйверы для тестов ------------------------------------------------
@@ -118,6 +138,7 @@ export class MemorySocket implements SocketLike {
 
     this.#errorHandler?.(new Error('connection lost'));
     this.#closed = true;
+    this.#dispose();
     this.#closeHandler?.(1006, 'abnormal closure');
   }
 
@@ -131,6 +152,7 @@ export class MemorySocket implements SocketLike {
     // в очередь транспорта» для нашего close().
     this.sent.length = 0;
     this.#buffered = 0;
+    this.#dispose();
     this.#closeHandler?.(code, reason);
   }
 }

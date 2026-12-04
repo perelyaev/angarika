@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
+import { requireAuth, requireRole } from './auth.js';
 import { HttpError } from './errors.js';
 import type { RequestLike } from './http.js';
 
@@ -186,5 +187,33 @@ describe('App.upgrade()', () => {
     if (decision.type !== 'accept') return;
 
     expect(decision.headers).toEqual([['sec-websocket-protocol', 'v2']]);
+  });
+
+  it('WS guards: без токена — reject 401, с токеном — accept и principal в handshake', async () => {
+    const app = createApp({
+      auth: {
+        verify(token) {
+          return token === 'good' ? { id: 'u1', roles: ['admin'] } : null;
+        },
+      },
+    }).ws('/chat', { guards: [requireAuth(), requireRole('admin')], handler: () => undefined });
+
+    const rejected = await app.upgrade(upgradeRequest('/chat'));
+    expect(rejected.type).toBe('reject');
+    if (rejected.type === 'reject') expect(rejected.response.status).toBe(401);
+
+    const accepted = await app.upgrade(upgradeRequest('/chat', { authorization: 'Bearer good' }));
+    expect(accepted.type).toBe('accept');
+    if (accepted.type === 'accept') {
+      expect(accepted.handshake.principal).toEqual({ id: 'u1', roles: ['admin'] });
+    }
+  });
+
+  it('WS guards без auth-порта — TypeError при регистрации', () => {
+    const app = createApp();
+
+    expect(() => app.ws('/chat', { guards: [requireAuth()], handler: () => undefined })).toThrow(
+      /auth-порт/u,
+    );
   });
 });

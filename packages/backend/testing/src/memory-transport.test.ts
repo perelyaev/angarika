@@ -193,6 +193,27 @@ describe('MemoryTransport', () => {
     expect(calls).toEqual(['second']);
   });
 
+  it('onDispose срабатывает при закрытии и не мешает onClose', async () => {
+    const app = createApp().ws('/chat', () => undefined);
+    const transport = new MemoryTransport(app);
+    const { socket } = await transport.upgrade(upgradeRequest('/chat'));
+    if (socket === undefined) throw new Error('сокет не создан');
+
+    let disposed = 0;
+    let closed = 0;
+    socket.onDispose(() => {
+      disposed += 1;
+    });
+    socket.onClose(() => {
+      closed += 1;
+    });
+
+    socket.remoteClose();
+
+    expect(disposed).toBe(1);
+    expect(closed).toBe(1);
+  });
+
   it('onDrain до drain() не срабатывает', async () => {
     const app = createApp().ws('/chat', () => undefined);
     const transport = new MemoryTransport(app);

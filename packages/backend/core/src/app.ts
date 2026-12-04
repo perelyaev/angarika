@@ -173,8 +173,23 @@ export class App {
   }
 
   /** WebSocket-роут — сахар над on('WS', ...), но именно он задаёт DX. */
-  ws(path: string, handler: SocketHandler): this {
-    return this.on('WS', path, handler);
+  ws(
+    path: string,
+    handlerOrOptions: SocketHandler | { guards?: readonly Guard[]; handler: SocketHandler },
+  ): this {
+    if (typeof handlerOrOptions === 'function') {
+      this.router.add('WS', path, handlerOrOptions as unknown as Handler);
+      return this;
+    }
+
+    const { handler, guards } = handlerOrOptions;
+
+    if (guards !== undefined && guards.length > 0 && this.auth === undefined) {
+      throw new TypeError(`Роут WS ${path}: guards требуют auth-порт в createApp({ auth })`);
+    }
+
+    this.router.add('WS', path, handler as unknown as Handler, undefined, guards);
+    return this;
   }
 
   /** Есть ли WS-роуты: транспорт использует это для диагностики при старте. */
@@ -295,6 +310,11 @@ export class App {
         };
       }
 
+      // Guards WS-роута: тот же контракт, что у HTTP (401/403), до accept.
+      if (match.guards !== undefined) {
+        for (const guard of match.guards) guard.check(ctx);
+      }
+
       const options = ctx.webSocketOptions;
       const subprotocol = options?.subprotocol;
 
@@ -328,6 +348,8 @@ export class App {
           params: match.params,
           query: url.searchParams,
           headers: request.headers,
+          // Снимок: guard'ы уже отработали, principal вычислен лениво.
+          principal: ctx.principal,
         },
         ...(subprotocol === undefined ? {} : { subprotocol }),
         ...(handshakeHeaders.length === 0 ? {} : { headers: handshakeHeaders }),

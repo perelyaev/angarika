@@ -61,6 +61,7 @@ export class WsSocket implements SocketLike {
   #closeHandler: ((code: number, reason: string) => void) | undefined;
   #drainHandler: (() => void) | undefined;
   #drainTimer: ReturnType<typeof setTimeout> | undefined;
+  #disposeHandlers: (() => void)[] = [];
   /** Был ли SEND_BACKPRESSURED с момента последнего опустошения буфера. */
   #backpressured = false;
 
@@ -84,6 +85,7 @@ export class WsSocket implements SocketLike {
       this.#flush();
       this.#stopTimer();
       this.#backpressured = false;
+      this.#dispose();
       this.#logger.debug('ws.close', { code });
       this.#closeHandler?.(code, reason.toString());
     });
@@ -183,6 +185,23 @@ export class WsSocket implements SocketLike {
 
   onClose(handler: (code: number, reason: string) => void): void {
     this.#closeHandler = handler;
+  }
+
+  onDispose(handler: () => void): void {
+    this.#disposeHandlers.push(handler);
+  }
+
+  #dispose(): void {
+    const handlers = this.#disposeHandlers;
+    this.#disposeHandlers = [];
+
+    for (const handler of handlers) {
+      try {
+        handler();
+      } catch {
+        // Ошибка подписчика жизненного цикла не должна ломать закрытие.
+      }
+    }
   }
 
   /**
