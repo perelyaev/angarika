@@ -63,6 +63,22 @@ process.on('SIGTERM', () => {
 (`app.fetch(Request) → Response`), поэтому middleware, написанный на Web API,
 переносится между рантаймами и тестами без адаптера.
 
+## Логирование
+
+```ts
+import { stderrLogger } from '@angarika/backend-node';
+
+const app = createApp({ logger: stderrLogger({ level: 'info' }) });
+```
+
+- одна JSON-строка на запрос в stderr: `method`, `path`, `status`,
+  `durationMs`, `requestId`, `channel`;
+- уровень из статуса (`≥500 → error`, `≥400 → warn`, иначе `info`);
+- MCP-вызовы видны тем же логом с `channel: 'mcp'`;
+- заголовков, токенов и тел в логах нет по построению — поля из явного списка.
+
+Детали и скоуп — `docs/logging.md`.
+
 ## Быстрый режим
 
 По умолчанию `listen()` работает через настоящий `Request`/`Response` — это

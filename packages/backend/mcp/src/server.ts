@@ -127,7 +127,7 @@ export function createMcpServer(app: App, options: McpServerOptions): McpServer 
       ...(write ? { body: JSON.stringify(rest) } : {}),
     });
 
-    const raw = await app.handle(request);
+    const raw = await app.handle(request, { channel: 'mcp' });
     const text = await bodyText(raw.body);
 
     return {

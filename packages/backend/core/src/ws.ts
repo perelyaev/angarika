@@ -80,6 +80,8 @@ export interface UpgradeAccept {
   type: 'accept';
   handler: SocketHandler;
   handshake: Handshake;
+  /** Тот же requestId, что ушёл бы в HTTP-ответ: нужен логам транспорта. */
+  requestId: string;
   /**
    * Выбранный subprotocol. Ядро проверяет, что клиент его предлагал
    * (Sec-WebSocket-Protocol), иначе апгрейд отклоняется.

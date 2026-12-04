@@ -10,6 +10,7 @@ import type { Socket } from 'node:net';
 import type { App, HeadersLike, RawBody, RequestLike } from '@angarika/backend-core';
 
 export { nodeCrypto } from './crypto.js';
+export { stderrLogger, type StderrLoggerOptions } from './logger.js';
 
 export type ShutdownResult = 'drained' | 'timeout';
 

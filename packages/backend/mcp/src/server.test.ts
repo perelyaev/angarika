@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createApp, requireAuth, requireRole, type StandardSchemaV1 } from '@angarika/backend-core';
+import {
+  createApp,
+  requireAuth,
+  requireRole,
+  type LoggerPort,
+  type StandardSchemaV1,
+} from '@angarika/backend-core';
 import { createMcpServer, MCP_PROTOCOL_VERSION } from './server.js';
 import type { JsonSchema } from './tools.js';
 
@@ -170,6 +176,25 @@ describe('createMcpServer', () => {
 
     expect(error.code).toBe(-32602);
     expect(error.message).toContain('get_users_id');
+  });
+
+  it('tools/call пишет channel mcp в лог', async () => {
+    const entries: { fields?: Record<string, unknown> }[] = [];
+    const logger: LoggerPort = {
+      debug: (): void => undefined,
+      info: (_message: string, fields): void => {
+        entries.push(fields === undefined ? {} : { fields: { ...fields } });
+      },
+      warn: (): void => undefined,
+      error: (): void => undefined,
+    };
+
+    const app = createApp({ logger }).get('/ok', () => ({ ok: true }));
+    const server = createMcpServer(app, { toJsonSchema });
+
+    await call(server, 'get_ok', {});
+
+    expect(entries[0]?.fields?.channel).toBe('mcp');
   });
 
   it('неизвестный инструмент — -32602', async () => {

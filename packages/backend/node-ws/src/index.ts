@@ -40,12 +40,16 @@ export function upgradeWebSockets(app: App, options: WebSocketOptions = {}): Upg
   });
 
   return async (context: UpgradeContext): Promise<void> => {
+    const path = context.request.pathname ?? new URL(context.request.url).pathname;
     const decision = await app.upgrade(context.request);
 
     if (decision.type === 'reject') {
+      app.logger.warn('ws.upgrade.rejected', { path, status: decision.response.status });
       writeReject(context.socket, decision.response);
       return;
     }
+
+    app.logger.info('ws.upgrade', { path, requestId: decision.requestId });
 
     if (decision.subprotocol !== undefined) {
       selectedSubprotocols.set(context.incoming, decision.subprotocol);
@@ -55,7 +59,7 @@ export function upgradeWebSockets(app: App, options: WebSocketOptions = {}): Upg
       // Метка на существующем TCP-соединении: WS не становится вторым in-flight.
       context.setState('ws');
 
-      const socket = new WsSocket(ws, options);
+      const socket = new WsSocket(ws, { ...options, logger: app.logger });
       decision.handler(socket, decision.handshake);
     });
   };

@@ -1,6 +1,7 @@
 import { Context } from './context.js';
 import type { AuthPort, Guard } from './auth.js';
 import { HttpError, toHttpError, toRawErrorResponse } from './errors.js';
+import { nullLogger, type LoggerPort, type LogLevel } from './logger.js';
 import { defaultMessages, type Messages, type MessagesOverride } from './messages.js';
 import type { RawBody, RawResponse, RequestLike } from './http.js';
 import { runMiddleware, type Middleware } from './middleware.js';
@@ -18,8 +19,15 @@ export interface AppOptions {
   validator?: ValidatorPort;
   /** Порт аутентификации: один на приложение, guard'ы его не видят. */
   auth?: AuthPort;
+  /** Порт логирования: по умолчанию ядро молчит (nullLogger). */
+  logger?: LoggerPort;
   /** Частичный override сообщений для клиента; остальные остаются дефолтными. */
   messages?: MessagesOverride;
+}
+
+/** Опции вызова handle(): канал нужен логам, чтобы отличать HTTP/MCP/WS. */
+export interface HandleOptions {
+  channel?: string;
 }
 
 /**
@@ -78,6 +86,8 @@ export class App {
   private readonly validator: ValidatorPort;
   /** Один порт на приложение: guard'ы получают результат через ctx.principal. */
   private readonly auth: AuthPort | undefined;
+  /** Порт логирования: доступен транспорту для WS-событий. */
+  private readonly loggerPort: LoggerPort;
   /** Итоговый словарь: дефолты + частичный override приложения. */
   private readonly messages: Messages;
   /**
@@ -90,10 +100,16 @@ export class App {
   constructor(options: AppOptions = {}) {
     this.validator = options.validator ?? standardSchemaValidator;
     this.auth = options.auth;
+    this.loggerPort = options.logger ?? nullLogger;
     this.messages = { ...defaultMessages, ...options.messages };
     this.notFound = Object.freeze(
       new HttpError(404, this.messages.not_found, { code: 'not_found' }),
     );
+  }
+
+  /** Логгер приложения: транспорт и WS-слой пишут через него. */
+  get logger(): LoggerPort {
+    return this.loggerPort;
   }
 
   use(...items: Middleware[]): this {
@@ -307,6 +323,7 @@ export class App {
       return {
         type: 'accept',
         handler: match.handler as unknown as SocketHandler,
+        requestId,
         handshake: {
           params: match.params,
           query: url.searchParams,
@@ -327,7 +344,8 @@ export class App {
    * и чтение его тела на каждом запросе. Поведение то же, что у fetch —
    * разница только в том, кто собирает итоговый ответ.
    */
-  async handle(request: RequestLike): Promise<RawResponse> {
+  async handle(request: RequestLike, options: HandleOptions = {}): Promise<RawResponse> {
+    const startedAt = Date.now();
     const requestId = nextRequestId();
     // Транспорт может отдать путь готовым — тогда не парсим URL ради одного pathname.
     const pathname = request.pathname ?? new URL(request.url).pathname;
@@ -374,14 +392,68 @@ export class App {
       // Middleware может замкнуть цепочку, не вызвав next(): тогда ответа нет,
       // и это 204, а не JSON-пустота. Явный return undefined из хендлера —
       // другое дело, он даёт JSON null.
-      if (result === NOT_HANDLED) {
-        return { status: 204, headers: [['x-request-id', requestId]], body: null };
-      }
+      const response: RawResponse =
+        result === NOT_HANDLED
+          ? { status: 204, headers: [['x-request-id', requestId]], body: null }
+          : toRawResponse(result, requestId);
 
-      return toRawResponse(result, requestId);
+      this.logRequest({
+        method,
+        path: pathname,
+        status: response.status,
+        durationMs: Date.now() - startedAt,
+        requestId,
+        channel: options.channel ?? 'http',
+      });
+
+      return response;
     } catch (error) {
-      return toRawErrorResponse(error, requestId, this.messages);
+      const response = toRawErrorResponse(error, requestId, this.messages);
+
+      // Непойманное исключение: одна запись с error + стек, отдельной
+      // «доступ + ошибка» пары на каждый 500 нет.
+      this.logRequest({
+        method,
+        path: pathname,
+        status: response.status,
+        durationMs: Date.now() - startedAt,
+        requestId,
+        channel: options.channel ?? 'http',
+        ...(error instanceof Error
+          ? { error: error.message, stack: error.stack ?? null }
+          : { error: String(error), stack: null }),
+      });
+
+      return response;
     }
+  }
+
+  /**
+   * Одна запись на запрос, уровень из статуса. Поля — явный список:
+   * заголовков и тел здесь нет по построению, «забыть» их нельзя.
+   */
+  private logRequest(entry: {
+    method: string;
+    path: string;
+    status: number;
+    durationMs: number;
+    requestId: string;
+    channel: string;
+    error?: string;
+    stack?: string | null;
+  }): void {
+    const level: LogLevel = entry.status >= 500 ? 'error' : entry.status >= 400 ? 'warn' : 'info';
+
+    this.loggerPort[level]('request', {
+      method: entry.method,
+      path: entry.path,
+      status: entry.status,
+      durationMs: entry.durationMs,
+      requestId: entry.requestId,
+      channel: entry.channel,
+      ...(entry.error === undefined ? {} : { error: entry.error }),
+      ...(entry.stack === undefined ? {} : { stack: entry.stack }),
+    });
   }
 }
 

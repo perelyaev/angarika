@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { RawData, WebSocket } from 'ws';
 import {
+  nullLogger,
   SEND_BACKPRESSURED,
   SEND_CLOSED,
   SEND_OK,
   isValidCloseCode,
+  type LoggerPort,
   type SendStatus,
   type SocketLike,
 } from '@angarika/backend-core';
@@ -14,6 +16,8 @@ export interface WsSocketOptions {
   backpressureLimit?: number;
   /** Батчинг записей через cork/uncork. По умолчанию включён, если сокет умеет. */
   batching?: boolean;
+  /** Логгер приложения: WS-события идут тем же портом. */
+  logger?: LoggerPort;
 }
 
 const WS_OPEN = 1;
@@ -49,6 +53,7 @@ export class WsSocket implements SocketLike {
   readonly #limit: number;
   /** null — сокет не умеет cork/uncork: батчинг выключен, поведение как раньше. */
   readonly #cork: CorkableSocket | null;
+  readonly #logger: LoggerPort;
   #corked = false;
 
   #messageHandler: ((data: string | Uint8Array) => void) | undefined;
@@ -63,6 +68,7 @@ export class WsSocket implements SocketLike {
     this.#ws = ws;
     this.#limit = options.backpressureLimit ?? 1024 * 1024;
     this.id = randomUUID();
+    this.#logger = options.logger ?? nullLogger;
     this.#cork = options.batching === false ? null : corkOf(ws);
 
     ws.on('message', (data: RawData, isBinary: boolean) => {
@@ -78,6 +84,7 @@ export class WsSocket implements SocketLike {
       this.#flush();
       this.#stopTimer();
       this.#backpressured = false;
+      this.#logger.debug('ws.close', { code });
       this.#closeHandler?.(code, reason.toString());
     });
   }
@@ -113,6 +120,7 @@ export class WsSocket implements SocketLike {
     this.#backpressured = true;
     this.#watchDrain();
     this.#flush();
+    this.#logger.debug('ws.backpressure', { buffered });
     return SEND_BACKPRESSURED;
   }
 

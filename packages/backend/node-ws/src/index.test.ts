@@ -6,6 +6,7 @@ import {
   SEND_OK,
   createApp,
   type App,
+  type LoggerPort,
   type SocketLike,
 } from '@angarika/backend-core';
 import { listen, type ListenHandle } from '@angarika/backend-node';
@@ -164,6 +165,39 @@ describe('upgradeWebSockets', () => {
     expect(result).toBe('timeout');
 
     await closed;
+  });
+
+  it('логирует успешный upgrade и закрытие', async () => {
+    const entries: { level: string; message: string; fields?: Record<string, unknown> }[] = [];
+    const logger: LoggerPort = {
+      debug: (message, fields) => {
+        entries.push({ level: 'debug', message, ...(fields === undefined ? {} : { fields }) });
+      },
+      info: (message, fields) => {
+        entries.push({ level: 'info', message, ...(fields === undefined ? {} : { fields }) });
+      },
+      warn: (message, fields) => {
+        entries.push({ level: 'warn', message, ...(fields === undefined ? {} : { fields }) });
+      },
+      error: (message, fields) => {
+        entries.push({ level: 'error', message, ...(fields === undefined ? {} : { fields }) });
+      },
+    };
+
+    const app = createApp({ logger }).ws('/chat', () => undefined);
+    const handle = await start(app);
+    const client = await connect(handle, '/chat');
+
+    expect(entries.some((entry) => entry.message === 'ws.upgrade' && entry.level === 'info')).toBe(
+      true,
+    );
+
+    client.close();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(entries.some((entry) => entry.message === 'ws.close' && entry.level === 'debug')).toBe(
+      true,
+    );
   });
 
   it('без upgrade в listen — ошибка старта с подсказкой', () => {
