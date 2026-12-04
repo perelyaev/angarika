@@ -206,6 +206,15 @@ function main() {
     : '';
   writeFileSync(changelogPath, `${header}${changelog}${previous}`);
 
+  // Bump + changelog + коммит + тег — один атомарный шаг. Иначе changelog
+  // следующего релиза съест коммиты, если тег поставят отдельной командой.
+  execFileSync('git', ['add', '-A'], { cwd: ROOT });
+  execFileSync('git', ['commit', '-m', `chore(release): v${version}`], {
+    cwd: ROOT,
+    stdio: 'inherit',
+  });
+  execFileSync('git', ['tag', `v${version}`], { cwd: ROOT });
+
   for (const name of PUBLISH_ORDER) {
     console.log(`publish ${name}@${version}`);
     execFileSync('pnpm', ['--filter', name, 'publish', '--access', 'public', '--no-git-checks'], {
