@@ -135,7 +135,7 @@ export function formatChangelog(version, commits, date) {
 
   let output = `## [${version}] - ${date}\n\n`;
 
-  for (const type of CHANGELOG_TYPES) {
+  for (const type of [...CHANGELOG_TYPES, 'other']) {
     const list = groups.get(type);
     if (list === undefined) continue;
 
