@@ -1,6 +1,7 @@
 import { Context } from './context.js';
 import type { AuthPort, Guard } from './auth.js';
 import { HttpError, toHttpError, toRawErrorResponse, expectedHttpError } from './errors.js';
+import type { ErrorCode } from './errors.js';
 import { nullLogger, type LoggerPort, type LogLevel } from './logger.js';
 import { defaultMessages, type Messages, type MessagesOverride } from './messages.js';
 import type { RawBody, RawResponse, RequestLike } from './http.js';
@@ -60,6 +61,8 @@ export interface RouteOptions<B = unknown, Q = undefined, H = undefined> {
   response?: StandardSchemaV1;
   /** Человеческое описание: OpenAPI, MCP-инструменты, админка. */
   description?: string;
+  /** Коды ошибок маршрута: errors.ts клиента, документация. */
+  errors?: readonly ErrorCode[];
   /** Декларативные проверки доступа: метаданные уходят в IR. */
   guards?: readonly Guard[];
   handler: (ctx: TypedRouteContext<B, Q, H>) => unknown;
@@ -144,7 +147,7 @@ export class App {
       return;
     }
 
-    const { handler, guards, description, ...schemas } = handlerOrOptions;
+    const { handler, guards, description, errors, ...schemas } = handlerOrOptions;
 
     // Правило «валидация аргументов на границе»: не-схема падает при
     // регистрации, с именем роута и поля, а не TypeError из глубины валидатора.
@@ -169,7 +172,16 @@ export class App {
     // TypedRouteContext уже, чем Context (body/query выведены из схем), поэтому
     // приведение действительно нужно: внутри ядра хендлер вызывается с обычным
     // Context. Линтер сравнивает сигнатуры без учёта Q=undefined.
-    this.router.add(method, path, handler as unknown as Handler, routeSchemas, guards, description);
+    this.router.add(
+      method,
+      path,
+      handler as unknown as Handler,
+      routeSchemas,
+      guards,
+      description,
+      undefined,
+      errors,
+    );
   }
 
   /** WebSocket-роут — сахар над on('WS', ...), но именно он задаёт DX. */

@@ -1,3 +1,4 @@
+import type { ErrorCode } from './errors.js';
 import type { Guard } from './auth.js';
 import type { Context, Params } from './context.js';
 import type { StandardSchemaV1 } from './schema.js';
@@ -32,6 +33,8 @@ interface RouteEntry {
   guards?: readonly Guard[];
   description?: string;
   messages?: WebSocketMessageSchemas;
+  /** Коды ошибок маршрута: питают errors.ts клиента и документацию. */
+  errors?: readonly ErrorCode[];
 }
 
 interface Node {
@@ -63,6 +66,8 @@ export interface RouteInfo {
   description?: string;
   /** Только для WS: схемы сообщений канала — вход генератора клиента. */
   messages?: WebSocketMessageSchemas;
+  /** Коды ошибок, которые маршрут может вернуть (кроме общих 400/500). */
+  errors?: readonly ErrorCode[];
 }
 
 function createNode(): Node {
@@ -89,6 +94,7 @@ export class Router {
     guards?: readonly Guard[],
     description?: string,
     messages?: WebSocketMessageSchemas,
+    errors?: readonly ErrorCode[],
   ): void {
     if (method === 'WS') this.wsRoutes += 1;
     let node = this.root;
@@ -130,6 +136,7 @@ export class Router {
     if (guards !== undefined) entry.guards = guards;
     if (description !== undefined) entry.description = description;
     if (messages !== undefined) entry.messages = messages;
+    if (errors !== undefined) entry.errors = errors;
     node.routes.set(method, entry);
   }
 
@@ -154,6 +161,7 @@ export class Router {
         if (entry.guards !== undefined) info.guards = toGuardInfo(entry.guards);
         if (entry.description !== undefined) info.description = entry.description;
         if (entry.messages !== undefined) info.messages = entry.messages;
+        if (entry.errors !== undefined) info.errors = entry.errors;
         result.push(info);
       }
 
