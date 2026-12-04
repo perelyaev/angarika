@@ -33,6 +33,9 @@ importers:
         specifier: workspace:*
         version: link:../packages/backend/node
     devDependencies:
+      '@angarika/backend-auth':
+        specifier: workspace:*
+        version: link:../packages/backend/auth
       '@angarika/backend-node-ws':
         specifier: workspace:*
         version: link:../packages/backend/node-ws

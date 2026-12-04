@@ -84,6 +84,33 @@ describe('hub', () => {
     expect(b.sent).toEqual(['cross-node']);
   });
 
+  it('один сокет в двух комнатах получает broadcast из обеих', () => {
+    const hub = createHub();
+    const a = new MemorySocket('a');
+
+    hub.join('room1', a);
+    hub.join('room2', a);
+
+    hub.broadcast('room1', 'one');
+    hub.broadcast('room2', 'two');
+
+    expect(a.sent).toEqual(['one', 'two']);
+    expect(hub.size('room1')).toBe(1);
+    expect(hub.size('room2')).toBe(1);
+  });
+
+  it('повторный join в ту же комнату идемпотентен', () => {
+    const hub = createHub();
+    const a = new MemorySocket('a');
+
+    hub.join('room', a);
+    hub.join('room', a);
+    hub.broadcast('room', 'x');
+
+    expect(hub.size('room')).toBe(1);
+    expect(a.sent).toEqual(['x']);
+  });
+
   it('порядок сообщений сохраняется', () => {
     const hub = createHub();
     const a = new MemorySocket('a');
