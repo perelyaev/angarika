@@ -26,6 +26,20 @@ Resolve-DnsName www.angarika.ru -Server 8.8.8.8
 
 IP в коде не фиксируется: сервер слушает `127.0.0.1:8080`, наружу — прокси.
 
+## Фактический сервер (155.212.172.13)
+
+Ubuntu 24.04, nginx 1.30 уже занят другими сайтами (80/443), поэтому:
+
+- Node 24 — отдельно в `/opt/node24` (системный Node 22 не трогаем: на нём
+  живут другие проекты), pnpm 11.28.5 — в `/opt/node24/bin`;
+- код — `/srv/angarika/backend`, пользователь `angarika`;
+- unit — `/etc/systemd/system/angarika-site.service`
+  (`ExecStart=/opt/node24/bin/node site/dist/server.js`);
+- окружение — `/etc/angarika/site.env` (600);
+- nginx-vhost — `/etc/nginx/conf.d/angarika.conf`, `proxy_pass` на
+  `127.0.0.1:8080` с `Upgrade`/`Connection` через `map`;
+- статика и playground читаются с диска, запись не нужна.
+
 ## Сборка и деплой
 
 ```bash
@@ -88,6 +102,18 @@ server {
 
 Кеш-заголовки приходят от `serveStatic`: HTML — `no-cache`, ассеты —
 `immutable`; прокси их не переписывает.
+
+## TLS
+
+После полного распространения DNS (проверить на 1.1.1.1 и 8.8.8.8):
+
+```bash
+certbot --nginx -d angarika.ru -d www.angarika.ru --redirect \
+  -m <email> --agree-tos -n
+```
+
+Плагин `python3-certbot-nginx` установлен; сертификат и редирект 80→443
+certbot добавляет сам.
 
 ## Проверка после деплоя
 

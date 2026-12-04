@@ -9,7 +9,7 @@ Type=simple
 User=angarika
 Group=angarika
 WorkingDirectory=/srv/angarika/backend
-ExecStart=/usr/bin/node site/dist/server.js
+ExecStart=/opt/node24/bin/node site/dist/server.js
 EnvironmentFile=-/etc/angarika/site.env
 Environment=PORT=8080
 Environment=NODE_ENV=production
