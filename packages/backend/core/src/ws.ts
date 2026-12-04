@@ -1,5 +1,6 @@
 import type { Principal } from './auth.js';
 import type { HeadersLike, RawResponse, RequestLike } from './http.js';
+import type { StandardSchemaV1 } from './schema.js';
 
 /**
  * Контракт WebSocket. Здесь только типы и чистая логика (валидация кодов
@@ -77,6 +78,18 @@ export interface SocketLike {
    * пользовательский обработчик.
    */
   onDispose(handler: () => void): void;
+}
+
+/**
+ * Схемы сообщений WS-канала. Ядро их не валидирует (hub гоняет строки);
+ * поле существует для генераторов (клиент, документация) — «не настроил,
+ * работает»: без схем подписка остаётся нетипизированной.
+ */
+export interface WebSocketMessageSchemas {
+  /** Что сервер ожидает от клиента. */
+  inbound?: StandardSchemaV1;
+  /** Что сервер отдаёт клиенту. */
+  outbound?: StandardSchemaV1;
 }
 
 export type SocketHandler = (socket: SocketLike, handshake: Handshake) => void;

@@ -9,7 +9,7 @@ import { standardSchemaValidator, type ValidatorPort } from './ports.js';
 import { LiteResponse } from './response.js';
 import { Router, type Handler, type RouteInfo, type RouteSchemas } from './router.js';
 import type { StandardSchemaV1 } from './schema.js';
-import type { SocketHandler, UpgradeDecision } from './ws.js';
+import type { SocketHandler, UpgradeDecision, WebSocketMessageSchemas } from './ws.js';
 
 export type RouteMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
 
@@ -175,20 +175,34 @@ export class App {
   /** WebSocket-роут — сахар над on('WS', ...), но именно он задаёт DX. */
   ws(
     path: string,
-    handlerOrOptions: SocketHandler | { guards?: readonly Guard[]; handler: SocketHandler },
+    handlerOrOptions:
+      | SocketHandler
+      | {
+          guards?: readonly Guard[];
+          messages?: WebSocketMessageSchemas;
+          handler: SocketHandler;
+        },
   ): this {
     if (typeof handlerOrOptions === 'function') {
       this.router.add('WS', path, handlerOrOptions as unknown as Handler);
       return this;
     }
 
-    const { handler, guards } = handlerOrOptions;
+    const { handler, guards, messages } = handlerOrOptions;
 
     if (guards !== undefined && guards.length > 0 && this.auth === undefined) {
       throw new TypeError(`Роут WS ${path}: guards требуют auth-порт в createApp({ auth })`);
     }
 
-    this.router.add('WS', path, handler as unknown as Handler, undefined, guards);
+    this.router.add(
+      'WS',
+      path,
+      handler as unknown as Handler,
+      undefined,
+      guards,
+      undefined,
+      messages,
+    );
     return this;
   }
 

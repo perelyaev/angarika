@@ -216,4 +216,23 @@ describe('App.upgrade()', () => {
       /auth-порт/u,
     );
   });
+
+  it('messages в WS-опциях попадают в IR', () => {
+    const inbound = { '~standard': { version: 1, vendor: 'test', validate: () => ({}) } };
+    const outbound = { '~standard': { version: 1, vendor: 'test', validate: () => ({}) } };
+    const app = createApp().ws('/chat', {
+      messages: { inbound, outbound },
+      handler: () => undefined,
+    });
+
+    const info = app.routes().find((route) => route.method === 'WS');
+
+    expect(info?.messages).toEqual({ inbound, outbound });
+  });
+
+  it('без messages IR не содержит поле', () => {
+    const app = createApp().ws('/chat', () => undefined);
+
+    expect(app.routes().find((route) => route.method === 'WS')?.messages).toBeUndefined();
+  });
 });

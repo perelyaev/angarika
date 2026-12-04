@@ -51,6 +51,7 @@ export {
   type UpgradeAccept,
   type UpgradeDecision,
   type UpgradeReject,
+  type WebSocketMessageSchemas,
   type WebSocketPort,
 } from './ws.js';
 
