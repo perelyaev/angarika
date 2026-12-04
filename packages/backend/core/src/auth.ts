@@ -1,5 +1,5 @@
 import type { Context } from './context.js';
-import { HttpError } from './errors.js';
+import { expectedHttpError } from './errors.js';
 
 /**
  * Аутентифицированный субъект. Минимум по скоуп-гейту: произвольный payload
@@ -43,7 +43,7 @@ export function requireAuth(): Guard {
     name: 'auth',
     check(ctx) {
       if (ctx.principal === null) {
-        throw new HttpError(401, ctx.messages.unauthorized, { code: 'unauthorized' });
+        throw expectedHttpError(401, ctx.messages.unauthorized, { code: 'unauthorized' });
       }
     },
   };
@@ -63,13 +63,13 @@ export function requireRole(...roles: string[]): Guard {
       const principal = ctx.principal;
 
       if (principal === null) {
-        throw new HttpError(401, ctx.messages.unauthorized, { code: 'unauthorized' });
+        throw expectedHttpError(401, ctx.messages.unauthorized, { code: 'unauthorized' });
       }
 
       const allowed = principal.roles?.some((role) => roles.includes(role)) ?? false;
 
       if (!allowed) {
-        throw new HttpError(403, ctx.messages.forbidden, { code: 'forbidden' });
+        throw expectedHttpError(403, ctx.messages.forbidden, { code: 'forbidden' });
       }
     },
   };

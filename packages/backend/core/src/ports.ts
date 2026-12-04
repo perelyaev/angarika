@@ -1,6 +1,5 @@
 import {
-  SchemaIssuesError,
-  validateStandardSchema,
+  validateStandardSchemaResult,
   type SchemaIssues,
   type StandardSchemaV1,
 } from './schema.js';
@@ -28,16 +27,9 @@ export interface ValidatorPort {
  */
 export const standardSchemaValidator: ValidatorPort = {
   validate(schema, value) {
-    try {
-      return { ok: true, value: validateStandardSchema(schema as StandardSchemaV1, value) };
-    } catch (error) {
-      // Issues — штатный результат валидации; async-схема — ошибка конфигурации,
-      // её классифицирует ядро через AsyncSchemaError.
-      if (error instanceof SchemaIssuesError) {
-        return { ok: false, issues: error.issues };
-      }
-      throw error;
-    }
+    // Result-путь: issues — штатный ответ, без throw/catch на горячем пути.
+    // AsyncSchemaError (ошибка конфигурации) по-прежнему пробрасывается.
+    return validateStandardSchemaResult(schema as StandardSchemaV1, value);
   },
 };
 

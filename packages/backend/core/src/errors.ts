@@ -67,6 +67,32 @@ function defaultCode(status: number): string {
 }
 
 /**
+ * Ожидаемая 4xx-ошибка без стека: создаётся через prototype, минуя
+ * Error-конструктор. Стек — диагностический инструмент для неожиданных
+ * ситуаций (500); нормальный исход 400 не должен платить за него.
+ *
+ * instanceof HttpError сохраняется, поэтому toRawErrorResponse и логирование
+ * работают без изменений.
+ */
+export function expectedHttpError(
+  status: number,
+  message: string,
+  options?: { code?: string; details?: unknown; issues?: SchemaIssues },
+): HttpError {
+  const error = Object.create(HttpError.prototype) as Record<string, unknown>;
+
+  error.name = 'HttpError';
+  error.message = message;
+  error.status = status;
+  error.code = options?.code ?? defaultCode(status);
+
+  if (options?.details !== undefined) error.details = options.details;
+  if (options?.issues !== undefined) error.issues = options.issues;
+
+  return error as unknown as HttpError;
+}
+
+/**
  * Единая классификация ошибок валидации.
  *
  * AsyncSchemaError — ошибка конфигурации роута (500), SchemaIssuesError —
@@ -82,7 +108,7 @@ export function toHttpError(
   }
 
   if (error instanceof SchemaIssuesError) {
-    return new HttpError(400, messages.validation_error, {
+    return expectedHttpError(400, messages.validation_error, {
       code: 'validation_error',
       issues: error.issues,
     });

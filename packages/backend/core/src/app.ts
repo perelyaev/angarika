@@ -1,6 +1,6 @@
 import { Context } from './context.js';
 import type { AuthPort, Guard } from './auth.js';
-import { HttpError, toHttpError, toRawErrorResponse } from './errors.js';
+import { HttpError, toHttpError, toRawErrorResponse, expectedHttpError } from './errors.js';
 import { nullLogger, type LoggerPort, type LogLevel } from './logger.js';
 import { defaultMessages, type Messages, type MessagesOverride } from './messages.js';
 import type { RawBody, RawResponse, RequestLike } from './http.js';
@@ -670,22 +670,25 @@ function runSchema(
   value: unknown,
   messages: Messages,
 ): unknown {
+  let result: ReturnType<ValidatorPort['validate']>;
+
   try {
-    const result = validator.validate(schema, value);
-
-    if (!result.ok) {
-      throw new HttpError(400, messages.validation_error, {
-        code: 'validation_error',
-        issues: result.issues,
-      });
-    }
-
-    return result.value;
+    result = validator.validate(schema, value);
   } catch (error) {
     const httpError = toHttpError(error, messages);
     if (httpError !== null) throw httpError;
     throw error;
   }
+
+  if (!result.ok) {
+    // Один throw без стека: ожидаемый 400 — нормальный исход.
+    throw expectedHttpError(400, messages.validation_error, {
+      code: 'validation_error',
+      issues: result.issues,
+    });
+  }
+
+  return result.value;
 }
 
 /** Заголовки как объект для схемы: нужен перебор, а HeadersLike его не обещает. */

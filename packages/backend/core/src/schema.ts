@@ -75,12 +75,37 @@ export class SchemaIssuesError extends Error {
 }
 
 /**
+ * Ожидаемый исход валидации — без стека: это нормальный ответ 400, а не
+ * неожиданное падение. Создание Error-стека в async-пайплайне стоит десятки
+ * микросекунд и делало ранний отказ дороже полного запроса.
+ */
+export function schemaIssuesError(issues: SchemaIssues): SchemaIssuesError {
+  const error = Object.create(SchemaIssuesError.prototype) as Record<string, unknown>;
+
+  error.name = 'SchemaIssuesError';
+  error.message = 'Ошибка валидации';
+  error.issues = issues;
+
+  return error as unknown as SchemaIssuesError;
+}
+
+/**
  * Единственная точка вызова Standard Schema в sync-режиме.
  *
  * И порт (ValidatorPort), и ctx.validate() идут через неё — проверка «это
  * промис?» живёт здесь, а не в трёх местах с разным поведением.
  */
-export function validateStandardSchema<T>(schema: StandardSchemaV1<unknown, T>, value: unknown): T {
+export type SchemaValidationResult<T> =
+  { ok: true; value: T } | { ok: false; issues: SchemaIssues };
+
+/**
+ * Результат вместо исключения: порт валидации на горячем пути не платит
+ * за throw/catch на ожидаемом 400.
+ */
+export function validateStandardSchemaResult<T>(
+  schema: StandardSchemaV1<unknown, T>,
+  value: unknown,
+): SchemaValidationResult<T> {
   const result = schema['~standard'].validate(value);
 
   if (result instanceof Promise) {
@@ -88,8 +113,17 @@ export function validateStandardSchema<T>(schema: StandardSchemaV1<unknown, T>, 
   }
 
   if ('issues' in result) {
-    throw new SchemaIssuesError(result.issues);
+    return { ok: false, issues: result.issues };
   }
+
+  return { ok: true, value: result.value };
+}
+
+/** Для ctx.validate(): ожидаемый исход — исключение, но без стека. */
+export function validateStandardSchema<T>(schema: StandardSchemaV1<unknown, T>, value: unknown): T {
+  const result = validateStandardSchemaResult(schema, value);
+
+  if (!result.ok) throw schemaIssuesError(result.issues);
 
   return result.value;
 }
