@@ -42,6 +42,9 @@ importers:
       '@angarika/backend-node-ws':
         specifier: workspace:*
         version: link:../packages/backend/node-ws
+      '@angarika/backend-static':
+        specifier: workspace:*
+        version: link:../packages/backend/static
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)

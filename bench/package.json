@@ -11,6 +11,7 @@
   "devDependencies": {
     "@angarika/backend-auth": "workspace:*",
     "@angarika/backend-hub": "workspace:*",
+    "@angarika/backend-static": "workspace:*",
     "@angarika/backend-node-ws": "workspace:*",
     "@hono/node-server": "^2.1.11",
     "@types/autocannon": "^7.12.7",

@@ -3,6 +3,7 @@ import { realpath, stat } from 'node:fs/promises';
 import { extname, join, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { HttpError, type Context, type Handler } from '@angarika/backend-core';
+import { resolvePath } from './resolve.js';
 
 export interface ServeStaticOptions {
   root: string;
@@ -67,11 +68,20 @@ export function serveStatic(options: ServeStaticOptions): Handler {
 
   return async (context: Context) => {
     const raw = context.params['*'] ?? '';
-    const decoded = decodePath(raw);
-    if (decoded === null) throw notFound();
-
     const root = await rootRealpath();
-    const found = await locate(join(root, decoded), root);
+
+    // Чистый резолв: декодирование, нормализация, граница корня.
+    const resolved = resolvePath(root, raw);
+    if (resolved.status !== 200) {
+      if (options.spa === true) {
+        const index = await locate(join(root, 'index.html'), root);
+        if (index !== null) return fileResponse(context, index, options);
+      }
+      throw notFound();
+    }
+
+    // realpath-слой: симлинки наружу корня и stat — уже с I/O.
+    const found = await locate(resolved.path, root);
 
     if (found === null) {
       if (options.spa === true) {
@@ -143,21 +153,8 @@ function fileResponse(context: Context, file: FoundFile, options: ServeStaticOpt
   return new Response(stream, { status: 200, headers });
 }
 
-function decodePath(value: string): string | null {
-  let decoded: string;
-
-  try {
-    decoded = decodeURIComponent(value);
-  } catch {
-    return null;
-  }
-
-  // Null-байт — не имя файла, а попытка обрезать путь в нативном коде.
-  if (decoded.includes('\0')) return null;
-
-  return decoded;
-}
-
 function notFound(): HttpError {
   return new HttpError(404, 'Not found', { code: 'not_found' });
 }
+
+export { resolvePath, type ResolveResult } from './resolve.js';
