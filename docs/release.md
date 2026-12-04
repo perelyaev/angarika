@@ -1,0 +1,41 @@
+# Релиз и scaffold
+
+## Релиз монорепы
+
+```bash
+node scripts/release.mjs patch        # dry-run: план + changelog
+node scripts/release.mjs minor
+node scripts/release.mjs 0.2.0
+node scripts/release.mjs minor --publish   # реально: bump + changelog + npm publish
+```
+
+- **Единый источник версии** — `package.json` в корне; все пакеты получают ту
+  же версию (синхронные версии, см. api.md).
+- **Changelog** — из conventional commits с последнего тега (`git describe
+--tags`); группы `feat/fix/perf/docs/test/bench/...`, хеши и scope.
+- **Порядок публикации** — ядро → надстройщики:
+  `core → testing → node → auth → openapi → mcp → hub → static → node-ws`.
+- **По умолчанию dry-run**: без `--publish` ничего не пишется и не
+  публикуется.
+- `--skip-tests` — пропустить `pnpm -r test` перед публикацией (только если
+  тесты уже прогнаны вручную).
+- Перед публикацией скрипт требует чистое рабочее дерево.
+
+Публикация требует npm-логина; скрипт не хранит и не запрашивает токены.
+
+## Scaffold пакета
+
+```bash
+node scripts/scaffold.mjs cache --desc "Кэш на порту"
+```
+
+Создаёт `packages/backend/cache`: `package.json` (deps — только ядро),
+`tsconfig.json` / `tsconfig.build.json`, `src/index.ts` и тест-заглушку.
+`--out <dir>` — для проверки в временном каталоге.
+
+## Проверка
+
+```bash
+node scripts/release.mjs minor        # dry-run на текущем HEAD
+node --check scripts/release.mjs
+```

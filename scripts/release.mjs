@@ -1,0 +1,222 @@
+#!/usr/bin/env node
+/**
+ * Релиз монорепы: синхронный bump версий, changelog из conventional commits,
+ * публикация «ядро → надстройщики».
+ *
+ * По умолчанию — dry-run: печатает план и ничего не пишет.
+ * `--publish` — реально публикует (нужен npm-логин).
+ *
+ * Использование:
+ *   node scripts/release.mjs patch|minor|major|x.y.z [--publish] [--skip-tests]
+ */
+
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const PACKAGES_DIR = join(ROOT, 'packages', 'backend');
+
+/** Порядок публикации: ядро → всё, что от него зависит. */
+const PUBLISH_ORDER = [
+  '@angarika/backend-core',
+  '@angarika/backend-testing',
+  '@angarika/backend-node',
+  '@angarika/backend-auth',
+  '@angarika/backend-openapi',
+  '@angarika/backend-mcp',
+  '@angarika/backend-hub',
+  '@angarika/backend-static',
+  '@angarika/backend-node-ws',
+];
+
+const CHANGELOG_TYPES = [
+  'feat',
+  'fix',
+  'perf',
+  'refactor',
+  'docs',
+  'test',
+  'bench',
+  'build',
+  'ci',
+  'chore',
+  'style',
+];
+
+function parseArgs(argv) {
+  const mode = argv.find((argument) => !argument.startsWith('--')) ?? 'patch';
+
+  return {
+    mode,
+    publish: argv.includes('--publish'),
+    skipTests: argv.includes('--skip-tests'),
+  };
+}
+
+function exec(command, args) {
+  return execFileSync(command, args, { cwd: ROOT, encoding: 'utf8' }).trim();
+}
+
+function readJson(path) {
+  return JSON.parse(readFileSync(path, 'utf8'));
+}
+
+function writeJson(path, value) {
+  writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+function workspacePackages() {
+  const packages = [];
+
+  for (const entry of readdirSync(PACKAGES_DIR, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+
+    const manifestPath = join(PACKAGES_DIR, entry.name, 'package.json');
+    if (!existsSync(manifestPath)) continue;
+
+    const manifest = readJson(manifestPath);
+
+    packages.push({ dir: join(PACKAGES_DIR, entry.name), manifest, path: manifestPath });
+  }
+
+  return packages;
+}
+
+export function bumpVersion(current, mode) {
+  if (/^\d+\.\d+\.\d+$/u.test(mode)) return mode;
+
+  const [major, minor, patch] = current.split('.').map(Number);
+  if ([major, minor, patch].some((part) => !Number.isInteger(part))) {
+    throw new Error(`неверная текущая версия: ${current}`);
+  }
+
+  if (mode === 'major') return `${String(major + 1)}.0.0`;
+  if (mode === 'minor') return `${String(major)}.${String(minor + 1)}.0`;
+  if (mode === 'patch') return `${String(major)}.${String(minor)}.${String(patch + 1)}`;
+
+  throw new Error(`неизвестный режим версии: ${mode} (patch|minor|major|x.y.z)`);
+}
+
+export function parseCommits(raw) {
+  return raw
+    .split('\n')
+    .filter((line) => line.length > 0)
+    .map((line) => {
+      const tab = line.indexOf('\t');
+      const hash = line.slice(0, tab);
+      const subject = line.slice(tab + 1);
+      const match = /^(\w+)(?:\(([^)]*)\))?: (.*)$/u.exec(subject);
+      const type = match?.[1] ?? 'other';
+
+      return {
+        hash,
+        subject,
+        type: CHANGELOG_TYPES.includes(type) ? type : 'other',
+        scope: match?.[2] ?? '',
+        text: match?.[3] ?? subject,
+      };
+    });
+}
+
+export function formatChangelog(version, commits, date) {
+  const groups = new Map();
+
+  for (const commit of commits) {
+    if (!groups.has(commit.type)) groups.set(commit.type, []);
+    groups.get(commit.type).push(commit);
+  }
+
+  let output = `## [${version}] - ${date}\n\n`;
+
+  for (const type of CHANGELOG_TYPES) {
+    const list = groups.get(type);
+    if (list === undefined) continue;
+
+    output += `### ${type}\n\n`;
+    for (const commit of list) {
+      const scope = commit.scope === '' ? '' : `**${commit.scope}**: `;
+      output += `- ${scope}${commit.text} (${commit.hash})\n`;
+    }
+    output += '\n';
+  }
+
+  return output;
+}
+
+function lastTag() {
+  try {
+    return execFileSync('git', ['describe', '--tags', '--abbrev=0'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return null;
+  }
+}
+
+function collectCommits(from) {
+  const range = from === null ? 'HEAD' : `${from}..HEAD`;
+  return exec('git', ['log', range, '--pretty=format:%h\t%s']);
+}
+
+function main() {
+  const options = parseArgs(process.argv.slice(2));
+  const rootManifest = readJson(join(ROOT, 'package.json'));
+  const packages = workspacePackages();
+  const version = bumpVersion(rootManifest.version, options.mode);
+
+  if (options.publish && exec('git', ['status', '--porcelain']) !== '') {
+    throw new Error('рабочее дерево грязное: закоммитьте изменения перед публикацией');
+  }
+
+  const commits = parseCommits(collectCommits(lastTag()));
+  const changelog = formatChangelog(version, commits, new Date().toISOString().slice(0, 10));
+
+  console.log(`version: ${rootManifest.version} → ${version} (${options.mode})`);
+  console.log(`packages: ${String(packages.length)}`);
+  console.log('publish order:', PUBLISH_ORDER.join(' → '));
+  console.log('\nchangelog preview:\n');
+  console.log(changelog);
+
+  if (!options.publish) {
+    console.log('dry-run: ничего не записано (для публикации — --publish)');
+    return;
+  }
+
+  if (!options.skipTests) {
+    console.log('tests...');
+    execFileSync('pnpm', ['-r', 'test'], { cwd: ROOT, stdio: 'inherit' });
+  }
+
+  rootManifest.version = version;
+  writeJson(join(ROOT, 'package.json'), rootManifest);
+
+  for (const pkg of packages) {
+    pkg.manifest.version = version;
+    writeJson(pkg.path, pkg.manifest);
+  }
+
+  const changelogPath = join(ROOT, 'CHANGELOG.md');
+  const header = '# Changelog\n\n';
+  const previous = existsSync(changelogPath)
+    ? readFileSync(changelogPath, 'utf8').replace(/^# Changelog\n\n/u, '')
+    : '';
+  writeFileSync(changelogPath, `${header}${changelog}${previous}`);
+
+  for (const name of PUBLISH_ORDER) {
+    console.log(`publish ${name}@${version}`);
+    execFileSync('pnpm', ['--filter', name, 'publish', '--access', 'public', '--no-git-checks'], {
+      cwd: ROOT,
+      stdio: 'inherit',
+    });
+  }
+
+  console.log(`готово: ${version}`);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main();
+}

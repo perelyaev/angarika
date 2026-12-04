@@ -37,3 +37,5 @@
 - Комментарии объясняют «почему», а не «что».
 - Этап не закрыт, пока не обновлён документ (ТЗ/`api.md`/README).
 - Breaking-изменения до 1.0 фиксируются в changelog с миграционной заметкой.
+- Релиз — `node scripts/release.mjs <patch|minor|major> --publish`, новый
+  пакет — `node scripts/scaffold.mjs <name>` (docs/release.md).

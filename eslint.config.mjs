@@ -11,6 +11,9 @@ export default tseslint.config(
       'pnpm-lock.yaml',
       '**/*.config.*',
       '**/vitest.config.ts',
+      // Скрипты монорепы — Node ESM вне tsconfig: type-aware линт к ним
+      // неприменим, синтаксис проверяется `node --check` в docs/release.md.
+      'scripts/**',
     ],
   },
   js.configs.recommended,
