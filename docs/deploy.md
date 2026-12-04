@@ -1,7 +1,24 @@
 # Деплой сайта (angarika.ru)
 
 Сайт — обычный Node-процесс: `node site/dist/server.js`, статика через
-`serveStatic`. Условно: домен `angarika.ru`, VPS, systemd + reverse proxy.
+`serveStatic`. Домен `angarika.ru`, VPS (FirstVDS, `155.212.172.13`),
+systemd + reverse proxy.
+
+## DNS
+
+| Тип | Имя   | Значение         |
+| --- | ----- | ---------------- |
+| `A` | `@`   | `155.212.172.13` |
+| `A` | `www` | `155.212.172.13` |
+
+TTL — 300–3600. Проверка после сохранения (все публичные резолверы):
+
+```bash
+Resolve-DnsName angarika.ru -Server 1.1.1.1
+Resolve-DnsName www.angarika.ru -Server 8.8.8.8
+```
+
+IP в коде не фиксируется: сервер слушает `127.0.0.1:8080`, наружу — прокси.
 
 ## Сборка
 
