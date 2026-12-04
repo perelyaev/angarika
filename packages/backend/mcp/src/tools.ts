@@ -31,6 +31,9 @@ export function generateTools(routes: readonly RouteInfo[], options: McpOptions)
 
   for (const route of routes) {
     if (route.method === 'WS') continue;
+    // Wildcard-роуты не типизируются аргументами (статика, прокси):
+    // инструмент без аргументов, который всегда уходит в 404, не нужен.
+    if (route.path.includes('*')) continue;
 
     const mutating = !READ_METHODS.has(route.method);
     if (mutating && options.mutations !== true) continue;

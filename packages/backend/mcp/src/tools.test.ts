@@ -103,6 +103,16 @@ describe('generateTools', () => {
     expect(tools[0]?.requiresAuth).toBe(true);
   });
 
+  it('wildcard-роуты в tools не попадают', () => {
+    const app = createApp()
+      .get('/users', { handler: () => [] })
+      .get('/assets/*', { handler: () => undefined });
+
+    const tools = generateTools(app.routes(), { toJsonSchema });
+
+    expect(tools.map((tool) => tool.name)).toEqual(['get_users']);
+  });
+
   it('схема без JSON Schema — TypeError с именем инструмента', () => {
     const unknownSchema: StandardSchemaV1 = {
       '~standard': { version: 1, vendor: 'test', validate: (value) => ({ value }) },

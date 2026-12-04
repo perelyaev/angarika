@@ -150,6 +150,15 @@ describe('generateClient', () => {
     );
   });
 
+  it('wildcard: rest-параметр кодируется по сегментам', () => {
+    const app = createApp().get('/files/*', { handler: () => undefined });
+    const wildcardFiles = generateClient(app.routes(), { toJsonSchema });
+    const client = wildcardFiles['client.ts'] ?? '';
+
+    expect(client).toContain('getFiles(rest: string): Promise<unknown>');
+    expect(client).toContain("`/files/${rest.split('/').map(encodeURIComponent).join('/')}`");
+  });
+
   it('коллизия имён типов — TypeError, а не «последний выиграл»', () => {
     const first = schema({ type: 'object', properties: { a: { type: 'string' } } });
     const second = schema({ type: 'object', properties: { b: { type: 'number' } } });

@@ -89,19 +89,25 @@ function collectHttp(
   if (responseName !== null) clientTypes.push(responseName);
 
   const pathParameters = pathParametersOf(route.path);
+  const wildcard = route.path.includes('*');
   const args: string[] = [];
 
   for (const parameter of pathParameters) args.push(`${parameter}: string`);
+  if (wildcard) args.push('rest: string');
   if (bodyName !== null) args.push(`body: ${bodyName}`);
   if (queryName !== null) args.push(`query?: ${queryName}`);
 
-  if (route.path.includes('*')) {
-    throw new TypeError(`Клиент: wildcard в пути ${route.path} не поддерживается`);
-  }
-
-  const pathExpression = route.path.replace(/:([A-Za-z0-9_]+)/gu, (_match, name: string) => {
+  let pathExpression = route.path.replace(/:([A-Za-z0-9_]+)/gu, (_match, name: string) => {
     return `\${encodeURIComponent(${name})}`;
   });
+
+  if (wildcard) {
+    // Остаток пути кодируется по сегментам: слэши остаются слэшами.
+    pathExpression = pathExpression.replace(
+      '*',
+      "${rest.split('/').map(encodeURIComponent).join('/')}",
+    );
+  }
 
   const callOptions: string[] = [];
   if (bodyName !== null) callOptions.push('body');
@@ -122,7 +128,7 @@ function renderClient(methods: string[], typeNames: string[]): string {
     typeNames.length === 0 ? '' : `import type { ${typeNames.join(', ')} } from './types.js';\n`;
 
   return `// Сгенерировано из IR Angarika. Не редактируйте вручную — регенерируйте.
-${imports}import { ApiError } from './errors.js';
+${imports}import { ApiError, type ErrorResponse } from './errors.js';
 
 export interface FetchLikeResponse {
   readonly ok: boolean;
@@ -151,7 +157,7 @@ export function createClient(options: ClientOptions = {}) {
   async function call<T>(
     method: string,
     path: string,
-    callOptions: { query?: object; body?: unknown } = {},
+    callOptions: { query?: object | undefined; body?: unknown } = {},
   ): Promise<T> {
     const search = new URLSearchParams();
 
