@@ -1,6 +1,6 @@
 # Angarika
 
-Открытый бэкенд-фреймворк для российских приложений.
+Открытый бэкенд-фреймворк для российских приложений. Сайт: **https://angarika.ru**
 
 - Ядро — TypeScript, Web Fetch API (`Request`/`Response`), без зависимостей от Node.
 - Порты для «тяжёлых» частей: validation, crypto, queue — сегодня TS, позже Rust/WASM и Go-sidecar.

@@ -222,10 +222,26 @@ function main() {
 
   for (const name of PUBLISH_ORDER) {
     console.log(`publish ${name}@${version}`);
-    execFileSync('pnpm', ['--filter', name, 'publish', '--access', 'public', '--no-git-checks'], {
-      cwd: ROOT,
-      stdio: 'inherit',
-    });
+
+    const publishArgs = ['--filter', name, 'publish', '--access', 'public', '--no-git-checks'];
+
+    // 2FA интерактивно: OTP можно передать через NPM_OTP, чтобы серия
+    // из 11 пакетов не упиралась в TTL кода.
+    if (process.env['NPM_OTP'] !== undefined) {
+      publishArgs.push('--otp', process.env['NPM_OTP']);
+    }
+
+    try {
+      execFileSync('pnpm', publishArgs, { cwd: ROOT, stdio: 'inherit' });
+    } catch (error) {
+      // Повторный запуск: уже опубликованная версия — не ошибка серии.
+      const message = String(error instanceof Error ? error.message : error);
+      if (message.includes('already') || message.includes('EPUBLISHCONFLICT')) {
+        console.warn(`skip ${name}@${version}: уже опубликован`);
+        continue;
+      }
+      throw error;
+    }
   }
 
   console.log(`готово: ${version}`);
