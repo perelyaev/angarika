@@ -17,6 +17,7 @@
 | `@angarika/backend-openapi` | Генератор OpenAPI 3.1 из IR (`generateOpenApi`)                                     |
 | `@angarika/backend-mcp`     | MCP-инструменты из IR: JSON-RPC over stdio, `tools/call` через `app.handle`         |
 | `@angarika/backend-hub`     | Комнаты и broadcast: `BrokerPort`, `LocalBroker`, авто-leave через `onDispose`      |
+| `@angarika/backend-static`  | Статика: стриминг, ETag/304, traversal-защита, SPA-fallback                         |
 | `@angarika/backend-testing` | `MemoryTransport`: виртуальные сокеты и апгрейды без сети                           |
 
 Позже по той же схеме: `@angarika/frontend-*`, `@angarika/cms-*`.
@@ -222,6 +223,20 @@ app.ws('/chat/:room', {
 - закрытие сокета убирает его из комнат автоматически (`onDispose`);
 - `broker` по умолчанию — `LocalBroker`; сетевой брокер подключается тем же
   контрактом, когда появится вторая нода. Детали — `docs/hub.md`.
+
+### Статика
+
+```ts
+import { serveStatic } from '@angarika/backend-static';
+
+app.get('/assets/*', serveStatic({ root: './public' }));
+app.get('/*', serveStatic({ root: './dist', spa: true })); // SPA fallback
+```
+
+- стриминг, ETag + `no-cache` по умолчанию, `304` по `If-None-Match`;
+- traversal и симлинки наружу корня — `404` (realpath + префикс);
+- директория → `index.html`, листинга нет; `spa: true` — fallback на
+  `index.html`. Детали — `docs/static.md`.
 
 ### Сообщения ошибок
 

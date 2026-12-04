@@ -53,6 +53,19 @@ describe('App', () => {
     });
   });
 
+  it('wildcard ловит и пустой остаток, конкретный маршрут приоритетнее', async () => {
+    const app = createApp();
+    app.get('/files/*', (ctx) => ({ rest: ctx.params['*'] }));
+    app.get('/files', () => ({ exact: true }));
+
+    await expect((await app.fetch(request('/files'))).json()).resolves.toEqual({ exact: true });
+
+    const withoutExact = createApp().get('/files/*', (ctx) => ({ rest: ctx.params['*'] }));
+    await expect((await withoutExact.fetch(request('/files'))).json()).resolves.toEqual({
+      rest: '',
+    });
+  });
+
   it('возвращает 404 в едином формате', async () => {
     const app = createApp();
     const response = await app.fetch(request('/missing'));

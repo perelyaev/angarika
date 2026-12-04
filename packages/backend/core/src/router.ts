@@ -184,6 +184,16 @@ export class Router {
         if (get) return toMatch(get, params);
       }
 
+      // Wildcard — «остаток пути», и остаток бывает пустым: /assets/* ловит
+      // /assets. Конкретный маршрут выше уже проверился — он приоритетнее.
+      if (node.wildcard) {
+        const wildcard =
+          node.wildcard.routes.get(method) ??
+          (method === 'HEAD' ? node.wildcard.routes.get('GET') : undefined);
+
+        if (wildcard) return toMatch(wildcard, { ...params, '*': '' });
+      }
+
       return null;
     }
 
