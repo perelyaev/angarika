@@ -1,0 +1,26 @@
+{
+  "name": "@angarika/backend-client",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Генератор клиента из IR: client.ts, types.ts, errors.ts, ws.ts",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@angarika/backend-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

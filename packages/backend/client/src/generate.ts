@@ -1,0 +1,454 @@
+import { operationIdOf, type RouteInfo, type StandardSchemaV1 } from '@angarika/backend-core';
+
+type JsonSchema = Record<string, unknown>;
+
+export interface ClientOptions {
+  /** Конвертер схемы в JSON Schema — тот же паттерн, что у OpenAPI/MCP. */
+  toJsonSchema: (schema: StandardSchemaV1) => JsonSchema | null;
+}
+
+/** Встроенные коды ядра: их может вернуть любой маршрут. */
+const BUILTIN_ERROR_CODES = [
+  'validation_error',
+  'unauthorized',
+  'forbidden',
+  'not_found',
+  'internal_error',
+] as const;
+
+/**
+ * Чистая функция: IR → файлы клиента в памяти.
+ *
+ * Writer отдельно — побайтовый гейт и тесты работают без файловой системы.
+ * Никаких Date и сортировок: порядок блоков = порядок регистрации маршрутов.
+ */
+export function generateClient(
+  routes: readonly RouteInfo[],
+  options: ClientOptions,
+): Record<string, string> {
+  const types = new TypeRegistry();
+  const errors = new Set<string>(BUILTIN_ERROR_CODES);
+  const methods: string[] = [];
+  const clientTypes: string[] = [];
+  const wsBlocks: string[] = [];
+  const wsTypes: string[] = [];
+
+  for (const route of routes) {
+    if (route.method === 'WS') {
+      collectWebSocket(route, options, types, wsTypes, wsBlocks);
+      continue;
+    }
+
+    collectHttp(route, options, types, errors, methods, clientTypes);
+  }
+
+  const files: Record<string, string> = {};
+
+  files['types.ts'] = types.render();
+
+  files['errors.ts'] = renderErrors([...errors]);
+
+  files['client.ts'] = renderClient(methods, [...new Set(clientTypes)]);
+
+  if (wsBlocks.length > 0) {
+    files['ws.ts'] = renderWebSocket(wsTypes, wsBlocks);
+  }
+
+  return files;
+}
+
+// --- HTTP ------------------------------------------------------------------
+
+function collectHttp(
+  route: RouteInfo,
+  options: ClientOptions,
+  types: TypeRegistry,
+  errors: Set<string>,
+  methods: string[],
+  clientTypes: string[],
+): void {
+  const fn = camel(operationIdOf(route.method, route.path));
+
+  for (const code of route.errors ?? []) errors.add(code);
+
+  const bodyName =
+    route.schemas?.body === undefined
+      ? null
+      : types.register(route.schemas.body, fn, 'Body', options);
+  const queryName =
+    route.schemas?.query === undefined
+      ? null
+      : types.register(route.schemas.query, fn, 'Query', options);
+  const responseName =
+    route.schemas?.response === undefined
+      ? null
+      : types.register(route.schemas.response, fn, 'Response', options);
+
+  if (bodyName !== null) clientTypes.push(bodyName);
+  if (queryName !== null) clientTypes.push(queryName);
+  if (responseName !== null) clientTypes.push(responseName);
+
+  const pathParameters = pathParametersOf(route.path);
+  const args: string[] = [];
+
+  for (const parameter of pathParameters) args.push(`${parameter}: string`);
+  if (bodyName !== null) args.push(`body: ${bodyName}`);
+  if (queryName !== null) args.push(`query?: ${queryName}`);
+
+  if (route.path.includes('*')) {
+    throw new TypeError(`Клиент: wildcard в пути ${route.path} не поддерживается`);
+  }
+
+  const pathExpression = route.path.replace(/:([A-Za-z0-9_]+)/gu, (_match, name: string) => {
+    return `\${encodeURIComponent(${name})}`;
+  });
+
+  const callOptions: string[] = [];
+  if (bodyName !== null) callOptions.push('body');
+  if (queryName !== null) callOptions.push('query');
+
+  const optionsArgument = callOptions.length === 0 ? '{}' : `{ ${callOptions.join(', ')} }`;
+  const returnType = responseName ?? 'unknown';
+
+  methods.push(
+    `  ${fn}(${args.join(', ')}): Promise<${returnType}> {\n` +
+      `    return call<${returnType}>('${route.method}', \`${pathExpression}\`, ${optionsArgument});\n` +
+      '  }',
+  );
+}
+
+function renderClient(methods: string[], typeNames: string[]): string {
+  const imports =
+    typeNames.length === 0 ? '' : `import type { ${typeNames.join(', ')} } from './types.js';\n`;
+
+  return `// Сгенерировано из IR Angarika. Не редактируйте вручную — регенерируйте.
+${imports}import { ApiError } from './errors.js';
+
+export interface FetchLikeResponse {
+  readonly ok: boolean;
+  readonly status: number;
+  text(): Promise<string>;
+}
+
+export type FetchLike = (
+  input: string,
+  init?: { method?: string; headers?: Record<string, string>; body?: string },
+) => Promise<FetchLikeResponse>;
+
+export interface ClientOptions {
+  /** '' — относительные URL (браузер); в Node передайте абсолютный. */
+  baseUrl?: string;
+  fetch?: FetchLike;
+  headers?: Record<string, string>;
+}
+
+export function createClient(options: ClientOptions = {}) {
+  const baseUrl = options.baseUrl ?? '';
+  const fetchImpl: FetchLike =
+    options.fetch ??
+    ((input, init) => (globalThis as unknown as { fetch: FetchLike }).fetch(input, init));
+
+  async function call<T>(
+    method: string,
+    path: string,
+    callOptions: { query?: object; body?: unknown } = {},
+  ): Promise<T> {
+    const search = new URLSearchParams();
+
+    if (callOptions.query !== undefined) {
+      for (const [key, value] of Object.entries(callOptions.query)) {
+        if (value === undefined) continue;
+        if (Array.isArray(value)) {
+          for (const item of value) search.append(key, String(item));
+        } else {
+          search.append(key, String(value));
+        }
+      }
+    }
+
+    const queryString = search.toString();
+    const url = \`\${baseUrl}\${path}\${queryString === '' ? '' : \`?\${queryString}\`}\`;
+
+    const headers: Record<string, string> = { ...options.headers };
+    let payload: string | undefined;
+
+    if (callOptions.body !== undefined) {
+      headers['content-type'] = 'application/json';
+      payload = JSON.stringify(callOptions.body);
+    }
+
+    const response = await fetchImpl(url, {
+      method,
+      headers,
+      ...(payload === undefined ? {} : { body: payload }),
+    });
+    const text = await response.text();
+
+    if (!response.ok) {
+      let body: ErrorResponse | null = null;
+
+      try {
+        body = text === '' ? null : (JSON.parse(text) as ErrorResponse);
+      } catch {
+        body = null;
+      }
+
+      throw new ApiError(response.status, body);
+    }
+
+    return (text === '' ? undefined : JSON.parse(text)) as T;
+  }
+
+  return {
+${methods.join(',\n')}
+  };
+}
+
+export type ApiClient = ReturnType<typeof createClient>;
+`;
+}
+
+// --- errors ----------------------------------------------------------------
+
+function renderErrors(codes: string[]): string {
+  const union = codes.map((code) => `  | ${JSON.stringify(code)}`).join('\n');
+
+  return `// Сгенерировано из IR Angarika. Не редактируйте вручную — регенерируйте.
+export interface ErrorResponse {
+  readonly ok: false;
+  readonly error: string;
+  readonly code: string;
+  readonly requestId: string;
+  readonly issues?: unknown[];
+}
+
+export type ApiErrorCode =
+${union};
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly requestId: string;
+  readonly issues?: unknown[];
+
+  constructor(status: number, body: ErrorResponse | null) {
+    super(body === null ? \`HTTP \${String(status)}\` : body.error);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = body === null ? 'internal_error' : body.code;
+    this.requestId = body === null ? '' : body.requestId;
+    if (body?.issues !== undefined) this.issues = body.issues;
+  }
+}
+`;
+}
+
+// --- WebSocket -------------------------------------------------------------
+
+function collectWebSocket(
+  route: RouteInfo,
+  options: ClientOptions,
+  types: TypeRegistry,
+  wsTypes: string[],
+  wsBlocks: string[],
+): void {
+  const messages = route.messages;
+  if (messages === undefined) return;
+
+  const fn = camel(operationIdOf(route.method, route.path));
+
+  const inboundName =
+    messages.inbound === undefined
+      ? null
+      : types.register(messages.inbound, fn, 'Inbound', options);
+  const outboundName =
+    messages.outbound === undefined
+      ? null
+      : types.register(messages.outbound, fn, 'Outbound', options);
+
+  if (inboundName === null && outboundName === null) return;
+
+  const handlerType = outboundName ?? 'string';
+  const sendType = inboundName ?? 'string';
+
+  if (inboundName !== null) wsTypes.push(inboundName);
+  if (outboundName !== null) wsTypes.push(outboundName);
+
+  wsBlocks.push(
+    `export function connect${pascal(fn)}(\n` +
+      `  url: string,\n` +
+      `  factory: (url: string) => WebSocketLike,\n` +
+      `  handlers: { onMessage: (message: ${handlerType}) => void; onClose?: (code: number, reason: string) => void },\n` +
+      `): { send: (message: ${sendType}) => void; close: (code?: number, reason?: string) => void } {\n` +
+      `  const socket = factory(url);\n` +
+      `  socket.onMessage((data) => {\n` +
+      `    handlers.onMessage((typeof data === 'string' ? JSON.parse(data) : data) as ${handlerType});\n` +
+      `  });\n` +
+      `  socket.onClose((code, reason) => { handlers.onClose?.(code, reason); });\n` +
+      `  return {\n` +
+      `    send(message: ${sendType}): void {\n` +
+      `      socket.send(typeof message === 'string' ? message : JSON.stringify(message));\n` +
+      `    },\n` +
+      `    close(code?: number, reason?: string): void {\n` +
+      `      socket.close(code, reason);\n` +
+      `    },\n` +
+      `  };\n` +
+      `}`,
+  );
+}
+
+function renderWebSocket(wsTypes: string[], wsBlocks: string[]): string {
+  const imports =
+    wsTypes.length === 0 ? '' : `import type { ${wsTypes.join(', ')} } from './types.js';\n`;
+
+  return `// Сгенерировано из IR Angarika. Не редактируйте вручную — регенерируйте.
+${imports}
+export interface WebSocketLike {
+  send(data: string): void;
+  close(code?: number, reason?: string): void;
+  onMessage(handler: (data: string | unknown) => void): void;
+  onClose(handler: (code: number, reason: string) => void): void;
+}
+
+${wsBlocks.join('\n\n')}
+`;
+}
+
+// --- types -----------------------------------------------------------------
+
+class TypeRegistry {
+  readonly #byJson = new Map<string, string>();
+  readonly #byName = new Map<string, string>();
+  readonly #blocks: string[] = [];
+  readonly #names: string[] = [];
+
+  register(schema: StandardSchemaV1, fn: string, suffix: string, options: ClientOptions): string {
+    const json = options.toJsonSchema(schema);
+    if (json === null) {
+      throw new TypeError(`Клиент: схема ${fn}${suffix} не умеет JSON Schema`);
+    }
+
+    const key = JSON.stringify(json);
+    const existing = this.#byJson.get(key);
+    if (existing !== undefined) return existing;
+
+    const name = `${pascal(fn)}${suffix}`;
+    const taken = this.#byName.get(name);
+
+    if (taken !== undefined && taken !== key) {
+      throw new TypeError(`Клиент: имя типа ${name} занято другой схемой`);
+    }
+
+    this.#byJson.set(key, name);
+    this.#byName.set(name, key);
+    this.#names.push(name);
+    this.#blocks.push(renderTypeBlock(name, json));
+
+    return name;
+  }
+
+  names(): string[] {
+    return this.#names;
+  }
+
+  render(): string {
+    return `// Сгенерировано из IR Angarika. Не редактируйте вручную — регенерируйте.
+${this.#blocks.join('\n\n')}
+`;
+  }
+}
+
+function renderTypeBlock(name: string, json: JsonSchema): string {
+  if (json.type !== 'object' || !isRecord(json.properties)) {
+    return `export type ${name} = ${tsType(json)};`;
+  }
+
+  return renderInterface(name, json);
+}
+
+function renderInterface(name: string, json: JsonSchema): string {
+  const properties = json.properties as Record<string, JsonSchema>;
+  const required = new Set(Array.isArray(json.required) ? (json.required as string[]) : []);
+  const lines: string[] = [];
+
+  for (const [key, schema] of Object.entries(properties)) {
+    const optional = !required.has(key) || schema.default !== undefined;
+    lines.push(`  ${propertyKey(key)}${optional ? '?' : ''}: ${tsType(schema)};`);
+  }
+
+  return `export interface ${name} {\n${lines.join('\n')}\n}`;
+}
+
+function tsType(schema: JsonSchema): string {
+  if (Array.isArray(schema.enum)) {
+    return (schema.enum as unknown[]).map((value) => JSON.stringify(value)).join(' | ');
+  }
+
+  const type = schema.type;
+
+  if (Array.isArray(type)) {
+    return [...new Set((type as string[]).map((item) => tsType({ ...schema, type: item })))].join(
+      ' | ',
+    );
+  }
+
+  switch (type) {
+    case 'string':
+      return 'string';
+    case 'number':
+    case 'integer':
+      return 'number';
+    case 'boolean':
+      return 'boolean';
+    case 'null':
+      return 'null';
+    case 'array':
+      return `${tsType(isRecord(schema.items) ? schema.items : {})}[]`;
+    case 'object':
+      return isRecord(schema.properties) ? renderObjectLiteral(schema) : 'Record<string, unknown>';
+    default:
+      return 'unknown';
+  }
+}
+
+function renderObjectLiteral(json: JsonSchema): string {
+  const properties = json.properties as Record<string, JsonSchema>;
+  const required = new Set(Array.isArray(json.required) ? (json.required as string[]) : []);
+  const members: string[] = [];
+
+  for (const [key, schema] of Object.entries(properties)) {
+    const optional = !required.has(key) || schema.default !== undefined;
+    members.push(`${propertyKey(key)}${optional ? '?' : ''}: ${tsType(schema)}`);
+  }
+
+  return `{ ${members.join('; ')} }`;
+}
+
+function propertyKey(key: string): string {
+  return /^[A-Za-z_$][A-Za-z0-9_$]*$/u.test(key) ? key : JSON.stringify(key);
+}
+
+// --- helpers ---------------------------------------------------------------
+
+function pathParametersOf(path: string): string[] {
+  return [...path.matchAll(/:([A-Za-z0-9_]+)/gu)]
+    .map((match) => match[1])
+    .filter((name): name is string => typeof name === 'string');
+}
+
+function pascal(value: string): string {
+  return value
+    .split(/[^A-Za-z0-9]+/u)
+    .filter((part) => part.length > 0)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join('');
+}
+
+function camel(value: string): string {
+  const result = pascal(value);
+  return result.charAt(0).toLowerCase() + result.slice(1);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}

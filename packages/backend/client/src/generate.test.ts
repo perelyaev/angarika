@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest';
+import { createApp, requireAuth, type StandardSchemaV1 } from '@angarika/backend-core';
+import { generateClient } from './generate.js';
+
+type JsonSchema = Record<string, unknown>;
+
+const jsonBySchema = new Map<StandardSchemaV1, JsonSchema>();
+
+function schema(json: JsonSchema): StandardSchemaV1 {
+  const standard: StandardSchemaV1 = {
+    '~standard': { version: 1, vendor: 'test', validate: (value) => ({ value }) },
+  };
+  jsonBySchema.set(standard, json);
+  return standard;
+}
+
+const toJsonSchema = (standard: StandardSchemaV1): JsonSchema | null =>
+  jsonBySchema.get(standard) ?? null;
+
+const body = schema({
+  type: 'object',
+  required: ['name', 'profile'],
+  properties: {
+    name: { type: 'string' },
+    role: { type: 'string', enum: ['admin', 'member'] },
+    nickname: { type: ['string', 'null'] },
+    size: { type: 'string', default: 'm' },
+    profile: {
+      type: 'object',
+      required: ['city'],
+      properties: { city: { type: 'string' }, bio: { type: 'string' } },
+    },
+    tags: {
+      type: 'array',
+      items: { type: 'object', required: ['id'], properties: { id: { type: 'number' } } },
+    },
+  },
+});
+
+const query = schema({
+  type: 'object',
+  properties: { page: { type: 'number' }, sort: { type: 'string', enum: ['asc', 'desc'] } },
+});
+
+const userResponse = schema({
+  type: 'object',
+  required: ['id', 'name'],
+  properties: { id: { type: 'number' }, name: { type: 'string' } },
+});
+
+const inbound = schema({
+  type: 'object',
+  required: ['text'],
+  properties: { text: { type: 'string' } },
+});
+const outbound = schema({
+  type: 'object',
+  properties: { from: { type: 'string' } },
+});
+
+function makeApp(): ReturnType<typeof createApp> {
+  return createApp({ auth: { verify: () => ({ id: 'u1' }) } })
+    .get('/users', { query, response: userResponse, handler: () => ({ id: 1, name: 'x' }) })
+    .get('/users/:id', {
+      response: userResponse,
+      errors: ['not_found'],
+      handler: () => ({ id: 1, name: 'x' }),
+    })
+    .post('/users', {
+      body,
+      response: userResponse,
+      errors: ['conflict', 'too_many_requests'],
+      guards: [requireAuth()],
+      handler: () => ({ id: 1, name: 'x' }),
+    })
+    .ws('/chat', { messages: { inbound, outbound }, handler: () => undefined });
+}
+
+describe('generateClient', () => {
+  const files = generateClient(makeApp().routes(), { toJsonSchema });
+
+  it('рождает четыре файла', () => {
+    expect(Object.keys(files)).toEqual(['types.ts', 'errors.ts', 'client.ts', 'ws.ts']);
+  });
+
+  it('types.ts: optional, nullable, enum, default, вложенность', () => {
+    const types = files['types.ts'] ?? '';
+
+    expect(types).toContain('export interface PostUsersBody');
+    expect(types).toContain('name: string;');
+    expect(types).toContain('role?: "admin" | "member";');
+    expect(types).toContain('nickname?: string | null;');
+    expect(types).toContain('size?: string;');
+    expect(types).toContain('profile: { city: string; bio?: string };');
+    expect(types).toContain('tags?: { id: number }[];');
+  });
+
+  it('types.ts: query-поля опциональны, enum — union', () => {
+    const types = files['types.ts'] ?? '';
+
+    expect(types).toContain('export interface GetUsersQuery');
+    expect(types).toContain('page?: number;');
+    expect(types).toContain('sort?: "asc" | "desc";');
+  });
+
+  it('client.ts: функции на маршрут, путь и query', () => {
+    const client = files['client.ts'] ?? '';
+
+    expect(client).toContain('getUsers(query?: GetUsersQuery): Promise<GetUsersResponse>');
+    // response-схема общая для двух маршрутов — дедуплицирована в один тип.
+    expect(client).toContain('getUsersId(id: string): Promise<GetUsersResponse>');
+    expect(client).toContain('postUsers(body: PostUsersBody): Promise<GetUsersResponse>');
+    expect(client).toContain('`/users/${encodeURIComponent(id)}`');
+    expect(client).toContain("return call<GetUsersResponse>('POST', `/users`, { body });");
+  });
+
+  it('errors.ts: встроенные коды + коды маршрутов', () => {
+    const errors = files['errors.ts'] ?? '';
+
+    expect(errors).toContain('"validation_error"');
+    expect(errors).toContain('"not_found"');
+    expect(errors).toContain('"conflict"');
+    expect(errors).toContain('"too_many_requests"');
+  });
+
+  it('ws.ts: типизированные подписки и фабрика сокета', () => {
+    const types = files['types.ts'] ?? '';
+    const ws = files['ws.ts'] ?? '';
+
+    expect(types).toContain('export interface WsChatInbound');
+    expect(types).toContain('export interface WsChatOutbound');
+    expect(ws).toContain('export function connectWsChat');
+    expect(ws).toContain('factory: (url: string) => WebSocketLike');
+    expect(ws).toContain("import type { WsChatInbound, WsChatOutbound } from './types.js';");
+  });
+
+  it('самодостаточность: нет импортов @angarika и следов guards', () => {
+    const serialized = JSON.stringify(files);
+
+    expect(serialized).not.toContain('@angarika');
+    expect(serialized).not.toContain('requireAuth');
+    expect(serialized).not.toContain('check');
+  });
+
+  it('детерминизм: два прогона идентичны', () => {
+    const routes = makeApp().routes();
+
+    expect(generateClient(routes, { toJsonSchema })).toEqual(
+      generateClient(routes, { toJsonSchema }),
+    );
+  });
+
+  it('коллизия имён типов — TypeError, а не «последний выиграл»', () => {
+    const first = schema({ type: 'object', properties: { a: { type: 'string' } } });
+    const second = schema({ type: 'object', properties: { b: { type: 'number' } } });
+
+    const app = createApp()
+      .get('/users/:id', { response: first, handler: () => undefined })
+      // operationIdOf нормализует ':' в '_', поэтому имена типов совпадают.
+      .get('/users:id', { response: second, handler: () => undefined });
+
+    expect(() => generateClient(app.routes(), { toJsonSchema })).toThrow(TypeError);
+  });
+});
