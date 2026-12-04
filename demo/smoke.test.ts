@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import WebSocket from 'ws';
 import { listen, type ListenHandle } from '@angarika/backend-node';
 import { upgradeWebSockets } from '@angarika/backend-node-ws';
 import { createClient } from './frontend/api/generated/client.js';
 import { ApiError } from './frontend/api/generated/errors.js';
+import { connectWsChat } from './frontend/api/generated/ws.js';
 import { DEMO_TOKEN, createDemoApp } from './backend/app.js';
 
 let handle: ListenHandle;
@@ -47,5 +49,58 @@ describe('smoke: сгенерированный клиент против жив
     await expect(api.postUsers({ name: '', role: 'member' })).rejects.toMatchObject({
       code: 'validation_error',
     });
+  });
+
+  it('WS: connectWsChat с фабрикой сокета получает WsChatOutbound', async () => {
+    const received: { from: string; text: string }[] = [];
+
+    function factory(url: string): {
+      send(data: string): void;
+      close(code?: number, reason?: string): void;
+      onMessage(handler: (data: string) => void): void;
+      onClose(handler: (code: number, reason: string) => void): void;
+    } {
+      const socket = new WebSocket(url);
+      const queue: string[] = [];
+
+      socket.on('open', () => {
+        for (const message of queue) socket.send(message);
+        queue.length = 0;
+      });
+
+      return {
+        send(data: string): void {
+          if (socket.readyState === WebSocket.OPEN) socket.send(data);
+          else queue.push(data);
+        },
+        close(code?: number, reason?: string): void {
+          socket.close(code, reason);
+        },
+        onMessage(handler: (data: string) => void): void {
+          socket.on('message', (data: WebSocket.RawData) => {
+            const buffer = Array.isArray(data) ? Buffer.concat(data) : Buffer.from(data);
+            handler(buffer.toString('utf8'));
+          });
+        },
+        onClose(handler: (code: number, reason: string) => void): void {
+          socket.on('close', (code, reason) => {
+            handler(code, reason.toString());
+          });
+        },
+      };
+    }
+
+    const connection = connectWsChat(`ws://127.0.0.1:${String(handle.port)}/chat`, factory, {
+      onMessage: (message) => {
+        received.push(message);
+      },
+    });
+
+    connection.send({ text: 'привет' });
+
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    connection.close();
+
+    expect(received).toEqual([{ from: 'demo', text: 'привет' }]);
   });
 });

@@ -17,8 +17,9 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGES_DIR = join(ROOT, 'packages', 'backend');
+const TOOLS_DIR = join(ROOT, 'packages', 'tools');
 
-/** Порядок публикации: ядро → всё, что от него зависит. */
+/** Порядок публикации: ядро → всё, что от него зависит; инструменты — рядом. */
 const PUBLISH_ORDER = [
   '@angarika/backend-core',
   '@angarika/backend-testing',
@@ -29,6 +30,7 @@ const PUBLISH_ORDER = [
   '@angarika/backend-hub',
   '@angarika/backend-static',
   '@angarika/backend-node-ws',
+  'create-angarika-backend',
 ];
 
 const CHANGELOG_TYPES = [
@@ -70,15 +72,18 @@ function writeJson(path, value) {
 function workspacePackages() {
   const packages = [];
 
-  for (const entry of readdirSync(PACKAGES_DIR, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
+  for (const directory of [PACKAGES_DIR, TOOLS_DIR]) {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
 
-    const manifestPath = join(PACKAGES_DIR, entry.name, 'package.json');
-    if (!existsSync(manifestPath)) continue;
+      const manifestPath = join(directory, entry.name, 'package.json');
+      if (!existsSync(manifestPath)) continue;
 
-    const manifest = readJson(manifestPath);
+      const manifest = readJson(manifestPath);
+      if (manifest.private === true) continue;
 
-    packages.push({ dir: join(PACKAGES_DIR, entry.name), manifest, path: manifestPath });
+      packages.push({ dir: join(directory, entry.name), manifest, path: manifestPath });
+    }
   }
 
   return packages;

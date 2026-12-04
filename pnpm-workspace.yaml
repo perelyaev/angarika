@@ -3,6 +3,7 @@ packages:
   - 'apps/*'
   - 'bench'
   - 'demo'
+  - 'site'
 
 allowBuilds:
   esbuild: true

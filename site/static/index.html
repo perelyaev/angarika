@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Angarika — бэкенд-фреймворк для российских приложений</title>
+    <link rel="stylesheet" href="/assets/site.css" />
+  </head>
+  <body>
+    <header>
+      <strong>Angarika</strong>
+      <nav>
+        <a href="/">Главная</a>
+        <a href="/playground/">Playground</a>
+        <a href="/roadmap/">Роадмап</a>
+        <a href="/versioning/">Версии</a>
+      </nav>
+    </header>
+
+    <main>
+      <h1>Одна схема — шесть артефактов</h1>
+      <p>
+        HTTP API, OpenAPI 3.1, MCP-инструменты, типизированный клиент, WS-подписки и статика — из
+        одного описания маршрутов. Ноль зависимостей в ядре, Web Fetch API, комментарии объясняют
+        «почему».
+      </p>
+
+      <h2>5 минут до первого ответа</h2>
+      <pre><code>npm create angarika-backend my-app
+cd my-app &amp;&amp; npm install
+npm run dev
+curl http://127.0.0.1:3000/</code></pre>
+
+      <h2>Принципы</h2>
+      <ul>
+        <li><b>Просто по умолчанию, гибко по требованию.</b> Работает без настройки.</li>
+        <li><b>Самодостаточность пакетов.</b> Каждый зависит только от ядра.</li>
+        <li><b>Ядро — ноль зависимостей.</b> Supply chain под контролем.</li>
+        <li><b>Замеры вместо мнений.</b> Rust — только по данным профиля.</li>
+      </ul>
+
+      <p>
+        Этот сайт работает на самом Angarika: файлы раздаёт
+        <code>serveStatic</code> из IR-пакета <code>@angarika/backend-static</code>.
+      </p>
+    </main>
+
+    <footer>MIT · angarika.ru</footer>
+  </body>
+</html>

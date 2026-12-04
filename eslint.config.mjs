@@ -16,6 +16,13 @@ export default tseslint.config(
       'scripts/**',
       // Сгенерированные артефакты демо: источник — генератор, не ручная правка.
       'demo/frontend/api/generated/**',
+      // Playground: прекомпилированные артефакты демо.
+      'site/static/playground/**',
+      // Шаблон create-angarika-backend — данные для генератора, не код монорепы
+      // (зависимости резолвятся в проекте пользователя).
+      'packages/tools/create-angarika-backend/template/**',
+      // bin-скрипт — Node ESM вне tsconfig, как scripts/**.
+      'packages/tools/create-angarika-backend/bin/**',
     ],
   },
   js.configs.recommended,
@@ -53,8 +60,8 @@ export default tseslint.config(
     },
   },
   {
-    // Демо — приложение-витрина: console.log в server.ts — его штатный вывод.
-    files: ['demo/**/*.ts'],
+    // Демо и сайт — приложения-витрины: console.log в server.ts — штатный вывод.
+    files: ['demo/**/*.ts', 'site/**/*.ts'],
     rules: {
       'no-console': 'off',
     },

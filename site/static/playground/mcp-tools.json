@@ -1,0 +1,45 @@
+[
+  {
+    "name": "get_users",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "sort": {
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        }
+      },
+      "required": []
+    },
+    "method": "GET",
+    "path": "/users",
+    "requiresAuth": false,
+    "mutating": false
+  },
+  {
+    "name": "get_users_id",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "method": "GET",
+    "path": "/users/:id",
+    "requiresAuth": false,
+    "mutating": false
+  }
+]

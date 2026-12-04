@@ -53,6 +53,13 @@ process.on('SIGTERM', () => {
 | `shutdown({ signal? })` | перестать принимать, закрыть idle, довести in-flight, по таймауту — прибить. Идемпотентен |
 | `stats()`               | `{ connections, inFlight }` — для метрик и тестов                                         |
 
+Новое приложение:
+
+```bash
+npm create angarika-backend my-app
+cd my-app && npm install && npm run dev
+```
+
 ## Знакомость API
 
 | Если вы знаете | В Angarika                                                                   |

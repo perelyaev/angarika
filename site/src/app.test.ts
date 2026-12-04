@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { createSiteApp } from './app.js';
+
+const app = createSiteApp();
+
+function get(path: string): Promise<Response> {
+  return app.fetch(new Request(`http://localhost${path}`));
+}
+
+describe('сайт на Angarika', () => {
+  it('лендинг отдаётся как html', async () => {
+    const response = await get('/');
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('text/html');
+    expect(await response.text()).toContain('Одна схема');
+  });
+
+  it('страницы-директории отдают index.html', async () => {
+    const response = await get('/playground/');
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('Playground');
+  });
+
+  it('ассеты кешируются immutable, html — no-cache', async () => {
+    const asset = await get('/assets/site.css');
+    const page = await get('/');
+
+    expect(asset.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    expect(page.headers.get('cache-control')).toBe('no-cache');
+  });
+
+  it('несуществующая страница — 404', async () => {
+    const response = await get('/missing');
+
+    expect(response.status).toBe(404);
+  });
+});

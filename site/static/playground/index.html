@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Playground — Angarika</title>
+    <link rel="stylesheet" href="/assets/site.css" />
+  </head>
+  <body>
+    <header>
+      <strong>Angarika</strong>
+      <nav>
+        <a href="/">Главная</a>
+        <a href="/playground/">Playground</a>
+        <a href="/roadmap/">Роадмап</a>
+        <a href="/versioning/">Версии</a>
+      </nav>
+    </header>
+
+    <main>
+      <h1>Playground</h1>
+      <p>
+        Артефакты ниже прекомпилированы из схемы демо-приложения тем же
+        генератором, что охраняется побайтовым гейтом. Ничего не генерируется
+        в рантайме.
+      </p>
+
+      <div id="tabs">
+        <button data-file="openapi.json">OpenAPI</button>
+        <button data-file="mcp-tools.json">MCP tools</button>
+        <button data-file="client.ts">client.ts</button>
+        <button data-file="types.ts">types.ts</button>
+        <button data-file="ws.ts">ws.ts</button>
+      </div>
+
+      <pre><code id="output">Выберите вкладку…</code></pre>
+    </main>
+
+    <script>
+      const output = document.getElementById('output');
+
+      document.querySelectorAll('#tabs button').forEach((button) => {
+        button.addEventListener('click', async () => {
+          const response = await fetch(`/playground/${button.dataset.file}`);
+          output.textContent = await response.text();
+        });
+      });
+    </script>
+  </body>
+</html>

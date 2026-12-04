@@ -1,0 +1,31 @@
+{
+  "name": "angarika-site",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Сайт Angarika на самом Angarika (dogfooding)",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "tsx src/server.ts",
+    "start:prod": "node dist/server.js",
+    "generate:playground": "tsx scripts/generate-playground.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@angarika/backend-core": "workspace:*",
+    "@angarika/backend-node": "workspace:*",
+    "@angarika/backend-static": "workspace:*"
+  },
+  "devDependencies": {
+    "@angarika/backend-client": "workspace:*",
+    "@angarika/backend-mcp": "workspace:*",
+    "@angarika/backend-openapi": "workspace:*",
+    "angarika-demo": "workspace:*",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4",
+    "zod": "^4.1.0"
+  }
+}

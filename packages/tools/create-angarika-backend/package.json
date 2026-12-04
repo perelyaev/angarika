@@ -1,0 +1,21 @@
+{
+  "name": "create-angarika-backend",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Создание приложения Angarika: npm create angarika-backend",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "create-angarika-backend": "bin/create-angarika-backend.js"
+  },
+  "files": [
+    "bin",
+    "template"
+  ],
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "3.2.4"
+  }
+}
