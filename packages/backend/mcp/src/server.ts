@@ -63,6 +63,8 @@ export function createMcpServer(app: App, options: McpServerOptions): McpServer 
             const item: Record<string, unknown> = {
               name: tool.name,
               inputSchema: tool.inputSchema,
+              // MCP-аннотация: агент видит, что инструмент ничего не меняет.
+              annotations: { readOnlyHint: !tool.mutating },
             };
             if (tool.description !== undefined) item.description = tool.description;
             return item;

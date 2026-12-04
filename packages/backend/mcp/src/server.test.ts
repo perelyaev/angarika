@@ -89,13 +89,16 @@ describe('createMcpServer', () => {
     expect(response).toBeNull();
   });
 
-  it('tools/list отдаёт имена инструментов', async () => {
+  it('tools/list отдаёт имена инструментов и readOnlyHint', async () => {
     const server = createMcpServer(makeApp(), { toJsonSchema });
 
     const response = await server.handle({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
-    const tools = (response?.result as { tools: { name: string }[] }).tools;
+    const tools = (
+      response?.result as { tools: { name: string; annotations?: { readOnlyHint?: boolean } }[] }
+    ).tools;
 
     expect(tools.map((tool) => tool.name)).toEqual(['get_users', 'get_users_id']);
+    expect(tools[0]?.annotations?.readOnlyHint).toBe(true);
   });
 
   it('tools/call: чтение идёт через app.handle (200)', async () => {

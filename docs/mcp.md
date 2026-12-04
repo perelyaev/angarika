@@ -14,6 +14,9 @@
 
 - **`mutations: false` по умолчанию**: наружу только `GET`/`HEAD`; write-роуты
   включаются осознанно (`mutations: true`).
+- **`readOnlyHint`**: в `tools/list` каждый read-only инструмент помечается
+  `annotations: { readOnlyHint: true }`, write-инструменты — `false`: агент
+  видит, что именно меняет состояние, до вызова.
 - **Path-параметры** подставляются с `encodeURIComponent` — как у настоящего
   fetch-клиента. Отсутствие обязательного параметра — `-32602` до построения
   `Request`.
