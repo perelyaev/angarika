@@ -10,13 +10,17 @@ const ROOT = fileURLToPath(new URL('../static', import.meta.url));
  * HTML — no-cache (дефолт), хешированные ассеты — immutable.
  */
 export function createSiteApp(): ReturnType<typeof createApp> {
-  return createApp()
-    .get(
-      '/assets/*',
-      serveStatic({
-        root: join(ROOT, 'assets'),
-        cacheControl: 'public, max-age=31536000, immutable',
-      }),
-    )
-    .get('/*', serveStatic({ root: ROOT }));
+  return (
+    createApp()
+      // Healthcheck для reverse proxy/мониторинга: без guards, без статики.
+      .get('/healthz', () => ({ ok: true }))
+      .get(
+        '/assets/*',
+        serveStatic({
+          root: join(ROOT, 'assets'),
+          cacheControl: 'public, max-age=31536000, immutable',
+        }),
+      )
+      .get('/*', serveStatic({ root: ROOT }))
+  );
 }

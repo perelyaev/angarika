@@ -10,15 +10,17 @@ User=angarika
 Group=angarika
 WorkingDirectory=/srv/angarika/backend
 ExecStart=/usr/bin/node site/dist/server.js
+EnvironmentFile=-/etc/angarika/site.env
 Environment=PORT=8080
 Environment=NODE_ENV=production
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=yes
 PrivateTmp=yes
+# Сайт только читает: статика стримится, писать в ФС ему нечего.
+# Поэтому ProtectSystem=strict без ReadWritePaths — намеренно.
 ProtectSystem=strict
 ProtectHome=yes
-ReadWritePaths=/srv/angarika/backend/site/static
 
 [Install]
 WantedBy=multi-user.target

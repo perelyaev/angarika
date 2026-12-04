@@ -4,6 +4,12 @@
 `serveStatic`. Домен `angarika.ru`, VPS (FirstVDS, `155.212.172.13`),
 systemd + reverse proxy.
 
+## Перед анонсом: whois
+
+`angarika.ru` зарегистрирован (REGRU-RU, NS `ns1/ns2.reg.ru`, приватный
+владелец) — конфликтов с чужим проектом нет. Соседний `angarik.ru` — отдельная
+история (выставлен на продажу), блокером не является.
+
 ## DNS
 
 | Тип | Имя   | Значение         |
@@ -20,27 +26,34 @@ Resolve-DnsName www.angarika.ru -Server 8.8.8.8
 
 IP в коде не фиксируется: сервер слушает `127.0.0.1:8080`, наружу — прокси.
 
-## Сборка
+## Сборка и деплой
 
 ```bash
 pnpm install
 pnpm -r build
 pnpm --filter angarika-site build      # site/dist
-pnpm --filter angarika-site generate:playground  # артефакты (или из коммита)
-```
+pnpm --filter angarika-site generate:playground  # или из коммита
 
-## systemd
-
-```bash
 sudo useradd --system --home /srv/angarika --shell /usr/sbin/nologin angarika
+sudo mkdir -p /etc/angarika
+sudo cp site/deploy/site.env.example /etc/angarika/site.env
+sudo chmod 600 /etc/angarika/site.env
 sudo cp site/deploy/angarika-site.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now angarika-site
 ```
 
+**Секреты — только через окружение:** `EnvironmentFile=-/etc/angarika/site.env`
+(права 600, вне репозитория). У сайта секретов нет, но когда появятся
+(например, ключ auth для живого демо) — они живут здесь, не в git.
+`ANGARIKA_LOG_LEVEL=info` задаётся явно, чтобы не зависеть от дефолта молча.
+
+**Логи — journald:** `stderrLogger` пишет в stderr, ротация — забота journald
+(`SystemMaxUse=...` в `journald.conf`); своя ротация не нужна.
+
 ## Reverse proxy (TLS)
 
-Caddy:
+Caddy (проксирует upgrade из коробки):
 
 ```
 angarika.ru {
@@ -48,16 +61,25 @@ angarika.ru {
 }
 ```
 
-Nginx:
+Nginx — **обязательно** заголовки upgrade, иначе WS «локально работает, за
+прокси — нет»:
 
 ```
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  ''      close;
+}
+
 server {
   listen 443 ssl http2;
   server_name angarika.ru;
 
   location / {
     proxy_pass http://127.0.0.1:8080;
+    proxy_http_version 1.1;
     proxy_set_header Host $host;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
   }
@@ -67,18 +89,36 @@ server {
 Кеш-заголовки приходят от `serveStatic`: HTML — `no-cache`, ассеты —
 `immutable`; прокси их не переписывает.
 
-## Проверка
+## Проверка после деплоя
 
 ```bash
-curl -I https://angarika.ru/
-curl -I https://angarika.ru/assets/site.css   # immutable
-curl -I https://angarika.ru/playground/
+curl -I https://angarika.ru/                    # 200, cache-control: no-cache
+curl -I https://angarika.ru/assets/site.css     # 200, immutable
+curl -I https://angarika.ru/healthz             # 200, {"ok":true}
+curl -I https://angarika.ru/playground/         # 200
+curl "https://angarika.ru/assets/..%2f..%2fetc%2fpasswd"   # 404
 ```
+
+WS-эхо через домен (после подключения живого демо): подписка `connectWsChat`
+на `wss://angarika.ru/chat` получает `WsChatOutbound`.
+
+## Релиз
+
+После того как сайт отвечает:
+
+```bash
+node scripts/release.mjs patch        # dry-run
+node scripts/release.mjs patch --publish
+```
+
+11 пакетов синхронно, 2FA на npm включён. README и шаблон
+`create-angarika-backend` уже ссылаются на `angarika.ru`.
 
 ## Замечания
 
 - Порт/хост в коде по умолчанию `127.0.0.1:8080`; наружу — только через
   прокси.
-- Секретов у сайта нет: он раздаёт статику.
+- Сайт только читает файлы: `ProtectSystem=strict` без `ReadWritePaths` —
+  намеренно (в юните это комментарий).
 - Домен и способ деплоя — единственное, что не зафиксировано кодом; смена
   провайдера не трогает приложение.
