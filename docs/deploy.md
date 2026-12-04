@@ -36,9 +36,18 @@ Ubuntu 24.04, nginx 1.30 уже занят другими сайтами (80/443
 - unit — `/etc/systemd/system/angarika-site.service`
   (`ExecStart=/opt/node24/bin/node site/dist/server.js`);
 - окружение — `/etc/angarika/site.env` (600);
-- nginx-vhost — `/etc/nginx/conf.d/angarika.conf`, `proxy_pass` на
-  `127.0.0.1:8080` с `Upgrade`/`Connection` через `map`;
+- **443 занят stream-модулем** (SNI-роутинг других сайтов): stream
+  проксирует на `127.0.0.1:8444`, где живут `listen 127.0.0.1:8444 ssl`
+  vhost'ы. Поэтому angarika-vhost — **на 8444**, а не на 443; 80 — ACME и
+  редирект;
+- nginx-vhost — `/etc/nginx/conf.d/angarika.conf`;
 - статика и playground читаются с диска, запись не нужна.
+
+Сертификат: `angarika.ru` + `www.angarika.ru`, Let's Encrypt (email
+`admin@angarika.ru`), истекает 2027-03-04, `certbot renew --dry-run` —
+успешно, таймер `certbot.timer` активен. MX у домена пока нет: ящик
+`admin@angarika.ru` нужно завести отдельно (REG.RU/Яндекс 360), на TLS это
+не влияет.
 
 ## Сборка и деплой
 
@@ -109,11 +118,13 @@ server {
 
 ```bash
 certbot --nginx -d angarika.ru -d www.angarika.ru --redirect \
-  -m <email> --agree-tos -n
+  -m admin@angarika.ru --agree-tos -n
 ```
 
 Плагин `python3-certbot-nginx` установлен; сертификат и редирект 80→443
-certbot добавляет сам.
+certbot добавляет сам. На этом сервере 443 занят stream — блок
+`listen 127.0.0.1:8444 ssl` в `angarika.conf` (см. выше) и есть точка
+терминации; сертификат подключается к ней.
 
 ## Проверка после деплоя
 
