@@ -238,6 +238,23 @@ app.get('/*', serveStatic({ root: './dist', spa: true })); // SPA fallback
 - директория → `index.html`, листинга нет; `spa: true` — fallback на
   `index.html`. Детали — `docs/static.md`.
 
+### Клиент из IR
+
+```ts
+import { generateClient, writeClient } from '@angarika/backend-client';
+import { z } from 'zod';
+
+const files = generateClient(app.routes(), {
+  toJsonSchema: (schema) => z.toJSONSchema(schema),
+});
+await writeClient(files, './frontend/api/generated');
+```
+
+`client.ts` / `types.ts` / `errors.ts` / `ws.ts` — самодостаточные файлы в
+каталоге потребителя, без runtime-пакета. Побайтовый гейт в CI: регенерация
+из актуальной схемы воспроизводит закоммиченные файлы. Живая витрина —
+`demo/` (CRUD + WS + статика из одной схемы).
+
 ### Сообщения ошибок
 
 Тексты для клиента живут в словаре и переопределяются частично:

@@ -14,6 +14,8 @@ export default tseslint.config(
       // Скрипты монорепы — Node ESM вне tsconfig: type-aware линт к ним
       // неприменим, синтаксис проверяется `node --check` в docs/release.md.
       'scripts/**',
+      // Сгенерированные артефакты демо: источник — генератор, не ручная правка.
+      'demo/frontend/api/generated/**',
     ],
   },
   js.configs.recommended,
@@ -46,6 +48,13 @@ export default tseslint.config(
   {
     // Бенчмарки — CLI-скрипты, им console.log — это их вывод, не логи библиотеки.
     files: ['bench/**/*.ts'],
+    rules: {
+      'no-console': 'off',
+    },
+  },
+  {
+    // Демо — приложение-витрина: console.log в server.ts — его штатный вывод.
+    files: ['demo/**/*.ts'],
     rules: {
       'no-console': 'off',
     },

@@ -2,3 +2,6 @@ dist
 node_modules
 coverage
 pnpm-lock.yaml
+# Сгенерированные артефакты демо: побайтовый гейт сравнивает их с выводом
+# генератора, форматтер не должен их трогать.
+demo/frontend/api/generated

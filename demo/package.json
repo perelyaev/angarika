@@ -1,0 +1,28 @@
+{
+  "name": "angarika-demo",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Демо шести артефактов из одной схемы (не публикуется)",
+  "scripts": {
+    "generate": "tsx generate.ts",
+    "start": "tsx backend/server.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@angarika/backend-core": "workspace:*",
+    "@angarika/backend-hub": "workspace:*",
+    "@angarika/backend-node": "workspace:*",
+    "@angarika/backend-node-ws": "workspace:*",
+    "@angarika/backend-static": "workspace:*",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@angarika/backend-client": "workspace:*",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}
