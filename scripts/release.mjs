@@ -232,6 +232,13 @@ async function main() {
     runPnpm(['-r', 'test']);
   }
 
+  // Документация финальна к этому моменту: llms.txt собирается до коммита
+  // версии, чтобы карта попала в тот же релизный коммит.
+  const llmsScript = join(ROOT, 'scripts', 'llms-txt.mjs');
+  if (existsSync(llmsScript)) {
+    execFileSync(process.execPath, [llmsScript], { cwd: ROOT, stdio: 'inherit' });
+  }
+
   rootManifest.version = version;
   writeJson(join(ROOT, 'package.json'), rootManifest);
 

@@ -97,7 +97,6 @@ describe('generateTools', () => {
       ],
       handler: () => 'ok',
     });
-
     const tools = generateTools(app.routes(), { toJsonSchema });
 
     expect(tools[0]?.requiresAuth).toBe(true);
@@ -122,5 +121,13 @@ describe('generateTools', () => {
     expect(() => generateTools(app.routes(), { toJsonSchema, mutations: true })).toThrow(
       /tool post_broken: схема body не умеет JSON Schema/u,
     );
+  });
+
+  it('пустое description — инструмент без description, генерация не падает', () => {
+    const app = createApp().get('/empty', { description: '', handler: () => 'ok' });
+    const tools = generateTools(app.routes(), { toJsonSchema });
+
+    expect(tools[0]?.description).toBeUndefined();
+    expect(tools[0]?.inputSchema).toEqual({ type: 'object', properties: {}, required: [] });
   });
 });
