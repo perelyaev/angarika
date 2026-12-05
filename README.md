@@ -1,6 +1,9 @@
 # Angarika
 
-Открытый бэкенд-фреймворк для российских приложений. Сайт: **https://angarika.ru**
+[![CI](https://github.com/angarika-ru/angarika/actions/workflows/ci.yml/badge.svg)](https://github.com/angarika-ru/angarika/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@angarika/backend-core.svg)](https://www.npmjs.com/package/@angarika/backend-core)
+
+Открытый бэкенд-фреймворк для российских приложений. Сайт: **https://angarika.ru** · Репозиторий: **https://github.com/angarika-ru/angarika**
 
 - Ядро — TypeScript, Web Fetch API (`Request`/`Response`), без зависимостей от Node.
 - Порты для «тяжёлых» частей: validation, crypto, queue — сегодня TS, позже Rust/WASM и Go-sidecar.
@@ -18,11 +21,17 @@
 | `@angarika/backend-mcp`     | MCP-инструменты из IR: JSON-RPC over stdio, `tools/call` через `app.handle`         |
 | `@angarika/backend-hub`     | Комнаты и broadcast: `BrokerPort`, `LocalBroker`, авто-leave через `onDispose`      |
 | `@angarika/backend-static`  | Статика: стриминг, ETag/304, traversal-защита, SPA-fallback                         |
+| `@angarika/backend-client`  | Генератор клиента из IR: `client.ts`, `types.ts`, `errors.ts`, `ws.ts`              |
 | `@angarika/backend-testing` | `MemoryTransport`: виртуальные сокеты и апгрейды без сети                           |
+| `create-angarika-backend`   | `npm create angarika-backend` — шаблон проекта                                      |
 
 Позже по той же схеме: `@angarika/frontend-*`, `@angarika/cms-*`.
 
 ## Быстрый старт
+
+```bash
+npm i @angarika/backend-core @angarika/backend-node
+```
 
 ```ts
 import { createApp } from '@angarika/backend-core';
