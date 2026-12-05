@@ -20,6 +20,11 @@
 `SmtpMail` на собственный Postfix с DKIM-подписью. Разбор кейса —
 [docs/demo.md](docs/demo.md).
 
+## Блог
+
+[Блог Angarika](https://angarika.ru/blog/) — истории о том, как устроен
+фреймворк и где он работает. Atom-фид: [/blog/feed.xml](https://angarika.ru/blog/feed.xml).
+
 ## Пакеты
 
 | Пакет                       | Что внутри                                                                          |

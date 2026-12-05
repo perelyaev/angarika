@@ -53,4 +53,14 @@ describe('сайт на Angarika', () => {
     expect(article.status).toBe(200);
     expect(await article.text()).toContain('От схемы в IR до письма в ящике');
   });
+
+  it('Atom-фид отдаётся с постоянным id записи', async () => {
+    const response = await get('/blog/feed.xml');
+    const xml = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(xml).toContain('<feed xmlns="http://www.w3.org/2005/Atom"');
+    expect(xml).toContain('<id>https://angarika.ru/blog/from-ir-to-mailbox/</id>');
+    expect(xml).toContain('<updated>2026-12-05T21:34:20+08:00</updated>');
+  });
 });
