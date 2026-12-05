@@ -43,4 +43,14 @@ describe('сайт на Angarika', () => {
 
     expect(response.status).toBe(404);
   });
+
+  it('блог и статья отдаются', async () => {
+    const index = await get('/blog/');
+    const article = await get('/blog/from-ir-to-mailbox/');
+
+    expect(index.status).toBe(200);
+    expect(await index.text()).toContain('Блог');
+    expect(article.status).toBe(200);
+    expect(await article.text()).toContain('От схемы в IR до письма в ящике');
+  });
 });
