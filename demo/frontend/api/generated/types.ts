@@ -19,6 +19,17 @@ export interface PostUsersResponse {
   nickname?: string | null;
 }
 
+export interface PostContactBody {
+  name: string;
+  email: string;
+  message: string;
+  website?: string;
+}
+
+export interface PostContactResponse {
+  ok: boolean;
+}
+
 export interface WsChatInbound {
   text: string;
 }

@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { createApp, requireAuth, HttpError } from '@angarika/backend-core';
+import { createApp, requireAuth, HttpError, type MailPort } from '@angarika/backend-core';
 import { createHub } from '@angarika/backend-hub';
 import { serveStatic } from '@angarika/backend-static';
 
@@ -30,12 +30,48 @@ const ListQuery = z.object({
 const ChatInbound = z.object({ text: z.string() });
 const ChatOutbound = z.object({ from: z.string(), text: z.string() });
 
+const Contact = z.object({
+  name: z.string().min(1).max(80),
+  email: z.email().max(120),
+  message: z.string().min(1).max(2000),
+  /** Honeypot: скрытое поле должно остаться пустым. */
+  website: z.string().max(0).optional(),
+});
+
+const ContactResponse = z.object({ ok: z.literal(true) });
+
+export interface DemoOptions {
+  /** Для тестов и реального деплоя: транспорт подставляет приложение. */
+  mail?: MailPort;
+  /** Лимит сообщений с одного IP за окно (по умолчанию 5 в час). */
+  contactLimit?: number;
+}
+
 export const DEMO_TOKEN = 'demo-token';
 
-export function createDemoApp(): ReturnType<typeof createApp> {
+export function createDemoApp(options: DemoOptions = {}): ReturnType<typeof createApp> {
   const users = new Map<number, z.infer<typeof User>>();
   const hub = createHub();
   let nextId = 1;
+
+  const contactLimit = options.contactLimit ?? 5;
+  const contactWindowMs = 60 * 60 * 1000;
+  const contactBuckets = new Map<string, { count: number; resetAt: number }>();
+
+  const allowContact = (ip: string): boolean => {
+    const now = Date.now();
+    const bucket = contactBuckets.get(ip);
+
+    if (bucket === undefined || now >= bucket.resetAt) {
+      contactBuckets.set(ip, { count: 1, resetAt: now + contactWindowMs });
+      return true;
+    }
+
+    if (bucket.count >= contactLimit) return false;
+
+    bucket.count += 1;
+    return true;
+  };
 
   return createApp({
     auth: {
@@ -71,6 +107,39 @@ export function createDemoApp(): ReturnType<typeof createApp> {
         nextId += 1;
         users.set(user.id, user);
         return user;
+      },
+    })
+    .post('/contact', {
+      body: Contact,
+      response: ContactResponse,
+      errors: ['validation_error', 'too_many_requests'],
+      handler: async (ctx) => {
+        const ip = ctx.header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+
+        if (!allowContact(ip)) {
+          throw new HttpError(429, 'Слишком много сообщений', { code: 'too_many_requests' });
+        }
+
+        if (options.mail === undefined) {
+          throw new HttpError(503, 'Почта не настроена', { code: 'internal_error' });
+        }
+
+        const { name, email, message } = ctx.body;
+
+        try {
+          await options.mail.send({
+            to: 'info@angarika.ru',
+            replyTo: email,
+            subject: `Contact form: ${name}`,
+            text: `От: ${name} <${email}>\n\n${message}`,
+          });
+        } catch {
+          throw new HttpError(502, 'Не удалось отправить сообщение', {
+            code: 'internal_error',
+          });
+        }
+
+        return { ok: true } as const;
       },
     })
     .ws('/chat', {

@@ -10,6 +10,8 @@ export interface MailMessage {
   subject: string;
   text: string;
   html?: string;
+  /** Адрес для ответа (Reply-To); по умолчанию — from транспорта. */
+  replyTo?: string;
 }
 
 export interface MailPort {

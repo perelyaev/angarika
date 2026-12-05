@@ -263,11 +263,12 @@ function assertNoCrlf(value: string, field: string): void {
 
 const ADDRESS = /^[^\s<>@]+@[^\s<>@]+$/u;
 
-function assertAddress(value: string, field: string): void {
+function assertAddress(value: string, field: string): string {
   assertNoCrlf(value, field);
   if (!ADDRESS.test(value)) {
     throw new TypeError(`SMTP: ${field} должен быть адресом вида user@example.com`);
   }
+  return value;
 }
 
 function encodeHeader(value: string, field: string): string {
@@ -325,6 +326,9 @@ function buildMessage(message: MailMessage, from: string, capabilities: Set<stri
   const headers = [
     `From: ${from}`,
     `To: ${recipients.join(', ')}`,
+    ...(message.replyTo === undefined
+      ? []
+      : [`Reply-To: ${assertAddress(message.replyTo, 'replyTo')}`]),
     `Subject: ${encodeHeader(message.subject, 'subject')}`,
     `Date: ${new Date().toUTCString()}`,
     `Message-ID: <${randomUUID()}@${domainOf(from)}>`,

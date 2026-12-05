@@ -203,6 +203,21 @@ describe('SmtpMail', () => {
     expect(Buffer.from(body.replace(/\r\n/gu, ''), 'base64').toString('utf8')).toBe('привет');
   });
 
+  it('replyTo попадает в заголовок Reply-To', async () => {
+    const server = await fakeSmtp();
+    servers.push(server);
+
+    const mail = mailFor(server);
+    await mail.send({
+      to: 'info@angarika.ru',
+      subject: 'contact',
+      text: 'hello',
+      replyTo: 'visitor@example.com',
+    });
+
+    expect(server.messages[0]).toContain('Reply-To: visitor@example.com');
+  });
+
   it('строка длиннее 998 байт — TypeError', async () => {
     const server = await fakeSmtp();
     servers.push(server);
