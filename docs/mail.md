@@ -22,6 +22,9 @@ PTR `155.212.172.13 → mail.angarika.ru` (FirstVDS).
   ящик `info@angarika.ru` (`/var/mail/vhosts/angarika.ru/info`);
 - **OpenDKIM** — подпись исходящих (`d=angarika.ru, s=mail`), проверка
   входящих;
+- **Rspamd 3.8** + Redis — спам-фильтр (milter `127.0.0.1:11332`):
+  GTUBE-письмо отклоняется `554 5.7.1 Gtube pattern`, обычное проходит;
+  пороги: `add_header = 6`, `reject = 15`;
 - TLS ≥1.2, `smtpd_tls_mandatory_ciphers = high`;
 - DNS/PTR/SPF/DKIM/DMARC проверены публичным верификатором Port25:
   **SPF pass, DKIM pass**.
@@ -43,6 +46,15 @@ SMTP  mail.angarika.ru:587  STARTTLS
 `mail-backup.timer` — ежедневно 03:30 MSK: `tar.gz` в
 `/var/backups/mail/`, хранение 7 дней. Бэкапится только `/var/mail/vhosts`
 (не конфигурация и не сайт).
+
+Сайт: `site-backup.timer` — ежедневно 03:00 MSK, `tar.gz` в
+`/var/backups/site/` (static, dist, nginx/systemd-конфиги), хранение 14 дней.
+
+## Спам
+
+Rspamd подключён милтером до OpenDKIM: проверка → подпись. Заголовки
+`X-Spamd-Result` добавляются при score ≥ 6, отклонение — ≥ 15. Обучение
+(learn) не настроено; при необходимости — `rspamc learn_spam` и порог.
 
 ## Ограничения
 
