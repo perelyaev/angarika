@@ -19,6 +19,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGES_DIR = join(ROOT, 'packages', 'backend');
 const TOOLS_DIR = join(ROOT, 'packages', 'tools');
 
+/** На Windows pnpm — это pnpm.cmd: execFileSync не ищет по PATHEXT. */
+const PNPM = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+
 /** Порядок публикации: ядро → всё, что от него зависит; инструменты — рядом. */
 const PUBLISH_ORDER = [
   '@angarika/backend-core',
@@ -193,7 +196,7 @@ function main() {
 
   if (!options.skipTests) {
     console.log('tests...');
-    execFileSync('pnpm', ['-r', 'test'], { cwd: ROOT, stdio: 'inherit' });
+    execFileSync(PNPM, ['-r', 'test'], { cwd: ROOT, stdio: 'inherit' });
   }
 
   rootManifest.version = version;
@@ -232,7 +235,7 @@ function main() {
     }
 
     try {
-      execFileSync('pnpm', publishArgs, { cwd: ROOT, stdio: 'inherit' });
+      execFileSync(PNPM, publishArgs, { cwd: ROOT, stdio: 'inherit' });
     } catch (error) {
       // Повторный запуск: уже опубликованная версия — не ошибка серии.
       const message = String(error instanceof Error ? error.message : error);
