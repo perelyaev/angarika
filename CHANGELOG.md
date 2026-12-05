@@ -1,0 +1,106 @@
+# Changelog
+
+## [0.1.0] - 2026-12-05
+
+### feat
+
+- **site**: /healthz; docs(deploy): whois, секреты, journald, WS за прокси (31fcb56)
+- **site**: сайт на Angarika, playground и create-angarika-backend (ce2c419)
+- **demo**: шесть артефактов из одной схемы, побайтовый гейт и smoke (2b613e3)
+- **client**: wildcard-роуты в клиенте; MCP их пропускает (5259539)
+- **client**: генератор клиента из IR (client/types/errors/ws) (e6d4995)
+- **core**: errors в IR и аудит достаточности (шаг 4, аудит) (5d8dd7a)
+- **dx**: release-скрипт и scaffold пакета (d953160)
+- **static**: serveStatic — стриминг, ETag/304, traversal-защита (15) (33a97ef)
+- **core**: messages в WS-опциях для клиент-генератора (7f91813)
+- **hub**: комнаты, LocalBroker, авто-leave и WS-auth (14) (9b15291)
+- **logging**: LoggerPort, stderr-реализация, одна запись на запрос (13.5) (3b6ce6f)
+- **mcp**: readOnlyHint в tools/list (6bdf1c1)
+- **mcp**: MCP-инструменты из IR (13) (533804a)
+- **openapi**: генератор OpenAPI 3.1 из IR (12) (8085229)
+- **node-ws**: батчинг записи через cork/uncork (11c) (5ad7b6e)
+- **auth**: JWT HS256, nodeCrypto и base64url (142a1f2)
+- **core**: контракты auth — guards, AuthPort, ленивый principal (0413301)
+- **core**: словарь сообщений с частичным override (42bccfe)
+- **core**: типизация схем, IR роутов и слияние Map в trie (da91a67)
+- **core**: декларативная валидация через Standard Schema V1 (c802db0)
+- sweep вместо closeIdleConnections и паритет WS на нативном транспорте (e4fc4d2)
+- **node-ws**: нативный WebSocket-транспорт на ws (c1e2db2)
+- App.upgrade, WS-роут в trie и MemoryTransport (9eda7fb)
+- **node**: состояния сокета в реестре — idle/reading/writing/streaming/ws (2d6c073)
+- **node**: graceful shutdown и транспортные тесты на сыром сокете (0e3eab6)
+- стриминг в RawResponse, HEAD без тела, заморозка 404 (091e7f1)
+- **node**: быстрый режим listen({ fast: true }) (4b0620a)
+- **bench**: сравнение с Hono/Fastify/Express и диагностика Fetch-моста (9c6d9be)
+
+### fix
+
+- **release**: pnpm.cmd через shell на Windows (9bb1080)
+- **release**: pnpm.cmd на Windows (03147bf)
+- безопасные дефолты на границе и детерминированные отказы (ef25dc6)
+- **release**: changelog включает не-conventional коммиты (8fb2575)
+- **core**: дешёвый путь 4xx — Result-валидация без стека (3.5) (33f8798)
+- **release**: bump+commit+tag одним шагом (fb03ec0)
+- **auth**: exp в секундах, строгие roles, каноничный base64url (f713e0e)
+- onDrain-эпизод в контракте, валидация схем на границе, api.md (a7a64dc)
+- onDrain только после backpressure, AsyncSchemaError, query-дубли (a103610)
+- конфликт имён параметров, строгий тест shutdown, дубль content-length (0adfc02)
+- **core**: канал handshake-ответа, распределение ответственности, дроп очереди (c58f4e1)
+
+### perf
+
+- FastRequest классом, без parseBody на GET, заголовки одной аллокацией (0e16d36)
+- ленивый state, pathname без парсинга URL, счётчик requestId, writeHead (a4b06cc)
+- **core**: лёгкий Response для ctx.json/ctx.text + Content-Length в адаптере (307b442)
+- **core**: не читать поток Response от ctx.json/ctx.text (9824ff6)
+- **core**: кэшировать 404-ошибку без снятия стека на каждый запрос (cdc3634)
+
+### refactor
+
+- вынести Node-транспорт в @angarika/backend-node, переименовать ядро в @angarika/backend-core (4ee0a4a)
+
+### docs
+
+- **mail**: Rspamd и бэкапы сайта/почты (cd8756b)
+- **mail**: собственный MX, info@, TLS, бэкап (9d4f427)
+- ссылка на angarika.ru; release: OTP-серия и идемпотентность (9c02f1d)
+- **deploy**: прод — https://angarika.ru, TLS-схема stream 443→8444 (b748972)
+- **deploy**: фактический сервер, TLS после DNS; unit на /opt/node24 (21930a6)
+- **deploy**: DNS-записи и сервер angarika.ru (7529839)
+- **auth**: перепроверка прав на долгоживущих сокетах (a6ecfd3)
+- принципы продукта и правила ревью (CONTRIBUTING, README) (117453a)
+- объяснение эхо-бонуса 11c — группировка фреймов на входе (15b5db5)
+- результат 11c - K=16 x6.5, writev 54.8% -> 22.7% (3ffa410)
+- 11b отложен, 11c в очередь; условия возврата (3bc16cc)
+- WS-базовая линия парсера фреймов (11a) - 9.9% (3e71e88)
+- гейт 9b пройден — цена валидации 3.8% после generics (7be9239)
+- цена валидации на VPS (~6% на POST) и проверка гипотезы стриминга (940a210)
+- A/B реестра соединений и наблюдение про стриминг (798b7dc)
+- Express в таблице бенчмарка на VPS — ~5x медленнее (f285719)
+- актуальные цифры бенчмарка на VPS и micro3 (2ce55bc)
+
+### test
+
+- **static**: фаззинг чистого резолвера (seed 37/37, 200k) (78b4756)
+- hub edge cases и пилотный фаззинг base64url/JWT (cfd3c6c)
+- **auth**: регистр alg, exp строкой, отсутствие sub, битый UTF-8 (d0fde00)
+
+### bench
+
+- цена валидации (0.0%/0.8%) и дорогой путь 4xx (47c81d6)
+- **hub**: broadcast N=16/100/1000, p50/p99 и гейт (5e400df)
+- WS-эхо и профиль парсера фреймов (базовая линия 11a) (558cc21)
+- сценарий validated (Zod) — цена валидации на том же приложении (5a81627)
+- привязка серверов к CPU через SERVER_CPUS (taskset) и замеры на VPS (874d51d)
+
+### chore
+
+- не коммитить сводный бандл исходников (9e7c9d0)
+- игнорировать временный файл сообщения коммита (c359022)
+- убрать лишние lock-файлы из подпакетов (должен быть один корневой) (3af5667)
+- каркас @angarika/core — роутер, middleware, контекст, ошибки, Node-адаптер (d1aa59e)
+
+### other
+
+- **core**: контракт WebSocket без реализации (a868aff)
+
