@@ -1,0 +1,215 @@
+import { createServer, type Server, type Socket } from 'node:net';
+import { afterEach, describe, expect, it } from 'vitest';
+import { SmtpError, SmtpMail } from './smtp.js';
+
+interface FakeSmtp {
+  port: number;
+  messages: string[];
+  commands: string[];
+  close(): Promise<void>;
+}
+
+interface FakeOptions {
+  rcptCode?: number;
+  eightBit?: boolean;
+}
+
+async function fakeSmtp(options: FakeOptions = {}): Promise<FakeSmtp> {
+  const messages: string[] = [];
+  const commands: string[] = [];
+  const sockets = new Set<Socket>();
+
+  const server: Server = createServer((socket) => {
+    sockets.add(socket);
+    socket.setEncoding('utf8');
+    socket.write('220 fake ESMTP\r\n');
+
+    let buffer = '';
+    let inData = false;
+    let current: string[] = [];
+
+    socket.on('data', (chunk: string) => {
+      buffer += chunk;
+
+      for (;;) {
+        const index = buffer.indexOf('\r\n');
+        if (index === -1) return;
+
+        const line = buffer.slice(0, index);
+        buffer = buffer.slice(index + 2);
+
+        if (inData) {
+          if (line === '.') {
+            messages.push(current.join('\r\n'));
+            current = [];
+            inData = false;
+            socket.write('250 2.0.0 queued\r\n');
+          } else {
+            current.push(line);
+          }
+          continue;
+        }
+
+        commands.push(line);
+        const upper = line.toUpperCase();
+
+        if (upper.startsWith('EHLO')) {
+          const lines = [
+            '250-fake',
+            '250-AUTH PLAIN LOGIN',
+            ...(options.eightBit === false ? [] : ['250-8BITMIME']),
+            '250 SIZE 1000000',
+          ];
+          socket.write(`${lines.join('\r\n')}\r\n`);
+          continue;
+        }
+
+        if (upper.startsWith('AUTH PLAIN')) {
+          socket.write('235 2.7.0 ok\r\n');
+          continue;
+        }
+
+        if (upper.startsWith('MAIL FROM')) {
+          socket.write('250 2.1.0 ok\r\n');
+          continue;
+        }
+
+        if (upper.startsWith('RCPT TO')) {
+          const code = options.rcptCode ?? 250;
+          socket.write(`${String(code)} test\r\n`);
+          continue;
+        }
+
+        if (upper === 'DATA') {
+          inData = true;
+          socket.write('354 end with .\r\n');
+          continue;
+        }
+
+        if (upper === 'QUIT') {
+          socket.write('221 bye\r\n');
+          socket.end();
+          continue;
+        }
+
+        socket.write('500 unknown\r\n');
+      }
+    });
+
+    socket.on('close', () => sockets.delete(socket));
+  });
+
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
+
+  const address = server.address();
+  const port = typeof address === 'object' && address !== null ? address.port : 0;
+
+  return {
+    port,
+    messages,
+    commands,
+    async close(): Promise<void> {
+      for (const socket of sockets) socket.destroy();
+      await new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      });
+    },
+  };
+}
+
+const servers: FakeSmtp[] = [];
+
+afterEach(async () => {
+  await Promise.all(servers.splice(0).map((server) => server.close()));
+});
+
+function mailFor(server: FakeSmtp): SmtpMail {
+  return new SmtpMail({
+    host: '127.0.0.1',
+    port: server.port,
+    from: 'info@angarika.ru',
+    user: 'info',
+    pass: 'secret',
+    requireTls: false,
+  });
+}
+
+describe('SmtpMail', () => {
+  it('кодирует Subject и делает dot-stuffing', async () => {
+    const server = await fakeSmtp();
+    servers.push(server);
+
+    const mail = mailFor(server);
+    await mail.send({
+      to: 'user@example.com',
+      subject: 'Привет',
+      text: '.точка\nвторая',
+    });
+
+    const raw = server.messages[0] ?? '';
+    const subject = /Subject: =\?UTF-8\?B\?([^?]+)\?=/u.exec(raw);
+
+    expect(subject).not.toBeNull();
+    expect(Buffer.from(subject?.[1] ?? '', 'base64').toString('utf8')).toBe('Привет');
+    expect(raw).toContain('\r\n..точка');
+    expect(server.commands.some((line) => line.startsWith('AUTH PLAIN'))).toBe(true);
+    expect(
+      server.commands.some(
+        (line) => line.startsWith('MAIL FROM') && line.includes('BODY=8BITMIME'),
+      ),
+    ).toBe(true);
+  });
+
+  it('5xx — постоянная ошибка', async () => {
+    const server = await fakeSmtp({ rcptCode: 550 });
+    servers.push(server);
+
+    const mail = mailFor(server);
+    const error: unknown = await mail
+      .send({ to: 'user@example.com', subject: 'x', text: 'y' })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(SmtpError);
+    expect(error).toMatchObject({ code: 550, temporary: false });
+  });
+
+  it('4xx — временная ошибка', async () => {
+    const server = await fakeSmtp({ rcptCode: 450 });
+    servers.push(server);
+
+    const mail = mailFor(server);
+    const error: unknown = await mail
+      .send({ to: 'user@example.com', subject: 'x', text: 'y' })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({ code: 450, temporary: true });
+  });
+
+  it('без 8BITMIME тело уходит base64', async () => {
+    const server = await fakeSmtp({ eightBit: false });
+    servers.push(server);
+
+    const mail = mailFor(server);
+    await mail.send({ to: 'user@example.com', subject: 'hi', text: 'привет' });
+
+    const raw = server.messages[0] ?? '';
+    expect(raw).toContain('Content-Transfer-Encoding: base64');
+
+    const body = raw.split('\r\n\r\n').slice(1).join('\r\n\r\n');
+    expect(Buffer.from(body.replace(/\r\n/gu, ''), 'base64').toString('utf8')).toBe('привет');
+  });
+
+  it('строка длиннее 998 байт — TypeError', async () => {
+    const server = await fakeSmtp();
+    servers.push(server);
+
+    const mail = mailFor(server);
+    await expect(
+      mail.send({ to: 'user@example.com', subject: 'x', text: 'a'.repeat(999) }),
+    ).rejects.toThrow(/998/u);
+  });
+});

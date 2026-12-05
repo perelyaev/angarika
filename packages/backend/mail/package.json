@@ -1,0 +1,42 @@
+{
+  "name": "@angarika/backend-mail",
+  "version": "0.1.0",
+  "private": false,
+  "description": "SMTP-отправка для Angarika: MailPort через submission-релей, без MX и очередей",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@angarika/backend-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/angarika-ru/angarika.git",
+    "directory": "packages/backend/mail"
+  },
+  "homepage": "https://angarika.ru",
+  "bugs": {
+    "url": "https://github.com/angarika-ru/angarika/issues"
+  },
+  "keywords": [
+    "angarika",
+    "mail",
+    "smtp",
+    "email"
+  ]
+}

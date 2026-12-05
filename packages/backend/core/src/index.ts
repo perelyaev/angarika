@@ -16,6 +16,7 @@ export {
   type ErrorCode,
 } from './errors.js';
 export type { HeadersLike, RawBody, RawResponse, RequestLike } from './http.js';
+export type { MailMessage, MailPort } from './mail.js';
 export { runMiddleware, type Middleware, type Next } from './middleware.js';
 export type { CryptoPort, JsonSchema, QueuePort, ValidatorPort } from './ports.js';
 export {
