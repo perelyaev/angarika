@@ -5,6 +5,10 @@
 
 Открытый бэкенд-фреймворк для российских приложений. Сайт: **https://angarika.ru** · Демо: **https://demo.angarika.ru** · Репозиторий: **https://github.com/angarika-ru/angarika**
 
+![Контактная форма Angarika: валидация по схеме, письмо через SmtpMail](docs/assets/demo.png)
+
+**[Попробовать живое демо →](https://demo.angarika.ru)**
+
 - Ядро — TypeScript, Web Fetch API (`Request`/`Response`), без зависимостей от Node.
 - Порты для «тяжёлых» частей: validation, crypto, queue — сегодня TS, позже Rust/WASM и Go-sidecar.
 - Никаких NestJS/Express: явные роуты, middleware и контекст.
