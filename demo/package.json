@@ -13,6 +13,7 @@
   "dependencies": {
     "@angarika/backend-core": "workspace:*",
     "@angarika/backend-hub": "workspace:*",
+    "@angarika/backend-mail": "workspace:*",
     "@angarika/backend-node": "workspace:*",
     "@angarika/backend-node-ws": "workspace:*",
     "@angarika/backend-static": "workspace:*",

@@ -63,13 +63,15 @@ describe('POST /contact', () => {
     expect(sent[0]?.text).toContain('Здравствуйте');
   });
 
-  it('honeypot с текстом — 400', async () => {
-    const { port } = mailCollector();
+  it('honeypot с текстом — фейковый 200 без письма', async () => {
+    const { port, sent } = mailCollector();
     const app = createDemoApp({ mail: port });
 
     const response = await app.fetch(contactRequest({ ...valid, website: 'spam' }));
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ ok: true });
+    expect(sent).toHaveLength(0);
   });
 
   it('без mail-порта — 503, а не 500', async () => {

@@ -93,6 +93,9 @@ importers:
       '@angarika/backend-hub':
         specifier: workspace:*
         version: link:../packages/backend/hub
+      '@angarika/backend-mail':
+        specifier: workspace:*
+        version: link:../packages/backend/mail
       '@angarika/backend-node':
         specifier: workspace:*
         version: link:../packages/backend/node

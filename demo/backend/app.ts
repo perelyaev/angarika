@@ -34,8 +34,8 @@ const Contact = z.object({
   name: z.string().min(1).max(80),
   email: z.email().max(120),
   message: z.string().min(1).max(2000),
-  /** Honeypot: скрытое поле должно остаться пустым. */
-  website: z.string().max(0).optional(),
+  /** Honeypot: скрытое поле должно остаться пустым; заполненное — фейковый успех. */
+  website: z.string().optional(),
 });
 
 const ContactResponse = z.object({ ok: z.literal(true) });
@@ -43,6 +43,8 @@ const ContactResponse = z.object({ ok: z.literal(true) });
 export interface DemoOptions {
   /** Для тестов и реального деплоя: транспорт подставляет приложение. */
   mail?: MailPort;
+  /** Куда шлём контактные письма (по умолчанию info@). */
+  contactTo?: string;
   /** Лимит сообщений с одного IP за окно (по умолчанию 5 в час). */
   contactLimit?: number;
 }
@@ -114,6 +116,11 @@ export function createDemoApp(options: DemoOptions = {}): ReturnType<typeof crea
       response: ContactResponse,
       errors: ['validation_error', 'too_many_requests'],
       handler: async (ctx) => {
+        // Боту отвечаем как успеху: 400 выдаёт найденный honeypot.
+        if (ctx.body.website !== undefined && ctx.body.website !== '') {
+          return { ok: true } as const;
+        }
+
         const ip = ctx.header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
 
         if (!allowContact(ip)) {
@@ -128,7 +135,7 @@ export function createDemoApp(options: DemoOptions = {}): ReturnType<typeof crea
 
         try {
           await options.mail.send({
-            to: 'info@angarika.ru',
+            to: options.contactTo ?? 'info@angarika.ru',
             replyTo: email,
             subject: `Contact form: ${name}`,
             text: `От: ${name} <${email}>\n\n${message}`,
