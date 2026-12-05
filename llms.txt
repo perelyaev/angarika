@@ -1,6 +1,6 @@
 # Angarika
 
-> Открытый бэкенд-фреймворк для российских приложений. Сайт: **https://angarika.ru** · Репозиторий: **https://github.com/angarika-ru/angarika**
+> Открытый бэкенд-фреймворк для российских приложений. Сайт: **https://angarika.ru** · Демо: **https://demo.angarika.ru** · Репозиторий: **https://github.com/angarika-ru/angarika**
 
 ## Documentation
 
