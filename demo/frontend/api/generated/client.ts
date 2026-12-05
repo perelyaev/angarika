@@ -78,6 +78,9 @@ export function createClient(options: ClientOptions = {}) {
   }
 
   return {
+  get(): Promise<unknown> {
+    return call<unknown>('GET', `/`, {});
+  },
   getUsers(query?: GetUsersQuery): Promise<GetUsersResponse> {
     return call<GetUsersResponse>('GET', `/users`, { query });
   },
