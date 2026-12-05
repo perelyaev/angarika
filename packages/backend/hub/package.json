@@ -1,6 +1,6 @@
 {
   "name": "@angarika/backend-hub",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
   "description": "Комнаты и broadcast для Angarika: BrokerPort + LocalBroker",
   "license": "MIT",

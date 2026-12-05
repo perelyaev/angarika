@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.0] - 2026-12-05
+
+### feat
+
+- **mail**: MailPort и SMTP-клиент через submission-релей (4bdaf4c)
+
+### ci
+
+- GitHub Actions; ссылки на npm и GitHub в README (bb2e9a1)
+
+### chore
+
+- **release**: workspace:^ и тег после публикации (a54e2e3)
+- **release**: подготовка 0.2.0 (e3bf622)
+- **release**: mail в порядке публикации и README (b3dc4d3)
+- метаданные пакетов и шаги adapter.ts (458f602)
+
 ## [0.1.0] - 2026-12-05
 
 ### feat
