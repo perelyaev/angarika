@@ -45,6 +45,7 @@ const PUBLISH_ORDER = [
   '@angarika/backend-hub',
   '@angarika/backend-static',
   '@angarika/backend-node-ws',
+  '@angarika/backend-client',
   'create-angarika-backend',
 ];
 
