@@ -51,6 +51,8 @@ export interface DemoOptions {
 
 export const DEMO_TOKEN = 'demo-token';
 
+const PUBLIC_ROOT = fileURLToPath(new URL('./public', import.meta.url));
+
 export function createDemoApp(options: DemoOptions = {}): ReturnType<typeof createApp> {
   const users = new Map<number, z.infer<typeof User>>();
   const hub = createHub();
@@ -159,5 +161,6 @@ export function createDemoApp(options: DemoOptions = {}): ReturnType<typeof crea
         });
       },
     })
-    .get('/assets/*', serveStatic({ root: fileURLToPath(new URL('./public', import.meta.url)) }));
+    .get('/', serveStatic({ root: PUBLIC_ROOT }))
+    .get('/assets/*', serveStatic({ root: PUBLIC_ROOT }));
 }
