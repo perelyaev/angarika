@@ -19,6 +19,9 @@ function stepFromUrl(url: string): number {
  *  3 — + new Request(...)
  *  4 — + new Response + arrayBuffer
  *  5 — + new Response, но без чтения тела (пишем готовую строку)
+ *  6 — + Request без duplex: вклад duplex в цену
+ *  7 — минимальный Request без init (только URL)
+ *  8 — + Response.stream → pipe в сокет, без промежуточного Buffer
  */
 const server = createServer((incoming, outgoing) => {
   void (async () => {

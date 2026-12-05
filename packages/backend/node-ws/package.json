@@ -25,5 +25,20 @@
     "@types/ws": "^8.5.13",
     "typescript": "5.9.3",
     "vitest": "3.2.4"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/angarika-ru/angarika.git",
+    "directory": "packages/backend/node-ws"
+  },
+  "homepage": "https://angarika.ru",
+  "bugs": {
+    "url": "https://github.com/angarika-ru/angarika/issues"
+  },
+  "keywords": [
+    "angarika",
+    "websocket",
+    "ws",
+    "server"
+  ]
 }

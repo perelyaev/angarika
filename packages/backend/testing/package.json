@@ -21,5 +21,19 @@
   "devDependencies": {
     "typescript": "5.9.3",
     "vitest": "3.2.4"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/angarika-ru/angarika.git",
+    "directory": "packages/backend/testing"
+  },
+  "homepage": "https://angarika.ru",
+  "bugs": {
+    "url": "https://github.com/angarika-ru/angarika/issues"
+  },
+  "keywords": [
+    "angarika",
+    "testing",
+    "transport"
+  ]
 }
