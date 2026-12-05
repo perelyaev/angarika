@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.0] - 2026-12-05
+
+### feat
+
+- 0.3.0 — tool descriptions, AGENTS.md, llms.txt (52e7398)
+
+### test
+
+- whitespace description и гейт llms.txt (55772c6)
+
+### chore
+
+- **release**: mail больше не first-release (99d31cb)
+
 ## [0.2.0] - 2026-12-05
 
 ### feat
