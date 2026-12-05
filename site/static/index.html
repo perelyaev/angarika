@@ -5,6 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Angarika — бэкенд-фреймворк для российских приложений</title>
     <link rel="stylesheet" href="/assets/site.css" />
+    <style>
+      .honeypot {
+        position: absolute;
+        left: -9999px;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+      }
+      #contact label {
+        display: block;
+        margin: 0.5rem 0;
+      }
+      #contact input,
+      #contact textarea {
+        display: block;
+        width: 100%;
+        max-width: 32rem;
+        padding: 0.4rem;
+      }
+      #contact textarea {
+        min-height: 6rem;
+      }
+    </style>
   </head>
   <body>
     <header>
@@ -32,6 +55,51 @@ cd my-app &amp;&amp; npm install
 npm run dev
 curl http://127.0.0.1:3000/</code></pre>
 
+      <h2>Написать нам</h2>
+      <p>
+        Эта форма работает на Angarika: схема запроса в IR, валидация,
+        <code>SmtpMail</code> и наш Postfix с DKIM.
+      </p>
+      <form id="contact">
+        <label>Имя <input name="name" required maxlength="80" /></label>
+        <label>Email <input name="email" type="email" required maxlength="120" /></label>
+        <label>Сообщение <textarea name="message" required maxlength="2000"></textarea></label>
+        <input
+          name="website"
+          tabindex="-1"
+          autocomplete="off"
+          aria-hidden="true"
+          class="honeypot"
+        />
+        <button type="submit">Отправить</button>
+        <p id="contact-status" role="status"></p>
+      </form>
+
+      <script>
+        const form = document.getElementById('contact');
+        const status = document.getElementById('contact-status');
+
+        form.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          const data = Object.fromEntries(new FormData(form));
+
+          try {
+            const response = await fetch('/contact', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify(data),
+            });
+            const body = await response.json();
+
+            status.textContent = response.ok
+              ? 'Спасибо, письмо отправлено.'
+              : body.error || 'Не удалось отправить.';
+          } catch {
+            status.textContent = 'Сеть недоступна, попробуйте позже.';
+          }
+        });
+      </script>
+
       <h2>Принципы</h2>
       <ul>
         <li><b>Просто по умолчанию, гибко по требованию.</b> Работает без настройки.</li>
@@ -51,8 +119,8 @@ curl http://127.0.0.1:3000/</code></pre>
       </p>
       <p>
         <small>
-          Форма, валидация и письмо — всё на Angarika; почта уходит через наш же Postfix и
-          подписывается DKIM.
+          Эта форма работает на Angarika: схема → <code>SmtpMail</code> → наш Postfix/DKIM. Демо —
+          та же схема в шести артефактах.
         </small>
       </p>
     </main>
