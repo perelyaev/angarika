@@ -137,6 +137,13 @@ export class Router {
     if (description !== undefined) entry.description = description;
     if (messages !== undefined) entry.messages = messages;
     if (errors !== undefined) entry.errors = errors;
+
+    // Дубликат — ошибка регистрации, а не «последний выигрывает»: иначе
+    // хендлер молча теряется, а IR показывает только один маршрут.
+    if (node.routes.has(method)) {
+      throw new TypeError(`Роут ${method} ${path} уже зарегистрирован`);
+    }
+
     node.routes.set(method, entry);
   }
 

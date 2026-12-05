@@ -218,8 +218,20 @@ describe('App.upgrade()', () => {
   });
 
   it('messages в WS-опциях попадают в IR', () => {
-    const inbound = { '~standard': { version: 1, vendor: 'test', validate: () => ({}) } };
-    const outbound = { '~standard': { version: 1, vendor: 'test', validate: () => ({}) } };
+    const inbound = {
+      '~standard': {
+        version: 1,
+        vendor: 'test',
+        validate: () => ({ value: undefined }),
+      },
+    } as const;
+    const outbound = {
+      '~standard': {
+        version: 1,
+        vendor: 'test',
+        validate: () => ({ value: undefined }),
+      },
+    } as const;
     const app = createApp().ws('/chat', {
       messages: { inbound, outbound },
       handler: () => undefined,

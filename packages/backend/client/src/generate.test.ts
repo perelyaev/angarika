@@ -170,4 +170,14 @@ describe('generateClient', () => {
 
     expect(() => generateClient(app.routes(), { toJsonSchema })).toThrow(TypeError);
   });
+
+  it('коллизия имён методов — TypeError с обоими роутами', () => {
+    const app = createApp()
+      .get('/users/:id', { handler: () => undefined })
+      .get('/users:id', { handler: () => undefined });
+
+    expect(() => generateClient(app.routes(), { toJsonSchema })).toThrow(
+      /getUsersId.*GET \/users\/:id.*GET \/users:id/u,
+    );
+  });
 });

@@ -9,6 +9,8 @@ export interface ErrorResponse {
 
 export type ApiErrorCode =
   | "validation_error"
+  | "invalid_body"
+  | "payload_too_large"
   | "unauthorized"
   | "forbidden"
   | "not_found"

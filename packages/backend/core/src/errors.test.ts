@@ -4,7 +4,6 @@ import { AsyncSchemaError, SchemaIssuesError } from './schema.js';
 import { requireAuth } from './auth.js';
 import { createApp } from './app.js';
 import type { Context } from './context.js';
-import type { RequestLike } from './http.js';
 
 describe('дешёвый путь 4xx', () => {
   it('expectedHttpError: instanceof сохранён, стека нет', () => {
@@ -84,12 +83,6 @@ describe('дешёвый путь 4xx', () => {
   });
 });
 
-function request(path: string): RequestLike {
-  return {
-    url: `http://localhost${path}`,
-    pathname: path,
-    method: 'GET',
-    headers: { get: () => null, has: () => false },
-    text: () => Promise.resolve(''),
-  };
+function request(path: string): Request {
+  return new Request(`http://localhost${path}`);
 }

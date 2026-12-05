@@ -16,6 +16,8 @@ export interface Messages {
   invalid_subprotocol: string;
   unauthorized: string;
   forbidden: string;
+  invalid_body: string;
+  payload_too_large: string;
 }
 
 export const defaultMessages: Messages = {
@@ -28,6 +30,8 @@ export const defaultMessages: Messages = {
   invalid_subprotocol: 'Клиент не предлагал этот subprotocol',
   unauthorized: 'Требуется аутентификация',
   forbidden: 'Недостаточно прав',
+  invalid_body: 'Некорректное тело запроса',
+  payload_too_large: 'Тело запроса слишком велико',
 };
 
 /** Частичный override: неизменённые коды остаются дефолтными. */

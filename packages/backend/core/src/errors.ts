@@ -8,6 +8,8 @@ import { AsyncSchemaError, SchemaIssuesError, type SchemaIssues } from './schema
  */
 export const errorCodes = [
   'bad_request',
+  'invalid_body',
+  'payload_too_large',
   'unauthorized',
   'forbidden',
   'not_found',
@@ -59,6 +61,8 @@ function defaultCode(status: number): string {
       return 'conflict';
     case 422:
       return 'validation_error';
+    case 413:
+      return 'payload_too_large';
     case 429:
       return 'too_many_requests';
     default:

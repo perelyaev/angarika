@@ -1,5 +1,5 @@
 import type { AuthPort, Principal } from './auth.js';
-import { toHttpError } from './errors.js';
+import { expectedHttpError, toHttpError } from './errors.js';
 import type { RequestLike } from './http.js';
 import { defaultMessages, type Messages } from './messages.js';
 import { liteHeaders, LiteResponse } from './response.js';
@@ -151,7 +151,15 @@ export class Context {
 
     if (type.includes('application/json')) {
       const text = await this.request.text();
-      this.body = text ? JSON.parse(text) : null;
+
+      // Гейт «парсеры не бросают»: битый вход — это 400, а не 500 со стеком.
+      // JSON.parse — единственный парсер на этом пути, который умеет бросать.
+      try {
+        this.body = text === '' ? null : JSON.parse(text);
+      } catch {
+        throw expectedHttpError(400, this.#messages.invalid_body, { code: 'invalid_body' });
+      }
+
       return this.body;
     }
 

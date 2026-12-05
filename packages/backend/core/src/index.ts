@@ -1,5 +1,6 @@
 export {
   createApp,
+  createRequestId,
   App,
   type RouteMethod,
   type RouteOptions,

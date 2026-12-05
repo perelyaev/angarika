@@ -167,4 +167,28 @@ describe('listen()', () => {
       await expect(response.text()).resolves.toBe('раз два');
     }
   });
+
+  it('413 при превышении maxBodyBytes, хендлер не вызывается', async () => {
+    let handled = false;
+    const app = createApp().post('/big', () => {
+      handled = true;
+      return { ok: true };
+    });
+    const handle = listen(app, { port: 0, host: '127.0.0.1', maxBodyBytes: 64 });
+    await handle.ready();
+    const instance = { handle, url: `http://127.0.0.1:${String(handle.port)}` };
+    running.push(instance);
+
+    const response = await fetch(`${instance.url}/big`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'a'.repeat(1024) }),
+    });
+    const body = (await response.json()) as Record<string, unknown>;
+
+    expect(response.status).toBe(413);
+    expect(response.headers.get('x-request-id')).toBeTruthy();
+    expect(body).toMatchObject({ ok: false, code: 'payload_too_large' });
+    expect(handled).toBe(false);
+  });
 });

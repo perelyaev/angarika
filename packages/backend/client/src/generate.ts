@@ -10,6 +10,8 @@ export interface ClientOptions {
 /** Встроенные коды ядра: их может вернуть любой маршрут. */
 const BUILTIN_ERROR_CODES = [
   'validation_error',
+  'invalid_body',
+  'payload_too_large',
   'unauthorized',
   'forbidden',
   'not_found',
@@ -32,14 +34,16 @@ export function generateClient(
   const clientTypes: string[] = [];
   const wsBlocks: string[] = [];
   const wsTypes: string[] = [];
+  const methodNames = new Map<string, string>();
+  const wsNames = new Map<string, string>();
 
   for (const route of routes) {
     if (route.method === 'WS') {
-      collectWebSocket(route, options, types, wsTypes, wsBlocks);
+      collectWebSocket(route, options, types, wsTypes, wsBlocks, wsNames);
       continue;
     }
 
-    collectHttp(route, options, types, errors, methods, clientTypes);
+    collectHttp(route, options, types, errors, methods, clientTypes, methodNames);
   }
 
   const files: Record<string, string> = {};
@@ -66,8 +70,17 @@ function collectHttp(
   errors: Set<string>,
   methods: string[],
   clientTypes: string[],
+  methodNames: Map<string, string>,
 ): void {
   const fn = camel(operationIdOf(route.method, route.path));
+
+  // Разные пути могут дать одно имя (например, :id и :name): молчаливая
+  // перезапись метода — невалидный TS и потерянный роут, поэтому отказ.
+  const owner = methodNames.get(fn);
+  if (owner !== undefined) {
+    throw new TypeError(`Клиент: имя метода ${fn} занято ${owner} и ${route.method} ${route.path}`);
+  }
+  methodNames.set(fn, `${route.method} ${route.path}`);
 
   for (const code of route.errors ?? []) errors.add(code);
 
@@ -257,11 +270,21 @@ function collectWebSocket(
   types: TypeRegistry,
   wsTypes: string[],
   wsBlocks: string[],
+  wsNames: Map<string, string>,
 ): void {
   const messages = route.messages;
   if (messages === undefined) return;
 
   const fn = camel(operationIdOf(route.method, route.path));
+  const functionName = `connect${pascal(fn)}`;
+  const owner = wsNames.get(functionName);
+
+  if (owner !== undefined) {
+    throw new TypeError(
+      `Клиент: имя функции ${functionName} занято ${owner} и ${route.method} ${route.path}`,
+    );
+  }
+  wsNames.set(functionName, `${route.method} ${route.path}`);
 
   const inboundName =
     messages.inbound === undefined

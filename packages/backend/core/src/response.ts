@@ -3,6 +3,13 @@ import type { RawResponse } from './http.js';
 type LiteBody = string | Uint8Array<ArrayBuffer> | null;
 
 /**
+ * Локальный синоним HeadersInit: ядро собирается с DOM-типами, а Node-пакет
+ * проверяет исходники ядра без lib.dom (у него RequestInit из @types/node).
+ */
+type HeadersInitLike =
+  Headers | readonly (readonly [string, string])[] | Record<string, string | undefined>;
+
+/**
  * Лёгкий Response для ctx.json/ctx.text.
  *
  * Настоящий Response здесь не нужен: он стоит ~6 мкс и тянет Headers, а тело
@@ -29,10 +36,12 @@ export class LiteResponse {
   #real(): Response {
     let real = materialized.get(this);
     if (real === undefined) {
-      real = new Response(this.#body, {
-        ...this.#init,
-        headers: this.#headers as unknown as HeadersInit,
-      });
+      // Собираем Headers через append: так несколько Set-Cookie не склеиваются
+      // в один заголовок, а сам вызов не требует DOM-типа HeadersInit.
+      const headers = new Headers();
+      for (const [key, value] of this.#headers) headers.append(key, value);
+
+      real = new Response(this.#body, { ...this.#init, headers });
       materialized.set(this, real);
     }
     return real;
@@ -89,7 +98,7 @@ export class LiteResponse {
     return this.#real().redirected;
   }
 
-  get type(): ResponseType {
+  get type(): string {
     return this.#real().type;
   }
 
@@ -138,7 +147,7 @@ const materialized = new WeakMap<LiteResponse, Response>();
  * сюда же, чтобы на выходе не копировать массив ещё раз.
  */
 export function liteHeaders(
-  init: HeadersInit | undefined,
+  init: HeadersInitLike | undefined,
   contentType: string,
   requestId: string,
 ): readonly (readonly [string, string])[] {
@@ -158,15 +167,17 @@ export function liteHeaders(
   }
 
   if (Array.isArray(init)) {
-    return finishHeaders(
-      init.map(([key, value]) => [key.toLowerCase(), value] as const),
-      contentType,
-      requestId,
+    // Array.isArray сужает union до any[]; возвращаем форму пар явно.
+    const pairs = (init as readonly (readonly [string, string])[]).map(
+      ([key, value]) => [key.toLowerCase(), value] as const,
     );
+    return finishHeaders(pairs, contentType, requestId);
   }
 
   return finishHeaders(
-    Object.entries(init).map(([key, value]) => [key.toLowerCase(), value] as const),
+    Object.entries(init).flatMap(([key, value]) =>
+      value === undefined ? [] : [[key.toLowerCase(), value] as const],
+    ),
     contentType,
     requestId,
   );

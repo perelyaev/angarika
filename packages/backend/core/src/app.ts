@@ -202,6 +202,8 @@ export class App {
 
     const { handler, guards, messages } = handlerOrOptions;
 
+    assertWebSocketMessages(path, messages);
+
     if (guards !== undefined && guards.length > 0 && this.auth === undefined) {
       throw new TypeError(`Роут WS ${path}: guards требуют auth-порт в createApp({ auth })`);
     }
@@ -588,6 +590,14 @@ function nextRequestId(): string {
   return `${REQUEST_PREFIX}-${String(requestCounter)}`;
 }
 
+/**
+ * Транспорт может сгенерировать requestId для ответа, который не проходит
+ * через app.handle (например, 413 на уровне чтения тела).
+ */
+export function createRequestId(): string {
+  return nextRequestId();
+}
+
 function withRequestId(
   headers: readonly (readonly [string, string])[],
   requestId: string,
@@ -725,13 +735,40 @@ function assertSchemas(path: string, schemas: RouteSchemas): void {
     const schema = schemas[field];
     if (schema === undefined) continue;
 
-    const props = (schema as { '~standard'?: { validate?: unknown } })['~standard'];
-    if (typeof props?.validate !== 'function') {
+    if (!isStandardSchema(schema)) {
       throw new TypeError(
         `Роут ${path}: поле ${field} должно быть Standard Schema (объект с ~standard.validate)`,
       );
     }
   }
+}
+
+/**
+ * Контракт WS-сообщений проверяется при регистрации, но не на каждом кадре:
+ * runtime-вход в ws-хендлер остаётся сырым (парсинг — ответственность хендлера).
+ * Иначе не-схема просто не попадёт в IR и упадёт позже в генераторе клиента.
+ */
+function assertWebSocketMessages(
+  path: string,
+  messages: WebSocketMessageSchemas | undefined,
+): void {
+  if (messages === undefined) return;
+
+  for (const field of ['inbound', 'outbound'] as const) {
+    const schema = messages[field];
+    if (schema === undefined) continue;
+
+    if (!isStandardSchema(schema)) {
+      throw new TypeError(
+        `Роут WS ${path}: messages.${field} должно быть Standard Schema (объект с ~standard.validate)`,
+      );
+    }
+  }
+}
+
+function isStandardSchema(schema: unknown): schema is StandardSchemaV1 {
+  const props = (schema as { '~standard'?: { validate?: unknown } })['~standard'];
+  return typeof props?.validate === 'function';
 }
 
 /** Из запроса: какие subprotocol'ы клиент предложил в Sec-WebSocket-Protocol. */

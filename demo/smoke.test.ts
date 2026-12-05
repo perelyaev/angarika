@@ -78,7 +78,11 @@ describe('smoke: сгенерированный клиент против жив
         },
         onMessage(handler: (data: string) => void): void {
           socket.on('message', (data: WebSocket.RawData) => {
-            const buffer = Array.isArray(data) ? Buffer.concat(data) : Buffer.from(data);
+            const buffer = Array.isArray(data)
+              ? Buffer.concat(data)
+              : Buffer.isBuffer(data)
+                ? data
+                : Buffer.from(data);
             handler(buffer.toString('utf8'));
           });
         },

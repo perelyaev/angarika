@@ -219,4 +219,39 @@ describe('App', () => {
     expect(body).toMatchObject({ ok: false, code: 'not_found' });
     expect(body).not.toHaveProperty('details');
   });
+
+  it('дубликат роута — TypeError, первый обработчик не теряется', async () => {
+    const app = createApp().get('/dup', () => 'first');
+
+    expect(() => app.get('/dup', () => 'second')).toThrow(/уже зарегистрирован/u);
+
+    await expect((await app.fetch(request('/dup'))).json()).resolves.toBe('first');
+  });
+
+  it('битый JSON — 400 invalid_body, а не 500', async () => {
+    const app = createApp().post('/json', (ctx) => ctx.body);
+    const response = await app.fetch(
+      request('/json', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{"broken"',
+      }),
+    );
+    const body = (await response.json()) as Record<string, unknown>;
+
+    expect(response.status).toBe(400);
+    expect(body).toMatchObject({ ok: false, code: 'invalid_body' });
+    expect(body.error).toBe('Некорректное тело запроса');
+  });
+
+  it('не-Schema в WS messages — TypeError при регистрации', () => {
+    const app = createApp();
+
+    expect(() =>
+      app.ws('/chat', {
+        messages: { inbound: { not: 'a schema' } as unknown as StandardSchemaV1 },
+        handler: () => undefined,
+      }),
+    ).toThrow(/messages\.inbound.*Standard Schema/u);
+  });
 });

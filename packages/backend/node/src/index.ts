@@ -7,7 +7,16 @@ import {
   type ServerResponse,
 } from 'node:http';
 import type { Socket } from 'node:net';
-import type { App, HeadersLike, RawBody, RequestLike } from '@angarika/backend-core';
+import {
+  createRequestId,
+  defaultMessages,
+  HttpError,
+  toRawErrorResponse,
+  type App,
+  type HeadersLike,
+  type RawBody,
+  type RequestLike,
+} from '@angarika/backend-core';
 
 export { nodeCrypto } from './crypto.js';
 export { stderrLogger, type StderrLoggerOptions } from './logger.js';
@@ -63,6 +72,11 @@ export interface ListenOptions {
   /** Сколько ждать in-flight при shutdown. По умолчанию 10 секунд. */
   shutdownTimeout?: number;
   /**
+   * Максимальный размер тела запроса в байтах. По умолчанию 1 МиБ: без
+   * лимита один POST кладёт память. Превышение — 413, тело не буферизуется.
+   */
+  maxBodyBytes?: number;
+  /**
    * Обработчик WebSocket-апгрейдов. Сюда передаётся то, что возвращает
    * `upgradeWebSockets()` из @angarika/backend-node-ws. Без него апгрейды
    * не обслуживаются, а наличие WS-роутов в приложении — ошибка старта.
@@ -89,23 +103,92 @@ export type UpgradeListener = (context: UpgradeContext) => Promise<void> | void;
 /**
  * Собираем тело запроса целиком.
  *
- * Так проще жить: Fetch API требует уже готовый BodyInit, а потоковый мост
- * node:http → ReadableStream добавим отдельно, когда появится загрузка файлов.
+ * Fetch API требует уже готовый BodyInit, а потоковый мост node:http →
+ * ReadableStream добавим отдельно, когда появится загрузка файлов.
+ * Лимит проверяется до накопления: превышение не оставляет тело в памяти.
  */
-function readBody(request: IncomingMessage): Promise<Buffer> {
+const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
+
+type BodyResult = { ok: true; body: Buffer | null } | { ok: false; tooLarge: true };
+
+function readBody(request: IncomingMessage, maxBytes: number): Promise<BodyResult> {
   return new Promise((resolve, reject) => {
+    const declared = request.headers['content-length'];
+    const declaredLength = typeof declared === 'string' ? Number(declared) : NaN;
+
+    // Content-Length позволяет отказаться ещё до чтения тела.
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      request.resume();
+      resolve({ ok: false, tooLarge: true });
+      return;
+    }
+
     const chunks: Buffer[] = [];
-    request.on('data', (chunk: Buffer) => {
+    let total = 0;
+    let finished = false;
+
+    const cleanup = (): void => {
+      request.off('data', onData);
+      request.off('end', onEnd);
+      request.off('error', onError);
+    };
+
+    const onData = (chunk: Buffer): void => {
+      total += chunk.length;
+
+      if (total > maxBytes) {
+        finished = true;
+        cleanup();
+        // Дальше не копим: остаток отбрасываем, сокет закроет обработчик.
+        request.resume();
+        resolve({ ok: false, tooLarge: true });
+        return;
+      }
+
       chunks.push(chunk);
-    });
-    request.on('end', () => {
+    };
+
+    const onEnd = (): void => {
+      if (finished) return;
+      finished = true;
+      cleanup();
       // Один чанк — обычный случай для JSON: не копируем через concat.
-      resolve(chunks.length === 1 ? (chunks[0] ?? Buffer.alloc(0)) : Buffer.concat(chunks));
-    });
-    // Не отдаём промис наружу: reject должен быть вызван, иначе запрос повиснет.
-    request.on('error', (error) => {
+      resolve({
+        ok: true,
+        body: chunks.length === 1 ? (chunks[0] ?? Buffer.alloc(0)) : Buffer.concat(chunks),
+      });
+    };
+
+    const onError = (error: Error): void => {
+      if (finished) return;
+      finished = true;
+      cleanup();
       reject(error);
-    });
+    };
+
+    request.on('data', onData);
+    request.on('end', onEnd);
+    request.on('error', onError);
+  });
+}
+
+/** 413 пишется транспортом: app.handle сюда не доходит, тело не читается. */
+function writePayloadTooLarge(outgoing: ServerResponse, incoming: IncomingMessage): void {
+  const requestId = createRequestId();
+  const raw = toRawErrorResponse(
+    new HttpError(413, defaultMessages.payload_too_large, { code: 'payload_too_large' }),
+    requestId,
+    defaultMessages,
+  );
+
+  outgoing.statusCode = raw.status;
+
+  for (const [key, value] of raw.headers) outgoing.setHeader(key, value);
+
+  outgoing.setHeader('x-request-id', requestId);
+  outgoing.setHeader('connection', 'close');
+  outgoing.end(typeof raw.body === 'string' ? raw.body : undefined, () => {
+    incoming.destroy();
   });
 }
 
@@ -124,12 +207,22 @@ async function handleRequest(
   outgoing: ServerResponse,
   isShuttingDown: () => boolean,
   onState: (state: SocketState) => void,
+  maxBodyBytes: number,
 ): Promise<void> {
   // У GET/HEAD тела не бывает, а подписка на 'data'/'end' — это лишний тик
   // event loop на каждый запрос. На бенчмарке это стоило ~половины скорости.
   const method = incoming.method ?? 'GET';
   const mayHaveBody = method !== 'GET' && method !== 'HEAD';
-  const body = mayHaveBody ? await readBody(incoming) : null;
+  const bodyResult = mayHaveBody
+    ? await readBody(incoming, maxBodyBytes)
+    : ({ ok: true, body: null } as const);
+
+  if (!bodyResult.ok) {
+    writePayloadTooLarge(outgoing, incoming);
+    return;
+  }
+
+  const body = bodyResult.body;
 
   const request = new Request(
     `http://${incoming.headers.host ?? 'localhost'}${incoming.url ?? '/'}`,
@@ -241,12 +334,20 @@ async function handleRequestFast(
   outgoing: ServerResponse,
   isShuttingDown: () => boolean,
   onState: (state: SocketState) => void,
+  maxBodyBytes: number,
 ): Promise<void> {
   const method = incoming.method ?? 'GET';
   const mayHaveBody = method !== 'GET' && method !== 'HEAD';
-  const body = mayHaveBody ? await readBody(incoming) : null;
+  const bodyResult = mayHaveBody
+    ? await readBody(incoming, maxBodyBytes)
+    : ({ ok: true, body: null } as const);
 
-  const raw = await app.handle(new FastRequest(incoming, body));
+  if (!bodyResult.ok) {
+    writePayloadTooLarge(outgoing, incoming);
+    return;
+  }
+
+  const raw = await app.handle(new FastRequest(incoming, bodyResult.body));
 
   // Парсинг закончен, начинаем писать ответ.
   onState('writing');
@@ -351,6 +452,11 @@ interface ConnectionState {
 export function listen(app: App, options: ListenOptions = {}): ListenHandle {
   const run = options.fast === true ? handleRequestFast : handleRequest;
   const shutdownTimeout = options.shutdownTimeout ?? 10_000;
+  const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
+
+  if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0) {
+    throw new TypeError('listen: maxBodyBytes должен быть положительным целым числом');
+  }
 
   // Реестр соединений: closeIdleConnections не знает ни про наши стримы, ни
   // (в будущем) про WebSocket. Shutdown ходит по этому реестру, и он же даст
@@ -372,7 +478,7 @@ export function listen(app: App, options: ListenOptions = {}): ListenHandle {
     // createServer не умеет ждать промисы: ошибка внутри обработчика стала бы
     // unhandled rejection и уронила процесс. Ловим её здесь, а не в ядре —
     // само ядро ошибки хендлеров уже превратило в ответ.
-    run(app, incoming, outgoing, isShuttingDown, onState)
+    run(app, incoming, outgoing, isShuttingDown, onState, maxBodyBytes)
       .catch(() => {
         if (outgoing.headersSent) {
           outgoing.destroy();
