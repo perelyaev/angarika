@@ -9,6 +9,13 @@
 - Порты для «тяжёлых» частей: validation, crypto, queue — сегодня TS, позже Rust/WASM и Go-sidecar.
 - Никаких NestJS/Express: явные роуты, middleware и контекст.
 
+## Живое демо
+
+**https://demo.angarika.ru** — контактная форма на самом фреймворке: схема
+запроса в IR, валидация с 400, rate limit и honeypot, а письмо уходит через
+`SmtpMail` на собственный Postfix с DKIM-подписью. Разбор кейса —
+[docs/demo.md](docs/demo.md).
+
 ## Пакеты
 
 | Пакет                       | Что внутри                                                                          |

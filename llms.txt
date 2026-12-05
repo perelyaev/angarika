@@ -8,6 +8,7 @@
 - [Бенч hub: broadcast](https://github.com/angarika-ru/angarika/blob/main/docs/bench-hub.md): bench-hub
 - [Бенч валидации](https://github.com/angarika-ru/angarika/blob/main/docs/bench-validation.md): bench-validation
 - [WS-базовая линия парсера фреймов (11a)](https://github.com/angarika-ru/angarika/blob/main/docs/bench-ws.md): bench-ws
+- [Живое демо: контактная форма на Angarika](https://github.com/angarika-ru/angarika/blob/main/docs/demo.md): demo
 - [Деплой сайта (angarika.ru)](https://github.com/angarika-ru/angarika/blob/main/docs/deploy.md): deploy
 - [Пилотный фаззинг недоверенного входа](https://github.com/angarika-ru/angarika/blob/main/docs/fuzzing.md): fuzzing
 - [Hub: комнаты и broadcast](https://github.com/angarika-ru/angarika/blob/main/docs/hub.md): hub
