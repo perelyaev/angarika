@@ -55,7 +55,6 @@ const PUBLISH_ORDER = [
  * поэтому они не едут вместе с минором монорепы. После публикации запись
  * удаляется — дальше пакет бампается как все.
  */
-const FIRST_RELEASE_VERSIONS = new Map([['@angarika/backend-mail', '0.1.0']]);
 
 const CHANGELOG_TYPES = [
   'feat',
@@ -219,13 +218,6 @@ async function main() {
 
   console.log(`version: ${rootManifest.version} → ${version} (${options.mode})`);
   console.log(`packages: ${String(packages.length)}`);
-
-  if (FIRST_RELEASE_VERSIONS.size > 0) {
-    for (const [name, firstVersion] of FIRST_RELEASE_VERSIONS) {
-      console.log(`first release: ${name}@${firstVersion}`);
-    }
-  }
-
   console.log('publish order:', PUBLISH_ORDER.join(' → '));
   console.log('\nchangelog preview:\n');
   console.log(changelog);
@@ -244,7 +236,7 @@ async function main() {
   writeJson(join(ROOT, 'package.json'), rootManifest);
 
   for (const pkg of packages) {
-    pkg.manifest.version = FIRST_RELEASE_VERSIONS.get(pkg.manifest.name) ?? version;
+    pkg.manifest.version = version;
     writeJson(pkg.path, pkg.manifest);
   }
 
@@ -273,7 +265,7 @@ async function main() {
   }
 
   for (const name of PUBLISH_ORDER) {
-    const packageVersion = FIRST_RELEASE_VERSIONS.get(name) ?? version;
+    const packageVersion = version;
 
     if (await isPublished(name, packageVersion)) {
       console.warn(`skip ${name}@${packageVersion}: уже опубликован`);
