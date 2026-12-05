@@ -76,9 +76,10 @@ function buildTool(route: RouteInfo, options: McpOptions, mutating: boolean): To
     mutating,
   };
 
-  // Пустое описание — это отсутствие описания, а не пустая строка в tools/list.
-  if (route.description !== undefined && route.description !== '') {
-    tool.description = route.description;
+  // Пустое/пробельное описание — это отсутствие описания, а не пустая карточка.
+  const description = route.description?.trim();
+  if (description !== undefined && description !== '') {
+    tool.description = description;
   }
 
   return tool;

@@ -130,4 +130,11 @@ describe('generateTools', () => {
     expect(tools[0]?.description).toBeUndefined();
     expect(tools[0]?.inputSchema).toEqual({ type: 'object', properties: {}, required: [] });
   });
+
+  it('description из пробелов — тоже без description', () => {
+    const app = createApp().get('/blank', { description: '   ', handler: () => 'ok' });
+    const tools = generateTools(app.routes(), { toJsonSchema });
+
+    expect(tools[0]?.description).toBeUndefined();
+  });
 });
