@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.4.0] - 2026-12-05
+
+### feat
+
+- **community**: CONTRIBUTING и PR-политика (fa9d05a)
+- **contact**: demo@ и SMTP из env; honeypot — фейковый успех (c2ec698)
+- **contact**: replyTo в MailMessage и POST /contact (1cf90b0)
+
+### fix
+
+- **demo**: отдавать index.html на / (71ea01e)
+
+### docs
+
+- **demo**: живое демо и приёмка (f7f9095)
+- **site**: CTA на живое демо (7ff5f85)
+
+### chore
+
+- **demo**: regenerate client for / (fc6acbb)
+
 ## [0.3.0] - 2026-12-05
 
 ### feat
