@@ -3,7 +3,7 @@
 [![CI](https://github.com/angarika-ru/angarika/actions/workflows/ci.yml/badge.svg)](https://github.com/angarika-ru/angarika/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@angarika/backend-core.svg)](https://www.npmjs.com/package/@angarika/backend-core)
 
-Открытый бэкенд-фреймворк для российских приложений. Сайт: **https://angarika.ru** · Репозиторий: **https://github.com/angarika-ru/angarika**
+Открытый бэкенд-фреймворк для российских приложений. Сайт: **https://angarika.ru** · Демо: **https://demo.angarika.ru** · Репозиторий: **https://github.com/angarika-ru/angarika**
 
 - Ядро — TypeScript, Web Fetch API (`Request`/`Response`), без зависимостей от Node.
 - Порты для «тяжёлых» частей: validation, crypto, queue — сегодня TS, позже Rust/WASM и Go-sidecar.
