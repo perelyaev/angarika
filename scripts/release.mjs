@@ -22,6 +22,18 @@ const TOOLS_DIR = join(ROOT, 'packages', 'tools');
 /** На Windows pnpm — это pnpm.cmd: execFileSync не ищет по PATHEXT. */
 const PNPM = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
 
+/**
+ * Node 24 (CVE-2024-27980) запрещает spawn .cmd напрямую, поэтому на Windows
+ * нужен shell. Аргументы — только наши: names/versions из манифестов.
+ */
+function runPnpm(args) {
+  execFileSync(PNPM, args, {
+    cwd: ROOT,
+    stdio: 'inherit',
+    ...(process.platform === 'win32' ? { shell: true } : {}),
+  });
+}
+
 /** Порядок публикации: ядро → всё, что от него зависит; инструменты — рядом. */
 const PUBLISH_ORDER = [
   '@angarika/backend-core',
@@ -196,7 +208,7 @@ function main() {
 
   if (!options.skipTests) {
     console.log('tests...');
-    execFileSync(PNPM, ['-r', 'test'], { cwd: ROOT, stdio: 'inherit' });
+    runPnpm(['-r', 'test']);
   }
 
   rootManifest.version = version;
@@ -235,7 +247,7 @@ function main() {
     }
 
     try {
-      execFileSync(PNPM, publishArgs, { cwd: ROOT, stdio: 'inherit' });
+      runPnpm(publishArgs);
     } catch (error) {
       // Повторный запуск: уже опубликованная версия — не ошибка серии.
       const message = String(error instanceof Error ? error.message : error);
