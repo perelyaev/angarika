@@ -17,7 +17,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/backend-core": "workspace:*"
+    "@angarika/backend-core": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

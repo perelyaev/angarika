@@ -16,8 +16,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/backend-core": "workspace:*",
-    "@angarika/backend-node": "workspace:*",
+    "@angarika/backend-core": "workspace:^",
+    "@angarika/backend-node": "workspace:^",
     "ws": "^8.18.0"
   },
   "devDependencies": {

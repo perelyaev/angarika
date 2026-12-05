@@ -16,7 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/backend-core": "workspace:*"
+    "@angarika/backend-core": "workspace:^"
   },
   "devDependencies": {
     "typescript": "5.9.3",

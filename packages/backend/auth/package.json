@@ -16,10 +16,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/backend-core": "workspace:*"
+    "@angarika/backend-core": "workspace:^"
   },
   "devDependencies": {
-    "@angarika/backend-node": "workspace:*",
+    "@angarika/backend-node": "workspace:^",
     "@types/node": "^26.6.11",
     "typescript": "5.9.3",
     "vitest": "3.2.4"

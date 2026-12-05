@@ -191,7 +191,20 @@ function collectCommits(from) {
   return exec('git', ['log', range, '--pretty=format:%h\t%s']);
 }
 
-function main() {
+/** Уже опубликованная версия — не ошибка повторного запуска. */
+async function isPublished(name, version) {
+  const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(name)}`);
+
+  if (response.status === 404) return false;
+  if (!response.ok) {
+    throw new Error(`registry ${name}: HTTP ${String(response.status)}`);
+  }
+
+  const document = await response.json();
+  return document.versions !== undefined && Object.hasOwn(document.versions, version);
+}
+
+async function main() {
   const options = parseArgs(process.argv.slice(2));
   const rootManifest = readJson(join(ROOT, 'package.json'));
   const packages = workspacePackages();
@@ -237,28 +250,42 @@ function main() {
 
   const changelogPath = join(ROOT, 'CHANGELOG.md');
   const header = '# Changelog\n\n';
-  const previous = existsSync(changelogPath)
-    ? readFileSync(changelogPath, 'utf8').replace(/^# Changelog\n\n/u, '')
-    : '';
-  writeFileSync(changelogPath, `${header}${changelog}${previous}`);
+  const existingChangelog = existsSync(changelogPath) ? readFileSync(changelogPath, 'utf8') : '';
 
-  // Bump + changelog + коммит + тег — один атомарный шаг. Иначе changelog
-  // следующего релиза съест коммиты, если тег поставят отдельной командой.
+  if (!existingChangelog.includes(`## [${version}]`)) {
+    const previous = existingChangelog.replace(/^# Changelog\n\n/u, '');
+    writeFileSync(changelogPath, `${header}${changelog}${previous}`);
+  } else {
+    console.log(`changelog: запись для ${version} уже есть, не дублирую`);
+  }
+
+  // Bump + changelog + коммит — до публикации: по этому коммиту ставится тег
+  // только после того, как все пакеты реально уехали в registry.
   execFileSync('git', ['add', '-A'], { cwd: ROOT });
-  execFileSync('git', ['commit', '-m', `chore(release): v${version}`], {
-    cwd: ROOT,
-    stdio: 'inherit',
-  });
-  execFileSync('git', ['tag', `v${version}`], { cwd: ROOT });
+
+  if (exec('git', ['status', '--porcelain']) !== '') {
+    execFileSync('git', ['commit', '-m', `chore(release): v${version}`], {
+      cwd: ROOT,
+      stdio: 'inherit',
+    });
+  } else {
+    console.log('git: изменений нет, коммит не нужен');
+  }
 
   for (const name of PUBLISH_ORDER) {
     const packageVersion = FIRST_RELEASE_VERSIONS.get(name) ?? version;
+
+    if (await isPublished(name, packageVersion)) {
+      console.warn(`skip ${name}@${packageVersion}: уже опубликован`);
+      continue;
+    }
+
     console.log(`publish ${name}@${packageVersion}`);
 
     const publishArgs = ['--filter', name, 'publish', '--access', 'public', '--no-git-checks'];
 
     // 2FA интерактивно: OTP можно передать через NPM_OTP, чтобы серия
-    // из 11 пакетов не упиралась в TTL кода.
+    // из 12 пакетов не упиралась в TTL кода.
     if (process.env['NPM_OTP'] !== undefined) {
       publishArgs.push('--otp', process.env['NPM_OTP']);
     }
@@ -276,9 +303,21 @@ function main() {
     }
   }
 
+  // Тег — только после успешной публикации: он должен указывать на коммит,
+  // который реально уехал в registry, а не на попытку.
+  if (exec('git', ['tag', '--list', `v${version}`]) === '') {
+    execFileSync('git', ['tag', `v${version}`], { cwd: ROOT });
+    console.log(`тег v${version} создан`);
+  } else {
+    console.warn(`тег v${version} уже существует, не перезаписываю`);
+  }
+
   console.log(`готово: ${version}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main();
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
 }

@@ -131,11 +131,11 @@ importers:
   packages/backend/auth:
     dependencies:
       '@angarika/backend-core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
     devDependencies:
       '@angarika/backend-node':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../node
       '@types/node':
         specifier: ^26.6.11
@@ -150,7 +150,7 @@ importers:
   packages/backend/client:
     dependencies:
       '@angarika/backend-core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
     devDependencies:
       '@types/node':
@@ -175,11 +175,11 @@ importers:
   packages/backend/hub:
     dependencies:
       '@angarika/backend-core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
     devDependencies:
       '@angarika/backend-testing':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../testing
       typescript:
         specifier: 5.9.3
@@ -191,7 +191,7 @@ importers:
   packages/backend/mail:
     dependencies:
       '@angarika/backend-core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
     devDependencies:
       '@types/node':
@@ -207,7 +207,7 @@ importers:
   packages/backend/mcp:
     dependencies:
       '@angarika/backend-core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
     devDependencies:
       '@types/node':
@@ -223,7 +223,7 @@ importers:
   packages/backend/node:
     dependencies:
       '@angarika/backend-core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
     devDependencies:
       '@types/node':
@@ -239,10 +239,10 @@ importers:
   packages/backend/node-ws:
     dependencies:
       '@angarika/backend-core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
       '@angarika/backend-node':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../node
       ws:
         specifier: ^8.18.0
@@ -264,7 +264,7 @@ importers:
   packages/backend/openapi:
     dependencies:
       '@angarika/backend-core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
     devDependencies:
       ajv:
@@ -280,7 +280,7 @@ importers:
   packages/backend/static:
     dependencies:
       '@angarika/backend-core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
     devDependencies:
       '@types/node':
@@ -296,7 +296,7 @@ importers:
   packages/backend/testing:
     dependencies:
       '@angarika/backend-core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
     devDependencies:
       typescript:
