@@ -159,6 +159,18 @@ describe('generateClient', () => {
     expect(client).toContain(`"/files/" + rest.split('/').map(encodeURIComponent).join('/')`);
   });
 
+  it('array query: повторяющиеся параметры в клиенте', () => {
+    const idsQuery = schema({
+      type: 'object',
+      properties: { ids: { type: 'array', items: { type: 'string' } } },
+    });
+    const app = createApp().get('/ids', { query: idsQuery, handler: () => undefined });
+    const client = generateClient(app.routes(), { toJsonSchema })['client.ts'] ?? '';
+
+    expect(client).toContain('ids?: string[]');
+    expect(client).toContain('for (const item of value) search.append(key, String(item))');
+  });
+
   it('экранирует кавычку и бэктик в пути', () => {
     const path = '/evil`${x}"';
     const app = createApp().get(path, () => ({ ok: true }));

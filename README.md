@@ -185,7 +185,9 @@ app.post('/users', {
 - `query` и `headers` валидируются в `ctx.input.query` / `ctx.input.headers`;
   ключи из `queryArrays` собираются через `getAll` (даже одно значение —
   массив), скаляры при дублях (`?a=1&a=2`) сохраняют **последний**;
-  для остальных массивов остаётся `ctx.query.getAll()` в ручном `ctx.validate()`;
+  для остальных массивов остаётся `ctx.query.getAll()` в ручном `ctx.validate()`.
+  `queryArrays` — единственный механизм array-query; будущий вывод из IR
+  должен заполнять его, а не вводить второй формат.
 - `ctx.validate(schema, value)` — ручной путь для нестандартных случаев
   (middleware, частичная проверка в хендлере);
 - исполнение идёт через `ValidatorPort`: `createApp({ validator })` подменяет

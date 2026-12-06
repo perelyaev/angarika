@@ -23,6 +23,7 @@ interface Framework {
 
 interface Sample {
   rps: number;
+  p50: number;
   p99: number;
   errors: number;
 }
@@ -60,6 +61,7 @@ const SCENARIOS: Scenario[] = [
 
 const FRAMEWORKS: Framework[] = [
   { key: 'angarika', title: 'Angarika', file: 'angarika.ts' },
+  { key: 'rich', title: 'Angarika (rich Request)', file: 'rich.ts' },
   { key: 'fast', title: 'Angarika (лёгкий request)', file: 'fast.ts' },
   { key: 'adapter', title: 'адаптер без ядра', file: 'adapter.ts' },
   { key: 'hono', title: 'Hono', file: 'hono.ts' },
@@ -173,6 +175,7 @@ async function measure(port: number, scenario: Scenario): Promise<Sample> {
 
     samples.push({
       rps: result.requests.average,
+      p50: result.latency.p50,
       p99: result.latency.p99,
       errors: result.errors,
     });
@@ -180,6 +183,7 @@ async function measure(port: number, scenario: Scenario): Promise<Sample> {
 
   return {
     rps: median(samples.map((sample) => sample.rps)),
+    p50: median(samples.map((sample) => sample.p50)),
     p99: median(samples.map((sample) => sample.p99)),
     errors: samples.reduce((sum, sample) => sum + sample.errors, 0),
   };
@@ -187,7 +191,7 @@ async function measure(port: number, scenario: Scenario): Promise<Sample> {
 
 function formatCell(sample: Sample | undefined): string {
   if (!sample) return '—';
-  return `${String(round(sample.rps))} (p99 ${sample.p99.toFixed(1)} мс)`;
+  return `${String(round(sample.rps))} (p50 ${sample.p50.toFixed(1)} / p99 ${sample.p99.toFixed(1)} мс)`;
 }
 
 async function main(): Promise<void> {

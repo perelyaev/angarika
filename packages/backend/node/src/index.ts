@@ -64,11 +64,14 @@ export interface ListenOptions {
   port?: number;
   host?: string;
   /**
-   * Быстрый режим: не создаём настоящий Request и не собираем Response —
-   * передаём ядру лёгкий объект, а «сырой» ответ пишем в сокет напрямую.
-   *
-   * По умолчанию выключен: он даёт скорость, но ctx.request — не полный
-   * Request (нет clone(), formData(), signal и т.п.). Включай осознанно.
+   * Богатый Request вместо FastRequest.
+   * true — clone/json/formData/signal/поток тела;
+   * false (дефолт) — только method/url/pathname/headers/text().
+   */
+  richRequest?: boolean;
+  /**
+   * Legacy alias: fast: true — дефолт, fast: false — богатый Request.
+   * Новый код использует richRequest; при конфликте rich выигрывает.
    */
   fast?: boolean;
   /** Сколько ждать in-flight при shutdown. По умолчанию 10 секунд. */
@@ -447,7 +450,16 @@ interface ConnectionState {
  * тесты), не тащат node:http вообще.
  */
 export function listen(app: App, options: ListenOptions = {}): ListenHandle {
-  const run = options.fast === true ? handleRequestFast : handleRequest;
+  if (options.fast !== undefined && options.richRequest !== undefined) {
+    app.logger.warn('listen.flags.conflict', {
+      fast: options.fast,
+      richRequest: options.richRequest,
+    });
+  }
+
+  // richRequest выигрывает: явный opt-in на богатый режим сильнее старого alias.
+  const richRequest = options.richRequest === true || options.fast === false;
+  const run = richRequest ? handleRequest : handleRequestFast;
   const shutdownTimeout = options.shutdownTimeout ?? 10_000;
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
 

@@ -11,8 +11,11 @@ interface Running {
  * Поднимаем сервер на случайном порту (0) и ждём ready — так тест не
  * зависит от занятости конкретного порта и не конфликтует с параллельными.
  */
-async function startServer(app: ReturnType<typeof createApp>, fast = false): Promise<Running> {
-  const handle = listen(app, { port: 0, host: '127.0.0.1', fast });
+async function startServer(
+  app: ReturnType<typeof createApp>,
+  options: { fast?: boolean; richRequest?: boolean } = {},
+): Promise<Running> {
+  const handle = listen(app, { port: 0, host: '127.0.0.1', ...options });
   await handle.ready();
   return { handle, url: `http://127.0.0.1:${String(handle.port)}` };
 }
@@ -83,7 +86,7 @@ describe('listen()', () => {
       .post('/echo', (ctx) => ctx.body)
       .get('/text', (ctx) => ctx.text('ok'));
 
-    const instance = await startServer(app, true);
+    const instance = await startServer(app, { fast: true });
     running.push(instance);
 
     const health = await fetch(`${instance.url}/health`);
@@ -114,7 +117,7 @@ describe('listen()', () => {
       .get('/text', (ctx) => ctx.text('ok'));
 
     for (const fast of [false, true]) {
-      const instance = await startServer(app, fast);
+      const instance = await startServer(app, { fast });
       running.push(instance);
 
       for (const path of ['/json', '/text']) {
@@ -131,7 +134,7 @@ describe('listen()', () => {
     const app = createApp().get('/json', () => ({ ok: true, payload: 'x'.repeat(100) }));
 
     for (const fast of [false, true]) {
-      const instance = await startServer(app, fast);
+      const instance = await startServer(app, { fast });
       running.push(instance);
 
       const response = await fetch(`${instance.url}/json`, { method: 'HEAD' });
@@ -141,6 +144,35 @@ describe('listen()', () => {
       expect(text).toBe('');
       expect(response.headers.get('content-length')).toBeTruthy();
     }
+  });
+
+  it('по умолчанию fast, richRequest возвращает полный Request', async () => {
+    const app = createApp().get('/inspect', (ctx) => ({
+      pathname: ctx.request.pathname ?? null,
+      clone: typeof (ctx.request as { clone?: unknown }).clone,
+      stream: 'signal' in ctx.request,
+      instance: ctx.request instanceof Request,
+    }));
+
+    const fast = await startServer(app);
+    running.push(fast);
+    const fastBody = await (await fetch(`${fast.url}/inspect`)).json();
+    expect(fastBody).toEqual({
+      pathname: '/inspect',
+      clone: 'undefined',
+      stream: false,
+      instance: false,
+    });
+
+    const rich = await startServer(app, { richRequest: true });
+    running.push(rich);
+    const richBody = await (await fetch(`${rich.url}/inspect`)).json();
+    expect(richBody).toEqual({
+      pathname: null,
+      clone: 'function',
+      stream: true,
+      instance: true,
+    });
   });
 
   it('стримит тело Response в обоих режимах', async () => {
@@ -158,7 +190,7 @@ describe('listen()', () => {
     });
 
     for (const fast of [false, true]) {
-      const instance = await startServer(app, fast);
+      const instance = await startServer(app, { fast });
       running.push(instance);
 
       const response = await fetch(`${instance.url}/stream`);
@@ -166,6 +198,49 @@ describe('listen()', () => {
       expect(response.headers.get('content-length'), `fast=${String(fast)}`).toBeNull();
       await expect(response.text()).resolves.toBe('раз два');
     }
+  });
+
+  it('Content-Length считает байты UTF-8, а не символы', async () => {
+    const body = 'привет😀';
+    const app = createApp().get('/utf8', (ctx) => ctx.text(body));
+
+    for (const options of [{}, { richRequest: true }]) {
+      const instance = await startServer(app, options);
+      running.push(instance);
+
+      const response = await fetch(`${instance.url}/utf8`);
+
+      expect(response.headers.get('content-length')).toBe(String(Buffer.byteLength(body)));
+      await expect(response.text()).resolves.toBe(body);
+    }
+  });
+
+  it('конфликт fast/richRequest даёт предупреждение и rich выигрывает', async () => {
+    const warnings: string[] = [];
+    const app = createApp({
+      logger: {
+        debug() {
+          /* no-op */
+        },
+        info() {
+          /* no-op */
+        },
+        warn(message) {
+          warnings.push(message);
+        },
+        error() {
+          /* no-op */
+        },
+      },
+    }).get('/flags', (ctx) => ({ clone: typeof (ctx.request as { clone?: unknown }).clone }));
+
+    const instance = await startServer(app, { fast: true, richRequest: true });
+    running.push(instance);
+
+    await expect((await fetch(`${instance.url}/flags`)).json()).resolves.toEqual({
+      clone: 'function',
+    });
+    expect(warnings).toContain('listen.flags.conflict');
   });
 
   it('413 при превышении maxBodyBytes, хендлер не вызывается', async () => {

@@ -11,6 +11,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -203,7 +204,45 @@ async function isPublished(name, version) {
   }
 
   const document = await response.json();
-  return document.versions !== undefined && Object.hasOwn(document.versions, version);
+  const meta = document.versions?.[version];
+
+  if (meta === undefined) return false;
+
+  await verifyTarball(name, version, meta);
+  return true;
+}
+
+/**
+ * Имя версии в registry ещё не значит, что tarball целый: при обрыве
+ * возможна частичная запись. Сверяем dist.integrity с SHA-512 tarball;
+ * при расхождении это не «пропустить», а явная ошибка с действием.
+ */
+async function verifyTarball(name, version, meta) {
+  const tarball = meta.dist?.tarball;
+  const integrity = meta.dist?.integrity;
+
+  if (typeof tarball !== 'string' || typeof integrity !== 'string') {
+    throw new Error(
+      `${name}@${version}: registry не отдал dist.tarball/integrity — проверить пакет вручную`,
+    );
+  }
+
+  const response = await fetch(tarball);
+
+  if (!response.ok) {
+    throw new Error(`${name}@${version}: tarball ${tarball} — HTTP ${String(response.status)}`);
+  }
+
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const actual = `sha512-${createHash('sha512').update(bytes).digest('base64')}`;
+
+  if (actual !== integrity) {
+    throw new Error(
+      `${name}@${version}: dist.integrity не совпал с tarball — похоже на частичную ` +
+        `запись в registry. Не публикуйте повторно молча: проверьте пакет и при необходимости ` +
+        `свяжитесь с npm support.`,
+    );
+  }
 }
 
 /** `VERSION` в ядре — публичный API; он не должен отставать от манифеста. */
