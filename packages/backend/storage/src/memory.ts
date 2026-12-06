@@ -5,6 +5,13 @@ interface Entry {
   expiresAt: number | undefined;
 }
 
+export interface MemoryStorageOptions {
+  /** Как часто (в set) делать sweep просроченных ключей. */
+  sweepEvery?: number;
+}
+
+const DEFAULT_SWEEP_EVERY = 100;
+
 /**
  * In-memory StoragePort: процесс, без персистентности.
  *
@@ -13,6 +20,18 @@ interface Entry {
  */
 export class MemoryStorage implements StoragePort {
   readonly #entries = new Map<string, Entry>();
+  readonly #sweepEvery: number;
+  #sets = 0;
+
+  constructor(options: MemoryStorageOptions = {}) {
+    const sweepEvery = options.sweepEvery ?? DEFAULT_SWEEP_EVERY;
+
+    if (!Number.isInteger(sweepEvery) || sweepEvery <= 0) {
+      throw new RangeError('Storage: sweepEvery должен быть положительным целым');
+    }
+
+    this.#sweepEvery = sweepEvery;
+  }
 
   get<T = unknown>(key: string): Promise<T | undefined> {
     const entry = this.#live(key);
@@ -31,7 +50,25 @@ export class MemoryStorage implements StoragePort {
       expiresAt: ttlMs === undefined ? undefined : Date.now() + ttlMs,
     });
 
+    // Без sweep протухшие ключи, к которым никто не обращался, жили бы вечно.
+    this.#sets += 1;
+    if (this.#sets >= this.#sweepEvery) {
+      this.#sets = 0;
+      this.sweep();
+    }
+
     return Promise.resolve();
+  }
+
+  /** Публичный seam для тестов и ручной очистки; возвращает число удалённых. */
+  sweep(): number {
+    const before = this.#entries.size;
+    this.#purge();
+    return before - this.#entries.size;
+  }
+
+  get size(): number {
+    return this.#entries.size;
   }
 
   delete(key: string): Promise<boolean> {
@@ -89,6 +126,6 @@ export class MemoryStorage implements StoragePort {
   }
 }
 
-export function createMemoryStorage(): StoragePort {
-  return new MemoryStorage();
+export function createMemoryStorage(options: MemoryStorageOptions = {}): StoragePort {
+  return new MemoryStorage(options);
 }

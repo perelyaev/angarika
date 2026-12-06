@@ -170,6 +170,26 @@ describe('generateOpenApi', () => {
     const okResponse = await app.fetch(request('/users?page=1'));
     expect(okValidate(await okResponse.json())).toBe(true);
   });
+
+  it('array в query — style=form, explode=true (повторяющиеся параметры)', () => {
+    const idsQuery = schema({
+      type: 'object',
+      properties: { ids: { type: 'array', items: { type: 'string' } } },
+      required: ['ids'],
+    });
+    const app = createApp().get('/ids', { query: idsQuery, handler: () => undefined });
+    const spec = generateOpenApi(app.routes(), { info, toJsonSchema });
+    const operation = spec.paths['/ids']?.get as {
+      parameters?: Record<string, unknown>[];
+    };
+
+    expect(operation.parameters?.[0]).toMatchObject({
+      name: 'ids',
+      in: 'query',
+      style: 'form',
+      explode: true,
+    });
+  });
 });
 
 function userResponseJson(): JsonSchema {

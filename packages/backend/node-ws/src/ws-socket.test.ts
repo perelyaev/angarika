@@ -139,4 +139,15 @@ describe('WsSocket: батчинг записи', () => {
     expect(socket.send('a')).toBe(SEND_CLOSED);
     expect(fake.closed).toEqual({ code: 1013, reason: 'backpressure' });
   });
+
+  it('close reason усекается до 123 байт по code points', () => {
+    const { fake, socket } = makeSocket();
+    const reason = `😀${'я'.repeat(200)}`;
+
+    socket.close(1000, reason);
+
+    const sent = fake.closed?.reason ?? '';
+    expect(Buffer.byteLength(sent, 'utf8')).toBeLessThanOrEqual(123);
+    expect(() => new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(sent))).not.toThrow();
+  });
 });

@@ -1,1 +1,1 @@
-export { createMemoryStorage, MemoryStorage } from './memory.js';
+export { createMemoryStorage, MemoryStorage, type MemoryStorageOptions } from './memory.js';

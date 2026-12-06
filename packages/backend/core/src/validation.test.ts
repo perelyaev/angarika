@@ -123,6 +123,32 @@ describe('валидация роутов', () => {
     expect(body.code).toBe('async_schema');
   });
 
+  it('query: array-ключи собирают все значения, скаляр — последний', async () => {
+    const querySchema = objectSchema<{ ids: string[]; page?: string }>((value) => {
+      if (typeof value !== 'object' || value === null) return undefined;
+      const record = value as { ids?: unknown; page?: unknown };
+      if (!Array.isArray(record.ids) || !record.ids.every((id) => typeof id === 'string')) {
+        return undefined;
+      }
+      if (record.page !== undefined && typeof record.page !== 'string') return undefined;
+      return {
+        ids: record.ids,
+        ...(record.page === undefined ? {} : { page: record.page }),
+      };
+    });
+    const app = createApp().get('/query', {
+      query: querySchema,
+      queryArrays: ['ids'],
+      handler: (ctx) => ctx.input.query,
+    });
+
+    const multiple = await app.fetch(request('/query?ids=1&ids=2&page=a&page=b'));
+    await expect(multiple.json()).resolves.toEqual({ ids: ['1', '2'], page: 'b' });
+
+    const single = await app.fetch(request('/query?ids=3'));
+    await expect(single.json()).resolves.toEqual({ ids: ['3'] });
+  });
+
   it('валидирует query в ctx.input.query', async () => {
     const pageSchema = objectSchema<{ page: number }>((value) => {
       if (typeof value !== 'object' || value === null) return undefined;

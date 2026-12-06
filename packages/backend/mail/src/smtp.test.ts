@@ -6,12 +6,14 @@ interface FakeSmtp {
   port: number;
   messages: string[];
   commands: string[];
+  activeSockets(): number;
   close(): Promise<void>;
 }
 
 interface FakeOptions {
   rcptCode?: number;
   eightBit?: boolean;
+  greeting?: string;
 }
 
 async function fakeSmtp(options: FakeOptions = {}): Promise<FakeSmtp> {
@@ -22,7 +24,7 @@ async function fakeSmtp(options: FakeOptions = {}): Promise<FakeSmtp> {
   const server: Server = createServer((socket) => {
     sockets.add(socket);
     socket.setEncoding('utf8');
-    socket.write('220 fake ESMTP\r\n');
+    socket.write(options.greeting ?? '220 fake ESMTP\r\n');
 
     let buffer = '';
     let inData = false;
@@ -110,6 +112,7 @@ async function fakeSmtp(options: FakeOptions = {}): Promise<FakeSmtp> {
     port,
     messages,
     commands,
+    activeSockets: () => sockets.size,
     async close(): Promise<void> {
       for (const socket of sockets) socket.destroy();
       await new Promise<void>((resolve) => {
@@ -216,6 +219,18 @@ describe('SmtpMail', () => {
     });
 
     expect(server.messages[0]).toContain('Reply-To: visitor@example.com');
+  });
+
+  it('ошибка приветствия закрывает SMTP-сокет', async () => {
+    const server = await fakeSmtp({ greeting: '500 no smtp\r\n' });
+    servers.push(server);
+
+    await expect(
+      mailFor(server).send({ to: 'user@example.com', subject: 'x', text: 'y' }),
+    ).rejects.toThrow();
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(server.activeSockets()).toBe(0);
   });
 
   it('строка длиннее 998 байт — TypeError', async () => {

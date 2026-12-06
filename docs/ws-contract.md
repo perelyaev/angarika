@@ -127,6 +127,9 @@ type CloseCode = 1000 | 1001 | 1011 | number; // + рантайм-валидац
 - `onError` — для обрыва, ошибки фрейма, таймаута; это не `onClose`. Порядок:
   `onError` → `onClose` (если соединение не было закрыто нормально).
 
+- **`close(code, reason)`**: reason усекается до 123 байт по границам
+  code points (RFC 6455), чтобы кадр не стал невалидным UTF-8.
+
 ## 7. Данные
 
 - `send(string | Uint8Array)`, `onMessage(string | Uint8Array)`.

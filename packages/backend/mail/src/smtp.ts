@@ -202,24 +202,36 @@ async function openSession(options: SmtpMailOptions): Promise<Session> {
   socket.setTimeout(timeoutMs, () => socket.destroy(new Error('SMTP: timeout')));
   let reader = readerFor(socket);
 
-  expectCode(await readReply(reader), 220, 'приветствие');
+  try {
+    expectCode(await readReply(reader), 220, 'приветствие');
 
-  let { capabilities, auth } = await ehlo(socket, reader);
+    let { capabilities, auth } = await ehlo(socket, reader);
 
-  if (!secure && options.requireTls !== false) {
-    if (!capabilities.has('STARTTLS')) {
-      throw new SmtpError('SMTP: сервер не предлагает STARTTLS', null, false);
+    if (!secure && options.requireTls !== false) {
+      if (!capabilities.has('STARTTLS')) {
+        throw new SmtpError('SMTP: сервер не предлагает STARTTLS', null, false);
+      }
+
+      expectCode(await command(socket, reader, 'STARTTLS'), 220, 'STARTTLS');
+      reader.close();
+
+      socket = await upgradeTls(socket, options.host, timeoutMs);
+      reader = readerFor(socket);
+      ({ capabilities, auth } = await ehlo(socket, reader));
     }
 
-    expectCode(await command(socket, reader, 'STARTTLS'), 220, 'STARTTLS');
-    reader.close();
-
-    socket = await upgradeTls(socket, options.host, timeoutMs);
-    reader = readerFor(socket);
-    ({ capabilities, auth } = await ehlo(socket, reader));
+    return { socket, reader, capabilities, auth };
+  } catch (error) {
+    // До возврата Session никто её не закроет: ошибка приветствия/EHLO/
+    // STARTTLS не должна оставлять сокет и reader висеть.
+    try {
+      reader.close();
+    } catch {
+      // reader мог быть уже закрыт.
+    }
+    socket.destroy();
+    throw error;
   }
-
-  return { socket, reader, capabilities, auth };
 }
 
 async function authenticate(session: Session, user: string, pass: string): Promise<void> {

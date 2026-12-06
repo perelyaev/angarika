@@ -63,6 +63,30 @@ describe('MemoryStorage', () => {
     await expect(storage.get('session')).resolves.toBe('token');
   });
 
+  it('sweep удаляет просроченные ключи, к которым не обращались', async () => {
+    vi.useFakeTimers();
+    const storage = new MemoryStorage({ sweepEvery: 1 });
+
+    await storage.set('a', 1, { ttlMs: 10 });
+    vi.advanceTimersByTime(11);
+
+    expect(storage.size).toBe(1); // запись ещё лежит, но уже протухла
+    await storage.set('b', 2); // set #2 запускает sweep
+    expect(storage.size).toBe(1); // остался только b
+    await expect(storage.get('b')).resolves.toBe(2);
+  });
+
+  it('sweep можно вызвать вручную', async () => {
+    vi.useFakeTimers();
+    const storage = new MemoryStorage();
+
+    await storage.set('a', 1, { ttlMs: 10 });
+    vi.advanceTimersByTime(11);
+
+    expect(storage.sweep()).toBe(1);
+    expect(storage.size).toBe(0);
+  });
+
   it('невалидный TTL — RangeError', () => {
     const storage = createMemoryStorage();
 

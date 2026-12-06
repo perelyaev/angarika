@@ -137,12 +137,18 @@ function objectParameters(
 
   const required = Array.isArray(schema.required) ? schema.required : [];
 
-  return Object.entries(properties as Record<string, JsonSchema>).map(([name, property]) => ({
-    name,
-    in: location,
-    required: required.includes(name),
-    schema: property,
-  }));
+  return Object.entries(properties as Record<string, JsonSchema>).map(([name, schema]) => {
+    const isArray = schema.type === 'array';
+
+    return {
+      name,
+      in: location,
+      required: required.includes(name),
+      schema,
+      // OpenAPI: array в query — form/multi, то есть повторяющиеся параметры.
+      ...(isArray ? { style: 'form', explode: true } : {}),
+    };
+  });
 }
 
 /** Path-параметры: строки, required: true — формы не обещаем. */

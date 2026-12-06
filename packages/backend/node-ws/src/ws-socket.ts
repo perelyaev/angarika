@@ -178,7 +178,7 @@ export class WsSocket implements SocketLike {
 
     // Отложенные записи уходят до close-фрейма: очередь не теряется.
     this.#flush();
-    this.#ws.close(code, reason);
+    this.#ws.close(code, truncateCloseReason(reason));
   }
 
   /**
@@ -296,6 +296,21 @@ function toBytes(data: RawData): Uint8Array {
   if (data instanceof Uint8Array) return data;
   if (data instanceof ArrayBuffer) return new Uint8Array(data);
   return new Uint8Array(Buffer.concat(data));
+}
+
+/** RFC 6455: reason ≤ 123 байта; режем по code points, не посреди суррогата. */
+function truncateCloseReason(reason: string): string {
+  if (Buffer.byteLength(reason, 'utf8') <= 123) return reason;
+
+  let result = '';
+
+  for (const character of reason) {
+    const next = result + character;
+    if (Buffer.byteLength(next, 'utf8') > 123) break;
+    result = next;
+  }
+
+  return result;
 }
 
 /**

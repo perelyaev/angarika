@@ -63,6 +63,11 @@ export interface RouteOptions<B = unknown, Q = undefined, H = undefined> {
   description?: string;
   /** Коды ошибок маршрута: errors.ts клиента, документация. */
   errors?: readonly ErrorCode[];
+  /**
+   * Query-ключи-массивы: `?ids=1&ids=2` → `['1','2']`, даже для одного
+   * значения. Скаляры при дубликате сохраняют «последний побеждает».
+   */
+  queryArrays?: readonly string[];
   /** Декларативные проверки доступа: метаданные уходят в IR. */
   guards?: readonly Guard[];
   handler: (ctx: TypedRouteContext<B, Q, H>) => unknown;
@@ -147,7 +152,7 @@ export class App {
       return;
     }
 
-    const { handler, guards, description, errors, ...schemas } = handlerOrOptions;
+    const { handler, guards, description, errors, queryArrays, ...schemas } = handlerOrOptions;
 
     // Правило «валидация аргументов на границе»: не-схема падает при
     // регистрации, с именем роута и поля, а не TypeError из глубины валидатора.
@@ -166,7 +171,9 @@ export class App {
       schemas.query !== undefined ||
       schemas.headers !== undefined ||
       schemas.response !== undefined
-        ? schemas
+        ? queryArrays === undefined
+          ? schemas
+          : { ...schemas, queryArrays }
         : undefined;
 
     // TypedRouteContext уже, чем Context (body/query выведены из схем), поэтому
@@ -686,10 +693,22 @@ function validateSchemas(
   }
 
   if (schemas.query !== undefined) {
-    // Object.fromEntries: при дублях ключей (?a=1&a=2) побеждает последний.
-    // Это осознанное решение и задокументировано в README; для массивов в
-    // query остаётся ctx.query.getAll() внутри ручного ctx.validate().
-    ctx.input.query = runSchema(validator, schemas.query, Object.fromEntries(ctx.query), messages);
+    // Повторяющиеся параметры: array-ключи получают все значения, скаляры —
+    // последнее вхождение (как Object.fromEntries раньше).
+    const query: Record<string, unknown> = {};
+    const arrays = new Set(schemas.queryArrays ?? []);
+
+    for (const key of new Set(ctx.query.keys())) {
+      const values = ctx.query.getAll(key);
+
+      if (arrays.has(key)) {
+        query[key] = values;
+      } else {
+        query[key] = values[values.length - 1];
+      }
+    }
+
+    ctx.input.query = runSchema(validator, schemas.query, query, messages);
   }
 
   if (schemas.headers !== undefined) {
