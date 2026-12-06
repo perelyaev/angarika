@@ -509,6 +509,13 @@ function resolveClientIp(incoming: IncomingMessage, trusted: ReadonlySet<string>
   const raw = incoming.headers['x-forwarded-for'];
   if (raw === undefined) return peer;
 
+  // Прод-форма: HAProxy/nginx кладут ровно один адрес. Не аллоцируем
+  // массивы/замыкания ради цепочки, которой нет.
+  if (typeof raw === 'string' && !raw.includes(',')) {
+    const single = normalizeIp(raw.trim());
+    return single === '' ? peer : single;
+  }
+
   const chain = (Array.isArray(raw) ? raw.join(',') : raw)
     .split(',')
     .map((item) => normalizeIp(item.trim()))
