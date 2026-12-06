@@ -1,0 +1,47 @@
+{
+  "name": "@angarika/backend-storage-sqlite",
+  "version": "0.9.0",
+  "private": false,
+  "description": "SQLite StoragePort для Angarika: персистентность между рестартами",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@angarika/backend-core": "workspace:^"
+  },
+  "devDependencies": {
+    "@angarika/backend-testing": "workspace:^",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/angarika-ru/angarika.git",
+    "directory": "packages/backend/storage-sqlite"
+  },
+  "homepage": "https://angarika.ru",
+  "bugs": {
+    "url": "https://github.com/angarika-ru/angarika/issues"
+  },
+  "keywords": [
+    "angarika",
+    "storage",
+    "sqlite",
+    "key-value",
+    "ttl"
+  ]
+}

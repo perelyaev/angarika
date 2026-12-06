@@ -1,6 +1,10 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { listen } from '@angarika/backend-node';
 import { upgradeWebSockets } from '@angarika/backend-node-ws';
 import { SmtpMail } from '@angarika/backend-mail';
+import { SqliteStorage } from '@angarika/backend-storage-sqlite';
 import { createDemoApp } from './app.js';
 
 const smtpHost = process.env.SMTP_HOST;
@@ -18,7 +22,13 @@ const mail =
         ...(process.env.SMTP_PASS === undefined ? {} : { pass: process.env.SMTP_PASS }),
       });
 
+const dataDirectory =
+  process.env.DEMO_DATA_DIR ?? fileURLToPath(new URL('../.data/', import.meta.url));
+mkdirSync(dataDirectory, { recursive: true });
+const storage = new SqliteStorage({ path: join(dataDirectory, 'demo.sqlite') });
+
 const app = createDemoApp({
+  storage,
   ...(mail === undefined ? {} : { mail }),
   ...(process.env.CONTACT_TO === undefined ? {} : { contactTo: process.env.CONTACT_TO }),
 });

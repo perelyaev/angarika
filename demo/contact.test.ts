@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MailMessage, MailPort } from '@angarika/backend-core';
+import { MemoryStorage } from '@angarika/backend-storage';
 import { createDemoApp } from './backend/app.js';
 
 function contactRequest(body: unknown, ip = '203.0.113.10'): Request {
@@ -61,6 +62,25 @@ describe('POST /contact', () => {
       subject: 'Contact form: Алиса',
     });
     expect(sent[0]?.text).toContain('Здравствуйте');
+  });
+
+  it('сохраняет отправку в StoragePort после успешной почты', async () => {
+    const { port } = mailCollector();
+    const storage = new MemoryStorage();
+    const app = createDemoApp({ mail: port, storage });
+
+    const response = await app.fetch(contactRequest(valid));
+    expect(response.status).toBe(200);
+
+    const keys = await storage.keys('contact:');
+    expect(keys).toHaveLength(1);
+
+    const saved = await storage.get(keys[0] ?? '');
+    expect(saved).toMatchObject({
+      name: 'Алиса',
+      email: 'alice@example.com',
+      message: 'Здравствуйте',
+    });
   });
 
   it('honeypot с текстом — фейковый 200 без письма', async () => {

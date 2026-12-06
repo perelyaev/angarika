@@ -17,6 +17,8 @@
     "@angarika/backend-node": "workspace:*",
     "@angarika/backend-node-ws": "workspace:*",
     "@angarika/backend-static": "workspace:*",
+    "@angarika/backend-storage": "workspace:*",
+    "@angarika/backend-storage-sqlite": "workspace:*",
     "zod": "^4.1.0"
   },
   "devDependencies": {

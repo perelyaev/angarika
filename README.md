@@ -27,24 +27,25 @@
 
 ## Пакеты
 
-| Пакет                       | Что внутри                                                                          |
-| --------------------------- | ----------------------------------------------------------------------------------- |
-| `@angarika/backend-core`    | `App`, `Router`, `Context`, `HttpError`, middleware, валидация, порты. Без `node:*` |
-| `@angarika/backend-node`    | Транспорт `node:http` поверх стандартных `Request`/`Response`, graceful shutdown    |
-| `@angarika/backend-node-ws` | WebSocket-транспорт для Node на основе `ws`                                         |
-| `@angarika/backend-auth`    | JWT HS256 и `AuthPort`, guards (`requireAuth`, `requireRole`)                       |
-| `@angarika/backend-openapi` | Генератор OpenAPI 3.1 из IR (`generateOpenApi`)                                     |
-| `@angarika/backend-mcp`     | MCP-инструменты из IR: JSON-RPC over stdio, `tools/call` через `app.handle`         |
-| `@angarika/backend-hub`     | Комнаты и broadcast: `BrokerPort`, `LocalBroker`, history/replay на `StoragePort`   |
-| `@angarika/backend-static`  | Статика: стриминг, ETag/304, traversal-защита, SPA-fallback                         |
-| `@angarika/backend-client`  | Генератор клиента из IR: `client.ts`, `types.ts`, `errors.ts`, `ws.ts`              |
-| `@angarika/backend-testing` | `MemoryTransport`: виртуальные сокеты и апгрейды без сети                           |
-| `@angarika/backend-mail`    | `MailPort` и SMTP-клиент через submission-релей                                     |
-| `@angarika/backend-storage` | `StoragePort` и in-memory key-value хранилище с TTL и префиксами                    |
-| `@angarika/backend-queue`   | `QueuePort` и in-memory очередь: at-most-once, delay, graceful close                |
-| `create-angarika-backend`   | `npm create angarika-backend` — шаблон проекта                                      |
+| Пакет                              | Что внутри                                                                          |
+| ---------------------------------- | ----------------------------------------------------------------------------------- |
+| `@angarika/backend-core`           | `App`, `Router`, `Context`, `HttpError`, middleware, валидация, порты. Без `node:*` |
+| `@angarika/backend-node`           | Транспорт `node:http` поверх стандартных `Request`/`Response`, graceful shutdown    |
+| `@angarika/backend-node-ws`        | WebSocket-транспорт для Node на основе `ws`                                         |
+| `@angarika/backend-auth`           | JWT HS256 и `AuthPort`, guards (`requireAuth`, `requireRole`)                       |
+| `@angarika/backend-openapi`        | Генератор OpenAPI 3.1 из IR (`generateOpenApi`)                                     |
+| `@angarika/backend-mcp`            | MCP-инструменты из IR: JSON-RPC over stdio, `tools/call` через `app.handle`         |
+| `@angarika/backend-hub`            | Комнаты и broadcast: `BrokerPort`, `LocalBroker`, history/replay на `StoragePort`   |
+| `@angarika/backend-static`         | Статика: стриминг, ETag/304, traversal-защита, SPA-fallback                         |
+| `@angarika/backend-client`         | Генератор клиента из IR: `client.ts`, `types.ts`, `errors.ts`, `ws.ts`              |
+| `@angarika/backend-testing`        | `MemoryTransport`: виртуальные сокеты и апгрейды без сети                           |
+| `@angarika/backend-mail`           | `MailPort` и SMTP-клиент через submission-релей                                     |
+| `@angarika/backend-storage`        | `StoragePort` и in-memory key-value хранилище с TTL и префиксами                    |
+| `@angarika/backend-storage-sqlite` | SQLite `StoragePort`: персистентность между рестартами, WAL, TTL                    |
+| `@angarika/backend-queue`          | `QueuePort` и in-memory очередь: at-most-once, delay, graceful close                |
+| `create-angarika-backend`          | `npm create angarika-backend` — шаблон проекта                                      |
 
-В релизном конвейере **14** пакетов: 13 под скоупом `@angarika/*` плюс
+В релизном конвейере **15** пакетов: 14 под скоупом `@angarika/*` плюс
 `create-angarika-backend` (он вне скоупа, поэтому при подсчёте по префиксу
 теряется).
 

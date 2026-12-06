@@ -1,8 +1,10 @@
 # Storage: key-value порт
 
-`StoragePort` — асинхронное key-value хранилище в ядре. Первая реализация —
-`@angarika/backend-storage` (`MemoryStorage`) — живёт в процессе и не требует
-внешней инфраструктуры.
+`StoragePort` — асинхронное key-value хранилище в ядре. Реализации:
+`@angarika/backend-storage` (`MemoryStorage`) — в процессе;
+`@angarika/backend-storage-sqlite` — файл SQLite, данные переживают рестарт.
+Оба проходят один контракт-сьют `describeStorageContract` из
+`@angarika/backend-testing`.
 
 ## API
 

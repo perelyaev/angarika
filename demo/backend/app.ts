@@ -1,6 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { createApp, requireAuth, HttpError, type MailPort } from '@angarika/backend-core';
+import {
+  createApp,
+  requireAuth,
+  HttpError,
+  type MailPort,
+  type StoragePort,
+} from '@angarika/backend-core';
 import { createHub } from '@angarika/backend-hub';
 import { serveStatic } from '@angarika/backend-static';
 
@@ -47,6 +54,8 @@ export interface DemoOptions {
   contactTo?: string;
   /** Лимит сообщений с одного IP за окно (по умолчанию 5 в час). */
   contactLimit?: number;
+  /** Хранилище отправок; в проде — SQLite, в тестах можно memory. */
+  storage?: StoragePort;
 }
 
 export const DEMO_TOKEN = 'demo-token';
@@ -145,6 +154,15 @@ export function createDemoApp(options: DemoOptions = {}): ReturnType<typeof crea
         } catch {
           throw new HttpError(502, 'Не удалось отправить сообщение', {
             code: 'internal_error',
+          });
+        }
+
+        if (options.storage !== undefined) {
+          await options.storage.set(`contact:${String(Date.now())}:${randomUUID()}`, {
+            name,
+            email,
+            message,
+            receivedAt: new Date().toISOString(),
           });
         }
 
