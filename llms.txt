@@ -17,6 +17,7 @@
 - [Деплой сайта (angarika.ru)](https://github.com/angarika-ru/angarika/blob/main/docs/deploy.md): deploy
 - [Пилотный фаззинг недоверенного входа](https://github.com/angarika-ru/angarika/blob/main/docs/fuzzing.md): fuzzing
 - [Hub: комнаты и broadcast](https://github.com/angarika-ru/angarika/blob/main/docs/hub.md): hub
+- [Out-of-box install](https://github.com/angarika-ru/angarika/blob/main/docs/install.md): install
 - [Аудит достаточности IR (перед клиент-генератором)](https://github.com/angarika-ru/angarika/blob/main/docs/ir-audit.md): ir-audit
 - [Логирование: LoggerPort](https://github.com/angarika-ru/angarika/blob/main/docs/logging.md): logging
 - [Почта angarika.ru (собственный сервер)](https://github.com/angarika-ru/angarika/blob/main/docs/mail.md): mail

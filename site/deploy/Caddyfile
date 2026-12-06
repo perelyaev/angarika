@@ -1,0 +1,10 @@
+{$ANGARIKA_DOMAIN} {
+	encode zstd gzip
+
+	# Caddy — единственный TLS-вход продукта. Приложение слушает 127.0.0.1:8080
+	# в общем network namespace, поэтому peer доверенный и реальный IP не теряется.
+	reverse_proxy 127.0.0.1:8080 {
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
