@@ -31,14 +31,20 @@ afterAll(async () => {
   await rm(base, { recursive: true, force: true });
 });
 
-function makeApp(options: { spa?: boolean; cacheControl?: string } = {}) {
+type ServeOptions = {
+  spa?: boolean;
+  cacheControl?: string;
+  allowDotfiles?: readonly string[];
+};
+
+function makeApp(options: ServeOptions = {}) {
   return createApp().get('/assets/*', serveStatic({ root, ...options }));
 }
 
 async function get(
   path: string,
   init?: RequestInit,
-  options: { spa?: boolean; cacheControl?: string } = {},
+  options: ServeOptions = {},
 ): Promise<Response> {
   return makeApp(options).fetch(new Request(`http://localhost${path}`, init));
 }
@@ -229,6 +235,79 @@ describe('serveStatic', () => {
       expect(response.status).toBe(404);
     } finally {
       await rm(link, { force: true });
+    }
+  });
+
+  it('dotfile (.env) не отдаётся', async () => {
+    const path = join(root, '.env');
+    await writeFile(path, 'SECRET=1');
+
+    try {
+      const response = await get('/assets/.env');
+
+      expect(response.status).toBe(404);
+    } finally {
+      await rm(path, { force: true });
+    }
+  });
+
+  it('файл во вложенном dot-каталоге не отдаётся', async () => {
+    const dir = join(root, '.git');
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'config'), 'secret');
+
+    try {
+      expect((await get('/assets/.git/config')).status).toBe(404);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('.well-known разрешён по умолчанию', async () => {
+    const dir = join(root, '.well-known');
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'security.txt'), 'ok');
+
+    try {
+      const response = await get('/assets/.well-known/security.txt');
+
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe('ok');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('allowDotfiles расширяет список разрешённых имён', async () => {
+    const path = join(root, '.hidden');
+    await writeFile(path, 'visible');
+
+    try {
+      expect((await get('/assets/.hidden')).status).toBe(404);
+      const allowed = await get('/assets/.hidden', undefined, { allowDotfiles: ['.hidden'] });
+
+      expect(allowed.status).toBe(200);
+      expect(await allowed.text()).toBe('visible');
+    } finally {
+      await rm(path, { force: true });
+    }
+  });
+
+  it('симлинк index.html на собственный каталог — 404, без зацикливания', async () => {
+    const dir = join(root, 'cycle');
+    await mkdir(dir, { recursive: true });
+
+    try {
+      await symlink(dir, join(dir, 'index.html'), 'dir');
+    } catch {
+      // Windows без прав на симлинки: сценарий непроверяем здесь.
+      return;
+    }
+
+    try {
+      expect((await get('/assets/cycle')).status).toBe(404);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
     }
   });
 });

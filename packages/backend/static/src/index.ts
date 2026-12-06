@@ -14,7 +14,15 @@ export interface ServeStaticOptions {
   cacheControl?: string;
   /** SPA: несуществующий путь → index.html со статусом 200. */
   spa?: boolean;
+  /**
+   * Dot-сегменты пути (`.env`, `.git/config`) по умолчанию запрещены:
+   * раздача корня проекта не должна отдавать секреты. Список — имена,
+   * которые разрешены явно (`.well-known` разрешён по умолчанию).
+   */
+  allowDotfiles?: readonly string[];
 }
+
+const DEFAULT_ALLOWED_DOTFILES: readonly string[] = ['.well-known'];
 
 /**
  * 25–30 расширений, которые покрывают реальные сайты. Полный mime-db —
@@ -65,6 +73,7 @@ interface FoundFile {
 export function serveStatic(options: ServeStaticOptions): Handler {
   let rootReal: Promise<string> | undefined;
   const rootRealpath = (): Promise<string> => (rootReal ??= realpath(options.root));
+  const allowedDotfiles = new Set(options.allowDotfiles ?? DEFAULT_ALLOWED_DOTFILES);
 
   return async (context: Context) => {
     const raw = context.params['*'] ?? '';
@@ -74,18 +83,18 @@ export function serveStatic(options: ServeStaticOptions): Handler {
     const resolved = resolvePath(root, raw);
     if (resolved.status !== 200) {
       if (options.spa === true) {
-        const index = await locate(join(root, 'index.html'), root);
+        const index = await locate(join(root, 'index.html'), root, allowedDotfiles);
         if (index !== null) return fileResponse(context, index, options);
       }
       throw notFound();
     }
 
     // realpath-слой: симлинки наружу корня и stat — уже с I/O.
-    const found = await locate(resolved.path, root);
+    const found = await locate(resolved.path, root, allowedDotfiles);
 
     if (found === null) {
       if (options.spa === true) {
-        const index = await locate(join(root, 'index.html'), root);
+        const index = await locate(join(root, 'index.html'), root, allowedDotfiles);
         if (index !== null) return fileResponse(context, index, options);
       }
       throw notFound();
@@ -95,8 +104,18 @@ export function serveStatic(options: ServeStaticOptions): Handler {
   };
 }
 
-/** Единственная защита от traversal: realpath + префикс корня. */
-async function locate(candidate: string, root: string): Promise<FoundFile | null> {
+/**
+ * Единственная защита от traversal: realpath + префикс корня.
+ *
+ * indexHop ограничивает «директория → index.html» одним шагом: без него
+ * симлинк `index.html → .` даёт бесконечную рекурсию до OOM.
+ */
+async function locate(
+  candidate: string,
+  root: string,
+  allowedDotfiles: ReadonlySet<string>,
+  indexHop = 0,
+): Promise<FoundFile | null> {
   let real: string;
 
   try {
@@ -108,6 +127,10 @@ async function locate(candidate: string, root: string): Promise<FoundFile | null
   // Симлинки наружу корня отсекаются здесь же: realpath уже разрешил их.
   if (real !== root && !real.startsWith(root + sep)) return null;
 
+  // Dot-сегменты: `.env` и `.git/config` в корне статики — утечка секретов,
+  // а не «редкий файл». Разрешён только явный список.
+  if (hasForbiddenDotSegment(real, root, allowedDotfiles)) return null;
+
   let info;
 
   try {
@@ -116,11 +139,29 @@ async function locate(candidate: string, root: string): Promise<FoundFile | null
     return null;
   }
 
-  // Директория → index.html, листинга нет.
-  if (info.isDirectory()) return locate(join(real, 'index.html'), root);
+  // Директория → index.html (ровно один шаг), листинга нет.
+  if (info.isDirectory()) {
+    if (indexHop >= 1) return null;
+    return locate(join(real, 'index.html'), root, allowedDotfiles, indexHop + 1);
+  }
+
   if (!info.isFile()) return null;
 
   return { path: real, size: info.size, mtimeMs: info.mtimeMs };
+}
+
+/** Есть ли в относительном пути dot-сегмент вне разрешённого списка. */
+function hasForbiddenDotSegment(real: string, root: string, allowed: ReadonlySet<string>): boolean {
+  if (real === root) return false;
+
+  const relative = real.slice(root.length + 1);
+  if (relative === '') return false;
+
+  for (const segment of relative.split(sep)) {
+    if (segment.length > 1 && segment.startsWith('.') && !allowed.has(segment)) return true;
+  }
+
+  return false;
 }
 
 function fileResponse(context: Context, file: FoundFile, options: ServeStaticOptions): Response {
