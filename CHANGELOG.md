@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.0] - 2026-12-06
+
+### feat
+
+- **storage**: StoragePort и memory-адаптер (a7eb2c6)
+
 ## [0.5.1] - 2026-12-06
 
 ### fix
