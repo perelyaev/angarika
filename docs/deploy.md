@@ -199,6 +199,22 @@ node scripts/release.mjs patch --publish
 11 пакетов синхронно, 2FA на npm включён. README и шаблон
 `create-angarika-backend` уже ссылаются на `angarika.ru`.
 
+## HAProxy-вход
+
+```bash
+install -m 644 site/deploy/haproxy.cfg /etc/haproxy/haproxy.cfg
+haproxy -c -f /etc/haproxy/haproxy.cfg
+systemctl reload haproxy
+ss -ltn | grep ':443 '        # только HAProxy
+nginx -t && systemctl reload nginx
+```
+
+Требования: nginx с `proxy_protocol`/`realip`; HAProxy 2.8. `9444/9445`
+слушают только loopback — это trust boundary, локальный root может подделать
+PROXY. **no-SNI:** без SNI/с чужим SNI трафик уходит в `default_backend web`
+(nginx 8444); TURN-клиенты обязаны слать `turn.myfamily.baikalteam.ru`.
+Per-source connection limit (`stick-table`) — known risk, после 1.0.
+
 ## Замечания
 
 - Порт/хост в коде по умолчанию `127.0.0.1:8080`; наружу — только через
