@@ -4,6 +4,7 @@
 
 ## Documentation
 
+- [Архитектурные решения](https://github.com/angarika-ru/angarika/blob/main/docs/architecture-decisions.md): architecture-decisions
 - [Auth: guards, AuthPort, JWT HS256](https://github.com/angarika-ru/angarika/blob/main/docs/auth.md): auth
 - [Бенч hub: broadcast](https://github.com/angarika-ru/angarika/blob/main/docs/bench-hub.md): bench-hub
 - [Бенч роутера и fast-mode](https://github.com/angarika-ru/angarika/blob/main/docs/bench-router.md): bench-router

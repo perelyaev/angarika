@@ -15,8 +15,8 @@ node scripts/release.mjs minor --publish   # реально: bump + changelog + 
 - **Changelog** — из conventional commits с последнего тега (`git describe
 --tags`); группы `feat/fix/perf/docs/test/bench/...`, хеши и scope.
 - **Порядок публикации** — ядро → надстройщики:
-  `core → testing → mail → storage → queue → node → auth → openapi → mcp →
-hub → static → node-ws → client → create`.
+  `core → testing → mail → storage → storage-sqlite → queue → node → auth → openapi → mcp →
+hub → static → node-ws → client → create` (15 пакетов).
 - **По умолчанию dry-run**: без `--publish` ничего не пишется и не
   публикуется.
 - **Bump, сборка и коммит — до публикации; тег — после**. Перед коммитом
@@ -28,6 +28,21 @@ hub → static → node-ws → client → create`.
   код через `NPM_OTP=123456 node scripts/release.mjs 0.1.0 --publish` —
   скрипт добавит `--otp` к каждой публикации. Повторный запуск безопасен:
   уже опубликованная версия пропускается.
+- **Сетевые сбои**: проверки `isPublished`/tarball идут с backoff (5 попыток).
+  Если прогон всё же упал — просто повторите ту же команду; уже
+  опубликованные пакеты пропускаются, тег не создаётся до полного успеха.
+
+### Runbook: пакет завис в staged
+
+1. Дождитесь репликации registry 2–5 минут.
+2. Проверьте `npm view <package> versions --json` / `https://registry.npmjs.org/<encoded-name>`.
+3. Если версия есть — запустите релиз снова: она будет пропущена.
+4. Если `PUT` отвечает `409 Cannot publish over previously staged version` —
+   подождите ещё; staged-запись финализируется не мгновенно. Повторный
+   `pnpm --filter <package> publish --access public --no-git-checks` после
+   репликации либо пропустит версию, либо опубликует остаток.
+5. Тег создавайте только после того, как все 15 `latest` показывают нужную
+   версию; иначе тег будет указывать на неполный релиз.
 
 Публикация требует npm-логина; скрипт не хранит и не запрашивает токены.
 
@@ -44,6 +59,7 @@ node scripts/scaffold.mjs cache --desc "Кэш на порту"
 ## Проверка
 
 ```bash
+pnpm verify                           # единый гейт: build/lint/typecheck/тесты
 node scripts/release.mjs minor        # dry-run на текущем HEAD
 node --check scripts/release.mjs
 ```

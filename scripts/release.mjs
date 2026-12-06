@@ -195,9 +195,40 @@ function collectCommits(from) {
   return exec('git', ['log', range, '--pretty=format:%h\t%s']);
 }
 
+/** Сетевой fetch с backoff: CDN/npm рвут соединения чаще, чем хотелось бы. */
+async function fetchWithRetry(url, label) {
+  const attempts = 5;
+
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const response = await fetch(url);
+
+      if (response.status >= 500 && attempt < attempts) {
+        await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** (attempt - 1)));
+        continue;
+      }
+
+      return response;
+    } catch (error) {
+      if (attempt === attempts) {
+        throw new Error(`${label}: сеть недоступна после ${String(attempts)} попыток`, {
+          cause: error,
+        });
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** (attempt - 1)));
+    }
+  }
+
+  throw new Error(`${label}: retry без результата`);
+}
+
 /** Уже опубликованная версия — не ошибка повторного запуска. */
 async function isPublished(name, version) {
-  const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(name)}`);
+  const response = await fetchWithRetry(
+    `https://registry.npmjs.org/${encodeURIComponent(name)}`,
+    `${name}@${version}`,
+  );
 
   if (response.status === 404) return false;
   if (!response.ok) {
@@ -228,7 +259,7 @@ async function verifyTarball(name, version, meta) {
     );
   }
 
-  const response = await fetch(tarball);
+  const response = await fetchWithRetry(tarball, `${name}@${version} tarball`);
 
   if (!response.ok) {
     throw new Error(`${name}@${version}: tarball ${tarball} — HTTP ${String(response.status)}`);
