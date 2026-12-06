@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.10.0] - 2026-12-06
+
+### feat
+
+- **storage**: SQLite StoragePort и контракт-сьют (d9ba59a)
+
 ## [0.9.0] - 2026-12-06
 
 ### feat
