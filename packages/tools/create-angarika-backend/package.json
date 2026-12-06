@@ -1,6 +1,6 @@
 {
   "name": "create-angarika-backend",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": false,
   "description": "Создание приложения Angarika: npm create angarika-backend",
   "license": "MIT",

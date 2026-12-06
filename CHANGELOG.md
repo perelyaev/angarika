@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.8.1] - 2026-12-06
+
+### fix
+
+- батч B — parseBody, экранирование, close reason, SMTP, query arrays, sweep (ea551d2)
+- **core,client**: кэш parseBody и экранирование пути (d90e291)
+- **http,ws**: обрыв потока и hard-лимит backpressure (c3a700b)
+- **ws**: не ронять процесс и ограничить размер сообщения (6bf56d3)
+
 ## [0.8.0] - 2026-12-06
 
 ### feat
