@@ -1,9 +1,9 @@
 import { createApp } from '@angarika/backend-core';
 import { Metrics } from '@angarika/backend-metrics';
 
-const app = createApp().get('/x', () => 'ok');
+const _app = createApp().get('/x', () => 'ok');
 
-function request(): Parameters<typeof app.handle>[0] {
+function request(): Parameters<typeof _app.handle>[0] {
   return {
     url: 'http://localhost/x',
     method: 'GET',
