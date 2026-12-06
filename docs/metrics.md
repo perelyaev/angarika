@@ -21,9 +21,12 @@ angarika_http_requests_total{method,status}
 angarika_http_request_duration_ms_bucket{le}
 angarika_http_request_duration_ms_sum
 angarika_http_request_duration_ms_count
-angarika_ws_connections_active
+angarika_contact_messages_total{result}
 angarika_build_info{version} 1
 ```
+
+`angarika_ws_connections_active` — v1.x: нужен provider-API транспорта,
+в 1.0 не обещаем.
 
 ## Контракт интеграции
 

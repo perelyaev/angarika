@@ -34,7 +34,7 @@ if (!Number.isSafeInteger(contactLimit) || contactLimit <= 0) {
 }
 
 const metrics = new Metrics();
-startMetricsServer(metrics, Number(process.env.METRICS_PORT ?? 9465));
+const metricsServer = startMetricsServer(metrics, Number(process.env.METRICS_PORT ?? 9465));
 
 const app = createDemoApp({
   storage,
@@ -67,3 +67,14 @@ console.log(`demo: http://127.0.0.1:${String(handle.port)}`);
 console.log(
   mail === undefined ? 'mail: disabled (SMTP_HOST/SMTP_FROM не заданы)' : 'mail: smtp relay',
 );
+
+let stopping = false;
+const stop = async (): Promise<void> => {
+  if (stopping) return;
+  stopping = true;
+  await handle.shutdown();
+  await metricsServer.close();
+  process.exit(0);
+};
+process.on('SIGTERM', () => void stop());
+process.on('SIGINT', () => void stop());

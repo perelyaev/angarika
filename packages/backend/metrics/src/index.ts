@@ -7,8 +7,13 @@ const BUCKETS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
 export class Metrics implements RequestMetricsPort {
   readonly #requests = new Map<string, number>();
   readonly #buckets = BUCKETS.map(() => 0);
+  readonly #version: string;
   #count = 0;
   #sum = 0;
+
+  constructor(version = '0.0.0') {
+    this.#version = version;
+  }
 
   recordRequest(status: number, durationMs: number, channel: string, method: string): void {
     this.#bump(
@@ -25,16 +30,17 @@ export class Metrics implements RequestMetricsPort {
     }
   }
 
-  increment(name: string, labels = ''): void {
-    this.#bump(name + (labels === '' ? '' : `{${labels}}`));
-  }
-
   recordContact(result: 'sent' | 'honeypot' | 'error'): void {
-    this.increment('angarika_contact_messages_total', `result="${result}"`);
+    this.#bump(`angarika_contact_messages_total{result="${result}"}`);
   }
 
   render(): string {
     const lines: string[] = [
+      '# HELP angarika_build_info Build version',
+      '# TYPE angarika_build_info gauge',
+      `angarika_build_info{version="${this.#version}"} 1`,
+      '# HELP angarika_contact_messages_total Contact form results',
+      '# TYPE angarika_contact_messages_total counter',
       '# HELP angarika_http_requests_total HTTP-запросы по методу, статусу и каналу',
       '# TYPE angarika_http_requests_total counter',
     ];
@@ -76,6 +82,10 @@ export function startMetricsServer(
   port = 9464,
   host = '127.0.0.1',
 ): MetricsServer {
+  if (!Number.isSafeInteger(port) || port <= 0) {
+    throw new TypeError('metrics: port должен быть положительным целым');
+  }
+
   const server = createServer((request, response) => {
     if (request.url !== '/' && request.url !== '/metrics') {
       response.writeHead(404).end();
@@ -86,6 +96,10 @@ export function startMetricsServer(
   });
 
   server.listen(port, host);
+  // Вспомогательный listener не должен ронять сайт при EADDRINUSE.
+  server.on('error', (error) => {
+    console.error(`metrics listener: ${error.message}`);
+  });
 
   return {
     server,
