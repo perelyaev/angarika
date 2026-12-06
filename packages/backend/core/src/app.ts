@@ -61,7 +61,7 @@ export interface RouteOptions<B = unknown, Q = undefined, H = undefined> {
    * Рантайм-проверка — только при validateResponse/dev-режиме.
    */
   response?: StandardSchemaV1;
-  /** Проверять ответ против response-схемы; расхождение — warn, не 500. */
+  /** Проверять ответ против response-схемы; `false` отключает глобальный флаг. */
   validateResponse?: boolean;
   /** Человеческое описание: OpenAPI, MCP-инструменты, админка. */
   description?: string;
@@ -189,7 +189,7 @@ export class App {
           : { ...schemas, queryArrays }
         : undefined;
 
-    if (routeSchemas !== undefined && (validateResponse === true || this.validateResponses)) {
+    if (routeSchemas !== undefined && (validateResponse ?? this.validateResponses)) {
       routeSchemas.validateResponse = true;
     }
 

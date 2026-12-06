@@ -249,6 +249,38 @@ describe('валидация роутов', () => {
     expect(warnings).not.toContain('response.validation');
   });
 
+  it('route validateResponse:false отключает глобальную проверку', async () => {
+    const warnings: string[] = [];
+    const logger = {
+      debug(): void {
+        /* no-op */
+      },
+      info(): void {
+        /* no-op */
+      },
+      warn(message: string): void {
+        warnings.push(message);
+      },
+      error(): void {
+        /* no-op */
+      },
+    };
+    const responseSchema = objectSchema<{ ok: boolean }>((value) => {
+      if (typeof value !== 'object' || value === null) return undefined;
+      const ok = (value as { ok?: unknown }).ok;
+      return typeof ok === 'boolean' ? { ok } : undefined;
+    });
+    const app = createApp({ logger, validateResponses: true }).get('/bad', {
+      response: responseSchema,
+      validateResponse: false,
+      handler: () => ({ ok: 'not-a-boolean' }),
+    });
+
+    await app.fetch(request('/bad'));
+
+    expect(warnings).not.toContain('response.validation');
+  });
+
   it('без схемы тело не валидируется', async () => {
     const app = createApp().post('/raw', (ctx) => ({ body: ctx.body }));
 
