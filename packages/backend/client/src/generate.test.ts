@@ -173,6 +173,31 @@ describe('generateClient', () => {
     expect(client).toContain('for (const item of value) search.append(key, String(item))');
   });
 
+  it('union в массиве оборачивается в скобки', () => {
+    const unionQuery = schema({
+      type: 'object',
+      properties: {
+        ids: {
+          type: 'array',
+          items: { anyOf: [{ type: 'string' }, { type: 'number' }] },
+        },
+      },
+    });
+    const app = createApp().get('/union', { query: unionQuery, handler: () => undefined });
+    const types = generateClient(app.routes(), { toJsonSchema })['types.ts'] ?? '';
+
+    expect(types).toContain('ids?: (string | number)[]');
+  });
+
+  it('дубли path-параметров дают один аргумент', () => {
+    const app = createApp().get('/dup/:id/:id', { handler: () => undefined });
+    const client = generateClient(app.routes(), { toJsonSchema })['client.ts'] ?? '';
+
+    expect(client).toContain('(id: string)');
+    expect(client).not.toContain('id: string, id: string');
+    expect(client).toContain(`"/dup/" + encodeURIComponent(id) + "/" + encodeURIComponent(id)`);
+  });
+
   it('экранирует кавычку и бэктик в пути', () => {
     const path = '/evil`${x}"';
     const app = createApp().get(path, () => ({ ok: true }));

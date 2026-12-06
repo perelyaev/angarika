@@ -434,6 +434,17 @@ function tsType(schema: JsonSchema): string {
     return (schema.enum as unknown[]).map((value) => JSON.stringify(value)).join(' | ');
   }
 
+  // JSON Schema union: anyOf/oneOf, а не только type-массив.
+  const union = Array.isArray(schema.anyOf)
+    ? schema.anyOf
+    : Array.isArray(schema.oneOf)
+      ? schema.oneOf
+      : undefined;
+
+  if (union !== undefined) {
+    return [...new Set(union.map((item) => tsType(item as JsonSchema)))].join(' | ');
+  }
+
   const type = schema.type;
 
   if (Array.isArray(type)) {
@@ -452,8 +463,12 @@ function tsType(schema: JsonSchema): string {
       return 'boolean';
     case 'null':
       return 'null';
-    case 'array':
-      return `${tsType(isRecord(schema.items) ? schema.items : {})}[]`;
+    case 'array': {
+      const item = tsType(isRecord(schema.items) ? schema.items : {});
+      // (string | number)[] вместо string | number[] — иначе union
+      // применяется к массиву, а не к элементам.
+      return item.includes(' | ') ? `(${item})[]` : `${item}[]`;
+    }
     case 'object':
       return isRecord(schema.properties) ? renderObjectLiteral(schema) : 'Record<string, unknown>';
     default:
@@ -481,9 +496,15 @@ function propertyKey(key: string): string {
 // --- helpers ---------------------------------------------------------------
 
 function pathParametersOf(path: string): string[] {
-  return [...path.matchAll(/:([A-Za-z0-9_]+)/gu)]
-    .map((match) => match[1])
-    .filter((name): name is string => typeof name === 'string');
+  // Одинаковые имена в разных сегментах (/a/:id/:id) — один аргумент,
+  // иначе сгенерированный метод содержит дубли параметров и не компилируется.
+  return [
+    ...new Set(
+      [...path.matchAll(/:([A-Za-z0-9_]+)/gu)]
+        .map((match) => match[1])
+        .filter((name): name is string => typeof name === 'string'),
+    ),
+  ];
 }
 
 function pascal(value: string): string {

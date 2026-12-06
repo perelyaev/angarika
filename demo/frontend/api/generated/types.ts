@@ -4,7 +4,7 @@ export interface GetUsersQuery {
   sort?: "asc" | "desc";
 }
 
-export type GetUsersResponse = { id: number; name: string; role: "admin" | "member"; nickname?: string | null }[];
+export type GetUsersResponse = ({ id: number; name: string; role: "admin" | "member"; nickname?: string | null })[];
 
 export interface PostUsersBody {
   name: string;
