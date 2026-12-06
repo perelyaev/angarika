@@ -14,6 +14,7 @@ interface FakeOptions {
   rcptCode?: number;
   eightBit?: boolean;
   greeting?: string;
+  size?: number;
 }
 
 async function fakeSmtp(options: FakeOptions = {}): Promise<FakeSmtp> {
@@ -60,7 +61,7 @@ async function fakeSmtp(options: FakeOptions = {}): Promise<FakeSmtp> {
             '250-fake',
             '250-AUTH PLAIN LOGIN',
             ...(options.eightBit === false ? [] : ['250-8BITMIME']),
-            '250 SIZE 1000000',
+            `250 SIZE ${String(options.size ?? 1000000)}`,
           ];
           socket.write(`${lines.join('\r\n')}\r\n`);
           continue;
@@ -138,7 +139,34 @@ function mailFor(server: FakeSmtp): SmtpMail {
     user: 'info',
     pass: 'secret',
     requireTls: false,
+    onWarning: () => {
+      /* тесты не засоряют stderr */
+    },
   });
+}
+
+function subjectOf(raw: string): string {
+  const headerBlock = raw.split('\r\n\r\n')[0] ?? '';
+  const lines = headerBlock.split('\r\n');
+  const start = lines.findIndex((line) => line.startsWith('Subject: '));
+  if (start === -1) throw new Error('нет Subject');
+
+  const values = [lines[start]?.slice('Subject: '.length) ?? ''];
+
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const line = lines[index] ?? '';
+    if (!line.startsWith(' ')) break;
+    values.push(line.slice(1));
+  }
+
+  const value = values.join(' ');
+  const words = value.match(/=\?UTF-8\?B\?[^?]+\?=/gu);
+
+  if (words === null) return value;
+
+  return words
+    .map((word) => Buffer.from(word.slice('=?UTF-8?B?'.length, -2), 'base64').toString('utf8'))
+    .join('');
 }
 
 describe('SmtpMail', () => {
@@ -165,6 +193,65 @@ describe('SmtpMail', () => {
         (line) => line.startsWith('MAIL FROM') && line.includes('BODY=8BITMIME'),
       ),
     ).toBe(true);
+  });
+
+  it('SIZE: превышение лимита сервера — ошибка до DATA', async () => {
+    const server = await fakeSmtp({ size: 100 });
+    servers.push(server);
+
+    const error: unknown = await mailFor(server)
+      .send({ to: 'user@example.com', subject: 'big', text: 'x'.repeat(300) })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(SmtpError);
+    expect((error as Error).message).toContain('лимита сервера 100 байт');
+    expect(server.commands.some((line) => line.startsWith('MAIL FROM'))).toBe(false);
+    expect(server.commands.some((line) => line === 'DATA')).toBe(false);
+  });
+
+  it('длинная кириллическая тема складывается и декодируется', async () => {
+    const server = await fakeSmtp();
+    servers.push(server);
+    const subject = 'Привет, это длинная тема письма с кириллицей '.repeat(5).trim();
+
+    await mailFor(server).send({ to: 'user@example.com', subject, text: 'x' });
+
+    const raw = server.messages[0] ?? '';
+    expect(subjectOf(raw)).toBe(subject);
+    expect(raw).not.toContain(subject);
+    expect(raw).toContain('\r\n =?UTF-8?B?');
+  });
+
+  it('длинная ASCII-тема складывается по 78 байт', async () => {
+    const server = await fakeSmtp();
+    servers.push(server);
+    const subject = `${'a'.repeat(50)} ${'b'.repeat(50)}`;
+
+    await mailFor(server).send({ to: 'user@example.com', subject, text: 'x' });
+
+    const raw = server.messages[0] ?? '';
+    expect(subjectOf(raw)).toBe(subject);
+    expect(raw).toContain('\r\n ');
+  });
+
+  it('requireTls:false + AUTH даёт предупреждение', async () => {
+    const server = await fakeSmtp();
+    servers.push(server);
+    const warnings: string[] = [];
+    const mail = new SmtpMail({
+      host: '127.0.0.1',
+      port: server.port,
+      from: 'info@angarika.ru',
+      user: 'info',
+      pass: 'secret',
+      requireTls: false,
+      onWarning: (message) => warnings.push(message),
+    });
+
+    await mail.send({ to: 'user@example.com', subject: 'x', text: 'y' });
+
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('AUTH PLAIN уйдёт в открытом виде');
   });
 
   it('5xx — постоянная ошибка', async () => {

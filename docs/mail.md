@@ -38,6 +38,18 @@ SMTP  mail.angarika.ru:587  STARTTLS
 Пароль /root/mail-info-password (600)
 ```
 
+## Заголовки и лимиты в SmtpMail
+
+- **Subject**: не-ASCII кодируется по RFC 2047 (`=?UTF-8?B?…?=`), длинная
+  тема режется на encoded-words и складывается через `CRLF + пробел`; ASCII
+  складывается по 78 байтам. Получатель видит исходную тему.
+- **SIZE**: если EHLO объявил `SIZE N`, сообщение проверяется до `MAIL FROM`
+  и `DATA`; превышение — `SmtpError` с лимитом сервера, а не 552 после
+  потраченного соединения.
+- **requireTls: false + AUTH**: предупреждение, что `AUTH PLAIN` уйдёт в
+  открытом виде (по умолчанию `process.emitWarning`, в тестах — `onWarning`).
+  Дефолт `requireTls` не меняется в патче; флип — отдельное решение 0.11.0.
+
 Пароль сгенерирован, в репозиторий и чат не попадает. Смена:
 `doveadm pw -s SHA512-CRYPT -p '<new>'` → строка в `/etc/dovecot/users`.
 

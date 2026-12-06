@@ -24,6 +24,8 @@ export interface SmtpMailOptions {
   secure?: boolean;
   /** Для локальных тестов; в проде не выключать. */
   requireTls?: boolean;
+  /** Предупреждение о небезопасном AUTH; по умолчанию process.emitWarning. */
+  onWarning?: (message: string) => void;
   timeoutMs?: number;
 }
 
@@ -55,6 +57,7 @@ interface Session {
   reader: ReplyReader;
   capabilities: Set<string>;
   auth: string[];
+  sizeLimit?: number;
 }
 
 function readerFor(socket: Socket): ReplyReader {
@@ -159,12 +162,13 @@ function upgradeTls(socket: Socket, host: string, timeoutMs: number): Promise<TL
 async function ehlo(
   socket: Socket,
   reader: ReplyReader,
-): Promise<{ capabilities: Set<string>; auth: string[] }> {
+): Promise<{ capabilities: Set<string>; auth: string[]; sizeLimit?: number }> {
   const reply = await command(socket, reader, `EHLO ${hostname()}`);
   expectCode(reply, 250, 'EHLO');
 
   const capabilities = new Set<string>();
   let auth: string[] = [];
+  let sizeLimit: number | undefined;
 
   for (const line of reply.lines.slice(1)) {
     const parts = line.trim().split(/\s+/u);
@@ -184,10 +188,18 @@ async function ehlo(
       continue;
     }
 
+    if (key === 'SIZE') {
+      capabilities.add('SIZE');
+      const limit = Number(parts[1]);
+
+      if (Number.isSafeInteger(limit) && limit > 0) sizeLimit = limit;
+      continue;
+    }
+
     capabilities.add(key);
   }
 
-  return { capabilities, auth };
+  return { capabilities, auth, ...(sizeLimit === undefined ? {} : { sizeLimit }) };
 }
 
 async function openSession(options: SmtpMailOptions): Promise<Session> {
@@ -205,7 +217,7 @@ async function openSession(options: SmtpMailOptions): Promise<Session> {
   try {
     expectCode(await readReply(reader), 220, 'приветствие');
 
-    let { capabilities, auth } = await ehlo(socket, reader);
+    let { capabilities, auth, sizeLimit } = await ehlo(socket, reader);
 
     if (!secure && options.requireTls !== false) {
       if (!capabilities.has('STARTTLS')) {
@@ -217,10 +229,16 @@ async function openSession(options: SmtpMailOptions): Promise<Session> {
 
       socket = await upgradeTls(socket, options.host, timeoutMs);
       reader = readerFor(socket);
-      ({ capabilities, auth } = await ehlo(socket, reader));
+      ({ capabilities, auth, sizeLimit } = await ehlo(socket, reader));
     }
 
-    return { socket, reader, capabilities, auth };
+    return {
+      socket,
+      reader,
+      capabilities,
+      auth,
+      ...(sizeLimit === undefined ? {} : { sizeLimit }),
+    };
   } catch (error) {
     // До возврата Session никто её не закроет: ошибка приветствия/EHLO/
     // STARTTLS не должна оставлять сокет и reader висеть.
@@ -283,13 +301,65 @@ function assertAddress(value: string, field: string): string {
   return value;
 }
 
-function encodeHeader(value: string, field: string): string {
-  assertNoCrlf(value, field);
+const MAX_FOLDED_VALUE_BYTES = 68; // 78 минус "Subject: "
+const MAX_ENCODED_WORD_BYTES = 39; // base64(39) + "=?UTF-8?B?" + "?=" = 64
 
-  // RFC 5322: заголовки 7-битные; не-ASCII — RFC 2047 encoded-word.
-  if (/^[\x20-\x7e]*$/u.test(value)) return value;
+function foldAsciiHeader(value: string): string {
+  const words = value.split(' ');
+  const lines: string[] = [];
+  let line = '';
 
-  return `=?UTF-8?B?${Buffer.from(value, 'utf8').toString('base64')}?=`;
+  for (const word of words) {
+    if (line === '') {
+      line = word;
+      continue;
+    }
+
+    if (
+      Buffer.byteLength(line, 'utf8') + 1 + Buffer.byteLength(word, 'utf8') <=
+      MAX_FOLDED_VALUE_BYTES
+    ) {
+      line += ` ${word}`;
+      continue;
+    }
+
+    lines.push(line);
+    line = ` ${word}`;
+  }
+
+  lines.push(line);
+  return lines.join('\r\n');
+}
+
+function encodeSubject(value: string): string {
+  assertNoCrlf(value, 'subject');
+
+  if (/^[\x20-\x7e]*$/u.test(value)) return foldAsciiHeader(value);
+
+  // RFC 2047: не-ASCII — encoded-words, каждый ≤75 байт; режем по code point,
+  // чтобы не разорвать UTF-8 sequence. Соседние слова складываем через CRLF.
+  const chunks: string[] = [];
+  let chunk = '';
+  let bytes = 0;
+
+  for (const character of value) {
+    const size = Buffer.byteLength(character, 'utf8');
+
+    if (bytes + size > MAX_ENCODED_WORD_BYTES && chunk !== '') {
+      chunks.push(chunk);
+      chunk = '';
+      bytes = 0;
+    }
+
+    chunk += character;
+    bytes += size;
+  }
+
+  if (chunk !== '') chunks.push(chunk);
+
+  return chunks
+    .map((part) => `=?UTF-8?B?${Buffer.from(part, 'utf8').toString('base64')}?=`)
+    .join('\r\n ');
 }
 
 function normalizeBody(value: string): string {
@@ -341,7 +411,7 @@ function buildMessage(message: MailMessage, from: string, capabilities: Set<stri
     ...(message.replyTo === undefined
       ? []
       : [`Reply-To: ${assertAddress(message.replyTo, 'replyTo')}`]),
-    `Subject: ${encodeHeader(message.subject, 'subject')}`,
+    `Subject: ${encodeSubject(message.subject)}`,
     `Date: ${new Date().toUTCString()}`,
     `Message-ID: <${randomUUID()}@${domainOf(from)}>`,
     'MIME-Version: 1.0',
@@ -395,11 +465,34 @@ export class SmtpMail implements MailPort {
     const session = await openSession(this.#options);
 
     try {
+      if (
+        this.#options.user !== undefined &&
+        this.#options.secure !== true &&
+        this.#options.requireTls === false
+      ) {
+        const warning = 'SMTP: requireTls: false и AUTH включён — AUTH PLAIN уйдёт в открытом виде';
+        if (this.#options.onWarning !== undefined) this.#options.onWarning(warning);
+        else process.emitWarning(warning, { code: 'ANGARIKA_SMTP_INSECURE_AUTH' });
+      }
+
       if (this.#options.user !== undefined) {
         await authenticate(session, this.#options.user, this.#options.pass ?? '');
       }
 
       const built = buildMessage(message, this.#options.from, session.capabilities);
+
+      if (
+        session.sizeLimit !== undefined &&
+        Buffer.byteLength(built.payload, 'utf8') > session.sizeLimit
+      ) {
+        throw new SmtpError(
+          `SMTP: сообщение ${String(Buffer.byteLength(built.payload, 'utf8'))} байт ` +
+            `больше лимита сервера ${String(session.sizeLimit)} байт`,
+          null,
+          false,
+        );
+      }
+
       const mailFrom = `MAIL FROM:<${this.#options.from}>${built.eightBit ? ' BODY=8BITMIME' : ''}`;
 
       expectCode(await command(session.socket, session.reader, mailFrom), 250, 'MAIL FROM');
