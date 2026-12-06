@@ -13,6 +13,13 @@ export interface SqliteStorageOptions {
 const DEFAULT_SWEEP_EVERY = 100;
 const DEFAULT_BUSY_TIMEOUT_MS = 5_000;
 
+/**
+ * Кэш подготовленных выражений: `prepare()` разбирает SQL заново, и на
+ * горячем пути (hub пишет историю на каждый broadcast) это доминирующая
+ * стоимость. Statement создаётся один раз в конструкторе.
+ */
+type Prepared = ReturnType<DatabaseSync['prepare']>;
+
 interface Row {
   value: string;
   expires_at: number | null;
@@ -29,6 +36,17 @@ export class SqliteStorage implements StoragePort {
   readonly #db: DatabaseSync;
   readonly #sweepEvery: number;
   #sets = 0;
+
+  readonly #stmtGet: Prepared;
+  readonly #stmtSet: Prepared;
+  readonly #stmtDelete: Prepared;
+  readonly #stmtHas: Prepared;
+  readonly #stmtKeys: Prepared;
+  readonly #stmtKeysPrefix: Prepared;
+  readonly #stmtClear: Prepared;
+  readonly #stmtClearPrefix: Prepared;
+  readonly #stmtSweep: Prepared;
+  readonly #stmtCount: Prepared;
 
   constructor(options: SqliteStorageOptions = {}) {
     const sweepEvery = options.sweepEvery ?? DEFAULT_SWEEP_EVERY;
@@ -54,11 +72,33 @@ export class SqliteStorage implements StoragePort {
       );
       CREATE INDEX IF NOT EXISTS kv_expires ON kv(expires_at);
     `);
+
+    // Один prepare на запрос — дальше только bind + run/get.
+    this.#stmtGet = this.#db.prepare('SELECT value, expires_at FROM kv WHERE key = ?');
+    this.#stmtSet = this.#db.prepare(
+      `INSERT INTO kv (key, value, expires_at) VALUES (?, ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at`,
+    );
+    this.#stmtDelete = this.#db.prepare('DELETE FROM kv WHERE key = ?');
+    this.#stmtHas = this.#db.prepare('SELECT expires_at FROM kv WHERE key = ?');
+    this.#stmtKeys = this.#db.prepare(
+      'SELECT key FROM kv WHERE expires_at IS NULL OR expires_at > ? ORDER BY key',
+    );
+    this.#stmtKeysPrefix = this.#db.prepare(
+      `SELECT key FROM kv
+       WHERE key >= ? AND key < ? AND (expires_at IS NULL OR expires_at > ?)
+       ORDER BY key`,
+    );
+    this.#stmtClear = this.#db.prepare('DELETE FROM kv');
+    this.#stmtClearPrefix = this.#db.prepare('DELETE FROM kv WHERE key >= ? AND key < ?');
+    this.#stmtSweep = this.#db.prepare(
+      'DELETE FROM kv WHERE expires_at IS NOT NULL AND expires_at <= ?',
+    );
+    this.#stmtCount = this.#db.prepare('SELECT COUNT(*) AS count FROM kv');
   }
 
   get<T = unknown>(key: string): Promise<T | undefined> {
-    const row = this.#db.prepare('SELECT value, expires_at FROM kv WHERE key = ?').get(key) as
-      Row | undefined;
+    const row = this.#stmtGet.get(key) as Row | undefined;
 
     if (row === undefined) return Promise.resolve(undefined);
 
@@ -87,12 +127,7 @@ export class SqliteStorage implements StoragePort {
 
     const expiresAt = ttlMs === undefined ? null : Date.now() + ttlMs;
 
-    this.#db
-      .prepare(
-        `INSERT INTO kv (key, value, expires_at) VALUES (?, ?, ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at`,
-      )
-      .run(key, serialized, expiresAt);
+    this.#stmtSet.run(key, serialized, expiresAt);
 
     this.#sets += 1;
     if (this.#sets >= this.#sweepEvery) {
@@ -104,13 +139,12 @@ export class SqliteStorage implements StoragePort {
   }
 
   delete(key: string): Promise<boolean> {
-    const result = this.#db.prepare('DELETE FROM kv WHERE key = ?').run(key);
+    const result = this.#stmtDelete.run(key);
     return Promise.resolve(result.changes > 0);
   }
 
   has(key: string): Promise<boolean> {
-    const row = this.#db.prepare('SELECT expires_at FROM kv WHERE key = ?').get(key) as
-      { expires_at: number | null } | undefined;
+    const row = this.#stmtHas.get(key) as { expires_at: number | null } | undefined;
 
     if (row === undefined) return Promise.resolve(false);
 
@@ -125,42 +159,32 @@ export class SqliteStorage implements StoragePort {
   keys(prefix = ''): Promise<readonly string[]> {
     const rows =
       prefix === ''
-        ? this.#db
-            .prepare('SELECT key FROM kv WHERE expires_at IS NULL OR expires_at > ? ORDER BY key')
-            .all(Date.now())
-        : this.#db
-            .prepare(
-              `SELECT key FROM kv
-               WHERE key >= ? AND key < ? AND (expires_at IS NULL OR expires_at > ?)
-               ORDER BY key`,
-            )
-            .all(prefix, `${prefix}\uffff`, Date.now());
+        ? this.#stmtKeys.all(Date.now())
+        : this.#stmtKeysPrefix.all(prefix, `${prefix}\uffff`, Date.now());
 
     return Promise.resolve(rows.map((row) => (row as { key: string }).key));
   }
 
   clear(prefix = ''): Promise<void> {
     if (prefix === '') {
-      this.#db.exec('DELETE FROM kv');
+      this.#stmtClear.run();
       return Promise.resolve();
     }
 
-    this.#db.prepare('DELETE FROM kv WHERE key >= ? AND key < ?').run(prefix, `${prefix}\uffff`);
+    this.#stmtClearPrefix.run(prefix, `${prefix}\uffff`);
 
     return Promise.resolve();
   }
 
   /** Удалить просроченные ключи; возвращает число удалённых. */
   sweep(): number {
-    const result = this.#db
-      .prepare('DELETE FROM kv WHERE expires_at IS NOT NULL AND expires_at <= ?')
-      .run(Date.now());
+    const result = this.#stmtSweep.run(Date.now());
 
     return Number(result.changes);
   }
 
   get size(): number {
-    const row = this.#db.prepare('SELECT COUNT(*) AS count FROM kv').get() as { count: number };
+    const row = this.#stmtCount.get() as { count: number };
     return row.count;
   }
 
@@ -169,7 +193,7 @@ export class SqliteStorage implements StoragePort {
   }
 
   #deleteKey(key: string): void {
-    this.#db.prepare('DELETE FROM kv WHERE key = ?').run(key);
+    this.#stmtDelete.run(key);
   }
 }
 

@@ -149,6 +149,23 @@ describe('валидация роутов', () => {
     await expect(single.json()).resolves.toEqual({ ids: ['3'] });
   });
 
+  it('query: __proto__ остаётся own-свойством и не меняет прототип', async () => {
+    const passthrough = objectSchema<Record<string, unknown>>((value) =>
+      typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : undefined,
+    );
+    const app = createApp().get('/proto', {
+      query: passthrough,
+      handler: (ctx) => ({
+        keys: Object.keys(ctx.input.query as object).sort(),
+        plain: Object.getPrototypeOf(ctx.input.query as object) === Object.prototype,
+      }),
+    });
+
+    const response = await app.fetch(request('/proto?__proto__=x&page=1'));
+
+    await expect(response.json()).resolves.toEqual({ keys: ['__proto__', 'page'], plain: true });
+  });
+
   it('валидирует query в ctx.input.query', async () => {
     const pageSchema = objectSchema<{ page: number }>((value) => {
       if (typeof value !== 'object' || value === null) return undefined;

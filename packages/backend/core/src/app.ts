@@ -80,6 +80,12 @@ export interface RouteOptions<B = unknown, Q = undefined, H = undefined> {
 const NOT_HANDLED: unique symbol = Symbol('not-handled');
 
 /**
+ * Готовый Set для query-ключей-массивов роута: строится при регистрации,
+ * а не на каждом запросе (две аллокации Set в горячем пути).
+ */
+const queryArraySets = new WeakMap<object, ReadonlySet<string>>();
+
+/**
  * Приложение: роуты + middleware + обработка запроса.
  *
  * Ничего не знает про Node, БД и auth — это подключается плагинами.
@@ -175,6 +181,12 @@ export class App {
           ? schemas
           : { ...schemas, queryArrays }
         : undefined;
+
+    // Set для query-массивов строится один раз: в validateSchemas он нужен
+    // на каждый запрос, но содержимое от запроса не зависит.
+    if (routeSchemas !== undefined && queryArrays !== undefined) {
+      queryArraySets.set(routeSchemas, new Set(queryArrays));
+    }
 
     // TypedRouteContext уже, чем Context (body/query выведены из схем), поэтому
     // приведение действительно нужно: внутри ядра хендлер вызывается с обычным
@@ -693,27 +705,66 @@ function validateSchemas(
   }
 
   if (schemas.query !== undefined) {
-    // Повторяющиеся параметры: array-ключи получают все значения, скаляры —
-    // последнее вхождение (как Object.fromEntries раньше).
-    const query: Record<string, unknown> = {};
-    const arrays = new Set(schemas.queryArrays ?? []);
-
-    for (const key of new Set(ctx.query.keys())) {
-      const values = ctx.query.getAll(key);
-
-      if (arrays.has(key)) {
-        query[key] = values;
-      } else {
-        query[key] = values[values.length - 1];
-      }
-    }
-
-    ctx.input.query = runSchema(validator, schemas.query, query, messages);
+    // Один проход по параметрам: array-ключи получают все значения, скаляры —
+    // последнее вхождение (как Object.fromEntries раньше). getAll() и второй
+    // Set больше не нужны: их стоимость была на каждом запросе.
+    ctx.input.query = runSchema(
+      validator,
+      schemas.query,
+      queryObject(ctx.query, queryArraySets.get(schemas)),
+      messages,
+    );
   }
 
   if (schemas.headers !== undefined) {
     ctx.input.headers = runSchema(validator, schemas.headers, headerObject(ctx.request), messages);
   }
+}
+
+/**
+ * Query -> объект для схемы. Один проход, без промежуточных массивов.
+ *
+ * `__proto__` из строки запроса не должен менять прототип объекта: раньше
+ * Object.fromEntries создавал own-свойство, теперь это делает defineProperty.
+ */
+function queryObject(
+  query: URLSearchParams,
+  arrays: ReadonlySet<string> | undefined,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+
+  if (arrays === undefined || arrays.size === 0) {
+    for (const [key, value] of query) defineQueryValue(out, key, value);
+    return out;
+  }
+
+  for (const [key, value] of query) {
+    if (!arrays.has(key)) {
+      defineQueryValue(out, key, value);
+      continue;
+    }
+
+    const existing = out[key];
+
+    if (Array.isArray(existing)) existing.push(value);
+    else defineQueryValue(out, key, [value]);
+  }
+
+  return out;
+}
+
+function defineQueryValue(target: Record<string, unknown>, key: string, value: unknown): void {
+  if (key === '__proto__') {
+    Object.defineProperty(target, key, {
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+    return;
+  }
+
+  target[key] = value;
 }
 
 function runSchema(
