@@ -101,6 +101,25 @@ describe('POST /contact на лендинге', () => {
     expect(sent).toHaveLength(1);
   });
 
+  it('429 пишется в лог уровнем warn — из него строится алерт', async () => {
+    const { port } = mailCollector();
+    const entries: { level: string; fields?: Record<string, unknown> }[] = [];
+    const logger = {
+      debug: () => undefined,
+      info: () => undefined,
+      warn: (_message: string, fields?: Record<string, unknown>) => {
+        entries.push({ level: 'warn', ...(fields === undefined ? {} : { fields }) });
+      },
+      error: () => undefined,
+    };
+    const app = createSiteApp({ mail: port, contactLimit: 1, logger });
+
+    await app.fetch(contactRequest(valid));
+    await app.fetch(contactRequest(valid));
+
+    expect(entries.some((entry) => entry.fields?.status === 429)).toBe(true);
+  });
+
   it('E2E через реальный listen: trusted proxy игнорирует подделанный XFF', async () => {
     const { port } = mailCollector();
     const app = createSiteApp({ mail: port, contactLimit: 1 });

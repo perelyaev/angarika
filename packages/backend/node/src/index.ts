@@ -7,6 +7,7 @@ import {
   type Server,
   type ServerResponse,
 } from 'node:http';
+import { isIP } from 'node:net';
 import type { Socket } from 'node:net';
 import {
   createRequestId,
@@ -59,6 +60,15 @@ export interface ListenHandle {
   stats(): ListenStats;
 }
 
+export interface HealthOptions {
+  /** Путь liveness; по умолчанию /livez. */
+  live?: string;
+  /** Путь readiness; по умолчанию /readyz. */
+  ready?: string;
+  /** false → 503; async разрешён (проверка адаптеров). */
+  readyCheck?: () => boolean | Promise<boolean>;
+}
+
 export interface ListenOptions {
   port?: number;
   host?: string;
@@ -84,6 +94,11 @@ export interface ListenOptions {
   securityHeaders?: boolean;
   /** Лимит заголовков запроса; по умолчанию 16 КиБ (Node). */
   maxHeaderBytes?: number;
+  /**
+   * Liveness/readiness вне пользовательского роутинга: пути не попадают в IR,
+   * OpenAPI и клиент. По умолчанию выключено.
+   */
+  health?: HealthOptions;
   /**
    * Максимальный размер тела запроса в байтах. По умолчанию 1 МиБ: без
    * лимита один POST кладёт память. Превышение — 413, тело не буферизуется.
@@ -223,10 +238,16 @@ async function handleRequest(
   maxBodyBytes: number,
   ip: string,
   securityHeaders: boolean,
+  health: HealthOptions | undefined,
 ): Promise<void> {
+  const method = incoming.method ?? 'GET';
+  const healthResult = await answerHealth(incoming, method, health);
+  if (healthResult !== null) {
+    writeHealth(outgoing, healthResult);
+    return;
+  }
   // У GET/HEAD тела не бывает, а подписка на 'data'/'end' — это лишний тик
   // event loop на каждый запрос. На бенчмарке это стоило ~половины скорости.
-  const method = incoming.method ?? 'GET';
   const mayHaveBody = method !== 'GET' && method !== 'HEAD';
   const bodyResult = mayHaveBody
     ? await readBody(incoming, maxBodyBytes)
@@ -361,8 +382,14 @@ async function handleRequestFast(
   maxBodyBytes: number,
   ip: string,
   securityHeaders: boolean,
+  health: HealthOptions | undefined,
 ): Promise<void> {
   const method = incoming.method ?? 'GET';
+  const healthResult = await answerHealth(incoming, method, health);
+  if (healthResult !== null) {
+    writeHealth(outgoing, healthResult);
+    return;
+  }
   const mayHaveBody = method !== 'GET' && method !== 'HEAD';
   const bodyResult = mayHaveBody
     ? await readBody(incoming, maxBodyBytes)
@@ -498,6 +525,46 @@ function resolveClientIp(incoming: IncomingMessage, trusted: ReadonlySet<string>
   return chain[0] ?? peer;
 }
 
+interface HealthResult {
+  status: number;
+  body: string;
+}
+
+async function answerHealth(
+  incoming: IncomingMessage,
+  method: string,
+  health: HealthOptions | undefined,
+): Promise<HealthResult | null> {
+  if (health === undefined || (method !== 'GET' && method !== 'HEAD')) return null;
+
+  const path = incoming.url?.split('?')[0] ?? '/';
+  const live = health.live ?? '/livez';
+  const ready = health.ready ?? '/readyz';
+
+  if (path !== live && path !== ready) return null;
+
+  if (path === live) return { status: 200, body: '{"ok":true}' };
+
+  let ok: boolean;
+  try {
+    ok = health.readyCheck === undefined ? true : await health.readyCheck();
+  } catch {
+    ok = false;
+  }
+
+  return ok
+    ? { status: 200, body: '{"ok":true,"ready":true}' }
+    : { status: 503, body: '{"ok":false,"ready":false}' };
+}
+
+function writeHealth(outgoing: ServerResponse, result: HealthResult): void {
+  outgoing.statusCode = result.status;
+  outgoing.setHeader('content-type', 'application/json; charset=utf-8');
+  outgoing.setHeader('cache-control', 'no-store');
+  applySecurityHeaders(outgoing);
+  outgoing.end(result.body);
+}
+
 function applySecurityHeaders(outgoing: ServerResponse): void {
   if (!outgoing.hasHeader('x-content-type-options')) {
     outgoing.setHeader('x-content-type-options', 'nosniff');
@@ -532,7 +599,18 @@ export function listen(app: App, options: ListenOptions = {}): ListenHandle {
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
   const maxHeaderBytes = options.maxHeaderBytes ?? 16 * 1024;
   const securityHeaders = options.securityHeaders !== false;
-  const trustedProxies = new Set((options.trustedProxies ?? []).map(normalizeIp));
+  const trustedProxies = new Set(
+    (options.trustedProxies ?? []).map((value) => {
+      const ip = normalizeIp(value);
+      if (isIP(ip) === 0) {
+        throw new TypeError(
+          `listen: trustedProxies допускает только точные IP, получено «${value}»`,
+        );
+      }
+      return ip;
+    }),
+  );
+  const health = options.health;
 
   if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0) {
     throw new TypeError('listen: maxBodyBytes должен быть положительным целым числом');
@@ -564,7 +642,7 @@ export function listen(app: App, options: ListenOptions = {}): ListenHandle {
     // createServer не умеет ждать промисы: ошибка внутри обработчика стала бы
     // unhandled rejection и уронила процесс. Ловим её здесь, а не в ядре —
     // само ядро ошибки хендлеров уже превратило в ответ.
-    run(app, incoming, outgoing, isShuttingDown, onState, maxBodyBytes, ip, securityHeaders)
+    run(app, incoming, outgoing, isShuttingDown, onState, maxBodyBytes, ip, securityHeaders, health)
       .catch(() => {
         if (outgoing.headersSent) {
           outgoing.destroy();

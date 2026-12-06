@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { listen } from '@angarika/backend-node';
+import { listen, stderrLogger } from '@angarika/backend-node';
 import { upgradeWebSockets } from '@angarika/backend-node-ws';
 import { SmtpMail } from '@angarika/backend-mail';
 import { SqliteStorage } from '@angarika/backend-storage-sqlite';
@@ -37,6 +37,7 @@ const app = createDemoApp({
   ...(mail === undefined ? {} : { mail }),
   ...(process.env.CONTACT_TO === undefined ? {} : { contactTo: process.env.CONTACT_TO }),
   contactLimit,
+  logger: stderrLogger(),
 });
 
 const handle = listen(app, {
@@ -47,6 +48,12 @@ const handle = listen(app, {
     .split(',')
     .map((value) => value.trim())
     .filter((value) => value !== ''),
+  health: {
+    readyCheck: async () => {
+      await storage.get('__readiness__');
+      return true;
+    },
+  },
   upgrade: upgradeWebSockets(app),
 });
 

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { createApp, HttpError, type MailPort } from '@angarika/backend-core';
+import { createApp, HttpError, type LoggerPort, type MailPort } from '@angarika/backend-core';
 import { createMemoryRateLimit, rateLimit } from '@angarika/backend-rate-limit';
 import { serveStatic } from '@angarika/backend-static';
 
@@ -24,6 +24,8 @@ export interface SiteOptions {
   contactTo?: string;
   /** Лимит сообщений с одного IP за окно. */
   contactLimit?: number;
+  /** Логгер приложения; в проде — stderrLogger. */
+  logger?: LoggerPort;
 }
 
 /**
@@ -36,7 +38,7 @@ export function createSiteApp(options: SiteOptions = {}): ReturnType<typeof crea
   const limiter = createMemoryRateLimit();
 
   return (
-    createApp()
+    createApp(options.logger === undefined ? {} : { logger: options.logger })
       .use(
         rateLimit(limiter, {
           limit: contactLimit,

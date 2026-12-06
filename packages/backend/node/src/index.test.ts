@@ -18,6 +18,7 @@ async function startServer(
     richRequest?: boolean;
     trustedProxies?: readonly string[];
     securityHeaders?: boolean;
+    health?: { readyCheck?: () => boolean | Promise<boolean> };
   } = {},
 ): Promise<Running> {
   const handle = listen(app, { port: 0, host: '127.0.0.1', ...options });
@@ -298,6 +299,16 @@ describe('listen()', () => {
     await expect(trustedRight.json()).resolves.toEqual({ ip: '203.0.113.9' });
   });
 
+  it('trustedProxies отклоняет CIDR при старте', () => {
+    expect(() =>
+      listen(createApp(), {
+        port: 0,
+        host: '127.0.0.1',
+        trustedProxies: ['10.0.0.0/8'],
+      }),
+    ).toThrow(TypeError);
+  });
+
   it('security headers по умолчанию и opt-out', async () => {
     const app = createApp().get('/headers', () => 'ok');
 
@@ -311,6 +322,25 @@ describe('listen()', () => {
     running.push(bare);
     const plain = await fetch(`${bare.url}/headers`);
     expect(plain.headers.get('x-content-type-options')).toBeNull();
+  });
+
+  it('health endpoints вне IR: live 200, ready 503 при false', async () => {
+    const app = createApp().get('/livez', () => 'user route');
+    const server = await startServer(app, {
+      health: { readyCheck: () => false },
+    });
+    running.push(server);
+
+    const live = await fetch(`${server.url}/livez`);
+    expect(live.status).toBe(200);
+    await expect(live.json()).resolves.toEqual({ ok: true });
+
+    const ready = await fetch(`${server.url}/readyz`);
+    expect(ready.status).toBe(503);
+    await expect(ready.json()).resolves.toEqual({ ok: false, ready: false });
+
+    // Health не попал в IR пользовательского приложения.
+    expect(app.routes().map((route) => route.path)).toEqual(['/livez']);
   });
 
   it('Content-Length считает байты UTF-8, а не символы', async () => {

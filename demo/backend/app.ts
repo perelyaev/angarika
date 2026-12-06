@@ -5,6 +5,7 @@ import {
   createApp,
   requireAuth,
   HttpError,
+  type LoggerPort,
   type MailPort,
   type StoragePort,
 } from '@angarika/backend-core';
@@ -57,6 +58,8 @@ export interface DemoOptions {
   contactLimit?: number;
   /** Хранилище отправок; в проде — SQLite, в тестах можно memory. */
   storage?: StoragePort;
+  /** Логгер приложения; в проде — stderrLogger. */
+  logger?: LoggerPort;
 }
 
 export const DEMO_TOKEN = 'demo-token';
@@ -73,6 +76,7 @@ export function createDemoApp(options: DemoOptions = {}): ReturnType<typeof crea
   const limiter = createMemoryRateLimit();
 
   return createApp({
+    ...(options.logger === undefined ? {} : { logger: options.logger }),
     auth: {
       verify(token) {
         return token === DEMO_TOKEN ? { id: 'demo', roles: ['admin'] } : null;

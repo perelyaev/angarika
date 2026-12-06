@@ -1,4 +1,6 @@
-import { listen } from '@angarika/backend-node';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { listen, stderrLogger } from '@angarika/backend-node';
 import { SmtpMail } from '@angarika/backend-mail';
 import { createSiteApp } from './app.js';
 
@@ -26,7 +28,10 @@ const app = createSiteApp({
   ...(mail === undefined ? {} : { mail }),
   ...(process.env.CONTACT_TO === undefined ? {} : { contactTo: process.env.CONTACT_TO }),
   contactLimit,
+  logger: stderrLogger(),
 });
+
+const READY_FILE = fileURLToPath(new URL('../static/index.html', import.meta.url));
 
 const handle = listen(app, {
   port: Number(process.env.PORT ?? 8080),
@@ -35,6 +40,7 @@ const handle = listen(app, {
     .split(',')
     .map((value) => value.trim())
     .filter((value) => value !== ''),
+  health: { readyCheck: () => existsSync(READY_FILE) },
   shutdownTimeout: 5000,
 });
 
