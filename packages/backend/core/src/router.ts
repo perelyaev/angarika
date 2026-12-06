@@ -13,6 +13,8 @@ export interface RouteSchemas {
   headers?: StandardSchemaV1;
   /** Схема ответа — только метаданные для артефактов, без рантайм-валидации. */
   response?: StandardSchemaV1;
+  /** Dev-проверка ответа; включается ядром/роутом, не генераторами. */
+  validateResponse?: boolean;
   /**
    * Query-ключи, которые приходят повторяющимися параметрами и должны стать
    * массивами. Standard Schema не даёт интроспекции типа, поэтому список явный.

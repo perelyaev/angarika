@@ -24,6 +24,8 @@ export interface AppOptions {
   logger?: LoggerPort;
   /** Частичный override сообщений для клиента; остальные остаются дефолтными. */
   messages?: MessagesOverride;
+  /** Dev-режим: проверять ответы против response-схемы и логировать расхождения. */
+  validateResponses?: boolean;
 }
 
 /** Опции вызова handle(): канал нужен логам, чтобы отличать HTTP/MCP/WS. */
@@ -56,9 +58,11 @@ export interface RouteOptions<B = unknown, Q = undefined, H = undefined> {
   headers?: StandardSchemaV1<unknown, H>;
   /**
    * Схема ответа: попадает в IR для OpenAPI и типизированного клиента.
-   * Рантайм-валидации ответа нет — горячий путь не платит за неё.
+   * Рантайм-проверка — только при validateResponse/dev-режиме.
    */
   response?: StandardSchemaV1;
+  /** Проверять ответ против response-схемы; расхождение — warn, не 500. */
+  validateResponse?: boolean;
   /** Человеческое описание: OpenAPI, MCP-инструменты, админка. */
   description?: string;
   /** Коды ошибок маршрута: errors.ts клиента, документация. */
@@ -98,6 +102,7 @@ export class App {
   private readonly router = new Router();
   private readonly middlewares: Middleware[] = [];
   private readonly validator: ValidatorPort;
+  private readonly validateResponses: boolean;
   /** Один порт на приложение: guard'ы получают результат через ctx.principal. */
   private readonly auth: AuthPort | undefined;
   /** Порт логирования: доступен транспорту для WS-событий. */
@@ -113,6 +118,7 @@ export class App {
 
   constructor(options: AppOptions = {}) {
     this.validator = options.validator ?? standardSchemaValidator;
+    this.validateResponses = options.validateResponses === true;
     this.auth = options.auth;
     this.loggerPort = options.logger ?? nullLogger;
     this.messages = { ...defaultMessages, ...options.messages };
@@ -158,7 +164,8 @@ export class App {
       return;
     }
 
-    const { handler, guards, description, errors, queryArrays, ...schemas } = handlerOrOptions;
+    const { handler, guards, description, errors, queryArrays, validateResponse, ...schemas } =
+      handlerOrOptions;
 
     // Правило «валидация аргументов на границе»: не-схема падает при
     // регистрации, с именем роута и поля, а не TypeError из глубины валидатора.
@@ -172,7 +179,7 @@ export class App {
 
     // Rest-объект всегда непустой по типу, но без схем он пуст — в IR
     // пустой schemas: {} выглядел бы как объявленная схема.
-    const routeSchemas =
+    const routeSchemas: RouteSchemas | undefined =
       schemas.body !== undefined ||
       schemas.query !== undefined ||
       schemas.headers !== undefined ||
@@ -181,6 +188,10 @@ export class App {
           ? schemas
           : { ...schemas, queryArrays }
         : undefined;
+
+    if (routeSchemas !== undefined && (validateResponse === true || this.validateResponses)) {
+      routeSchemas.validateResponse = true;
+    }
 
     // Set для query-массивов строится один раз: в validateSchemas он нужен
     // на каждый запрос, но содержимое от запроса не зависит.
@@ -461,6 +472,16 @@ export class App {
       // Middleware может замкнуть цепочку, не вызвав next(): тогда ответа нет,
       // и это 204, а не JSON-пустота. Явный return undefined из хендлера —
       // другое дело, он даёт JSON null.
+      if (
+        result !== NOT_HANDLED &&
+        match?.schemas?.validateResponse === true &&
+        match.schemas.response !== undefined &&
+        !(result instanceof Response) &&
+        !(result instanceof LiteResponse)
+      ) {
+        this.checkResponse(match.schemas.response, result, pathname);
+      }
+
       const response: RawResponse =
         result === NOT_HANDLED
           ? { status: 204, headers: [['x-request-id', requestId]], body: null }
@@ -494,6 +515,28 @@ export class App {
       });
 
       return response;
+    }
+  }
+
+  /**
+   * Dev-проверка ответа: не 500 и не отказ, только warn. Схема ответа — контракт
+   * для клиента; расхождение нужно увидеть в разработке, но прод не ломать.
+   */
+  private checkResponse(schema: StandardSchemaV1, result: unknown, path: string): void {
+    try {
+      const validation = this.validator.validate(schema, result);
+
+      if (!validation.ok) {
+        this.loggerPort.warn('response.validation', {
+          path,
+          issues: validation.issues.map((issue) => issue.message).join('; '),
+        });
+      }
+    } catch (error) {
+      this.loggerPort.warn('response.validation.error', {
+        path,
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 
