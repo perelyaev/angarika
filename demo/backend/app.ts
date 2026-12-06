@@ -153,6 +153,10 @@ export function createDemoApp(options: DemoOptions = {}): ReturnType<typeof crea
           });
         }
 
+        // Письмо уже ушло: считаем sent до записи в storage, иначе ошибка
+        // хранилища потеряет факт отправки.
+        options.metrics?.recordContact?.('sent');
+
         if (options.storage !== undefined) {
           await options.storage.set(`contact:${String(Date.now())}:${randomUUID()}`, {
             name,
@@ -162,7 +166,6 @@ export function createDemoApp(options: DemoOptions = {}): ReturnType<typeof crea
           });
         }
 
-        options.metrics?.recordContact?.('sent');
         return { ok: true } as const;
       },
     })

@@ -33,10 +33,18 @@ groups:
         annotations:
           summary: '429-шторм на контактной форме'
 
-      - alert: AngarikaNoEmails
-        expr: sum(increase(angarika_contact_messages_total{result="sent"}[1h])) == 0
-        for: 2h
+      - alert: AngarikaContactErrors
+        expr: sum(increase(angarika_contact_messages_total{result="error"}[5m])) > 0
+        for: 0m
+        labels:
+          severity: page
+        annotations:
+          summary: 'Ошибки отправки контактной формы'
+
+      - alert: AngarikaNoSent
+        expr: sum(increase(angarika_contact_messages_total[1h])) > 0 and sum(increase(angarika_contact_messages_total{result="sent"}[1h])) == 0
+        for: 10m
         labels:
           severity: warn
         annotations:
-          summary: 'За час не отправлено ни одного письма'
+          summary: 'Есть попытки, но ни одного отправленного письма за час'

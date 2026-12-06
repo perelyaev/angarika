@@ -34,12 +34,19 @@ export class Metrics implements RequestMetricsPort {
   }
 
   render(): string {
-    const lines: string[] = [];
+    const lines: string[] = [
+      '# HELP angarika_http_requests_total HTTP-запросы по методу, статусу и каналу',
+      '# TYPE angarika_http_requests_total counter',
+    ];
 
     for (const [line, value] of [...this.#requests].sort(([a], [b]) => a.localeCompare(b))) {
       lines.push(`${line} ${String(value)}`);
     }
 
+    lines.push(
+      '# HELP angarika_http_request_duration_ms Длительность обработки запроса, мс',
+      '# TYPE angarika_http_request_duration_ms histogram',
+    );
     for (let index = 0; index < BUCKETS.length; index += 1) {
       const bucket = BUCKETS[index] ?? 0;
       lines.push(
