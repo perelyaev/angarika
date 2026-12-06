@@ -79,22 +79,22 @@ export function createClient(options: ClientOptions = {}) {
 
   return {
   getUsers(query?: GetUsersQuery): Promise<GetUsersResponse> {
-    return call<GetUsersResponse>('GET', `/users`, { query });
+    return call<GetUsersResponse>('GET', "/users", { query });
   },
   postUsers(body: PostUsersBody): Promise<PostUsersResponse> {
-    return call<PostUsersResponse>('POST', `/users`, { body });
+    return call<PostUsersResponse>('POST', "/users", { body });
   },
   getUsersId(id: string): Promise<PostUsersResponse> {
-    return call<PostUsersResponse>('GET', `/users/${encodeURIComponent(id)}`, {});
+    return call<PostUsersResponse>('GET', "/users/" + encodeURIComponent(id), {});
   },
   postContact(body: PostContactBody): Promise<PostContactResponse> {
-    return call<PostContactResponse>('POST', `/contact`, { body });
+    return call<PostContactResponse>('POST', "/contact", { body });
   },
   getAssets(rest: string): Promise<unknown> {
-    return call<unknown>('GET', `/assets/${rest.split('/').map(encodeURIComponent).join('/')}`, {});
+    return call<unknown>('GET', "/assets/" + rest.split('/').map(encodeURIComponent).join('/'), {});
   },
   get(rest: string): Promise<unknown> {
-    return call<unknown>('GET', `/${rest.split('/').map(encodeURIComponent).join('/')}`, {});
+    return call<unknown>('GET', "/" + rest.split('/').map(encodeURIComponent).join('/'), {});
   }
   };
 }

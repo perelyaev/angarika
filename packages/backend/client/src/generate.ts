@@ -110,17 +110,7 @@ function collectHttp(
   if (bodyName !== null) args.push(`body: ${bodyName}`);
   if (queryName !== null) args.push(`query?: ${queryName}`);
 
-  let pathExpression = route.path.replace(/:([A-Za-z0-9_]+)/gu, (_match, name: string) => {
-    return `\${encodeURIComponent(${name})}`;
-  });
-
-  if (wildcard) {
-    // Остаток пути кодируется по сегментам: слэши остаются слэшами.
-    pathExpression = pathExpression.replace(
-      '*',
-      "${rest.split('/').map(encodeURIComponent).join('/')}",
-    );
-  }
+  const pathExpression = pathExpressionOf(route.path);
 
   const callOptions: string[] = [];
   if (bodyName !== null) callOptions.push('body');
@@ -131,9 +121,40 @@ function collectHttp(
 
   methods.push(
     `  ${fn}(${args.join(', ')}): Promise<${returnType}> {\n` +
-      `    return call<${returnType}>('${route.method}', \`${pathExpression}\`, ${optionsArgument});\n` +
+      `    return call<${returnType}>('${route.method}', ${pathExpression}, ${optionsArgument});\n` +
       '  }',
   );
+}
+
+/**
+ * JS-выражение пути без template literal: статика идёт через JSON.stringify,
+ * поэтому кавычки/бэктик/`${}` в IR не становятся кодом.
+ */
+function pathExpressionOf(path: string): string {
+  const parts: string[] = [];
+  const pattern = /:([A-Za-z0-9_]+)|\*/gu;
+  let last = 0;
+
+  for (const match of path.matchAll(pattern)) {
+    const index = match.index;
+    const literal = path.slice(last, index);
+
+    if (literal !== '') parts.push(JSON.stringify(literal));
+
+    if (match[1] !== undefined) {
+      parts.push(`encodeURIComponent(${match[1]})`);
+    } else {
+      // Остаток пути кодируется по сегментам: слэши остаются слэшами.
+      parts.push("rest.split('/').map(encodeURIComponent).join('/')");
+    }
+
+    last = index + match[0].length;
+  }
+
+  const tail = path.slice(last);
+  if (tail !== '') parts.push(JSON.stringify(tail));
+
+  return parts.length === 0 ? "''" : parts.join(' + ');
 }
 
 function renderClient(methods: string[], typeNames: string[]): string {

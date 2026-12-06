@@ -110,8 +110,8 @@ describe('generateClient', () => {
     // response-схема общая для двух маршрутов — дедуплицирована в один тип.
     expect(client).toContain('getUsersId(id: string): Promise<GetUsersResponse>');
     expect(client).toContain('postUsers(body: PostUsersBody): Promise<GetUsersResponse>');
-    expect(client).toContain('`/users/${encodeURIComponent(id)}`');
-    expect(client).toContain("return call<GetUsersResponse>('POST', `/users`, { body });");
+    expect(client).toContain('"/users/" + encodeURIComponent(id)');
+    expect(client).toContain(`return call<GetUsersResponse>('POST', "/users", { body });`);
   });
 
   it('errors.ts: встроенные коды + коды маршрутов', () => {
@@ -156,7 +156,17 @@ describe('generateClient', () => {
     const client = wildcardFiles['client.ts'] ?? '';
 
     expect(client).toContain('getFiles(rest: string): Promise<unknown>');
-    expect(client).toContain("`/files/${rest.split('/').map(encodeURIComponent).join('/')}`");
+    expect(client).toContain(`"/files/" + rest.split('/').map(encodeURIComponent).join('/')`);
+  });
+
+  it('экранирует кавычку и бэктик в пути', () => {
+    const path = '/evil`${x}"';
+    const app = createApp().get(path, () => ({ ok: true }));
+
+    const client = generateClient(app.routes(), { toJsonSchema })['client.ts'] ?? '';
+
+    expect(client).toContain(JSON.stringify(path));
+    expect(client).not.toContain(`\`${path}\``);
   });
 
   it('коллизия имён типов — TypeError, а не «последний выиграл»', () => {

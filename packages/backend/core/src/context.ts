@@ -27,6 +27,10 @@ export class Context {
   /** Тело запроса после parseBody (JSON, form, text или null). */
   body: unknown = null;
 
+  /** null/undefined — ещё не читали; отдельный флаг нужен для пустого тела. */
+  #bodyParsed = false;
+  #bodyPromise: Promise<unknown> | undefined;
+
   /**
    * Значения, прошедшие схемы роута (после middleware, до хендлера).
    * body дублируется в ctx.body для привычного доступа.
@@ -148,16 +152,25 @@ export class Context {
   }
 
   /** Читает тело: JSON при application/json, иначе текст. */
-  async parseBody(): Promise<unknown> {
-    if (this.body !== null) return this.body;
+  parseBody(): Promise<unknown> {
+    // Пустое тело — тоже результат: null не должен означать «не читали».
+    if (this.#bodyParsed) return Promise.resolve(this.body);
+    if (this.#bodyPromise !== undefined) return this.#bodyPromise;
 
+    this.#bodyPromise = this.#readBody().then((body) => {
+      this.body = body;
+      this.#bodyParsed = true;
+      return body;
+    });
+
+    return this.#bodyPromise;
+  }
+
+  async #readBody(): Promise<unknown> {
     const type = this.header('content-type') ?? '';
     const method = this.method;
 
-    if (method === 'GET' || method === 'HEAD') {
-      this.body = null;
-      return null;
-    }
+    if (method === 'GET' || method === 'HEAD') return null;
 
     if (type.includes('application/json')) {
       const text = await this.request.text();
@@ -165,22 +178,18 @@ export class Context {
       // Гейт «парсеры не бросают»: битый вход — это 400, а не 500 со стеком.
       // JSON.parse — единственный парсер на этом пути, который умеет бросать.
       try {
-        this.body = text === '' ? null : JSON.parse(text);
+        return text === '' ? null : JSON.parse(text);
       } catch {
         throw expectedHttpError(400, this.#messages.invalid_body, { code: 'invalid_body' });
       }
-
-      return this.body;
     }
 
     if (type.includes('application/x-www-form-urlencoded')) {
       const text = await this.request.text();
-      this.body = Object.fromEntries(new URLSearchParams(text));
-      return this.body;
+      return Object.fromEntries(new URLSearchParams(text));
     }
 
-    this.body = await this.request.text();
-    return this.body;
+    return this.request.text();
   }
 
   json(data: unknown, init?: ResponseInit): Response {
