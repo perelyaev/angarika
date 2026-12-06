@@ -3,6 +3,7 @@ import type { AuthPort, Guard } from './auth.js';
 import { HttpError, toHttpError, toRawErrorResponse, expectedHttpError } from './errors.js';
 import type { ErrorCode } from './errors.js';
 import { nullLogger, type LoggerPort, type LogLevel } from './logger.js';
+import type { RequestMetricsPort } from './metrics.js';
 import { defaultMessages, type Messages, type MessagesOverride } from './messages.js';
 import type { RawBody, RawResponse, RequestLike } from './http.js';
 import { runMiddleware, type Middleware } from './middleware.js';
@@ -22,6 +23,8 @@ export interface AppOptions {
   auth?: AuthPort;
   /** Порт логирования: по умолчанию ядро молчит (nullLogger). */
   logger?: LoggerPort;
+  /** Метрики запросов; по умолчанию выключены. */
+  metrics?: RequestMetricsPort;
   /** Частичный override сообщений для клиента; остальные остаются дефолтными. */
   messages?: MessagesOverride;
   /** Dev-режим: проверять ответы против response-схемы и логировать расхождения. */
@@ -107,6 +110,7 @@ export class App {
   private readonly auth: AuthPort | undefined;
   /** Порт логирования: доступен транспорту для WS-событий. */
   private readonly loggerPort: LoggerPort;
+  readonly #metrics: RequestMetricsPort | undefined;
   /** Итоговый словарь: дефолты + частичный override приложения. */
   private readonly messages: Messages;
   /**
@@ -121,6 +125,7 @@ export class App {
     this.validateResponses = options.validateResponses === true;
     this.auth = options.auth;
     this.loggerPort = options.logger ?? nullLogger;
+    this.#metrics = options.metrics;
     this.messages = { ...defaultMessages, ...options.messages };
     this.notFound = Object.freeze(
       new HttpError(404, this.messages.not_found, { code: 'not_found' }),
@@ -555,6 +560,8 @@ export class App {
     stack?: string | null;
   }): void {
     // nullLogger — дефолт; не строим объект и не платим за вызов впустую.
+    this.#metrics?.recordRequest(entry.status, entry.durationMs, entry.channel);
+
     if (this.loggerPort === nullLogger) return;
 
     const level: LogLevel = entry.status >= 500 ? 'error' : entry.status >= 400 ? 'warn' : 'info';

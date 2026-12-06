@@ -40,6 +40,7 @@
 - [@angarika/backend-hub](https://www.npmjs.com/package/@angarika/backend-hub): Комнаты и broadcast для Angarika: BrokerPort + LocalBroker
 - [@angarika/backend-mail](https://www.npmjs.com/package/@angarika/backend-mail): SMTP-отправка для Angarika: MailPort через submission-релей, без MX и очередей
 - [@angarika/backend-mcp](https://www.npmjs.com/package/@angarika/backend-mcp): MCP-инструменты из IR Angarika: JSON-RPC over stdio
+- [@angarika/backend-metrics](https://www.npmjs.com/package/@angarika/backend-metrics): Prometheus-метрики без зависимостей для Angarika
 - [@angarika/backend-node](https://www.npmjs.com/package/@angarika/backend-node): Node-транспорт для Angarika: адаптер node:http поверх стандартных Request/Response
 - [@angarika/backend-node-ws](https://www.npmjs.com/package/@angarika/backend-node-ws): WebSocket-транспорт Angarika для Node на основе ws
 - [@angarika/backend-openapi](https://www.npmjs.com/package/@angarika/backend-openapi): Генератор OpenAPI 3.1 из инспекции роутов Angarika (IR)

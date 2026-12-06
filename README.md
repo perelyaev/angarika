@@ -61,6 +61,7 @@ process.on('SIGTERM', () => {
 | Package                            | What it does                                                       |
 | ---------------------------------- | ------------------------------------------------------------------ |
 | `@angarika/backend-core`           | App, router, context, validation, ports. No `node:*` imports       |
+| `@angarika/backend-metrics`        | Prometheus text, loopback listener, zero dependencies              |
 | `@angarika/backend-node`           | `node:http` adapter, graceful shutdown, fast mode by default       |
 | `@angarika/backend-node-ws`        | WebSocket transport for Node (`ws`)                                |
 | `@angarika/backend-auth`           | JWT HS256, `AuthPort`, `requireAuth`/`requireRole` guards          |
@@ -77,7 +78,7 @@ process.on('SIGTERM', () => {
 | `@angarika/backend-queue`          | `QueuePort` + in-memory queue: at-most-once, delay, graceful close |
 | `create-angarika-backend`          | Project scaffolder (`npm create angarika-backend`)                 |
 
-The release pipeline has **16** packages: 15 under `@angarika/*` plus
+The release pipeline has **17** packages: 16 under `@angarika/*` plus
 `create-angarika-backend`, which is unscoped.
 
 ## Routes and validation

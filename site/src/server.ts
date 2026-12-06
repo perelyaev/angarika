@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { listen, stderrLogger } from '@angarika/backend-node';
+import { Metrics, startMetricsServer } from '@angarika/backend-metrics';
 import { SmtpMail } from '@angarika/backend-mail';
 import { createSiteApp } from './app.js';
 
@@ -24,11 +25,15 @@ if (!Number.isSafeInteger(contactLimit) || contactLimit <= 0) {
   throw new Error('CONTACT_LIMIT должен быть положительным целым');
 }
 
+const metrics = new Metrics();
+startMetricsServer(metrics, Number(process.env.METRICS_PORT ?? 9464));
+
 const app = createSiteApp({
   ...(mail === undefined ? {} : { mail }),
   ...(process.env.CONTACT_TO === undefined ? {} : { contactTo: process.env.CONTACT_TO }),
   contactLimit,
   logger: stderrLogger(),
+  metrics,
 });
 
 const READY_FILE = fileURLToPath(new URL('../static/index.html', import.meta.url));

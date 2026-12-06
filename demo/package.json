@@ -14,6 +14,7 @@
     "@angarika/backend-core": "workspace:*",
     "@angarika/backend-hub": "workspace:*",
     "@angarika/backend-mail": "workspace:*",
+    "@angarika/backend-metrics": "workspace:*",
     "@angarika/backend-node": "workspace:*",
     "@angarika/backend-node-ws": "workspace:*",
     "@angarika/backend-rate-limit": "workspace:*",

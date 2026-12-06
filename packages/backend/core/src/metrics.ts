@@ -1,0 +1,4 @@
+/** Метрики запросов: hook вызывается там же, где пишется request-лог. */
+export interface RequestMetricsPort {
+  recordRequest(status: number, durationMs: number, channel: string): void;
+}

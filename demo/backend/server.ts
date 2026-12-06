@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listen, stderrLogger } from '@angarika/backend-node';
+import { Metrics, startMetricsServer } from '@angarika/backend-metrics';
 import { upgradeWebSockets } from '@angarika/backend-node-ws';
 import { SmtpMail } from '@angarika/backend-mail';
 import { SqliteStorage } from '@angarika/backend-storage-sqlite';
@@ -32,12 +33,16 @@ if (!Number.isSafeInteger(contactLimit) || contactLimit <= 0) {
   throw new Error('CONTACT_LIMIT должен быть положительным целым');
 }
 
+const metrics = new Metrics();
+startMetricsServer(metrics, Number(process.env.METRICS_PORT ?? 9465));
+
 const app = createDemoApp({
   storage,
   ...(mail === undefined ? {} : { mail }),
   ...(process.env.CONTACT_TO === undefined ? {} : { contactTo: process.env.CONTACT_TO }),
   contactLimit,
   logger: stderrLogger(),
+  metrics,
 });
 
 const handle = listen(app, {

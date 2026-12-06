@@ -60,6 +60,8 @@ export interface DemoOptions {
   storage?: StoragePort;
   /** Логгер приложения; в проде — stderrLogger. */
   logger?: LoggerPort;
+  /** Метрики запросов. */
+  metrics?: import('@angarika/backend-core').RequestMetricsPort;
 }
 
 export const DEMO_TOKEN = 'demo-token';
@@ -77,6 +79,7 @@ export function createDemoApp(options: DemoOptions = {}): ReturnType<typeof crea
 
   return createApp({
     ...(options.logger === undefined ? {} : { logger: options.logger }),
+    ...(options.metrics === undefined ? {} : { metrics: options.metrics }),
     auth: {
       verify(token) {
         return token === DEMO_TOKEN ? { id: 'demo', roles: ['admin'] } : null;

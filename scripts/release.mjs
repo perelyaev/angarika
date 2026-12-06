@@ -39,6 +39,7 @@ function runPnpm(args) {
 /** Порядок публикации: ядро → всё, что от него зависит; инструменты — рядом. */
 const PUBLISH_ORDER = [
   '@angarika/backend-core',
+  '@angarika/backend-metrics',
   '@angarika/backend-testing',
   '@angarika/backend-mail',
   '@angarika/backend-storage',

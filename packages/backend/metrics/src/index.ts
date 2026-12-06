@@ -1,0 +1,89 @@
+import { createServer, type Server } from 'node:http';
+import type { RequestMetricsPort } from '@angarika/backend-core';
+
+const BUCKETS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
+
+/** Prometheus text format 0.0.4 без зависимостей. */
+export class Metrics implements RequestMetricsPort {
+  readonly #requests = new Map<string, number>();
+  readonly #buckets = BUCKETS.map(() => 0);
+  #count = 0;
+  #sum = 0;
+
+  recordRequest(status: number, durationMs: number, channel: string): void {
+    this.#bump(
+      `angarika_http_requests_total{method="http",status="${String(status)}",channel="${channel}"}`,
+    );
+    this.#count += 1;
+    this.#sum += durationMs;
+
+    for (let index = 0; index < BUCKETS.length; index += 1) {
+      const bucket = BUCKETS[index];
+      if (bucket !== undefined && durationMs <= bucket) {
+        this.#buckets[index] = (this.#buckets[index] ?? 0) + 1;
+      }
+    }
+  }
+
+  increment(name: string, labels = ''): void {
+    this.#bump(name + (labels === '' ? '' : `{${labels}}`));
+  }
+
+  render(): string {
+    const lines: string[] = [];
+
+    for (const [line, value] of [...this.#requests].sort(([a], [b]) => a.localeCompare(b))) {
+      lines.push(`${line} ${String(value)}`);
+    }
+
+    for (let index = 0; index < BUCKETS.length; index += 1) {
+      const bucket = BUCKETS[index] ?? 0;
+      lines.push(
+        `angarika_http_request_duration_ms_bucket{le="${String(bucket)}"} ${String(this.#buckets[index] ?? 0)}`,
+      );
+    }
+    lines.push(`angarika_http_request_duration_ms_bucket{le="+Inf"} ${String(this.#count)}`);
+    lines.push(`angarika_http_request_duration_ms_sum ${String(this.#sum)}`);
+    lines.push(`angarika_http_request_duration_ms_count ${String(this.#count)}`);
+
+    return `${lines.join('\n')}\n`;
+  }
+
+  #bump(key: string): void {
+    this.#requests.set(key, (this.#requests.get(key) ?? 0) + 1);
+  }
+}
+
+export interface MetricsServer {
+  server: Server;
+  close(): Promise<void>;
+}
+
+/** Только loopback: публичный /metrics не отдаём. */
+export function startMetricsServer(
+  metrics: Metrics,
+  port = 9464,
+  host = '127.0.0.1',
+): MetricsServer {
+  const server = createServer((request, response) => {
+    if (request.url !== '/' && request.url !== '/metrics') {
+      response.writeHead(404).end();
+      return;
+    }
+    response.writeHead(200, { 'content-type': 'text/plain; version=0.0.4; charset=utf-8' });
+    response.end(metrics.render());
+  });
+
+  server.listen(port, host);
+
+  return {
+    server,
+    close: () =>
+      new Promise((resolve, reject) => {
+        server.close((error) => {
+          if (error === undefined) resolve();
+          else reject(error);
+        });
+      }),
+  };
+}
