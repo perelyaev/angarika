@@ -19,6 +19,7 @@
     "@angarika/backend-core": "workspace:^"
   },
   "devDependencies": {
+    "@angarika/backend-storage": "workspace:^",
     "@angarika/backend-testing": "workspace:^",
     "typescript": "5.9.3",
     "vitest": "3.2.4"

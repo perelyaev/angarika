@@ -1,10 +1,29 @@
-import { nullLogger, type LoggerPort, type SocketLike } from '@angarika/backend-core';
+import {
+  nullLogger,
+  type LoggerPort,
+  type SocketLike,
+  type StoragePort,
+} from '@angarika/backend-core';
 import { createLocalBroker, type BrokerPort } from './broker.js';
+
+export interface HubHistoryRecord {
+  seq: number;
+  at: number;
+  data: string;
+}
 
 export interface HubOptions {
   /** По умолчанию — LocalBroker: «не настроил — работает». */
   broker?: BrokerPort;
   logger?: LoggerPort;
+  /** Без storage история выключена: history() возвращает []. */
+  storage?: StoragePort;
+  /** TTL записи истории; фактический механизм очистки. */
+  historyTtlMs?: number;
+  /** Ориентир для history(); не жёсткое кольцо — чистит TTL. */
+  historyLimit?: number;
+  /** Ошибка записи истории: не бросается в broadcast. */
+  onHistoryError?: (error: unknown) => void;
 }
 
 export interface Hub {
@@ -14,21 +33,67 @@ export interface Hub {
   broadcast(room: string, data: string): void;
   rooms(): string[];
   size(room: string): number;
+  /** Последние записи комнаты в порядке seq; требует storage. */
+  history(room: string, limit?: number): Promise<HubHistoryRecord[]>;
+  /** Дождаться in-flight записей истории — для тестов и graceful shutdown. */
+  drainHistory(): Promise<void>;
 }
+
+const SEQ_WIDTH = 10;
+const DEFAULT_HISTORY_LIMIT = 100;
+const DEFAULT_HISTORY_TTL_MS = 24 * 60 * 60 * 1000;
+
+const historyPrefix = (room: string): string => `hub:${encodeURIComponent(room)}:`;
+
+const historyKey = (room: string, seq: number): string =>
+  `${historyPrefix(room)}${String(seq).padStart(SEQ_WIDTH, '0')}`;
 
 /**
  * Комнаты поверх SocketLike. Авто-leave — через onDispose, а не таймеры:
  * сокет закрылся — участник ушёл.
+ *
+ * История — opt-in и fire-and-forget: broadcast синхронный, seq выдаётся
+ * до доставки, запись уходит в storage после. drainHistory() — для тестов
+ * и graceful shutdown; падение процесса может потерять последние записи.
  */
 export function createHub(options: HubOptions = {}): Hub {
   const broker = options.broker ?? createLocalBroker();
   const logger = options.logger ?? nullLogger;
+  const storage = options.storage;
+  const historyLimit = options.historyLimit ?? DEFAULT_HISTORY_LIMIT;
+  const historyTtlMs = options.historyTtlMs ?? DEFAULT_HISTORY_TTL_MS;
+
+  if (!Number.isInteger(historyLimit) || historyLimit <= 0) {
+    throw new RangeError('Hub: historyLimit должен быть положительным целым');
+  }
+  if (!Number.isFinite(historyTtlMs) || historyTtlMs <= 0) {
+    throw new RangeError('Hub: historyTtlMs должен быть положительным числом');
+  }
 
   const rooms = new Map<string, Set<SocketLike>>();
   const memberships = new Map<SocketLike, Set<string>>();
   const subscriptions = new Map<string, () => void>();
+  const sequences = new Map<string, number>();
+  const pendingWrites = new Set<Promise<void>>();
 
   const channelOf = (room: string): string => `hub:${room}`;
+
+  const reportHistoryError = (room: string, error: unknown): void => {
+    options.onHistoryError?.(error);
+    logger.error('hub.history', { room, error: String(error), channel: 'ws' });
+  };
+
+  const nextSeq = (room: string): number => {
+    const next = (sequences.get(room) ?? 0) + 1;
+
+    // keys(prefix) сортирует лексикографически: ширина seq — часть ключа.
+    if (next >= 10 ** SEQ_WIDTH) {
+      throw new RangeError('Hub: sequence комнаты исчерпан');
+    }
+
+    sequences.set(room, next);
+    return next;
+  };
 
   function join(room: string, socket: SocketLike): void {
     let members = rooms.get(room);
@@ -104,7 +169,36 @@ export function createHub(options: HubOptions = {}): Hub {
     leave,
 
     broadcast(room: string, data: string): void {
+      const seq = storage === undefined ? 0 : nextSeq(room);
+
+      // Доставка — сразу; запись истории не должна её ждать.
       broker.publish(channelOf(room), data);
+
+      if (storage === undefined) return;
+
+      let write: Promise<void>;
+
+      try {
+        write = storage.set(
+          historyKey(room, seq),
+          { seq, at: Date.now(), data } satisfies HubHistoryRecord,
+          { ttlMs: historyTtlMs },
+        );
+      } catch (error) {
+        reportHistoryError(room, error);
+        return;
+      }
+
+      const tracked = write.then(
+        () => {
+          pendingWrites.delete(tracked);
+        },
+        (error: unknown) => {
+          pendingWrites.delete(tracked);
+          reportHistoryError(room, error);
+        },
+      );
+      pendingWrites.add(tracked);
     },
 
     rooms(): string[] {
@@ -113,6 +207,29 @@ export function createHub(options: HubOptions = {}): Hub {
 
     size(room: string): number {
       return rooms.get(room)?.size ?? 0;
+    },
+
+    async history(room: string, limit = historyLimit): Promise<HubHistoryRecord[]> {
+      if (storage === undefined) return [];
+
+      if (!Number.isInteger(limit) || limit <= 0) {
+        throw new RangeError('Hub: limit должен быть положительным целым');
+      }
+
+      const keys = await storage.keys(historyPrefix(room));
+      const selected = keys.slice(-limit);
+      const records = await Promise.all(selected.map((key) => storage.get<HubHistoryRecord>(key)));
+
+      return records
+        .filter((record): record is HubHistoryRecord => record !== undefined)
+        .sort((a, b) => a.seq - b.seq);
+    },
+
+    async drainHistory(): Promise<void> {
+      // Записи могут добавляться во время ожидания — цикл, не один Promise.all.
+      while (pendingWrites.size > 0) {
+        await Promise.all([...pendingWrites]);
+      }
     },
   };
 }

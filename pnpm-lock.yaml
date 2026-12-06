@@ -181,6 +181,9 @@ importers:
         specifier: workspace:^
         version: link:../core
     devDependencies:
+      '@angarika/backend-storage':
+        specifier: workspace:^
+        version: link:../storage
       '@angarika/backend-testing':
         specifier: workspace:^
         version: link:../testing

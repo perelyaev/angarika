@@ -35,7 +35,7 @@
 | `@angarika/backend-auth`    | JWT HS256 и `AuthPort`, guards (`requireAuth`, `requireRole`)                       |
 | `@angarika/backend-openapi` | Генератор OpenAPI 3.1 из IR (`generateOpenApi`)                                     |
 | `@angarika/backend-mcp`     | MCP-инструменты из IR: JSON-RPC over stdio, `tools/call` через `app.handle`         |
-| `@angarika/backend-hub`     | Комнаты и broadcast: `BrokerPort`, `LocalBroker`, авто-leave через `onDispose`      |
+| `@angarika/backend-hub`     | Комнаты и broadcast: `BrokerPort`, `LocalBroker`, history/replay на `StoragePort`   |
 | `@angarika/backend-static`  | Статика: стриминг, ETag/304, traversal-защита, SPA-fallback                         |
 | `@angarika/backend-client`  | Генератор клиента из IR: `client.ts`, `types.ts`, `errors.ts`, `ws.ts`              |
 | `@angarika/backend-testing` | `MemoryTransport`: виртуальные сокеты и апгрейды без сети                           |

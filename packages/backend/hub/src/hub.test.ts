@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createApp, requireAuth, type LoggerPort, type RequestLike } from '@angarika/backend-core';
+import { createMemoryStorage } from '@angarika/backend-storage';
 import { MemorySocket, MemoryTransport } from '@angarika/backend-testing';
 import { createLocalBroker } from './broker.js';
 import { createHub } from './hub.js';
@@ -55,6 +56,61 @@ describe('hub', () => {
 
     hub.broadcast('room1', 'x');
     expect(b.sent).toEqual(['x']);
+  });
+
+  it('без storage history пустая', async () => {
+    const hub = createHub();
+
+    await expect(hub.history('room')).resolves.toEqual([]);
+    await expect(hub.drainHistory()).resolves.toBeUndefined();
+  });
+
+  it('history: seq и порядок после drainHistory', async () => {
+    const storage = createMemoryStorage();
+    const hub = createHub({ storage });
+
+    hub.broadcast('room', 'one');
+    hub.broadcast('room', 'two');
+    hub.broadcast('room', 'three');
+    await hub.drainHistory();
+
+    const records = await hub.history('room');
+
+    expect(records.map((record) => record.seq)).toEqual([1, 2, 3]);
+    expect(records.map((record) => record.data)).toEqual(['one', 'two', 'three']);
+    await expect(hub.history('room', 2)).resolves.toEqual(records.slice(1));
+  });
+
+  it('history изолирована по комнатам', async () => {
+    const storage = createMemoryStorage();
+    const hub = createHub({ storage });
+
+    hub.broadcast('a', 'one');
+    hub.broadcast('b', 'two');
+    await hub.drainHistory();
+
+    await expect(hub.history('a')).resolves.toMatchObject([{ data: 'one' }]);
+    await expect(hub.history('b')).resolves.toMatchObject([{ data: 'two' }]);
+  });
+
+  it('ошибка записи истории не летит из broadcast, а идёт в onHistoryError', async () => {
+    const storage = createMemoryStorage();
+    const errors: unknown[] = [];
+    storage.set = () => Promise.reject(new Error('boom'));
+    const hub = createHub({
+      storage,
+      onHistoryError: (error) => {
+        errors.push(error);
+      },
+    });
+
+    expect(() => {
+      hub.broadcast('room', 'x');
+    }).not.toThrow();
+    await hub.drainHistory();
+
+    expect(errors).toHaveLength(1);
+    expect(String(errors[0])).toContain('boom');
   });
 
   it('пропажа клиента (drop) тоже убирает из комнат', () => {

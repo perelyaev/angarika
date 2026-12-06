@@ -17,8 +17,32 @@ app.ws('/chat/:room', {
 });
 ```
 
-`createHub({ broker?, logger? })` → `join` / `leave` / `broadcast` / `rooms` /
-`size`. `createLocalBroker()` — реализация `BrokerPort` в процессе.
+`createHub({ broker?, logger?, storage?, historyTtlMs?, historyLimit?, onHistoryError? })`
+→ `join` / `leave` / `broadcast` / `rooms` / `size` / `history` / `drainHistory`.
+
+`createLocalBroker()` — реализация `BrokerPort` в процессе.
+
+## История и replay
+
+История — opt-in: без `storage` `hub.history()` возвращает `[]`.
+
+```ts
+import { createMemoryStorage } from '@angarika/backend-storage';
+import { createHub } from '@angarika/backend-hub';
+
+const hub = createHub({
+  storage: createMemoryStorage(),
+  historyTtlMs: 24 * 60 * 60 * 1000,
+  historyLimit: 100,
+});
+
+hub.broadcast('room', 'hello');
+
+// Для тестов и graceful shutdown: дождаться in-flight записей.
+await hub.drainHistory();
+const records = await hub.history('room');
+// [{ seq: 1, at: ..., data: 'hello' }]
+```
 
 ## Решения
 
@@ -41,8 +65,27 @@ app.ws('/chat/:room', {
   приложении. Binary — когда появится realtime-клиент.
 - **Логи**: `hub.join`/`hub.leave` — `debug`, `channel: 'ws'`; upgrade/close
   уже логирует транспорт, hub не дублирует.
+- **Broadcast остаётся синхронным.** История — fire-and-forget: seq
+  присваивается синхронно, доставка идёт сразу, запись в storage — после.
+  `drainHistory()` дожидается in-flight записей для тестов и graceful
+  shutdown. Альтернатива «async broadcast» отклонена: она меняла бы API
+  всех вызовов ради вторичной цели.
+- **Per-record ключи.** `hub:<room>:<seq>` с zero-padding до 10 цифр;
+  один ключ на комнату означал бы перепаковку всего массива на каждом
+  broadcast. `history()` делает `keys(prefix)` + N `get` — O(N), это
+  записано в контракте порта; Redis-адаптер сможет оптимизировать.
+- **TTL — фактическая очистка.** `historyLimit` (по умолчанию 100) —
+  ориентир для `history()` и бюджета, а не жёсткое кольцо; retention — TTL
+  записей (`historyTtlMs`, по умолчанию 24 часа). Явный `delete` старейшей
+  записи на горячем пути не делаем.
+- **История per-node.** Узел хранит только свой трафик; порядок между
+  узлами `BrokerPort` не гарантирует. Для мультиузла нужна отдельная
+  история у брокера/БД, не этот адаптер.
+- **Best-effort.** Падение процесса между доставкой и записью может
+  потерять последние записи. Ошибка записи уходит в `onHistoryError`/логгер,
+  но не в `broadcast`; это та же честная граница, что at-most-once у очереди.
 
 ## Не делаем (скоуп-гейт)
 
-presence/typing-статусы, history/replay (нужен `StoragePort`), метрики комнат,
-per-subscriber фильтры payload.
+presence/typing-статусы, метрики комнат, per-subscriber фильтры payload,
+мультиузловая история, жёсткое кольцо на диске.
