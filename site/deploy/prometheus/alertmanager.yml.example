@@ -14,5 +14,4 @@ receivers:
         smarthost: 127.0.0.1:2525
         require_tls: false
         send_resolved: true
-        headers:
-          Subject: '[{{ .Status | toUpper }}] {{ .GroupLabels.alertname }}'
+
