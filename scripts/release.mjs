@@ -40,6 +40,7 @@ const PUBLISH_ORDER = [
   '@angarika/backend-core',
   '@angarika/backend-testing',
   '@angarika/backend-mail',
+  '@angarika/backend-storage',
   '@angarika/backend-node',
   '@angarika/backend-auth',
   '@angarika/backend-openapi',

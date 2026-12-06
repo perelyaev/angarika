@@ -45,3 +45,24 @@ export interface QueuePort {
   enqueue(name: string, payload: unknown, options?: { delayMs?: number }): Promise<string>;
   close(): Promise<void>;
 }
+
+/**
+ * Key-value хранилище: сегодня память, завтра Redis/БД.
+ *
+ * Async по контракту: удалённый адаптер не должен менять форму вызовов.
+ * Значения — JSON-совместимые; сериализацию делает адаптер, не порт.
+ */
+export interface StoragePort {
+  get<T = unknown>(key: string): Promise<T | undefined>;
+  set(key: string, value: unknown, options?: StorageSetOptions): Promise<void>;
+  delete(key: string): Promise<boolean>;
+  has(key: string): Promise<boolean>;
+  /** Ключи с префиксом, лексикографически — для детерминированных ответов. */
+  keys(prefix?: string): Promise<readonly string[]>;
+  clear(prefix?: string): Promise<void>;
+}
+
+export interface StorageSetOptions {
+  /** Время жизни в миллисекундах; не задано — без TTL. */
+  ttlMs?: number;
+}

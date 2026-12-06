@@ -1,0 +1,50 @@
+# Storage: key-value порт
+
+`StoragePort` — асинхронное key-value хранилище в ядре. Первая реализация —
+`@angarika/backend-storage` (`MemoryStorage`) — живёт в процессе и не требует
+внешней инфраструктуры.
+
+## API
+
+```ts
+interface StoragePort {
+  get<T = unknown>(key: string): Promise<T | undefined>;
+  set(key: string, value: unknown, options?: { ttlMs?: number }): Promise<void>;
+  delete(key: string): Promise<boolean>;
+  has(key: string): Promise<boolean>;
+  keys(prefix?: string): Promise<readonly string[]>;
+  clear(prefix?: string): Promise<void>;
+}
+```
+
+```ts
+import { createMemoryStorage } from '@angarika/backend-storage';
+
+const storage = createMemoryStorage();
+
+await storage.set('session:42', { userId: 42 }, { ttlMs: 60_000 });
+const session = await storage.get<{ userId: number }>('session:42');
+
+await storage.keys('session:'); // отсортированы
+await storage.clear('session:');
+```
+
+## Решения
+
+- **Async по контракту**: удалённый адаптер (Redis, БД) не должен менять форму
+  вызовов; память просто возвращает уже готовые промисы.
+- **TTL на уровне порта**: у сессий и кэшей одинаковый жизненный цикл, но
+  разные адаптеры. `ttlMs` — положительное число, иначе `RangeError`.
+- **`keys(prefix)`**: для history/replay и админских выборок нужен список, а
+  не только точечный `get`. Сортировка — часть контракта, чтобы ответы были
+  детерминированными.
+- **Значения не сериализуются в памяти**: это осознанно; удалённый адаптер
+  сериализует сам. Для памяти действует правило «JSON-совместимые значения»,
+  чтобы переход на Redis не менял семантику.
+- **Память — не кэш и не БД**: данные теряются при перезапуске. Для
+  персистентности — другой адаптер, без изменения объявлений в приложении.
+
+## Не делаем (скоуп-гейт)
+
+Транзакции, watchers, индексы, TTL на уровне ключа в Redis-специфике —
+появятся вместе с реальным адаптером и его требованиями.

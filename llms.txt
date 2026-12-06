@@ -18,6 +18,7 @@
 - [MCP-инструменты из IR](https://github.com/angarika-ru/angarika/blob/main/docs/mcp.md): mcp
 - [Релиз и scaffold](https://github.com/angarika-ru/angarika/blob/main/docs/release.md): release
 - [Статика: serveStatic](https://github.com/angarika-ru/angarika/blob/main/docs/static.md): static
+- [Storage: key-value порт](https://github.com/angarika-ru/angarika/blob/main/docs/storage.md): storage
 - [WebSocket-контракт (проект)](https://github.com/angarika-ru/angarika/blob/main/docs/ws-contract.md): ws-contract
 
 ## Packages
@@ -32,6 +33,7 @@
 - [@angarika/backend-node-ws](https://www.npmjs.com/package/@angarika/backend-node-ws): WebSocket-транспорт Angarika для Node на основе ws
 - [@angarika/backend-openapi](https://www.npmjs.com/package/@angarika/backend-openapi): Генератор OpenAPI 3.1 из инспекции роутов Angarika (IR)
 - [@angarika/backend-static](https://www.npmjs.com/package/@angarika/backend-static): Статика для Angarika: стриминг, ETag, path traversal-защита
+- [@angarika/backend-storage](https://www.npmjs.com/package/@angarika/backend-storage): StoragePort и in-memory key-value хранилище для Angarika
 - [@angarika/backend-testing](https://www.npmjs.com/package/@angarika/backend-testing): Тестовый транспорт Angarika: виртуальные сокеты и апгрейды без сети
 - [create-angarika-backend](https://www.npmjs.com/package/create-angarika-backend): Создание приложения Angarika: npm create angarika-backend
 

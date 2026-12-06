@@ -39,7 +39,8 @@
 | `@angarika/backend-static`  | Статика: стриминг, ETag/304, traversal-защита, SPA-fallback                         |
 | `@angarika/backend-client`  | Генератор клиента из IR: `client.ts`, `types.ts`, `errors.ts`, `ws.ts`              |
 | `@angarika/backend-testing` | `MemoryTransport`: виртуальные сокеты и апгрейды без сети                           |
-| `@angarika/backend-mail`    | `MailPort` и SMTP-клиент через submission-релей (готовится к публикации)            |
+| `@angarika/backend-mail`    | `MailPort` и SMTP-клиент через submission-релей                                     |
+| `@angarika/backend-storage` | `StoragePort` и in-memory key-value хранилище с TTL и префиксами                    |
 | `create-angarika-backend`   | `npm create angarika-backend` — шаблон проекта                                      |
 
 Позже по той же схеме: `@angarika/frontend-*`, `@angarika/cms-*`.
