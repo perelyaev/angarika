@@ -1,6 +1,6 @@
 {
   "name": "@angarika/backend-metrics",
-  "version": "0.12.0",
+  "version": "1.0.0",
   "private": false,
   "description": "Prometheus-метрики без зависимостей для Angarika",
   "license": "MIT",

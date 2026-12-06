@@ -1,6 +1,6 @@
 {
   "name": "@angarika/backend-node-ws",
-  "version": "0.12.0",
+  "version": "1.0.0",
   "private": false,
   "description": "WebSocket-транспорт Angarika для Node на основе ws",
   "license": "MIT",
