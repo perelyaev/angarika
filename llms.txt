@@ -1,6 +1,6 @@
 # Angarika
 
-> **English** | [Русский](./README.ru.md)
+> An open TypeScript backend framework built around explicit contracts:
 
 ## Documentation
 

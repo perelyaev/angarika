@@ -31,6 +31,8 @@ function firstParagraph(text) {
     if (line === '' || line.startsWith('#') || line.startsWith('>')) continue;
     if (line.startsWith('- ') || line.startsWith('```') || line.startsWith('|')) continue;
     if (line.startsWith('[![') || line.startsWith('![')) continue;
+    // Языковой переключатель — не описание проекта.
+    if (/^\*\*English\*\*\s*\||^\[English\]/u.test(line)) continue;
 
     return line;
   }
