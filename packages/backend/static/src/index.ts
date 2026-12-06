@@ -135,22 +135,92 @@ function fileResponse(context: Context, file: FoundFile, options: ServeStaticOpt
     });
   }
 
+  const range = parseRange(context.request.headers.get('range'), file.size);
+
+  if (range === 'unsatisfiable') {
+    return new Response(null, {
+      status: 416,
+      headers: {
+        'content-range': `bytes */${String(file.size)}`,
+        'accept-ranges': 'bytes',
+        'cache-control': cacheControl,
+      },
+    });
+  }
+
   const headers = new Headers({
     'content-type': MIME_TYPES[extname(file.path).toLowerCase()] ?? 'application/octet-stream',
-    'content-length': String(file.size),
+    'content-length': String(range === null ? file.size : range.end - range.start + 1),
     etag,
     'cache-control': cacheControl,
     'last-modified': new Date(file.mtimeMs).toUTCString(),
+    'accept-ranges': 'bytes',
   });
+
+  if (range !== null) {
+    headers.set(
+      'content-range',
+      `bytes ${String(range.start)}-${String(range.end)}/${String(file.size)}`,
+    );
+  }
+
+  const status = range === null ? 200 : 206;
 
   // HEAD: те же заголовки, без тела и без открытия потока.
   if (context.request.method === 'HEAD') {
-    return new Response(null, { status: 200, headers });
+    return new Response(null, { status, headers });
   }
 
-  const stream = Readable.toWeb(createReadStream(file.path)) as ReadableStream<Uint8Array>;
+  const stream = Readable.toWeb(
+    createReadStream(file.path, range === null ? {} : { start: range.start, end: range.end }),
+  ) as ReadableStream<Uint8Array>;
 
-  return new Response(stream, { status: 200, headers });
+  return new Response(stream, { status, headers });
+}
+
+interface ByteRange {
+  start: number;
+  end: number;
+}
+
+/**
+ * Один диапазон; несколько отклоняем целиком (200), multipart/byteranges
+ * не поддерживаем осознанно. null — Range нет/непонятен, отдаём файл.
+ */
+function parseRange(value: string | null, size: number): ByteRange | 'unsatisfiable' | null {
+  if (value === null) return null;
+
+  const match = /^bytes=(.+)$/iu.exec(value.trim());
+  if (match?.[1] === undefined) return null;
+
+  const spec = match[1];
+  if (spec.includes(',')) return null;
+
+  const parts = /^(\d*)-(\d*)$/u.exec(spec);
+  if (parts === null) return null;
+
+  const startText = parts[1] ?? '';
+  const endText = parts[2] ?? '';
+
+  if (startText === '' && endText === '') return null;
+
+  if (startText === '') {
+    const suffix = Number(endText);
+    if (!Number.isSafeInteger(suffix) || suffix <= 0) return null;
+    if (size === 0) return 'unsatisfiable';
+    return { start: Math.max(0, size - suffix), end: size - 1 };
+  }
+
+  const start = Number(startText);
+  if (!Number.isSafeInteger(start) || start < 0) return null;
+  if (start >= size) return 'unsatisfiable';
+
+  if (endText === '') return { start, end: size - 1 };
+
+  const end = Number(endText);
+  if (!Number.isSafeInteger(end) || end < start) return null;
+
+  return { start, end: Math.min(end, size - 1) };
 }
 
 function notFound(): HttpError {

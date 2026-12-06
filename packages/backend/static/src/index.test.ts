@@ -23,6 +23,7 @@ beforeAll(async () => {
   await writeFile(join(root, 'data.json'), '{"a":1}');
   await writeFile(join(root, 'style.css'), 'body{}');
   await writeFile(join(root, 'blob.bin'), new Uint8Array([1, 2, 3]));
+  await writeFile(join(root, 'range.txt'), '0123456789');
   await writeFile(join(root, 'nested', 'index.html'), 'nested');
 });
 
@@ -143,6 +144,64 @@ describe('serveStatic', () => {
     const response = await app.fetch(new Request('http://localhost/assets/manifest.json'));
 
     expect(await response.json()).toEqual({ ok: true });
+  });
+
+  it('Range: один диапазон → 206 с content-range', async () => {
+    const response = await get('/assets/range.txt', { headers: { range: 'bytes=2-5' } });
+
+    expect(response.status).toBe(206);
+    expect(await response.text()).toBe('2345');
+    expect(response.headers.get('content-range')).toBe('bytes 2-5/10');
+    expect(response.headers.get('content-length')).toBe('4');
+    expect(response.headers.get('accept-ranges')).toBe('bytes');
+  });
+
+  it('Range: suffix и усечение end за границей файла', async () => {
+    const suffix = await get('/assets/range.txt', { headers: { range: 'bytes=-3' } });
+    expect(suffix.status).toBe(206);
+    expect(await suffix.text()).toBe('789');
+    expect(suffix.headers.get('content-range')).toBe('bytes 7-9/10');
+
+    const truncated = await get('/assets/range.txt', { headers: { range: 'bytes=7-99' } });
+    expect(truncated.status).toBe(206);
+    expect(await truncated.text()).toBe('789');
+    expect(truncated.headers.get('content-range')).toBe('bytes 7-9/10');
+  });
+
+  it('Range: начало за границей → 416', async () => {
+    const response = await get('/assets/range.txt', { headers: { range: 'bytes=99-' } });
+
+    expect(response.status).toBe(416);
+    expect(response.headers.get('content-range')).toBe('bytes */10');
+    expect(await response.text()).toBe('');
+  });
+
+  it('Range: несколько диапазонов отклоняем целиком (200)', async () => {
+    const response = await get('/assets/range.txt', {
+      headers: { range: 'bytes=0-1,4-5' },
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('0123456789');
+    expect(response.headers.get('accept-ranges')).toBe('bytes');
+  });
+
+  it('Range на HEAD: 206 без тела', async () => {
+    const response = await get('/assets/range.txt', {
+      method: 'HEAD',
+      headers: { range: 'bytes=2-5' },
+    });
+
+    expect(response.status).toBe(206);
+    expect(response.headers.get('content-length')).toBe('4');
+    expect(await response.text()).toBe('');
+  });
+
+  it('обычный 200 объявляет accept-ranges: bytes', async () => {
+    const response = await get('/assets/range.txt');
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('accept-ranges')).toBe('bytes');
   });
 
   it('симлинк наружу корня — 404', async () => {
