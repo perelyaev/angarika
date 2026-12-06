@@ -86,6 +86,26 @@ function segments(path: string): string[] {
 }
 
 /**
+ * Один и тот же :param дважды в пути — ошибка регистрации, а не «клиент
+ * разберётся». Иначе параметр молча перезаписывается, а сгенерированный
+ * клиент получает один аргумент и неверный URL.
+ */
+function assertUniquePathParams(path: string): void {
+  const seen = new Set<string>();
+
+  for (const match of path.matchAll(/:([A-Za-z0-9_]+)/gu)) {
+    const name = match[1];
+    if (name === undefined) continue;
+
+    if (seen.has(name)) {
+      throw new TypeError(`Дубликат параметра :${name} в пути ${path}`);
+    }
+
+    seen.add(name);
+  }
+}
+
+/**
  * Trie-роутер: статические сегменты, `:param` и `*` (остаток пути).
  * Без внешних зависимостей; сложность поиска — O(длина пути).
  */
@@ -103,6 +123,8 @@ export class Router {
     messages?: WebSocketMessageSchemas,
     errors?: readonly ErrorCode[],
   ): void {
+    assertUniquePathParams(path);
+
     if (method === 'WS') this.wsRoutes += 1;
     let node = this.root;
 

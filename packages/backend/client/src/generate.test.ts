@@ -190,8 +190,12 @@ describe('generateClient', () => {
   });
 
   it('дубли path-параметров дают один аргумент', () => {
-    const app = createApp().get('/dup/:id/:id', { handler: () => undefined });
-    const client = generateClient(app.routes(), { toJsonSchema })['client.ts'] ?? '';
+    // Чужой/старый IR может содержать дубль; сервер такой роут уже отклоняет,
+    // но генератор обязан остаться защитой от невалидных артефактов.
+    const routes = [{ method: 'GET', path: '/dup/:id/:id' }] as Parameters<
+      typeof generateClient
+    >[0];
+    const client = generateClient(routes, { toJsonSchema })['client.ts'] ?? '';
 
     expect(client).toContain('(id: string)');
     expect(client).not.toContain('id: string, id: string');

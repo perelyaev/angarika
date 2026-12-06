@@ -228,6 +228,12 @@ describe('App', () => {
     await expect((await app.fetch(request('/dup'))).json()).resolves.toBe('first');
   });
 
+  it('дубликат path-параметра — TypeError на регистрации', () => {
+    expect(() => createApp().get('/a/:id/:id', () => 'x')).toThrow(
+      /Дубликат параметра :id в пути \/a\/:id\/:id/u,
+    );
+  });
+
   it('битый JSON — 400 invalid_body, а не 500', async () => {
     const app = createApp().post('/json', (ctx) => ctx.body);
     const response = await app.fetch(

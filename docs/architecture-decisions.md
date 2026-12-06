@@ -12,6 +12,21 @@
   dev-режим, валидация ответов должна включаться в нём по умолчанию — тот же
   принцип безопасного дефолта, где цена ошибки — предупреждение.
 
+```ts
+const app = createApp({ validateResponses: true });
+
+app.get('/strict', {
+  response: UserSchema,
+  handler: () => user, // проверяется
+});
+
+app.get('/legacy', {
+  response: UserSchema,
+  validateResponse: false, // локально выключено, глобальный флаг не мешает
+  handler: () => legacyUser,
+});
+```
+
 ## HTTP-заголовки и folding
 
 RFC 5322 folding применяется к «сырым» заголовкам; RFC 2047 encoded-words
