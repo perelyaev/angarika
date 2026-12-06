@@ -328,7 +328,11 @@ interface StubSocket extends SocketLike {
  * через close(), но здесь нужен именно «мёртвый» сокет без dispose-события —
  * так воспроизводится разрыв между SEND_CLOSED и onDispose.
  */
-function stubSocket(id: string, status: SendStatus, options: StubOptions = {}): StubSocket {
+function stubSocket(
+  id: string,
+  status: SendStatus = SEND_OK,
+  options: StubOptions = {},
+): StubSocket {
   const sent: string[] = [];
 
   return {
