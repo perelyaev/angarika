@@ -207,4 +207,25 @@ describe('createMcpServer', () => {
 
     expect((response?.error as { code: number }).code).toBe(-32602);
   });
+
+  it('ответ больше maxResponseBytes — ошибка -32001, не усечение', async () => {
+    const app = createApp().get('/big', () => ({ text: 'x'.repeat(500) }));
+    const server = createMcpServer(app, { toJsonSchema, maxResponseBytes: 100 });
+    const response = await server.handle({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'get_big', arguments: {} },
+    });
+
+    expect((response?.error as { code: number }).code).toBe(-32001);
+    expect((response?.error as { message: string }).message).toMatch(/превышает лимит 100/u);
+    expect(response).not.toHaveProperty('result');
+  });
+
+  it('maxResponseBytes валидируется', () => {
+    expect(() => createMcpServer(makeApp(), { toJsonSchema, maxResponseBytes: 0 })).toThrow(
+      RangeError,
+    );
+  });
 });

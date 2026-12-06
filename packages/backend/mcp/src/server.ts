@@ -16,7 +16,14 @@ export interface McpServerOptions extends McpOptions {
   authToken?: string;
   name?: string;
   version?: string;
+  /**
+   * Максимальный размер JSON-RPC ответа в байтах. Превышение — ошибка
+   * операции (-32001), не усечение. По умолчанию 64 КиБ.
+   */
+  maxResponseBytes?: number;
 }
+
+const DEFAULT_MAX_RESPONSE_BYTES = 64 * 1024;
 
 export interface McpServer {
   tools: ToolDefinition[];
@@ -25,6 +32,12 @@ export interface McpServer {
 }
 
 export function createMcpServer(app: App, options: McpServerOptions): McpServer {
+  const maxResponseBytes = options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES;
+
+  if (!Number.isSafeInteger(maxResponseBytes) || maxResponseBytes <= 0) {
+    throw new RangeError('MCP: maxResponseBytes должен быть положительным целым');
+  }
+
   const tools = generateTools(app.routes(), options);
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
 
@@ -40,7 +53,21 @@ export function createMcpServer(app: App, options: McpServerOptions): McpServer 
 
       try {
         const result = await dispatch(message.method, message.params);
-        return notification ? null : { jsonrpc: '2.0', id: message.id ?? null, result };
+        if (notification) return null;
+
+        const response = { jsonrpc: '2.0', id: message.id ?? null, result };
+        const bytes = Buffer.byteLength(JSON.stringify(response), 'utf8');
+
+        if (bytes > maxResponseBytes) {
+          // Не усекаем JSON: обрезанный ответ клиент примет за полный.
+          return errorResponse(
+            message.id ?? null,
+            -32001,
+            `MCP: ответ ${String(bytes)} байт превышает лимит ${String(maxResponseBytes)} байт`,
+          );
+        }
+
+        return response;
       } catch (error) {
         if (notification) return null;
 

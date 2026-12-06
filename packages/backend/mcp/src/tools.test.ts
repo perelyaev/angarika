@@ -137,4 +137,15 @@ describe('generateTools', () => {
 
     expect(tools[0]?.description).toBeUndefined();
   });
+
+  it('коллизия operationId в ручном IR — TypeError с обоими путями', () => {
+    const routes = [
+      { method: 'GET', path: '/users/:id' },
+      { method: 'GET', path: '/users:id' },
+    ] as Parameters<typeof generateTools>[0];
+
+    expect(() => generateTools(routes, { toJsonSchema })).toThrow(
+      /Коллизия operationId «get_users_id».*\/users\/:id.*\/users:id/u,
+    );
+  });
 });

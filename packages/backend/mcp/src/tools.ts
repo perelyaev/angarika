@@ -28,12 +28,25 @@ const READ_METHODS = new Set(['GET', 'HEAD']);
 /** Чистая функция над IR: WS-роуты отсекаются, mutations фильтруются. */
 export function generateTools(routes: readonly RouteInfo[], options: McpOptions): ToolDefinition[] {
   const tools: ToolDefinition[] = [];
+  const names = new Map<string, string>();
 
   for (const route of routes) {
     if (route.method === 'WS') continue;
     // Wildcard-роуты не типизируются аргументами (статика, прокси):
     // инструмент без аргументов, который всегда уходит в 404, не нужен.
     if (route.path.includes('*')) continue;
+
+    const name = operationIdOf(route.method, route.path);
+    const identity = `${route.method} ${route.path}`;
+    const existing = names.get(name);
+
+    // Защита для IR, собранного не через App (внешние/старые артефакты):
+    // два инструмента с одним именем неразличимы в tools/list.
+    if (existing !== undefined && existing !== identity) {
+      throw new TypeError(`Коллизия operationId «${name}»: ${existing} и ${identity}`);
+    }
+
+    names.set(name, identity);
 
     const mutating = !READ_METHODS.has(route.method);
     if (mutating && options.mutations !== true) continue;
