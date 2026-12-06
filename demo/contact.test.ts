@@ -3,15 +3,18 @@ import type { MailMessage, MailPort } from '@angarika/backend-core';
 import { MemoryStorage } from '@angarika/backend-storage';
 import { createDemoApp } from './backend/app.js';
 
-function contactRequest(body: unknown, ip = '203.0.113.10'): Request {
-  return new Request('http://localhost/contact', {
+function contactRequest(body: unknown, ip = '203.0.113.10', forwarded = ip): Request {
+  const request = new Request('http://localhost/contact', {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      'x-forwarded-for': ip,
+      'x-forwarded-for': forwarded,
     },
     body: JSON.stringify(body),
   });
+
+  Object.defineProperty(request, 'ip', { value: ip, enumerable: false });
+  return request;
 }
 
 function mailCollector(): { port: MailPort; sent: MailMessage[] } {
@@ -112,5 +115,16 @@ describe('POST /contact', () => {
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
     expect(third.status).toBe(429);
+  });
+
+  it('подмена X-Forwarded-For не обходит лимит: ключ — ctx.ip', async () => {
+    const { port } = mailCollector();
+    const app = createDemoApp({ mail: port, contactLimit: 1 });
+
+    const first = await app.fetch(contactRequest(valid, '203.0.113.60', '198.51.100.1'));
+    const second = await app.fetch(contactRequest(valid, '203.0.113.60', '198.51.100.2'));
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(429);
   });
 });

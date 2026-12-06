@@ -31,7 +31,9 @@ pnpm --filter angarika-demo start
 ## Анти-спам
 
 - rate limit по IP: 5 сообщений в час; ключ — `ctx.ip`, транспорт доверяет
-  `X-Forwarded-For` только `TRUSTED_PROXIES` (по умолчанию `127.0.0.1`);
+  `X-Forwarded-For` только `TRUSTED_PROXIES` (по умолчанию `127.0.0.1`).
+  В текущей stream-топологии адрес клиента не доходит, поэтому фактически
+  это глобальный cap; см. `docs/deploy.md`;
 - honeypot `website`: заполнен → фейковый `200`, письмо не уходит;
 - лимиты полей заданы схемой.
 

@@ -76,4 +76,8 @@ const mail = new SmtpMail({
 `127.0.0.1`, поэтому лимит фактически глобальный, пока не включён PROXY
 protocol. Код демо читает `ctx.ip`, а не заголовок.
 
+Каталог данных (`DEMO_DATA_DIR`, по умолчанию `demo/.data`) должен быть
+записываемым для `angarika-demo`; при `ProtectSystem=strict` нужен
+`ReadWritePaths=/srv/angarika/backend/demo/.data` в drop-in юнита.
+
 Сайт: https://angarika.ru · Демо: https://demo.angarika.ru
