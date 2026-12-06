@@ -41,8 +41,10 @@ Ubuntu 24.04, nginx 1.30 уже занят другими сайтами (80/443
   остальные сайты — на прежний `8444`, TURN — на `5349`, `nip.io` — на `8443`.
   Nginx-vhost'ы Angarika слушают `proxy_protocol`, поэтому получают реальный
   IP клиента; 80 — ACME и редирект;
-- nginx-vhost — `/etc/nginx/conf.d/angarika.conf`, stream-конфиг оставлен
-  внутренним (`127.0.0.1:9443`) и публично не используется;
+- **trust boundary:** `9444`/`9445` слушают только loopback и доверяют
+  PROXY-заголовку; локальный root/процесс может его подделать. Не выносить
+  эти порты на `0.0.0.0`;
+- nginx-vhost — `/etc/nginx/conf.d/angarika.conf`;
 - статика и playground читаются с диска, запись не нужна.
 
 Сертификат: `angarika.ru` + `www.angarika.ru`, Let's Encrypt (email

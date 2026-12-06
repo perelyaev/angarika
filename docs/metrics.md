@@ -25,15 +25,33 @@ angarika_ws_connections_active
 angarika_build_info{version} 1
 ```
 
-## Алерты
+## Контракт интеграции
 
-- `429` на `/contact` > N/5m — шторм/атака, см. runbook;
-- `5xx` > N/5m — почта/SQLite/приложение;
-- `readyz != 200` — снимать с балансировки;
-- диск > 80%, TLS < 14 дней — инфраструктурные.
+- Реестр живёт в отдельном пакете; включается по образцу логгера:
+  `createApp({ metrics })`. По умолчанию `nullMetrics` — выключено значит
+  бесплатно, без ветвлений в горячем пути.
+- Инкремент — рядом с существующей записью `request` в ядре, где уже есть
+  `status`, `durationMs`, `channel`; отдельного middleware нет.
+- `durationMs` — время до возврата `Response`, **не** до конца стриминга:
+  статика и большие тела не должны искажать p95.
+- `ws_connections_active` берётся из `handle.stats().states.ws` на скрейпе,
+  не счётчиками upgrade/close.
+- `/livez`, `/readyz` и транспортные отказы (413/431) в HTTP-метрики
+  **не входят**.
+- `angarika_contact_messages_total{result="sent"|"honeypot"|"error"}` —
+  отдельный счётчик в контакт-хендлере: `method+status` не отличает письмо
+  от создания пользователя.
 
-## Границы
+## readyz и алерты
 
-- In-memory registry; при рестарте метрики сбрасываются — это норма для
-  single-node v1.0.
-- Multi-process aggregation — v1.x вместе с Redis.
+`/readyz` не считается приложением: источник для алерта —
+**blackbox_exporter** (`probe_success` по `http://127.0.0.1:8080/readyz` и
+`:8790/readyz`) или внешний uptime-чек. Метрик-эндпоинт остаётся дешёвым и
+не зависит от SQLite/диска.
+
+## Compose
+
+Loopback-listener внутри контейнера недоступен Prometheus на хосте.
+Для v1.0 метрики — только systemd-деплой; для compose нужен
+`METRICS_HOST` (default `127.0.0.1`) и публикация только на host-loopback.
+Это отдельное решение, не «просто publish 9464».
