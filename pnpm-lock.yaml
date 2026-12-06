@@ -39,6 +39,9 @@ importers:
       '@angarika/backend-hub':
         specifier: workspace:*
         version: link:../packages/backend/hub
+      '@angarika/backend-metrics':
+        specifier: workspace:*
+        version: link:../packages/backend/metrics
       '@angarika/backend-node-ws':
         specifier: workspace:*
         version: link:../packages/backend/node-ws
