@@ -11,6 +11,11 @@ export interface WebSocketOptions extends WsSocketOptions {
    * известных атак на сжатые потоки. Включать осознанно, отдельным флагом.
    */
   perMessageDeflate?: boolean;
+  /**
+   * Максимальный размер входящего сообщения. 1 МиБ по умолчанию:
+   * неограниченный кадр — это memory DoS на одном сокете.
+   */
+  maxPayload?: number;
 }
 
 /**
@@ -36,6 +41,7 @@ export function upgradeWebSockets(app: App, options: WebSocketOptions = {}): Upg
     // «включившееся после обновления зависимости» сжатие — тихий регресс
     // производительности и класс атак на сжатые потоки.
     perMessageDeflate: options.perMessageDeflate ?? false,
+    maxPayload: options.maxPayload ?? 1024 * 1024,
     handleProtocols: (_protocols, request) => selectedSubprotocols.get(request) ?? false,
   });
 
@@ -60,7 +66,18 @@ export function upgradeWebSockets(app: App, options: WebSocketOptions = {}): Upg
       context.setState('ws');
 
       const socket = new WsSocket(ws, { ...options, logger: app.logger });
-      decision.handler(socket, decision.handshake);
+
+      try {
+        decision.handler(socket, decision.handshake);
+      } catch (error) {
+        // Ошибка в синхронной части WS-хендлера не должна ронять процесс:
+        // закрываем только этот сокет.
+        app.logger.error('ws.handler.error', {
+          path,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        socket.close(1011, 'internal error');
+      }
     });
   };
 }

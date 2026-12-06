@@ -10,7 +10,7 @@ import {
   type SocketLike,
 } from '@angarika/backend-core';
 import { listen, type ListenHandle } from '@angarika/backend-node';
-import { upgradeWebSockets } from './index.js';
+import { upgradeWebSockets, type WebSocketOptions } from './index.js';
 
 describe('upgradeWebSockets', () => {
   const handles: ListenHandle[] = [];
@@ -26,12 +26,12 @@ describe('upgradeWebSockets', () => {
     handles.length = 0;
   });
 
-  async function start(app: App): Promise<ListenHandle> {
+  async function start(app: App, options: WebSocketOptions = {}): Promise<ListenHandle> {
     const handle = listen(app, {
       port: 0,
       host: '127.0.0.1',
       shutdownTimeout: 500,
-      upgrade: upgradeWebSockets(app),
+      upgrade: upgradeWebSockets(app, options),
     });
     await handle.ready();
     handles.push(handle);
@@ -74,6 +74,44 @@ describe('upgradeWebSockets', () => {
     client.send('привет');
 
     await expect(reply).resolves.toBe('привет');
+  });
+
+  it('throw в onMessage не роняет процесс, а уходит в onError', async () => {
+    const errors: Error[] = [];
+    const app = createApp().ws('/throwing', (socket) => {
+      socket.onError((error) => errors.push(error));
+      socket.onMessage(() => {
+        throw new Error('boom');
+      });
+    });
+
+    const handle = await start(app);
+    const client = await connect(handle, '/throwing');
+
+    client.send('first');
+    client.send('second');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(errors.map((error) => error.message)).toEqual(['boom', 'boom']);
+    expect(handle.stats().states.ws).toBe(1);
+  });
+
+  it('maxPayload закрывает сокет на слишком большом сообщении', async () => {
+    const app = createApp().ws('/limited', (socket) => {
+      socket.onMessage((data) => socket.send(data));
+    });
+
+    const handle = await start(app, { maxPayload: 32 });
+    const client = await connect(handle, '/limited');
+    const closed = new Promise<number>((resolve) => {
+      client.once('close', (code) => {
+        resolve(code);
+      });
+    });
+
+    client.send('x'.repeat(1024));
+
+    await expect(closed).resolves.toBe(1009);
   });
 
   it('WS на том же TCP не выглядит вторым in-flight', async () => {

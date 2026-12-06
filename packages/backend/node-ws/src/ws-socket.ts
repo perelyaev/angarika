@@ -74,11 +74,21 @@ export class WsSocket implements SocketLike {
 
     ws.on('message', (data: RawData, isBinary: boolean) => {
       const bytes = toBytes(data);
-      this.#messageHandler?.(isBinary ? bytes : Buffer.from(bytes).toString('utf8'));
+      const handler = this.#messageHandler;
+
+      if (handler === undefined) return;
+
+      try {
+        handler(isBinary ? bytes : Buffer.from(bytes).toString('utf8'));
+      } catch (error) {
+        // Ошибка одного сообщения не роняет процесс и не рвёт сокет:
+        // контракт — отдать её в onError, как у транспорта.
+        this.#reportError(error);
+      }
     });
 
     ws.on('error', (error: Error) => {
-      this.#errorHandler?.(error);
+      this.#reportError(error);
     });
 
     ws.on('close', (code: number, reason: Buffer) => {
@@ -189,6 +199,20 @@ export class WsSocket implements SocketLike {
 
   onDispose(handler: () => void): void {
     this.#disposeHandlers.push(handler);
+  }
+
+  #reportError(error: unknown): void {
+    const normalized = error instanceof Error ? error : new Error(String(error));
+    this.#logger.error('ws.error', { error: normalized.message });
+
+    try {
+      this.#errorHandler?.(normalized);
+    } catch (handlerError) {
+      // Ошибка подписчика onError не должна превращаться в uncaught.
+      this.#logger.error('ws.error.handler', {
+        error: handlerError instanceof Error ? handlerError.message : String(handlerError),
+      });
+    }
   }
 
   #dispose(): void {
