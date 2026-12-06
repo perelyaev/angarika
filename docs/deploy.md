@@ -51,9 +51,10 @@ Ubuntu 24.04, nginx 1.30 уже занят другими сайтами (80/443
 `admin@angarika.ru`), истекает 2027-03-04. `certbot renew --dry-run
 --no-random-sleep-on-renew` подтвердил renewal для angarika.ru и
 demo.angarika.ru; poputny.ru в том же прогоне падает (чужой сайт, вне
-Angarika). Таймер `certbot.timer` активен. MX у домена пока нет: ящик
-`admin@angarika.ru` нужно завести отдельно (REG.RU/Яндекс 360), на TLS это
-не влияет.
+Angarika). Таймер `certbot.timer` активен. MX: `angarika.ru → mail.angarika.ru`,
+Postfix/Dovecot работают, `info@angarika.ru` — реальный ящик. Для алертов
+заводится отдельный `alerts@angarika.ru`, чтобы не смешивать мониторинг с
+заявками контактной формы.
 
 ## Сборка и деплой
 

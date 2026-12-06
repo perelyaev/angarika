@@ -17,6 +17,22 @@ groups:
         annotations:
           summary: 'metrics listener не скрейпится: {{ $labels.job }}'
 
+      - alert: AngarikaAlertmanagerDown
+        expr: up{job="alertmanager"} == 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: 'Alertmanager не скрейпится'
+
+      - alert: AngarikaNotificationFailures
+        expr: rate(alertmanager_notifications_failed_total[5m]) > 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: 'Alertmanager не может доставить уведомления'
+
       - alert: Angarika5xx
         expr: sum(rate(angarika_http_requests_total{status=~"5.."}[5m])) > 0.2
         for: 5m
