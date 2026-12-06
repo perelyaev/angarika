@@ -22,6 +22,7 @@
 - [Логирование: LoggerPort](https://github.com/angarika-ru/angarika/blob/main/docs/logging.md): logging
 - [Почта angarika.ru (собственный сервер)](https://github.com/angarika-ru/angarika/blob/main/docs/mail.md): mail
 - [MCP-инструменты из IR](https://github.com/angarika-ru/angarika/blob/main/docs/mcp.md): mcp
+- [Metrics: Prometheus без зависимостей](https://github.com/angarika-ru/angarika/blob/main/docs/metrics.md): metrics
 - [Product v1.0: safety and operations decisions](https://github.com/angarika-ru/angarika/blob/main/docs/product-v1.md): product-v1
 - [Queue: фоновые задачи](https://github.com/angarika-ru/angarika/blob/main/docs/queue.md): queue
 - [Релиз и scaffold](https://github.com/angarika-ru/angarika/blob/main/docs/release.md): release
