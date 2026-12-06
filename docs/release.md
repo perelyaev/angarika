@@ -63,3 +63,8 @@ pnpm verify                           # единый гейт: build/lint/typech
 node scripts/release.mjs minor        # dry-run на текущем HEAD
 node --check scripts/release.mjs
 ```
+
+`verify` запускает тесты последовательно (`--workspace-concurrency=1`):
+параллельный прогон на Windows изредка роняет worker IPC (`Channel closed`),
+и тогда локальный зелёный перестаёт быть равен CI. Не «оптимизировать»
+обратно без замены воркеров на стабильные.
