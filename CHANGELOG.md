@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.0] - 2026-12-06
+
+### feat
+
+- **queue**: QueuePort и in-memory очередь (307f193)
+
 ## [0.6.0] - 2026-12-06
 
 ### feat

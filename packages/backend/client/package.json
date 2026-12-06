@@ -1,6 +1,6 @@
 {
   "name": "@angarika/backend-client",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": false,
   "description": "Генератор клиента из IR: client.ts, types.ts, errors.ts, ws.ts",
   "license": "MIT",
