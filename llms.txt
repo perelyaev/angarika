@@ -25,6 +25,7 @@
 - [Product v1.0: safety and operations decisions](https://github.com/angarika-ru/angarika/blob/main/docs/product-v1.md): product-v1
 - [Queue: фоновые задачи](https://github.com/angarika-ru/angarika/blob/main/docs/queue.md): queue
 - [Релиз и scaffold](https://github.com/angarika-ru/angarika/blob/main/docs/release.md): release
+- [Runbook: эксплуатация Angarika](https://github.com/angarika-ru/angarika/blob/main/docs/runbook.md): runbook
 - [Статика: serveStatic](https://github.com/angarika-ru/angarika/blob/main/docs/static.md): static
 - [SQLite StoragePort](https://github.com/angarika-ru/angarika/blob/main/docs/storage-sqlite.md): storage-sqlite
 - [Storage: key-value порт](https://github.com/angarika-ru/angarika/blob/main/docs/storage.md): storage
