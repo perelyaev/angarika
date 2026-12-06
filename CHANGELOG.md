@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.11.1] - 2026-12-06
+
+### Client
+
+- union в элементах массива генерируется как `(string | number)[]`, а не
+  `string | number[]`;
+- дубли path-параметров (`/a/:id/:id`) дают один аргумент и компилируемый
+  метод; OpenAPI и клиент читают один IR одинаково;
+- регрессионные тесты на оба случая.
+
+### Core
+
+- `validateResponse: false` на роуте теперь действительно отключает
+  глобальный `validateResponses: true` (override, а не второй независимый
+  флаг); семантика зафиксирована в `docs/architecture-decisions.md`.
+
+### Release
+
+- `isPublished` и проверка tarball повторяют сетевые запросы с backoff
+  (5 попыток), чтобы ECONNRESET не завершал релиз;
+- runbook для staged-пакета и финального тега — `docs/release.md`.
+
+### Checks
+
+- **377 тестов** в 17 наборах; `pnpm verify` — зелёный.
+
 ## [0.11.0] - 2026-12-06
 
 ### Mail
