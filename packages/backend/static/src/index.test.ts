@@ -204,6 +204,16 @@ describe('serveStatic', () => {
     expect(response.headers.get('accept-ranges')).toBe('bytes');
   });
 
+  it('удалённый файл — 404, а не закешированный ответ', async () => {
+    const path = join(root, 'temporary.txt');
+    await writeFile(path, 'temporary');
+
+    expect((await get('/assets/temporary.txt')).status).toBe(200);
+    await rm(path, { force: true });
+
+    expect((await get('/assets/temporary.txt')).status).toBe(404);
+  });
+
   it('симлинк наружу корня — 404', async () => {
     const link = join(root, 'link.txt');
 
