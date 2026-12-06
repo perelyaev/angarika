@@ -1,4 +1,7 @@
 import { createServer, type Server, type Socket } from 'node:net';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createSecureContext, TLSSocket } from 'node:tls';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SmtpError, SmtpMail } from './smtp.js';
 
@@ -14,7 +17,7 @@ interface FakeOptions {
   rcptCode?: number;
   eightBit?: boolean;
   greeting?: string;
-  size?: number;
+  size?: number | null;
 }
 
 async function fakeSmtp(options: FakeOptions = {}): Promise<FakeSmtp> {
@@ -61,8 +64,12 @@ async function fakeSmtp(options: FakeOptions = {}): Promise<FakeSmtp> {
             '250-fake',
             '250-AUTH PLAIN LOGIN',
             ...(options.eightBit === false ? [] : ['250-8BITMIME']),
-            `250 SIZE ${String(options.size ?? 1000000)}`,
+            ...(options.size === null ? [] : [`250 SIZE ${String(options.size ?? 1000000)}`]),
           ];
+          // Последняя строка многострочного ответа — с пробелом, иначе клиент
+          // ждёт продолжения (актуально для сервера без SIZE).
+          const last = lines.length - 1;
+          lines[last] = (lines[last] ?? '').replace(/^250-/u, '250 ');
           socket.write(`${lines.join('\r\n')}\r\n`);
           continue;
         }
@@ -126,6 +133,125 @@ async function fakeSmtp(options: FakeOptions = {}): Promise<FakeSmtp> {
 }
 
 const servers: FakeSmtp[] = [];
+
+/** Минимальный STARTTLS-сервер: 220 → EHLO → STARTTLS → EHLO → AUTH → DATA. */
+async function fakeStartTlsSmtp(): Promise<{
+  port: number;
+  commands: string[];
+  messages: string[];
+  close(): Promise<void>;
+}> {
+  const key = readFileSync(join(import.meta.dirname, 'fixtures', 'key.pem'));
+  const cert = readFileSync(join(import.meta.dirname, 'fixtures', 'cert.pem'));
+  const context = createSecureContext({ key, cert, passphrase: 'test' });
+  const commands: string[] = [];
+  const messages: string[] = [];
+  const sockets = new Set<Socket>();
+
+  const server: Server = createServer((socket) => {
+    sockets.add(socket);
+    let current: Socket = socket;
+    let buffer = '';
+    let inData = false;
+    let currentMessage: string[] = [];
+
+    const onData = (chunk: string): void => {
+      buffer += chunk;
+
+      for (;;) {
+        const index = buffer.indexOf('\r\n');
+        if (index === -1) return;
+        const line = buffer.slice(0, index);
+        buffer = buffer.slice(index + 2);
+
+        if (inData) {
+          if (line === '.') {
+            messages.push(currentMessage.join('\r\n'));
+            currentMessage = [];
+            inData = false;
+            current.write('250 queued\r\n');
+          } else {
+            currentMessage.push(line);
+          }
+          continue;
+        }
+
+        commands.push(line);
+        const upper = line.toUpperCase();
+
+        if (upper.startsWith('EHLO')) {
+          current.write(
+            current === socket
+              ? '250-fake\r\n250-STARTTLS\r\n250 AUTH PLAIN\r\n'
+              : '250-fake\r\n250 AUTH PLAIN\r\n',
+          );
+          continue;
+        }
+
+        if (upper === 'STARTTLS') {
+          current.write('220 go\r\n');
+          current.removeListener('data', onData);
+          const secure = new TLSSocket(current, { isServer: true, secureContext: context });
+          current = secure;
+          secure.setEncoding('utf8');
+          secure.on('data', onData);
+          continue;
+        }
+
+        if (upper.startsWith('AUTH PLAIN')) {
+          current.write('235 ok\r\n');
+          continue;
+        }
+
+        if (upper.startsWith('MAIL FROM')) {
+          current.write('250 ok\r\n');
+          continue;
+        }
+
+        if (upper.startsWith('RCPT TO')) {
+          current.write('250 ok\r\n');
+          continue;
+        }
+
+        if (upper === 'DATA') {
+          inData = true;
+          current.write('354 go\r\n');
+          continue;
+        }
+
+        if (upper === 'QUIT') {
+          current.write('221 bye\r\n');
+          current.end();
+        }
+      }
+    };
+
+    socket.setEncoding('utf8');
+    socket.write('220 fake\r\n');
+    socket.on('data', onData);
+    socket.on('close', () => sockets.delete(socket));
+  });
+
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address();
+  const port = typeof address === 'object' && address !== null ? address.port : 0;
+
+  return {
+    port,
+    commands,
+    messages,
+    async close(): Promise<void> {
+      for (const socket of sockets) socket.destroy();
+      await new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      });
+    },
+  };
+}
 
 afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => server.close()));
@@ -212,6 +338,8 @@ describe('SmtpMail', () => {
   it('длинная кириллическая тема складывается и декодируется', async () => {
     const server = await fakeSmtp();
     servers.push(server);
+    // Защищает: encoded-word режется между code points/словами, а не посреди
+    // base64-последовательности; получатель собирает исходный Subject.
     const subject = 'Привет, это длинная тема письма с кириллицей '.repeat(5).trim();
 
     await mailFor(server).send({ to: 'user@example.com', subject, text: 'x' });
@@ -252,6 +380,62 @@ describe('SmtpMail', () => {
 
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain('AUTH PLAIN уйдёт в открытом виде');
+  });
+
+  it('STARTTLS: AUTH и DATA идут после TLS-апгрейда', async () => {
+    const server = await fakeStartTlsSmtp();
+    const mail = new SmtpMail({
+      host: '127.0.0.1',
+      port: server.port,
+      from: 'info@angarika.ru',
+      user: 'info',
+      pass: 'secret',
+      tlsRejectUnauthorized: false,
+    });
+
+    try {
+      await mail.send({ to: 'user@example.com', subject: 'tls', text: 'secret' });
+
+      expect(server.commands).toContain('STARTTLS');
+      expect(server.commands.some((line) => line.startsWith('AUTH PLAIN'))).toBe(true);
+      expect(server.messages).toHaveLength(1);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('SIZE не объявлен — проверка пропускается', async () => {
+    const server = await fakeSmtp({ size: null });
+    servers.push(server);
+
+    await mailFor(server).send({ to: 'user@example.com', subject: 'x', text: 'y' });
+
+    expect(server.messages).toHaveLength(1);
+    expect(server.commands.some((line) => line === 'DATA')).toBe(true);
+  });
+
+  it('без STARTTLS дефолт requireTls:true отказывает до MAIL FROM', async () => {
+    const server = await fakeSmtp();
+    servers.push(server);
+    const mail = new SmtpMail({
+      host: '127.0.0.1',
+      port: server.port,
+      from: 'info@angarika.ru',
+      user: 'info',
+      pass: 'secret',
+      onWarning: () => {
+        /* предупреждение не ожидается: падаем раньше AUTH */
+      },
+    });
+
+    const error: unknown = await mail
+      .send({ to: 'user@example.com', subject: 'x', text: 'y' })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(SmtpError);
+    expect((error as Error).message).toContain('не предлагает STARTTLS');
+    expect(server.commands.some((line) => line.startsWith('MAIL FROM'))).toBe(false);
+    expect(server.commands.some((line) => line === 'DATA')).toBe(false);
   });
 
   it('5xx — постоянная ошибка', async () => {

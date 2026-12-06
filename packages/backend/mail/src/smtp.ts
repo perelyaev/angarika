@@ -22,10 +22,12 @@ export interface SmtpMailOptions {
   pass?: string;
   /** true — implicit TLS (465); false — STARTTLS (587). */
   secure?: boolean;
-  /** Для локальных тестов; в проде не выключать. */
+  /** Требовать STARTTLS (по умолчанию true); false — только для доверенной сети. */
   requireTls?: boolean;
   /** Предупреждение о небезопасном AUTH; по умолчанию process.emitWarning. */
   onWarning?: (message: string) => void;
+  /** Для self-signed тестовых серверов; в проде не выключать. */
+  tlsRejectUnauthorized?: boolean;
   timeoutMs?: number;
 }
 
@@ -133,9 +135,14 @@ function connectNet(host: string, port: number, timeoutMs: number): Promise<Sock
   });
 }
 
-function connectTls(host: string, port: number, timeoutMs: number): Promise<TLSSocket> {
+function connectTls(
+  host: string,
+  port: number,
+  timeoutMs: number,
+  rejectUnauthorized: boolean,
+): Promise<TLSSocket> {
   return new Promise((resolve, reject) => {
-    const socket = tlsConnect({ host, port, servername: host });
+    const socket = tlsConnect({ host, port, servername: host, rejectUnauthorized });
     socket.setTimeout(timeoutMs, () => {
       socket.destroy(new Error('SMTP: TLS timeout'));
     });
@@ -146,9 +153,14 @@ function connectTls(host: string, port: number, timeoutMs: number): Promise<TLSS
   });
 }
 
-function upgradeTls(socket: Socket, host: string, timeoutMs: number): Promise<TLSSocket> {
+function upgradeTls(
+  socket: Socket,
+  host: string,
+  timeoutMs: number,
+  rejectUnauthorized: boolean,
+): Promise<TLSSocket> {
   return new Promise((resolve, reject) => {
-    const secured = tlsConnect({ socket, servername: host });
+    const secured = tlsConnect({ socket, servername: host, rejectUnauthorized });
     secured.setTimeout(timeoutMs, () => {
       secured.destroy(new Error('SMTP: TLS timeout'));
     });
@@ -206,9 +218,11 @@ async function openSession(options: SmtpMailOptions): Promise<Session> {
   const port = options.port ?? (options.secure === true ? 465 : 587);
   const timeoutMs = options.timeoutMs ?? 15_000;
   const secure = options.secure === true;
+  const requireTls = options.requireTls ?? true;
+  const rejectUnauthorized = options.tlsRejectUnauthorized !== false;
 
   let socket: Socket = secure
-    ? await connectTls(options.host, port, timeoutMs)
+    ? await connectTls(options.host, port, timeoutMs, rejectUnauthorized)
     : await connectNet(options.host, port, timeoutMs);
 
   socket.setTimeout(timeoutMs, () => socket.destroy(new Error('SMTP: timeout')));
@@ -219,7 +233,7 @@ async function openSession(options: SmtpMailOptions): Promise<Session> {
 
     let { capabilities, auth, sizeLimit } = await ehlo(socket, reader);
 
-    if (!secure && options.requireTls !== false) {
+    if (!secure && requireTls) {
       if (!capabilities.has('STARTTLS')) {
         throw new SmtpError('SMTP: сервер не предлагает STARTTLS', null, false);
       }
@@ -227,7 +241,7 @@ async function openSession(options: SmtpMailOptions): Promise<Session> {
       expectCode(await command(socket, reader, 'STARTTLS'), 220, 'STARTTLS');
       reader.close();
 
-      socket = await upgradeTls(socket, options.host, timeoutMs);
+      socket = await upgradeTls(socket, options.host, timeoutMs, rejectUnauthorized);
       reader = readerFor(socket);
       ({ capabilities, auth, sizeLimit } = await ehlo(socket, reader));
     }
