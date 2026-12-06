@@ -211,6 +211,11 @@ app.use(async (ctx, next) => {
 - `UpgradeAccept` получает `subprotocol?: string` и `headers?: readonly [string, string][]`.
 - Ядро валидирует: subprotocol, которого клиент не предлагал в
   `Sec-WebSocket-Protocol`, — `reject 400` (`invalid_subprotocol`).
+- Если клиент предложил subprotocol, а приложение не выбрало ни один, сервер
+  отвечает `101` без заголовка и пишет `ws.subprotocol.none_selected`. Клиент
+  по RFC 6455 обязан провалить такое соединение — это намерение протокола, а
+  не дефект сервера. Будущая опция `subprotocols?: string[]` позволит
+  приложению объявить допустимые протоколы и выбрать первый совпавший.
 - Заголовки пропускаются только по whitelist (сейчас — `sec-websocket-protocol`),
   остальные молча отбрасываются. «Иногда доходящие» заголовки — худший вид бага.
 

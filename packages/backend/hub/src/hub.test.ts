@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { createApp, requireAuth, type LoggerPort, type RequestLike } from '@angarika/backend-core';
+import {
+  createApp,
+  requireAuth,
+  SEND_BACKPRESSURED,
+  SEND_CLOSED,
+  SEND_OK,
+  type LoggerPort,
+  type RequestLike,
+  type SendStatus,
+  type SocketLike,
+} from '@angarika/backend-core';
 import { createMemoryStorage } from '@angarika/backend-storage';
 import { MemorySocket, MemoryTransport } from '@angarika/backend-testing';
 import { createLocalBroker } from './broker.js';
-import { createHub } from './hub.js';
+import { createHub, type BackpressureInfo } from './hub.js';
 
 describe('hub', () => {
   it('broadcast доходит только до участников комнаты', () => {
@@ -227,7 +237,118 @@ describe('hub', () => {
     hub.broadcast('room', 'hi');
     expect(accepted.socket?.sent).toEqual(['hi']);
   });
+  it('SEND_CLOSED убирает сокет из комнат немедленно, не дожидаясь dispose', () => {
+    const hub = createHub();
+    const closed = stubSocket('closed', SEND_CLOSED);
+    const alive = stubSocket('alive');
+
+    hub.join('room', closed);
+    hub.join('room', alive);
+
+    hub.broadcast('room', 'first');
+
+    // Попытка доставки была, но сокет уже мёртв — он выбывает сразу.
+    expect(closed.sent).toEqual(['first']);
+    expect(hub.size('room')).toBe(1);
+    expect(alive.sent).toEqual(['first']);
+
+    hub.broadcast('room', 'second');
+
+    expect(closed.sent).toEqual(['first']);
+    expect(alive.sent).toEqual(['first', 'second']);
+  });
+
+  it('исключение send не рвёт доставку остальным участникам', () => {
+    const hub = createHub();
+    const broken = stubSocket('broken', SEND_OK, { throwOnSend: true });
+    const alive = stubSocket('alive');
+
+    hub.join('room', broken);
+    hub.join('room', alive);
+
+    expect(() => {
+      hub.broadcast('room', 'x');
+    }).not.toThrow();
+
+    expect(alive.sent).toEqual(['x']);
+    expect(hub.size('room')).toBe(1);
+  });
+
+  it('SEND_BACKPRESSURED уходит в onBackpressured, доставка продолжается', () => {
+    const events: BackpressureInfo[] = [];
+    const hub = createHub({
+      onBackpressured: (info) => {
+        events.push(info);
+      },
+    });
+    const slow = stubSocket('slow', SEND_BACKPRESSURED);
+    const fast = stubSocket('fast');
+
+    hub.join('room', slow);
+    hub.join('room', fast);
+    hub.broadcast('room', 'x');
+
+    expect(events).toEqual([{ room: 'room', socketId: 'slow', bufferedAmount: 7 }]);
+    expect(fast.sent).toEqual(['x']);
+    // Backpressure — не повод выкидывать из комнаты: политика у приложения.
+    expect(hub.size('room')).toBe(2);
+  });
+
+  it('ошибка onBackpressured не рвёт доставку', () => {
+    const hub = createHub({
+      onBackpressured: () => {
+        throw new Error('метрика упала');
+      },
+    });
+    const slow = stubSocket('slow', SEND_BACKPRESSURED);
+    const alive = stubSocket('alive');
+
+    hub.join('room', slow);
+    hub.join('room', alive);
+
+    expect(() => {
+      hub.broadcast('room', 'x');
+    }).not.toThrow();
+
+    expect(alive.sent).toEqual(['x']);
+  });
 });
+
+interface StubOptions {
+  throwOnSend?: boolean;
+}
+
+interface StubSocket extends SocketLike {
+  readonly sent: string[];
+  readonly bufferedAmount: number;
+}
+
+/**
+ * Сокет-заглушка с управляемым статусом send. MemorySocket умеет закрываться
+ * через close(), но здесь нужен именно «мёртвый» сокет без dispose-события —
+ * так воспроизводится разрыв между SEND_CLOSED и onDispose.
+ */
+function stubSocket(id: string, status: SendStatus, options: StubOptions = {}): StubSocket {
+  const sent: string[] = [];
+
+  return {
+    id,
+    data: new Map<string, unknown>(),
+    bufferedAmount: 7,
+    sent,
+    send(data): SendStatus {
+      if (options.throwOnSend === true) throw new Error('send failed');
+      sent.push(String(data));
+      return status;
+    },
+    close: () => undefined,
+    onDrain: () => undefined,
+    onMessage: () => undefined,
+    onError: () => undefined,
+    onClose: () => undefined,
+    onDispose: () => undefined,
+  };
+}
 
 function upgradeRequest(path: string, headers: Record<string, string> = {}): RequestLike {
   const normalized = Object.fromEntries(

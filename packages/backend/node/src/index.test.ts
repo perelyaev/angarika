@@ -200,6 +200,61 @@ describe('listen()', () => {
     }
   });
 
+  it('обрыв клиента отменяет тело Response в обоих режимах', async () => {
+    let cancelled = 0;
+    const timers: NodeJS.Timeout[] = [];
+
+    const app = createApp().get('/tail', () => {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          // Поток «живой»: пишет постоянно, иначе сервер не узнает об обрыве,
+          // пока не попробует записать следующий чанк.
+          const timer = setInterval(() => {
+            try {
+              controller.enqueue(new TextEncoder().encode('x'.repeat(1024)));
+            } catch {
+              clearInterval(timer);
+            }
+          }, 20);
+
+          timers.push(timer);
+        },
+        cancel() {
+          cancelled += 1;
+          for (const timer of timers) clearInterval(timer);
+        },
+      });
+
+      return new Response(stream, { headers: { 'content-type': 'text/plain' } });
+    });
+
+    for (const options of [{}, { richRequest: true }]) {
+      cancelled = 0;
+      const instance = await startServer(app, options);
+      running.push(instance);
+
+      const abort = new AbortController();
+      const response = await fetch(`${instance.url}/tail`, { signal: abort.signal });
+      const body = response.body;
+
+      if (body === null) throw new Error('нет тела ответа');
+
+      const reader = body.getReader();
+      await reader.read();
+
+      abort.abort();
+
+      // Отмена источника асинхронна: прокручиваем цикл событий до срабатывания.
+      for (let attempt = 0; attempt < 50 && cancelled === 0; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+
+      for (const timer of timers.splice(0)) clearInterval(timer);
+
+      expect(cancelled, `rich=${String(options.richRequest ?? false)}`).toBeGreaterThan(0);
+    }
+  });
+
   it('Content-Length считает байты UTF-8, а не символы', async () => {
     const body = 'привет😀';
     const app = createApp().get('/utf8', (ctx) => ctx.text(body));

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { connect as connectTcp } from 'node:net';
 import WebSocket from 'ws';
 import {
   SEND_BACKPRESSURED,
@@ -60,6 +61,63 @@ describe('upgradeWebSockets', () => {
     });
   }
 
+  /** Сырой handshake по HTTP: заголовки ответа видны до WS-клиента. */
+  function rawHandshake(
+    port: number,
+    path: string,
+    protocols: readonly string[],
+  ): Promise<{ status: number; headers: Record<string, string> }> {
+    return new Promise((resolve, reject) => {
+      const socket = connectTcp(port, '127.0.0.1');
+      let buffer = '';
+
+      socket.setEncoding('utf8');
+      socket.once('error', reject);
+
+      socket.on('connect', () => {
+        socket.write(
+          [
+            `GET ${path} HTTP/1.1`,
+            `Host: 127.0.0.1:${String(port)}`,
+            'Upgrade: websocket',
+            'Connection: Upgrade',
+            'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
+            'Sec-WebSocket-Version: 13',
+            `Sec-WebSocket-Protocol: ${protocols.join(', ')}`,
+            '',
+            '',
+          ].join('\r\n'),
+        );
+      });
+
+      socket.on('data', (chunk: string) => {
+        buffer += chunk;
+
+        const end = buffer.indexOf('\r\n\r\n');
+        if (end === -1) return;
+
+        socket.destroy();
+
+        const [statusLine, ...headerLines] = buffer.slice(0, end).split('\r\n');
+        const headers: Record<string, string> = {};
+
+        for (const line of headerLines) {
+          const separator = line.indexOf(':');
+          if (separator > 0) {
+            headers[line.slice(0, separator).toLowerCase()] = line.slice(separator + 1).trim();
+          }
+        }
+
+        resolve({ status: Number(statusLine?.split(' ')[1] ?? 0), headers });
+      });
+
+      setTimeout(() => {
+        socket.destroy();
+        reject(new Error('handshake timeout'));
+      }, 2000).unref();
+    });
+  }
+
   it('отвечает эхом на текстовые сообщения', async () => {
     const app = createApp().ws('/echo', (socket) => {
       socket.onMessage((data) => {
@@ -74,6 +132,47 @@ describe('upgradeWebSockets', () => {
     client.send('привет');
 
     await expect(reply).resolves.toBe('привет');
+  });
+
+  it('клиент предложил subprotocol, приложение не выбрало — 101 без заголовка', async () => {
+    const app = createApp().ws('/plain', () => undefined);
+
+    const handle = await start(app);
+    const handshake = await rawHandshake(handle.port, '/plain', ['chat']);
+
+    // Сервер не подменяет выбор приложения: заголовка согласования нет.
+    // Клиент (ws, браузер) такой ответ по RFC 6455 обязан отклонить.
+    expect(handshake.status).toBe(101);
+    expect(handshake.headers['sec-websocket-protocol']).toBeUndefined();
+  });
+
+  it('приложение выбрало subprotocol — он согласуется в handshake', async () => {
+    const app = createApp()
+      .use((ctx, next) => {
+        ctx.webSocket({ subprotocol: 'chat' });
+        return next();
+      })
+      .ws('/chat', () => undefined);
+
+    const handle = await start(app);
+    const client = new WebSocket(`ws://127.0.0.1:${String(handle.port)}/chat`, ['chat']);
+
+    clients.push(client);
+    await new Promise<void>((resolve, reject) => {
+      client.once('open', () => {
+        resolve();
+      });
+      client.once('error', reject);
+    });
+
+    expect(client.protocol).toBe('chat');
+  });
+
+  it('heartbeatMs: невалидное значение — ошибка конфигурации', () => {
+    const app = createApp().ws('/x', () => undefined);
+
+    expect(() => upgradeWebSockets(app, { heartbeatMs: -1 })).toThrow(RangeError);
+    expect(() => upgradeWebSockets(app, { heartbeatMs: 1.5 })).toThrow(RangeError);
   });
 
   it('throw в onMessage не роняет процесс, а уходит в onError', async () => {

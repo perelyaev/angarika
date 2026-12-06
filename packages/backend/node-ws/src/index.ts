@@ -1,7 +1,7 @@
 import { STATUS_CODES } from 'node:http';
 import type { Socket } from 'node:net';
-import { WebSocketServer } from 'ws';
-import type { App, RawResponse } from '@angarika/backend-core';
+import { WebSocketServer, type WebSocket as WsConnection } from 'ws';
+import type { App, RawBody, RawResponse } from '@angarika/backend-core';
 import type { UpgradeContext, UpgradeListener } from '@angarika/backend-node';
 import { WsSocket, type WsSocketOptions } from './ws-socket.js';
 
@@ -16,6 +16,11 @@ export interface WebSocketOptions extends WsSocketOptions {
    * неограниченный кадр — это memory DoS на одном сокете.
    */
   maxPayload?: number;
+  /**
+   * Период ping/pong-heartbeat в миллисекундах (0 — выключить).
+   * Полумёртвые TCP (мобильные сети, NAT) без него висят часами.
+   */
+  heartbeatMs?: number;
 }
 
 /**
@@ -35,6 +40,12 @@ export function upgradeWebSockets(app: App, options: WebSocketOptions = {}): Upg
   // UpgradeAccept и явную запись в handshake-ответ.
   const selectedSubprotocols = new WeakMap<object, string>();
 
+  const heartbeatMs = options.heartbeatMs ?? 30_000;
+
+  if (!Number.isInteger(heartbeatMs) || heartbeatMs < 0) {
+    throw new RangeError('WebSocket: heartbeatMs должен быть неотрицательным целым');
+  }
+
   const wss = new WebSocketServer({
     noServer: true,
     // Явно, а не по умолчанию: дефолты ws менялись между версиями, а
@@ -42,8 +53,46 @@ export function upgradeWebSockets(app: App, options: WebSocketOptions = {}): Upg
     // производительности и класс атак на сжатые потоки.
     perMessageDeflate: options.perMessageDeflate ?? false,
     maxPayload: options.maxPayload ?? 1024 * 1024,
-    handleProtocols: (_protocols, request) => selectedSubprotocols.get(request) ?? false,
+    // false — «не выбирать протокол»: ws ответит 101 без Sec-WebSocket-Protocol.
+    // Сервер выбор приложения не подменяет; клиент, предлагавший протоколы,
+    // такой ответ по RFC 6455 отклоняет — поэтому недостающий выбор пишем в лог.
+    handleProtocols: (protocols, request) => {
+      const selected = selectedSubprotocols.get(request);
+
+      if (selected !== undefined) return selected;
+
+      if (protocols.size > 0) {
+        app.logger.warn('ws.subprotocol.none_selected', { offered: [...protocols].join(',') });
+      }
+
+      return false;
+    },
   });
+
+  // Живые сокеты: pong вернул — считаем живым. Set, а не поле на ws, чтобы
+  // не трогать объект библиотеки.
+  const alive = new Set<WsConnection>();
+
+  if (heartbeatMs > 0) {
+    const timer = setInterval(() => {
+      for (const ws of wss.clients) {
+        if (!alive.has(ws)) {
+          // Pong не пришёл за период: соединение мертво, освобождаем fd.
+          ws.terminate();
+          continue;
+        }
+
+        alive.delete(ws);
+        ws.ping();
+      }
+    }, heartbeatMs);
+
+    // Heartbeat не должен держать процесс живым при shutdown.
+    timer.unref();
+    wss.on('close', () => {
+      clearInterval(timer);
+    });
+  }
 
   return async (context: UpgradeContext): Promise<void> => {
     const path = context.request.pathname ?? new URL(context.request.url).pathname;
@@ -59,11 +108,26 @@ export function upgradeWebSockets(app: App, options: WebSocketOptions = {}): Upg
 
     if (decision.subprotocol !== undefined) {
       selectedSubprotocols.set(context.incoming, decision.subprotocol);
+    } else if (context.incoming.headers['sec-websocket-protocol'] !== undefined) {
+      // Клиент предложил протоколы, приложение не выбрало: 101 без заголовка.
+      // Клиент по RFC 6455 обязан отклонить такое соединение; сервер не
+      // подменяет выбор приложения. Диагностируем, чтобы это не было тишиной.
+      app.logger.warn('ws.subprotocol.none_selected', { path });
     }
 
     wss.handleUpgrade(context.incoming, context.socket, context.head, (ws) => {
       // Метка на существующем TCP-соединении: WS не становится вторым in-flight.
       context.setState('ws');
+
+      if (heartbeatMs > 0) {
+        alive.add(ws);
+        ws.on('pong', () => {
+          alive.add(ws);
+        });
+        ws.on('close', () => {
+          alive.delete(ws);
+        });
+      }
 
       const socket = new WsSocket(ws, { ...options, logger: app.logger });
 
@@ -84,7 +148,7 @@ export function upgradeWebSockets(app: App, options: WebSocketOptions = {}): Upg
 
 /** Отклонённый апгрейд — обычный HTTP-ответ, после которого сокет закрывается. */
 function writeReject(socket: Socket, response: RawResponse): void {
-  const body = typeof response.body === 'string' ? response.body : '';
+  const body = bodyToString(response.body);
 
   // Content-Length ставим только если ядро его не поставило: дубль заголовка
   // ломает часть прокси и клиентов, а RawResponse этого не запрещает.
@@ -103,6 +167,17 @@ function writeReject(socket: Socket, response: RawResponse): void {
   lines.push('connection: close', '', body);
 
   socket.end(lines.join('\r\n'));
+}
+
+/**
+ * Тело reject-ответа в строку: ядро разрешает Uint8Array, а раньше байты
+ * молча превращались в пустое тело при неверном content-length.
+ * Потоки в reject не приходят — контракт отклонения синхронный.
+ */
+function bodyToString(body: RawBody): string {
+  if (typeof body === 'string') return body;
+  if (body instanceof Uint8Array) return Buffer.from(body).toString('utf8');
+  return '';
 }
 
 export { WsSocket, type WsSocketOptions } from './ws-socket.js';

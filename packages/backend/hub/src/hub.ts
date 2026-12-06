@@ -1,6 +1,9 @@
 import {
   nullLogger,
+  SEND_BACKPRESSURED,
+  SEND_CLOSED,
   type LoggerPort,
+  type SendStatus,
   type SocketLike,
   type StoragePort,
 } from '@angarika/backend-core';
@@ -24,6 +27,18 @@ export interface HubOptions {
   historyLimit?: number;
   /** Ошибка записи истории: не бросается в broadcast. */
   onHistoryError?: (error: unknown) => void;
+  /**
+   * Сокет принял сообщение, но его буфер переполнен (SEND_BACKPRESSURED).
+   * Политику задаёт приложение (drop/close/очередь), hub только сообщает.
+   */
+  onBackpressured?: (info: BackpressureInfo) => void;
+}
+
+/** Факт переполнения буфера у участника комнаты. */
+export interface BackpressureInfo {
+  room: string;
+  socketId: string;
+  bufferedAmount: number;
 }
 
 export interface Hub {
@@ -37,6 +52,10 @@ export interface Hub {
   history(room: string, limit?: number): Promise<HubHistoryRecord[]>;
   /** Дождаться in-flight записей истории — для тестов и graceful shutdown. */
   drainHistory(): Promise<void>;
+}
+
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 const SEQ_WIDTH = 10;
@@ -161,7 +180,56 @@ export function createHub(options: HubOptions = {}): Hub {
     const members = rooms.get(room);
     if (members === undefined) return;
 
-    for (const socket of members) socket.send(message);
+    // Итерация по Set переживает удаление текущего элемента, поэтому leaveAll
+    // ниже безопасен: остальные участники комнаты сообщение всё равно получат.
+    for (const socket of members) {
+      let status: SendStatus;
+
+      try {
+        status = socket.send(message);
+      } catch (error) {
+        // Один упавший транспорт не должен лишать сообщения остальных:
+        // сокет считается мёртвым и уходит из комнат немедленно.
+        logger.error('hub.send', {
+          room,
+          socketId: socket.id,
+          error: describeError(error),
+          channel: 'ws',
+        });
+        leaveAll(socket);
+        continue;
+      }
+
+      // SEND_CLOSED — сокет уже закрыт транспортом. Ждать onDispose нельзя:
+      // между закрытием и событием он продолжает числиться участником и
+      // получать рассылки в мёртвый сокет.
+      if (status === SEND_CLOSED) {
+        leaveAll(socket);
+        continue;
+      }
+
+      // SEND_BACKPRESSURED — политика приложения (drop/close/очередь);
+      // hub только сообщает факт, чтобы это можно было измерить.
+      if (status === SEND_BACKPRESSURED) {
+        logger.debug('hub.backpressure', {
+          room,
+          socketId: socket.id,
+          buffered: socket.bufferedAmount,
+          channel: 'ws',
+        });
+
+        try {
+          options.onBackpressured?.({
+            room,
+            socketId: socket.id,
+            bufferedAmount: socket.bufferedAmount,
+          });
+        } catch (error) {
+          // Ошибка метрики не должна рвать доставку остальным.
+          logger.error('hub.backpressure', { room, error: describeError(error), channel: 'ws' });
+        }
+      }
+    }
   }
 
   return {

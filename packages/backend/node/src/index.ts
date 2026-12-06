@@ -1,4 +1,3 @@
-import { once } from 'node:events';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import {
@@ -266,12 +265,15 @@ async function handleRequest(
   onState('streaming');
 
   try {
-    for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
-      if (!outgoing.write(chunk)) {
-        await once(outgoing, 'drain');
-      }
-    }
-    outgoing.end();
+    // pipeline, а не ручной цикл: при обрыве клиента он уничтожает источник,
+    // и тело Response отменяется — для статики это возврат file descriptor.
+    // Ручной for await оставлял поток неотменённым (регрессия fast-пути).
+    await pipeline(
+      Readable.fromWeb(
+        response.body as unknown as import('node:stream/web').ReadableStream<Uint8Array>,
+      ),
+      outgoing,
+    );
   } catch {
     outgoing.destroy();
   }
