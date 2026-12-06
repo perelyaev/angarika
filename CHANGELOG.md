@@ -1,5 +1,36 @@
 # Changelog
 
+## [1.0.0] - 2026-12-06
+
+Single-node production baseline: 17 packages (16 `@angarika/*` + create).
+
+### Added
+
+- `@angarika/backend-rate-limit`: `RateLimitPort`, in-memory fixed window,
+  `maxKeys`, contract suite;
+- `@angarika/backend-metrics`: Prometheus text 0.0.4, build info, request
+  histogram, loopback listener;
+- `ctx.ip` + `trustedProxies`, security headers, `/livez` + `/readyz` в
+  транспорте (вне IR/OpenAPI/клиента);
+- HAProxy ingress с per-backend PROXY protocol и реальным IP, email-alerting
+  через локальный Postfix, backup/restore, runbook, smoke.
+
+### Changed (behavior)
+
+- `RequestMetricsPort` финализирован: `recordRequest(status, durationMs,
+  channel, method)` + optional `recordContact`;
+- demo default `PORT` 8787 → 8790;
+- контактный rate limit считается до валидации/honeypot и на проде per-IP;
+- `/healthz` удалён из пользовательских роутов — использовать `/livez`,
+  `/readyz`.
+
+### Known limitations
+
+- внешний dead-man не подключён (нужен внешний аккаунт; heartbeat-lite есть);
+- `angarika_ws_connections_active` — v1.x;
+- HAProxy per-source connection limit — known risk, после 1.0;
+- single-node: метрики/лимиты in-memory, нет HA/Redis.
+
 ## [0.12.0] - 2026-12-06
 
 ### Core
