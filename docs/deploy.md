@@ -36,11 +36,13 @@ Ubuntu 24.04, nginx 1.30 уже занят другими сайтами (80/443
 - unit — `/etc/systemd/system/angarika-site.service`
   (`ExecStart=/opt/node24/bin/node site/dist/server.js`);
 - окружение — `/etc/angarika/site.env` (600);
-- **443 занят stream-модулем** (SNI-роутинг других сайтов): stream
-  проксирует на `127.0.0.1:8444`, где живут `listen 127.0.0.1:8444 ssl`
-  vhost'ы. Поэтому angarika-vhost — **на 8444**, а не на 443; 80 — ACME и
-  редирект;
-- nginx-vhost — `/etc/nginx/conf.d/angarika.conf`;
+- **443 — HAProxy** (TLS pass-through, SNI): `angarika.ru`/`www` идут на
+  `127.0.0.1:9444` с `send-proxy-v2`, `demo.angarika.ru` — на `9445`;
+  остальные сайты — на прежний `8444`, TURN — на `5349`, `nip.io` — на `8443`.
+  Nginx-vhost'ы Angarika слушают `proxy_protocol`, поэтому получают реальный
+  IP клиента; 80 — ACME и редирект;
+- nginx-vhost — `/etc/nginx/conf.d/angarika.conf`, stream-конфиг оставлен
+  внутренним (`127.0.0.1:9443`) и публично не используется;
 - статика и playground читаются с диска, запись не нужна.
 
 Сертификат: `angarika.ru` + `www.angarika.ru`, Let's Encrypt (email
@@ -110,10 +112,8 @@ server {
 ```
 
 **Не использовать `$proxy_add_x_forwarded_for` в этой топологии**: он
-сохраняет клиентский левый хвост, и при stream-хопе, где справа стоит
-`127.0.0.1`, этот хвост становится ключом rate limit. `$remote_addr`
-перезаписывает заголовок и не даёт подмены, но при потоке 443→8444 он равен
-`127.0.0.1`; см. раздел ниже.
+сохраняет клиентский левый хвост, и при чужом прокси этот хвост может стать
+ключом rate limit. `$remote_addr` перезаписывает заголовок и не даёт подмены.
 
 Кеш-заголовки приходят от `serveStatic`: HTML — `no-cache`, ассеты —
 `immutable`; прокси их не переписывает.
@@ -124,39 +124,36 @@ server {
 Транспорт доверяет XFF только адресам из `trustedProxies`
 (`TRUSTED_PROXIES`, по умолчанию `127.0.0.1`).
 
-Текущая схема `stream 443 → 127.0.0.1:8444` **не передаёт PROXY protocol**,
-поэтому в HTTPS-vhost `$remote_addr` равен `127.0.0.1`, и все клиенты
-попадают в один bucket. Это безопасно от подмены XFF (vhost перезаписывает
-заголовок через `$remote_addr`), но лимит становится глобальным: 6-й POST
-`/contact` за окно отклоняется для всего сайта.
+Универсальная схема на этом сервере:
 
-Чтобы получить per-IP лимит, нужен один из вариантов:
-
-1. `proxy_protocol on` в stream и `listen 127.0.0.1:8444 ssl proxy_protocol;`
-   в vhost — но это затрагивает все сайты на общем 443, не только Angarika;
-2. отдельный публичный listener/адрес для Angarika с PROXY protocol;
-3. TLS-терминация и HTTP-прокси на одном хосте без stream-хопа.
-
-Проверка после изменения:
-
-```bash
-nginx -T | grep -nE 'proxy_protocol|8444'
-# в vhost должен быть $remote_addr реального клиента, а не 127.0.0.1
+```
+HAProxy :443 (SNI, TLS passthrough)
+  angarika.ru/www -> 127.0.0.1:9444 send-proxy-v2
+  demo.angarika.ru -> 127.0.0.1:9445 send-proxy-v2
+  turn...          -> 127.0.0.1:5349 (без PROXY protocol)
+  nip.io           -> 127.0.0.1:8443
+  default          -> 127.0.0.1:8444 (остальные сайты)
 ```
 
-До исправления топологии не заявляем «per-IP rate limit на проде»: код
-готов, но адрес клиента не доходит. Interim-решение — глобальный предохранитель:
+В vhost Angarika:
 
-- `CONTACT_LIMIT` (по умолчанию 5/час) задаёт общий cap; его может исчерпать
-  любой актор, временно закрыв форму всем. Это осознанная цена, а не
-  per-IP защита;
-- лимит считается **до** валидации, поэтому мусорные POST тоже тратят квоту;
-- нужен алерт на всплеск 429 и на число писем/час, иначе атака неотличима
-  от роста;
-- `CONTACT_LIMIT` только двигает порог; «отключить лимит» = убрать limiter
-  или форму, а не выставить 0 (валидация требует положительное целое);
-- задача на настоящий per-IP с отдельным IP остаётся в трекере, P0 не
-  закрывается как fixed.
+```nginx
+listen 127.0.0.1:9444 ssl proxy_protocol;
+set_real_ip_from 127.0.0.1;
+real_ip_header proxy_protocol;
+proxy_set_header X-Forwarded-For $remote_addr;
+```
+
+`$remote_addr` становится реальным адресом клиента, HAProxy не трогает
+остальные backend'ы и TURN. Проверка:
+
+```bash
+nginx -T | grep -nE 'proxy_protocol|real_ip|9444'
+curl -skI --resolve angarika.ru:443:127.0.0.1 https://angarika.ru/livez
+```
+
+`CONTACT_LIMIT` теперь работает per-IP. Значение 30 на проде — запас под
+реальный трафик; дефолт приложения остаётся 5.
 
 ## TLS
 
