@@ -1,6 +1,12 @@
 groups:
   - name: angarika
     rules:
+      - alert: Watchdog
+        expr: vector(1)
+        labels:
+          severity: heartbeat
+        annotations:
+          summary: 'Angarika monitoring heartbeat (dead-man-lite)'
       - alert: AngarikaReadyzDown
         expr: up{job="angarika-readyz"} == 0 or probe_success == 0 or absent(probe_success)
         for: 2m
