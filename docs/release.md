@@ -15,8 +15,8 @@ node scripts/release.mjs minor --publish   # реально: bump + changelog + 
 - **Changelog** — из conventional commits с последнего тега (`git describe
 --tags`); группы `feat/fix/perf/docs/test/bench/...`, хеши и scope.
 - **Порядок публикации** — ядро → надстройщики:
-  `core → testing → mail → storage → node → auth → openapi → mcp → hub →
-static → node-ws → client → create`.
+  `core → testing → mail → storage → queue → node → auth → openapi → mcp →
+hub → static → node-ws → client → create`.
 - **По умолчанию dry-run**: без `--publish` ничего не пишется и не
   публикуется.
 - **Bump, сборка и коммит — до публикации; тег — после**. Перед коммитом
@@ -24,7 +24,7 @@ static → node-ws → client → create`.
   OpenAPI-артефакты не отстали от манифестов.
 - `--skip-tests` — осознанный выход (тесты уже прогнаны вручную); **в CI не
   использовать**: это последнее место, где тесты можно случайно обойти.
-- **2FA**: серия из 13 пакетов может не влезть в TTL одного OTP. Передайте
+- **2FA**: серия из 14 пакетов может не влезть в TTL одного OTP. Передайте
   код через `NPM_OTP=123456 node scripts/release.mjs 0.1.0 --publish` —
   скрипт добавит `--otp` к каждой публикации. Повторный запуск безопасен:
   уже опубликованная версия пропускается.

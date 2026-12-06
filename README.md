@@ -41,6 +41,7 @@
 | `@angarika/backend-testing` | `MemoryTransport`: виртуальные сокеты и апгрейды без сети                           |
 | `@angarika/backend-mail`    | `MailPort` и SMTP-клиент через submission-релей                                     |
 | `@angarika/backend-storage` | `StoragePort` и in-memory key-value хранилище с TTL и префиксами                    |
+| `@angarika/backend-queue`   | `QueuePort` и in-memory очередь: at-most-once, delay, graceful close                |
 | `create-angarika-backend`   | `npm create angarika-backend` — шаблон проекта                                      |
 
 Позже по той же схеме: `@angarika/frontend-*`, `@angarika/cms-*`.

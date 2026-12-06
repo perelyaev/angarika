@@ -40,10 +40,37 @@ export interface CryptoPort {
   randomBytes(size: number): Uint8Array;
 }
 
-/** Очередь фоновых задач: сегодня in-memory, позже Go-sidecar. */
+/**
+ * Очередь фоновых задач: сегодня in-memory, позже Go-sidecar.
+ *
+ * Гарантии первого адаптера — at-most-once: задача, взятая в работу,
+ * не повторяется; падение процесса теряет и её, и отложенные задачи.
+ * Delay — одноразовый сдвиг, не расписание.
+ */
 export interface QueuePort {
   enqueue(name: string, payload: unknown, options?: { delayMs?: number }): Promise<string>;
+  /**
+   * Один потребитель на очередь. Resolves после close(), когда in-flight
+   * задачи доработали. Ошибка хендлера не ретраится и уходит в onError.
+   */
+  consume(handler: QueueHandler, options?: QueueConsumeOptions): Promise<void>;
+  /** Новые enqueue отклоняются; готовые задачи дорабатывают, отложенные — нет. */
   close(): Promise<void>;
+}
+
+export interface QueueTask {
+  id: string;
+  name: string;
+  payload: unknown;
+}
+
+export type QueueHandler = (task: QueueTask) => void | Promise<void>;
+
+export type QueueErrorHandler = (error: unknown, task: QueueTask) => void;
+
+export interface QueueConsumeOptions {
+  /** Без колбэка ошибка хендлера игнорируется; задача уже считается взятой. */
+  onError?: QueueErrorHandler;
 }
 
 /**
@@ -51,6 +78,7 @@ export interface QueuePort {
  *
  * Async по контракту: удалённый адаптер не должен менять форму вызовов.
  * Значения — JSON-совместимые; сериализацию делает адаптер, не порт.
+ * `get<T>` — договорённость вызывающего: хранилище не проверяет тип.
  */
 export interface StoragePort {
   get<T = unknown>(key: string): Promise<T | undefined>;

@@ -21,7 +21,11 @@ export { runMiddleware, type Middleware, type Next } from './middleware.js';
 export type {
   CryptoPort,
   JsonSchema,
+  QueueConsumeOptions,
+  QueueErrorHandler,
+  QueueHandler,
   QueuePort,
+  QueueTask,
   StoragePort,
   StorageSetOptions,
   ValidatorPort,

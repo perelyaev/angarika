@@ -1,0 +1,126 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryQueue, MemoryQueue } from './memory.js';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('MemoryQueue', () => {
+  it('FIFO и graceful close: задачи до close дорабатывают', async () => {
+    const queue = createMemoryQueue();
+    const seen: string[] = [];
+    const done = queue.consume((task) => {
+      seen.push(task.name);
+    });
+
+    await queue.enqueue('first', 1);
+    await queue.enqueue('second', 2);
+    await queue.enqueue('third', 3);
+
+    await queue.close();
+    await done;
+
+    expect(seen).toEqual(['first', 'second', 'third']);
+  });
+
+  it('delay — одноразовый сдвиг, не расписание', async () => {
+    vi.useFakeTimers();
+    const queue = new MemoryQueue();
+    const seen: string[] = [];
+    const done = queue.consume((task) => {
+      seen.push(task.name);
+    });
+
+    await queue.enqueue('now', null);
+    await queue.enqueue('later', null, { delayMs: 1000 });
+
+    await vi.advanceTimersByTimeAsync(999);
+    expect(seen).toEqual(['now']);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(seen).toEqual(['now', 'later']);
+
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(seen).toEqual(['now', 'later']);
+
+    await queue.close();
+    await done;
+  });
+
+  it('ошибка хендлера не ретраится и уходит в onError', async () => {
+    const queue = createMemoryQueue();
+    const seen: string[] = [];
+    const errors: string[] = [];
+    const done = queue.consume(
+      (task) => {
+        seen.push(task.name);
+        if (task.name === 'bad') throw new Error('boom');
+      },
+      {
+        onError(error, task) {
+          errors.push(`${task.name}:${String(error)}`);
+        },
+      },
+    );
+
+    await queue.enqueue('bad', null);
+    await queue.enqueue('good', null);
+    await queue.close();
+    await done;
+
+    expect(seen).toEqual(['bad', 'good']);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('bad');
+  });
+
+  it('close ждёт in-flight задачу', async () => {
+    const queue = createMemoryQueue();
+    let finished = false;
+    const done = queue.consume(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      finished = true;
+    });
+
+    await queue.enqueue('slow', null);
+    await queue.close();
+
+    expect(finished).toBe(true);
+    await done;
+  });
+
+  it('после close enqueue и consume отклоняются', async () => {
+    const queue = createMemoryQueue();
+    await queue.close();
+
+    await expect(queue.enqueue('x', null)).rejects.toThrow(/закрыта/u);
+    await expect(queue.consume(() => undefined)).rejects.toThrow(/закрыта/u);
+  });
+
+  it('второй потребитель — ошибка', async () => {
+    const queue = createMemoryQueue();
+    const done = queue.consume(() => undefined);
+
+    await expect(queue.consume(() => undefined)).rejects.toThrow(/потребитель/u);
+
+    await queue.close();
+    await done;
+  });
+
+  it('невалидные name/delay — RangeError', async () => {
+    const queue = createMemoryQueue();
+
+    await expect(queue.enqueue('', null)).rejects.toThrow(RangeError);
+    await expect(queue.enqueue('x', null, { delayMs: -1 })).rejects.toThrow(RangeError);
+    await queue.close();
+  });
+
+  it('id уникальны в пределах очереди', async () => {
+    const queue = createMemoryQueue();
+
+    const first = await queue.enqueue('a', null);
+    const second = await queue.enqueue('b', null);
+
+    expect(first).not.toBe(second);
+    await queue.close();
+  });
+});
