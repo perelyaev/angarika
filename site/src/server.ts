@@ -25,6 +25,10 @@ const app = createSiteApp({
 const handle = listen(app, {
   port: Number(process.env.PORT ?? 8080),
   host: process.env.HOST ?? '127.0.0.1',
+  trustedProxies: (process.env.TRUSTED_PROXIES ?? '127.0.0.1')
+    .split(',')
+    .map((value) => value.trim())
+    .filter((value) => value !== ''),
   shutdownTimeout: 5000,
 });
 

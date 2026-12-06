@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { createApp, HttpError, type MailPort } from '@angarika/backend-core';
+import { createMemoryRateLimit, rateLimit } from '@angarika/backend-rate-limit';
 import { serveStatic } from '@angarika/backend-static';
 
 const ROOT = fileURLToPath(new URL('../static', import.meta.url));
@@ -32,25 +33,17 @@ export interface SiteOptions {
 export function createSiteApp(options: SiteOptions = {}): ReturnType<typeof createApp> {
   const contactLimit = options.contactLimit ?? 5;
   const contactWindowMs = 60 * 60 * 1000;
-  const contactBuckets = new Map<string, { count: number; resetAt: number }>();
-
-  const allowContact = (ip: string): boolean => {
-    const now = Date.now();
-    const bucket = contactBuckets.get(ip);
-
-    if (bucket === undefined || now >= bucket.resetAt) {
-      contactBuckets.set(ip, { count: 1, resetAt: now + contactWindowMs });
-      return true;
-    }
-
-    if (bucket.count >= contactLimit) return false;
-
-    bucket.count += 1;
-    return true;
-  };
+  const limiter = createMemoryRateLimit();
 
   return (
     createApp()
+      .use(
+        rateLimit(limiter, {
+          limit: contactLimit,
+          windowMs: contactWindowMs,
+          when: (ctx) => ctx.method === 'POST' && ctx.path === '/contact',
+        }),
+      )
       // Healthcheck для reverse proxy/мониторинга: без guards, без статики.
       .get('/healthz', () => ({ ok: true }))
       .post('/contact', {
@@ -60,12 +53,6 @@ export function createSiteApp(options: SiteOptions = {}): ReturnType<typeof crea
         handler: async (ctx) => {
           if (ctx.body.website !== undefined && ctx.body.website !== '') {
             return { ok: true } as const;
-          }
-
-          const ip = ctx.header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
-
-          if (!allowContact(ip)) {
-            throw new HttpError(429, 'Слишком много сообщений', { code: 'too_many_requests' });
           }
 
           if (options.mail === undefined) {

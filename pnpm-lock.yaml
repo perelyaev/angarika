@@ -408,6 +408,9 @@ importers:
       '@angarika/backend-node':
         specifier: workspace:*
         version: link:../packages/backend/node
+      '@angarika/backend-rate-limit':
+        specifier: workspace:*
+        version: link:../packages/backend/rate-limit
       '@angarika/backend-static':
         specifier: workspace:*
         version: link:../packages/backend/static
