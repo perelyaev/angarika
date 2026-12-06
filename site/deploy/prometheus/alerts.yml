@@ -42,7 +42,7 @@ groups:
           summary: 'Ошибки отправки контактной формы'
 
       - alert: AngarikaNoSent
-        expr: sum(increase(angarika_contact_messages_total[1h])) > 0 and sum(increase(angarika_contact_messages_total{result="sent"}[1h])) == 0
+        expr: sum(increase(angarika_contact_messages_total[1h])) > 0 unless sum(increase(angarika_contact_messages_total{result="sent"}[1h])) > 0
         for: 10m
         labels:
           severity: warn

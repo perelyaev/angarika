@@ -25,15 +25,15 @@ SMTP_SECURE=0
 
 ```bash
 pnpm --filter angarika-demo start
-# http://127.0.0.1:8787
+# http://127.0.0.1:8790
 ```
 
 ## Анти-спам
 
 - rate limit по IP: 5 сообщений в час; ключ — `ctx.ip`, транспорт доверяет
   `X-Forwarded-For` только `TRUSTED_PROXIES` (по умолчанию `127.0.0.1`).
-  В текущей stream-топологии адрес клиента не доходит, поэтому фактически
-  это глобальный cap; см. `docs/deploy.md`;
+  В текущей HAProxy-схеме demo получает `send-proxy-v2` и реальный `ctx.ip`,
+  поэтому лимит per-IP; см. `docs/deploy.md`;
 - honeypot `website`: заполнен → фейковый `200`, письмо не уходит;
 - лимиты полей заданы схемой.
 

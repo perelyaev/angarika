@@ -169,9 +169,9 @@ certbot --nginx -d angarika.ru -d www.angarika.ru --redirect \
 ```
 
 Плагин `python3-certbot-nginx` установлен; сертификат и редирект 80→443
-certbot добавляет сам. На этом сервере 443 занят stream — блок
-`listen 127.0.0.1:8444 ssl` в `angarika.conf` (см. выше) и есть точка
-терминации; сертификат подключается к ней.
+certbot добавляет сам. На этом сервере 443 — HAProxy (TLS pass-through),
+точка терминации — `listen 127.0.0.1:9444 ssl proxy_protocol` в
+`angarika.conf`; сертификат подключается к ней.
 
 ## Проверка после деплоя
 

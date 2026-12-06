@@ -71,10 +71,9 @@ const mail = new SmtpMail({
 
 Демо живёт отдельным юнитом `angarika-demo` под своим пользователем,
 слушает `127.0.0.1`; снаружи — только nginx с TLS. Секреты — в
-`/etc/angarika-demo/demo.env` (600), не в репозитории. Nginx перезаписывает
-`X-Forwarded-For` значением `$remote_addr`; при stream-хопе 443→8444 это
-`127.0.0.1`, поэтому лимит фактически глобальный, пока не включён PROXY
-protocol. Код демо читает `ctx.ip`, а не заголовок.
+`/etc/angarika-demo/demo.env` (600), не в репозитории. HAProxy на :443
+отдаёт demo на `127.0.0.1:9445` с `send-proxy-v2`; nginx принимает
+`proxy_protocol`, поэтому `ctx.ip` — реальный адрес клиента и лимит per-IP.
 
 Каталог данных (`DEMO_DATA_DIR`, по умолчанию `demo/.data`) должен быть
 записываемым для `angarika-demo`; при `ProtectSystem=strict` нужен
