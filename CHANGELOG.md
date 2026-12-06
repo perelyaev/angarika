@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.0] - 2026-12-06
+
+### feat
+
+- **hub**: history/replay на StoragePort (93543ca)
+
 ## [0.7.1] - 2026-12-06
 
 ### perf
