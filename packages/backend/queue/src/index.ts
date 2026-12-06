@@ -1,1 +1,1 @@
-export { createMemoryQueue, MemoryQueue } from './memory.js';
+export { createMemoryQueue, MemoryQueue, type MemoryQueueOptions } from './memory.js';

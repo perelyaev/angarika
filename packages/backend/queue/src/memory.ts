@@ -10,6 +10,11 @@ interface InternalTask extends QueueTask {
   seq: number;
 }
 
+export interface MemoryQueueOptions {
+  /** Максимум ожидающих задач; при переполнении enqueue отклоняется. */
+  maxSize?: number;
+}
+
 /**
  * In-memory очередь: at-most-once, FIFO среди готовых задач.
  *
@@ -19,12 +24,23 @@ interface InternalTask extends QueueTask {
  */
 export class MemoryQueue implements QueuePort {
   readonly #tasks: InternalTask[] = [];
+  readonly #maxSize: number;
   #seq = 0;
   #id = 0;
   #closed = false;
   #consumerStarted = false;
   #consumerDone: Promise<void> | undefined;
   #wake: (() => void) | undefined;
+
+  constructor(options: MemoryQueueOptions = {}) {
+    const maxSize = options.maxSize ?? Number.POSITIVE_INFINITY;
+
+    if (maxSize !== Number.POSITIVE_INFINITY && (!Number.isInteger(maxSize) || maxSize <= 0)) {
+      throw new RangeError('Queue: maxSize должен быть положительным целым');
+    }
+
+    this.#maxSize = maxSize;
+  }
 
   enqueue(name: string, payload: unknown, options: { delayMs?: number } = {}): Promise<string> {
     if (this.#closed) {
@@ -33,6 +49,10 @@ export class MemoryQueue implements QueuePort {
 
     if (name === '') {
       return Promise.reject(new RangeError('Queue: name не должен быть пустым'));
+    }
+
+    if (this.#tasks.length >= this.#maxSize) {
+      return Promise.reject(new Error(`Queue: переполнена (maxSize=${String(this.#maxSize)})`));
     }
 
     const delayMs = options.delayMs ?? 0;
@@ -149,6 +169,6 @@ export class MemoryQueue implements QueuePort {
   }
 }
 
-export function createMemoryQueue(): QueuePort {
-  return new MemoryQueue();
+export function createMemoryQueue(options: MemoryQueueOptions = {}): QueuePort {
+  return new MemoryQueue(options);
 }

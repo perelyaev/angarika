@@ -123,4 +123,28 @@ describe('MemoryQueue', () => {
     expect(first).not.toBe(second);
     await queue.close();
   });
+
+  it('maxSize: переполнение отклоняет enqueue, а не теряет задачу', async () => {
+    const queue = createMemoryQueue({ maxSize: 2 });
+    const seen: string[] = [];
+
+    await queue.enqueue('a', null);
+    await queue.enqueue('b', null);
+    await expect(queue.enqueue('c', null)).rejects.toThrow(/переполнена \(maxSize=2\)/u);
+
+    const done = queue.consume((task) => {
+      seen.push(task.name);
+    });
+
+    await queue.close();
+    await done;
+
+    expect(seen).toEqual(['a', 'b']);
+  });
+
+  it('maxSize: невалидное значение — RangeError', () => {
+    expect(() => createMemoryQueue({ maxSize: 0 })).toThrow(RangeError);
+    expect(() => createMemoryQueue({ maxSize: -1 })).toThrow(RangeError);
+    expect(() => createMemoryQueue({ maxSize: 1.5 })).toThrow(RangeError);
+  });
 });
