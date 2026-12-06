@@ -1,4 +1,5 @@
 import type { ErrorCode } from './errors.js';
+import { operationIdOf } from './naming.js';
 import type { Guard } from './auth.js';
 import type { Context, Params } from './context.js';
 import type { StandardSchemaV1 } from './schema.js';
@@ -111,6 +112,7 @@ function assertUniquePathParams(path: string): void {
  */
 export class Router {
   private readonly root = createNode();
+  private readonly operationIds = new Map<string, string>();
   private wsRoutes = 0;
 
   add(
@@ -124,6 +126,20 @@ export class Router {
     errors?: readonly ErrorCode[],
   ): void {
     assertUniquePathParams(path);
+
+    // Wildcard-роуты не попадают в MCP/OpenAPI-имена как отдельные инструменты;
+    // их operationId может совпасть с точным роутом (/files/* и /files).
+    if (method !== 'WS' && !path.includes('*')) {
+      const operationId = operationIdOf(method, path);
+      const identity = `${method} ${path}`;
+      const existing = this.operationIds.get(operationId);
+
+      if (existing !== undefined && existing !== identity) {
+        throw new TypeError(`Коллизия operationId «${operationId}»: ${existing} и ${identity}`);
+      }
+
+      this.operationIds.set(operationId, identity);
+    }
 
     if (method === 'WS') this.wsRoutes += 1;
     let node = this.root;

@@ -215,21 +215,23 @@ describe('generateClient', () => {
   it('коллизия имён типов — TypeError, а не «последний выиграл»', () => {
     const first = schema({ type: 'object', properties: { a: { type: 'string' } } });
     const second = schema({ type: 'object', properties: { b: { type: 'number' } } });
+    // Ручной IR: App такой роут уже отклоняет на регистрации, но генератор
+    // остаётся защитой для чужих/старых артефактов.
+    const routes = [
+      { method: 'GET', path: '/users/:id', schemas: { response: first } },
+      { method: 'GET', path: '/users:id', schemas: { response: second } },
+    ] as Parameters<typeof generateClient>[0];
 
-    const app = createApp()
-      .get('/users/:id', { response: first, handler: () => undefined })
-      // operationIdOf нормализует ':' в '_', поэтому имена типов совпадают.
-      .get('/users:id', { response: second, handler: () => undefined });
-
-    expect(() => generateClient(app.routes(), { toJsonSchema })).toThrow(TypeError);
+    expect(() => generateClient(routes, { toJsonSchema })).toThrow(TypeError);
   });
 
   it('коллизия имён методов — TypeError с обоими роутами', () => {
-    const app = createApp()
-      .get('/users/:id', { handler: () => undefined })
-      .get('/users:id', { handler: () => undefined });
+    const routes = [
+      { method: 'GET', path: '/users/:id' },
+      { method: 'GET', path: '/users:id' },
+    ] as Parameters<typeof generateClient>[0];
 
-    expect(() => generateClient(app.routes(), { toJsonSchema })).toThrow(
+    expect(() => generateClient(routes, { toJsonSchema })).toThrow(
       /getUsersId.*GET \/users\/:id.*GET \/users:id/u,
     );
   });

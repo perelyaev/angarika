@@ -234,6 +234,12 @@ describe('App', () => {
     );
   });
 
+  it('коллизия operationId — TypeError на регистрации', () => {
+    const app = createApp().get('/users/:id', () => 'a');
+
+    expect(() => app.get('/users:id', () => 'b')).toThrow(/Коллизия operationId «get_users_id»/u);
+  });
+
   it('битый JSON — 400 invalid_body, а не 500', async () => {
     const app = createApp().post('/json', (ctx) => ctx.body);
     const response = await app.fetch(
