@@ -21,6 +21,10 @@ The in-memory adapter increments synchronously. The async port contract
 requires any remote adapter to be **atomic per key** (Redis `INCR` + `EXPIRE`
 or a Lua script), not read-modify-write.
 
+`maxKeys` (default 100 000) bounds the key map: on overflow expired buckets are
+swept first, then the oldest key is evicted. This is a memory ceiling, not a
+correctness guarantee under an adversary with unlimited unique IPs.
+
 The key defaults to `ctx.ip`. Behind a proxy, configure `trustedProxies` on
 the Node adapter first; otherwise the socket IP is used.
 

@@ -282,6 +282,22 @@ describe('listen()', () => {
     expect(body.ip).toContain('127.0.0.1');
   });
 
+  it('trusted proxy: XFF цепочка читается справа налево', async () => {
+    const app = createApp().get('/ip', (ctx) => ({ ip: ctx.ip }));
+    const server = await startServer(app, { trustedProxies: ['127.0.0.1'] });
+    running.push(server);
+
+    const spoofedLeft = await fetch(`${server.url}/ip`, {
+      headers: { 'x-forwarded-for': '198.51.100.1, 203.0.113.9' },
+    });
+    await expect(spoofedLeft.json()).resolves.toEqual({ ip: '203.0.113.9' });
+
+    const trustedRight = await fetch(`${server.url}/ip`, {
+      headers: { 'x-forwarded-for': '203.0.113.9, 127.0.0.1' },
+    });
+    await expect(trustedRight.json()).resolves.toEqual({ ip: '203.0.113.9' });
+  });
+
   it('security headers по умолчанию и opt-out', async () => {
     const app = createApp().get('/headers', () => 'ok');
 

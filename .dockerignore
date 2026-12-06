@@ -8,7 +8,10 @@ coverage
 .tools
 .env
 .env.*
+**/.env
+**/.env.*
 *.log
+.npmrc
 demo/.data
 bench/results.json
 docs/backend-source.md

@@ -56,6 +56,18 @@ describe('MemoryRateLimit', () => {
 
     expect(limiter.sweep()).toBe(1);
   });
+
+  it('maxKeys вытесняет старые ключи и не растёт бесконечно', async () => {
+    const limiter = createMemoryRateLimit({ maxKeys: 2 });
+
+    await limiter.consume('a', { limit: 1, windowMs: 60_000 });
+    await limiter.consume('b', { limit: 1, windowMs: 60_000 });
+    await limiter.consume('c', { limit: 1, windowMs: 60_000 });
+
+    await expect(limiter.consume('a', { limit: 1, windowMs: 60_000 })).resolves.toMatchObject({
+      allowed: true,
+    });
+  });
 });
 
 describe('rateLimit middleware', () => {

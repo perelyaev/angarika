@@ -414,6 +414,9 @@ importers:
       '@angarika/backend-static':
         specifier: workspace:*
         version: link:../packages/backend/static
+      zod:
+        specifier: ^4.1.0
+        version: 4.6.7
     devDependencies:
       '@angarika/backend-client':
         specifier: workspace:*
@@ -439,9 +442,6 @@ importers:
       vitest:
         specifier: 3.2.4
         version: 3.2.4(@types/node@26.6.11)(supports-color@7.2.0)(tsx@4.23.15)
-      zod:
-        specifier: ^4.1.0
-        version: 4.6.7
 
 packages:
 

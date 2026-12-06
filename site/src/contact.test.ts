@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MailMessage, MailPort } from '@angarika/backend-core';
+import { listen } from '@angarika/backend-node';
 import { createSiteApp } from './app.js';
 
 function contactRequest(body: unknown, ip = '203.0.113.20', forwarded = ip): Request {
@@ -98,5 +99,35 @@ describe('POST /contact на лендинге', () => {
     expect(first.status).toBe(200);
     expect(second.status).toBe(429);
     expect(sent).toHaveLength(1);
+  });
+
+  it('E2E через реальный listen: trusted proxy игнорирует подделанный XFF', async () => {
+    const { port } = mailCollector();
+    const app = createSiteApp({ mail: port, contactLimit: 1 });
+    const handle = listen(app, {
+      port: 0,
+      host: '127.0.0.1',
+      trustedProxies: ['127.0.0.1'],
+    });
+
+    try {
+      await handle.ready();
+      const url = `http://127.0.0.1:${String(handle.port)}/contact`;
+      const request = (forwarded: string): Promise<Response> =>
+        fetch(url, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-forwarded-for': forwarded,
+          },
+          body: JSON.stringify(valid),
+        });
+
+      // Так выглядит цепочка от nginx: подделанный левый хвост + реальный IP справа.
+      expect((await request('198.51.100.10, 203.0.113.5')).status).toBe(200);
+      expect((await request('198.51.100.11, 203.0.113.5')).status).toBe(429);
+    } finally {
+      await handle.shutdown();
+    }
   });
 });

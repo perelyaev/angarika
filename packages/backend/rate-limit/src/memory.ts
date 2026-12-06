@@ -3,6 +3,8 @@ import type { RateLimitOptions, RateLimitPort, RateLimitResult } from '@angarika
 export interface MemoryRateLimitOptions {
   /** Частота sweep просроченных ключей (в consume). */
   sweepEvery?: number;
+  /** Верхняя граница числа ключей; при переполнении вытесняется самый старый. */
+  maxKeys?: number;
   now?: () => number;
 }
 
@@ -12,22 +14,29 @@ interface Bucket {
 }
 
 const DEFAULT_SWEEP_EVERY = 1000;
+const DEFAULT_MAX_KEYS = 100_000;
 
 /** Fixed-window rate limit в памяти процесса. */
 export class MemoryRateLimit implements RateLimitPort {
   readonly #buckets = new Map<string, Bucket>();
   readonly #sweepEvery: number;
+  readonly #maxKeys: number;
   readonly #now: () => number;
   #calls = 0;
 
   constructor(options: MemoryRateLimitOptions = {}) {
     const sweepEvery = options.sweepEvery ?? DEFAULT_SWEEP_EVERY;
+    const maxKeys = options.maxKeys ?? DEFAULT_MAX_KEYS;
 
     if (!Number.isInteger(sweepEvery) || sweepEvery <= 0) {
       throw new RangeError('RateLimit: sweepEvery должен быть положительным целым');
     }
+    if (!Number.isInteger(maxKeys) || maxKeys <= 0) {
+      throw new RangeError('RateLimit: maxKeys должен быть положительным целым');
+    }
 
     this.#sweepEvery = sweepEvery;
+    this.#maxKeys = maxKeys;
     this.#now = options.now ?? Date.now;
   }
 
@@ -43,7 +52,11 @@ export class MemoryRateLimit implements RateLimitPort {
     const now = this.#now();
     let bucket = this.#buckets.get(key);
 
-    if (bucket === undefined || now >= bucket.resetAt) {
+    if (bucket === undefined) {
+      this.#makeRoom(now);
+      bucket = { count: 0, resetAt: now + options.windowMs };
+      this.#buckets.set(key, bucket);
+    } else if (now >= bucket.resetAt) {
       bucket = { count: 0, resetAt: now + options.windowMs };
       this.#buckets.set(key, bucket);
     }
@@ -83,6 +96,17 @@ export class MemoryRateLimit implements RateLimitPort {
     }
 
     return removed;
+  }
+
+  /** Не даёт Map расти от ротации IP/ключей; вытесняет самый старый bucket. */
+  #makeRoom(now: number): void {
+    if (this.#buckets.size < this.#maxKeys) return;
+
+    this.#sweep(now);
+    if (this.#buckets.size < this.#maxKeys) return;
+
+    const oldest = this.#buckets.keys().next().value;
+    if (oldest !== undefined) this.#buckets.delete(oldest);
   }
 }
 
