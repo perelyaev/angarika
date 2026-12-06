@@ -94,3 +94,25 @@ export interface StorageSetOptions {
   /** Время жизни в миллисекундах; не задано — без TTL. */
   ttlMs?: number;
 }
+
+/** Лимит запросов: окно и ключ задаёт приложение. */
+export interface RateLimitOptions {
+  limit: number;
+  windowMs: number;
+}
+
+export interface RateLimitResult {
+  allowed: boolean;
+  remaining: number;
+  /** Время сброса окна, миллисекунды Unix. */
+  resetAt: number;
+}
+
+/**
+ * Rate limit как порт: in-memory в v1.0, Redis — в v1.x без изменения
+ * прикладного кода. Async, потому что удалённый адаптер не должен менять
+ * форму вызова.
+ */
+export interface RateLimitPort {
+  consume(key: string, options: RateLimitOptions): Promise<RateLimitResult>;
+}

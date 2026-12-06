@@ -143,6 +143,11 @@ export class Context {
     return this.url.pathname;
   }
 
+  /** IP клиента; null, если транспорт его не вычислил. */
+  get ip(): string | null {
+    return this.request.ip ?? null;
+  }
+
   get query(): URLSearchParams {
     return this.url.searchParams;
   }

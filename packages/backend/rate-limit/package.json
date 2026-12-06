@@ -1,0 +1,39 @@
+{
+  "name": "@angarika/backend-rate-limit",
+  "version": "0.12.0",
+  "private": false,
+  "description": "RateLimitPort и in-memory rate limiting для Angarika",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@angarika/backend-core": "workspace:^"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/angarika-ru/angarika.git",
+    "directory": "packages/backend/rate-limit"
+  },
+  "homepage": "https://angarika.ru",
+  "bugs": {
+    "url": "https://github.com/angarika-ru/angarika/issues"
+  },
+  "keywords": [
+    "angarika",
+    "rate-limit",
+    "429"
+  ]
+}

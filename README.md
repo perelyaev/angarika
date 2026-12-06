@@ -73,10 +73,11 @@ process.on('SIGTERM', () => {
 | `@angarika/backend-mail`           | `MailPort` and SMTP submission client                              |
 | `@angarika/backend-storage`        | `StoragePort` + in-memory adapter with TTL and prefixes            |
 | `@angarika/backend-storage-sqlite` | Persistent `StoragePort` on `node:sqlite` (WAL, TTL)               |
+| `@angarika/backend-rate-limit`     | `RateLimitPort` + in-memory fixed-window adapter                   |
 | `@angarika/backend-queue`          | `QueuePort` + in-memory queue: at-most-once, delay, graceful close |
 | `create-angarika-backend`          | Project scaffolder (`npm create angarika-backend`)                 |
 
-The release pipeline has **15** packages: 14 under `@angarika/*` plus
+The release pipeline has **16** packages: 15 under `@angarika/*` plus
 `create-angarika-backend`, which is unscoped.
 
 ## Routes and validation

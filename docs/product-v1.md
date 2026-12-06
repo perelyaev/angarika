@@ -1,0 +1,53 @@
+# Product v1.0: safety and operations decisions
+
+Граница: **single-node production**. Multi-node (Redis pub/sub, distributed
+history, durable queue across processes) — v1.x.
+
+## Rate limiting: port, not middleware list
+
+`RateLimitPort` — async, как `StoragePort`. In-memory adapter — fixed window
+по ключу; Redis adapter позже реализует тот же контракт.
+
+- ключ по умолчанию — `ctx.ip`; приложение может задать свой;
+- при отказе middleware бросает `HttpError(429, code: too_many_requests)`,
+  а не молча пропускает;
+- лимит и окно задаёт приложение; безопасного «универсального» числа нет.
+
+## Trusted proxy
+
+- `trustedProxies` — список **точных** IP (без CIDR в v1.0), которым
+  разрешено подставлять `X-Forwarded-For`.
+- Если peer не входит в список, `ctx.ip` — адрес сокета; заголовок
+  игнорируется. Это защищает rate limit от подмены IP.
+- Если входит — XFF читается справа налево, trusted-хопы пропускаются;
+  клиент — первый untrusted. CIDR/add-hop — отдельное решение после v1.0.
+- `trustedProxies` не включает HTTPS-детект: `req.secure` появится вместе с
+  cookie-сессиями.
+
+## Limits
+
+- body — **1 МиБ** (уже в Node-адаптере), WS frame — 1 МиБ: один дефолт;
+- headers — **16 КиБ** (`maxHeaderBytes`, Node default явно зафиксирован);
+- URL/header сверх лимита Node отвечает 431 до приложения.
+
+## Health and metrics
+
+- `/livez` — процесс жив; `/readyz` — готов принимать трафик;
+  пути зарезервированы, если health включён; при выключении — обычные
+  пользовательские роуты.
+- `/metrics` — Prometheus text format, без зависимостей; счётчики и
+  гистограммы в отдельном пакете, не в ядре.
+- health/metrics — следующие блоки; этот документ фиксирует формат заранее.
+
+## SQLite backup
+
+`cp app.sqlite` на живом WAL-файле — не бэкап. Runbook: `VACUUM INTO
+'backup.sqlite'` или backup API `node:sqlite`, затем проверка восстановления
+на чистом каталоге. Без проверки restore бэкап считается отсутствующим.
+
+## Versioning
+
+- 0.x — API может меняться, но breaking-изменения объявляются в CHANGELOG;
+- 1.0.0 — freeze публичного API; перед ним минимум один релиз с deprecation;
+- breaking = изменение дефолта поведения (как `requireTls`), удаление/переименование
+  публичного API; новая опция — minor, фикс — patch.

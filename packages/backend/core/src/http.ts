@@ -13,6 +13,8 @@ export interface HeadersLike {
 export interface RequestLike {
   readonly url: string;
   readonly method: string;
+  /** IP клиента, вычисленный транспортом с учётом trusted proxy. */
+  readonly ip?: string;
   /** Готовый путь без query. Транспорт может отдать его, чтобы ядро не парсило URL. */
   readonly pathname?: string;
   readonly headers: HeadersLike;

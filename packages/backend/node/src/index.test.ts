@@ -13,7 +13,12 @@ interface Running {
  */
 async function startServer(
   app: ReturnType<typeof createApp>,
-  options: { fast?: boolean; richRequest?: boolean } = {},
+  options: {
+    fast?: boolean;
+    richRequest?: boolean;
+    trustedProxies?: readonly string[];
+    securityHeaders?: boolean;
+  } = {},
 ): Promise<Running> {
   const handle = listen(app, { port: 0, host: '127.0.0.1', ...options });
   await handle.ready();
@@ -253,6 +258,40 @@ describe('listen()', () => {
 
       expect(cancelled, `rich=${String(options.richRequest ?? false)}`).toBeGreaterThan(0);
     }
+  });
+
+  it('trusted proxy: XFF учитывается только для доверенного peer', async () => {
+    const app = createApp().get('/ip', (ctx) => ({ ip: ctx.ip }));
+
+    const trusted = await startServer(app, { trustedProxies: ['127.0.0.1'] });
+    running.push(trusted);
+    const forwarded = await fetch(`${trusted.url}/ip`, {
+      headers: { 'x-forwarded-for': '203.0.113.9' },
+    });
+    await expect(forwarded.json()).resolves.toEqual({ ip: '203.0.113.9' });
+
+    const untrusted = await startServer(app);
+    running.push(untrusted);
+    const direct = await fetch(`${untrusted.url}/ip`, {
+      headers: { 'x-forwarded-for': '203.0.113.9' },
+    });
+    const body = (await direct.json()) as { ip: string };
+    expect(body.ip).toContain('127.0.0.1');
+  });
+
+  it('security headers по умолчанию и opt-out', async () => {
+    const app = createApp().get('/headers', () => 'ok');
+
+    const secured = await startServer(app);
+    running.push(secured);
+    const response = await fetch(`${secured.url}/headers`);
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(response.headers.get('x-frame-options')).toBe('DENY');
+
+    const bare = await startServer(app, { securityHeaders: false });
+    running.push(bare);
+    const plain = await fetch(`${bare.url}/headers`);
+    expect(plain.headers.get('x-content-type-options')).toBeNull();
   });
 
   it('Content-Length считает байты UTF-8, а не символы', async () => {

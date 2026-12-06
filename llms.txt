@@ -20,6 +20,7 @@
 - [Логирование: LoggerPort](https://github.com/angarika-ru/angarika/blob/main/docs/logging.md): logging
 - [Почта angarika.ru (собственный сервер)](https://github.com/angarika-ru/angarika/blob/main/docs/mail.md): mail
 - [MCP-инструменты из IR](https://github.com/angarika-ru/angarika/blob/main/docs/mcp.md): mcp
+- [Product v1.0: safety and operations decisions](https://github.com/angarika-ru/angarika/blob/main/docs/product-v1.md): product-v1
 - [Queue: фоновые задачи](https://github.com/angarika-ru/angarika/blob/main/docs/queue.md): queue
 - [Релиз и scaffold](https://github.com/angarika-ru/angarika/blob/main/docs/release.md): release
 - [Статика: serveStatic](https://github.com/angarika-ru/angarika/blob/main/docs/static.md): static
@@ -39,6 +40,7 @@
 - [@angarika/backend-node-ws](https://www.npmjs.com/package/@angarika/backend-node-ws): WebSocket-транспорт Angarika для Node на основе ws
 - [@angarika/backend-openapi](https://www.npmjs.com/package/@angarika/backend-openapi): Генератор OpenAPI 3.1 из инспекции роутов Angarika (IR)
 - [@angarika/backend-queue](https://www.npmjs.com/package/@angarika/backend-queue): QueuePort и in-memory очередь задач для Angarika
+- [@angarika/backend-rate-limit](https://www.npmjs.com/package/@angarika/backend-rate-limit): RateLimitPort и in-memory rate limiting для Angarika
 - [@angarika/backend-static](https://www.npmjs.com/package/@angarika/backend-static): Статика для Angarika: стриминг, ETag, path traversal-защита
 - [@angarika/backend-storage](https://www.npmjs.com/package/@angarika/backend-storage): StoragePort и in-memory key-value хранилище для Angarika
 - [@angarika/backend-storage-sqlite](https://www.npmjs.com/package/@angarika/backend-storage-sqlite): SQLite StoragePort для Angarika: персистентность между рестартами

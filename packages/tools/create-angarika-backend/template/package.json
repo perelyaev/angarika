@@ -9,8 +9,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@angarika/backend-core": "^0.2.0",
-    "@angarika/backend-node": "^0.2.0"
+    "@angarika/backend-core": "^0.12.0",
+    "@angarika/backend-node": "^0.12.0",
+    "zod": "^4.1.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

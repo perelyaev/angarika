@@ -76,6 +76,15 @@ export interface ListenOptions {
   /** Сколько ждать in-flight при shutdown. По умолчанию 10 секунд. */
   shutdownTimeout?: number;
   /**
+   * Точные IP reverse-proxy, которым доверяем X-Forwarded-For.
+   * Пусто (по умолчанию) — заголовок игнорируется. CIDR — в v1.x.
+   */
+  trustedProxies?: readonly string[];
+  /** Базовые security-заголовки; по умолчанию включены. */
+  securityHeaders?: boolean;
+  /** Лимит заголовков запроса; по умолчанию 16 КиБ (Node). */
+  maxHeaderBytes?: number;
+  /**
    * Максимальный размер тела запроса в байтах. По умолчанию 1 МиБ: без
    * лимита один POST кладёт память. Превышение — 413, тело не буферизуется.
    */
@@ -212,6 +221,8 @@ async function handleRequest(
   isShuttingDown: () => boolean,
   onState: (state: SocketState) => void,
   maxBodyBytes: number,
+  ip: string,
+  securityHeaders: boolean,
 ): Promise<void> {
   // У GET/HEAD тела не бывает, а подписка на 'data'/'end' — это лишний тик
   // event loop на каждый запрос. На бенчмарке это стоило ~половины скорости.
@@ -237,6 +248,9 @@ async function handleRequest(
       duplex: 'half',
     },
   );
+  // Request — платформенный объект; ip кладём own-свойством, чтобы ядро
+  // видело клиента без отдельного порта.
+  Object.defineProperty(request, 'ip', { value: ip, enumerable: false });
 
   const response = await app.fetch(request);
   const skipBody = method === 'HEAD' || response.body === null;
@@ -246,6 +260,7 @@ async function handleRequest(
 
   outgoing.statusCode = response.status;
   response.headers.forEach((value, key) => outgoing.setHeader(key, value));
+  if (securityHeaders) applySecurityHeaders(outgoing);
 
   // Во время остановки просим клиента не переиспользовать соединение.
   if (isShuttingDown()) outgoing.setHeader('connection', 'close');
@@ -288,16 +303,18 @@ async function handleRequest(
  */
 class FastRequest implements RequestLike {
   readonly url: string;
-  readonly pathname: string;
   readonly method: string;
+  readonly ip: string;
+  readonly pathname: string;
 
   readonly #rawHeaders: IncomingHttpHeaders;
   readonly #body: Buffer | null;
   #headers: HeadersLike | undefined;
 
-  constructor(incoming: IncomingMessage, body: Buffer | null) {
+  constructor(incoming: IncomingMessage, body: Buffer | null, ip: string) {
     this.#rawHeaders = incoming.headers;
     this.#body = body;
+    this.ip = ip;
 
     const rawUrl = incoming.url ?? '/';
     const queryIndex = rawUrl.indexOf('?');
@@ -342,6 +359,8 @@ async function handleRequestFast(
   isShuttingDown: () => boolean,
   onState: (state: SocketState) => void,
   maxBodyBytes: number,
+  ip: string,
+  securityHeaders: boolean,
 ): Promise<void> {
   const method = incoming.method ?? 'GET';
   const mayHaveBody = method !== 'GET' && method !== 'HEAD';
@@ -354,7 +373,7 @@ async function handleRequestFast(
     return;
   }
 
-  const raw = await app.handle(new FastRequest(incoming, bodyResult.body));
+  const raw = await app.handle(new FastRequest(incoming, bodyResult.body, ip));
 
   // Парсинг закончен, начинаем писать ответ.
   onState('writing');
@@ -369,6 +388,12 @@ async function handleRequestFast(
   // Для HEAD заголовки как у GET (включая Content-Length), но тело не отправляем.
   const hasResponseBody = raw.body !== null;
   const skipBody = method === 'HEAD' || !hasResponseBody;
+
+  if (securityHeaders) {
+    headers['x-content-type-options'] ??= 'nosniff';
+    headers['referrer-policy'] ??= 'strict-origin-when-cross-origin';
+    headers['x-frame-options'] ??= 'DENY';
+  }
 
   // Явный Content-Length избавляет от chunked: если размер известен, сообщаем его.
   // Для HEAD он тоже нужен — по стандарту заголовки должны совпадать с GET.
@@ -444,6 +469,47 @@ interface ConnectionState {
   state: SocketState;
 }
 
+/** Нормализует IPv4-mapped IPv6, чтобы 127.0.0.1 и ::ffff:127.0.0.1 совпали. */
+function normalizeIp(ip: string): string {
+  return ip.startsWith('::ffff:') ? ip.slice('::ffff:'.length) : ip;
+}
+
+function resolveClientIp(incoming: IncomingMessage, trusted: ReadonlySet<string>): string {
+  const peer = normalizeIp(incoming.socket.remoteAddress ?? '');
+
+  if (!trusted.has(peer)) return peer;
+
+  const raw = incoming.headers['x-forwarded-for'];
+  if (raw === undefined) return peer;
+
+  const chain = (Array.isArray(raw) ? raw.join(',') : raw)
+    .split(',')
+    .map((item) => normalizeIp(item.trim()))
+    .filter((item) => item !== '');
+
+  chain.push(peer);
+
+  // Справа налево: первый адрес, которому не доверяем, — клиент.
+  for (let index = chain.length - 1; index >= 0; index -= 1) {
+    const candidate = chain[index];
+    if (candidate !== undefined && !trusted.has(candidate)) return candidate;
+  }
+
+  return chain[0] ?? peer;
+}
+
+function applySecurityHeaders(outgoing: ServerResponse): void {
+  if (!outgoing.hasHeader('x-content-type-options')) {
+    outgoing.setHeader('x-content-type-options', 'nosniff');
+  }
+  if (!outgoing.hasHeader('referrer-policy')) {
+    outgoing.setHeader('referrer-policy', 'strict-origin-when-cross-origin');
+  }
+  if (!outgoing.hasHeader('x-frame-options')) {
+    outgoing.setHeader('x-frame-options', 'DENY');
+  }
+}
+
 /**
  * Node-адаптер: превращает http-запрос в Request (или лёгкий объект) и обратно.
  *
@@ -464,9 +530,16 @@ export function listen(app: App, options: ListenOptions = {}): ListenHandle {
   const run = richRequest ? handleRequest : handleRequestFast;
   const shutdownTimeout = options.shutdownTimeout ?? 10_000;
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
+  const maxHeaderBytes = options.maxHeaderBytes ?? 16 * 1024;
+  const securityHeaders = options.securityHeaders !== false;
+  const trustedProxies = new Set((options.trustedProxies ?? []).map(normalizeIp));
 
   if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0) {
     throw new TypeError('listen: maxBodyBytes должен быть положительным целым числом');
+  }
+
+  if (!Number.isSafeInteger(maxHeaderBytes) || maxHeaderBytes < 1024) {
+    throw new TypeError('listen: maxHeaderBytes должен быть целым >= 1024');
   }
 
   // Реестр соединений: closeIdleConnections не знает ни про наши стримы, ни
@@ -478,9 +551,11 @@ export function listen(app: App, options: ListenOptions = {}): ListenHandle {
   let shutdownPromise: Promise<ShutdownResult> | null = null;
   const isShuttingDown = (): boolean => shuttingDown;
 
-  const server = createServer((incoming, outgoing) => {
+  const server = createServer({ maxHeaderSize: maxHeaderBytes }, (incoming, outgoing) => {
     const connection = connections.get(incoming.socket);
     if (connection) connection.state = 'reading';
+
+    const ip = resolveClientIp(incoming, trustedProxies);
 
     const onState = (state: SocketState): void => {
       if (connection) connection.state = state;
@@ -489,7 +564,7 @@ export function listen(app: App, options: ListenOptions = {}): ListenHandle {
     // createServer не умеет ждать промисы: ошибка внутри обработчика стала бы
     // unhandled rejection и уронила процесс. Ловим её здесь, а не в ядре —
     // само ядро ошибки хендлеров уже превратило в ответ.
-    run(app, incoming, outgoing, isShuttingDown, onState, maxBodyBytes)
+    run(app, incoming, outgoing, isShuttingDown, onState, maxBodyBytes, ip, securityHeaders)
       .catch(() => {
         if (outgoing.headersSent) {
           outgoing.destroy();
@@ -530,7 +605,7 @@ export function listen(app: App, options: ListenOptions = {}): ListenHandle {
     const connection = connections.get(socket);
 
     const context: UpgradeContext = {
-      request: new FastRequest(incoming, null),
+      request: new FastRequest(incoming, null, resolveClientIp(incoming, trustedProxies)),
       incoming,
       socket,
       head,
