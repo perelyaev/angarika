@@ -254,4 +254,17 @@ describe('App', () => {
       }),
     ).toThrow(/messages\.inbound.*Standard Schema/u);
   });
+
+  it('ctx.url кэшируется на запрос', async () => {
+    let same = false;
+    const app = createApp().get('/cache', (ctx) => {
+      same = ctx.url === ctx.url;
+      return { path: ctx.path, a: ctx.query.get('a') };
+    });
+
+    const response = await app.fetch(request('/cache?a=1'));
+
+    await expect(response.json()).resolves.toEqual({ path: '/cache', a: '1' });
+    expect(same).toBe(true);
+  });
 });

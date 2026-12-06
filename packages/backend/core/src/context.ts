@@ -30,8 +30,18 @@ export class Context {
   /**
    * Значения, прошедшие схемы роута (после middleware, до хендлера).
    * body дублируется в ctx.body для привычного доступа.
+   *
+   * Ленивый: у роутов без схем объект не создаётся; геттер сохраняет
+   * привычный `ctx.input.query` для тех, кому он нужен.
    */
-  readonly input: { body?: unknown; query?: unknown; headers?: unknown } = {};
+  #input?: { body?: unknown; query?: unknown; headers?: unknown };
+
+  get input(): { body?: unknown; query?: unknown; headers?: unknown } {
+    return (this.#input ??= {});
+  }
+
+  /** Кэш URL: path/query — одно и то же представление запроса. */
+  #url?: URL;
 
   /** Ленивый: Map создаётся только если middleware реально положил состояние. */
   #state?: Map<string, unknown>;
@@ -122,7 +132,7 @@ export class Context {
   }
 
   get url(): URL {
-    return new URL(this.request.url);
+    return (this.#url ??= new URL(this.request.url));
   }
 
   get path(): string {

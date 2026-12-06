@@ -492,6 +492,9 @@ export class App {
     error?: string;
     stack?: string | null;
   }): void {
+    // nullLogger — дефолт; не строим объект и не платим за вызов впустую.
+    if (this.loggerPort === nullLogger) return;
+
     const level: LogLevel = entry.status >= 500 ? 'error' : entry.status >= 400 ? 'warn' : 'info';
 
     this.loggerPort[level]('request', {
