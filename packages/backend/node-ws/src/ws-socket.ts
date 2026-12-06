@@ -94,7 +94,16 @@ export class WsSocket implements SocketLike {
       if (handler === undefined) return;
 
       try {
-        handler(isBinary ? bytes : Buffer.from(bytes).toString('utf8'));
+        // ws уже отдаёт Buffer для текстового кадра: Buffer.from(bytes)
+        // делал лишнюю копию на каждом сообщении. Для ArrayBuffer/Buffer[]
+        // копия остаётся неизбежной.
+        handler(
+          isBinary
+            ? bytes
+            : Buffer.isBuffer(data)
+              ? data.toString('utf8')
+              : Buffer.from(bytes).toString('utf8'),
+        );
       } catch (error) {
         // Ошибка одного сообщения не роняет процесс и не рвёт сокет:
         // контракт — отдать её в onError, как у транспорта.
