@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.9.0] - 2026-12-06
+
+### feat
+
+- **static**: Range для одного диапазона (0e0f765)
+
+### perf
+
+- **node**: fast-режим по умолчанию, richRequest opt-out (ff0e5ac)
+
+### docs
+
+- regenerate llms.txt для bench-доков (17d714f)
+
+### test
+
+- **client**: array query в сгенерированных типах (2a4c5a9)
+
+### bench
+
+- **static**: 1 МиБ — syscall-путь 3.1%, оптимизацию не делаем (1b3b435)
+- **router**: изолированный замер match() и fast-vs-rich HTTP (78321a6)
+
 ## [0.8.1] - 2026-12-06
 
 ### fix
