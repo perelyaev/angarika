@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.11.0] - 2026-12-06
+
+### Mail
+
+- Subject складывается по RFC 5322 и кодируется по RFC 2047 для не-ASCII;
+  длинные encoded-words не разрезаются посреди base64/UTF-8.
+- `SIZE N` из EHLO проверяется до `MAIL FROM`/`DATA`; без объявленного SIZE
+  проверка пропускается.
+- `requireTls: false` + AUTH даёт предупреждение о передаче `AUTH PLAIN`
+  в открытом виде.
+- **Breaking by default:** с 0.11.0 `requireTls` по умолчанию `true`.
+  Сервер без STARTTLS отклоняется до `MAIL FROM`. Если ваш SMTP-сервер в
+  доверенной сети без TLS — укажите `requireTls: false`.
+
+### Auth
+
+- `issuer`/`audience` проверяются только при заданных опциях; `aud` — строка
+  или массив.
+- `leewaySeconds` (по умолчанию 0; 30–60 с — разумная настройка) для clock skew.
+- `expiresInSeconds` и `leewaySeconds` валидируются; просроченный токен
+  отклоняется.
+
+### Core
+
+- dev-валидация ответа: `validateResponses: true` или `validateResponse: true`
+  на роуте проверяет результат против response-схемы и пишет
+  `response.validation` в логгер, не ломая ответ. По умолчанию выключено.
+
+### Process
+
+- `pnpm verify` — единый гейт (build + lint + typecheck + полный test),
+  CI вызывает его же.
+- 374 теста в 17 наборах (15 пакетов + demo + site).
+
 ## [0.10.2] - 2026-12-06
 
 ### fix
