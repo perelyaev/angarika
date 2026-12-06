@@ -97,8 +97,8 @@ export function startMetricsServer(
 
   server.listen(port, host);
   // Вспомогательный listener не должен ронять сайт при EADDRINUSE.
-  server.on('error', (error) => {
-    console.error(`metrics listener: ${error.message}`);
+  server.on('error', () => {
+    server.close();
   });
 
   return {
