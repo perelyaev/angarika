@@ -9,6 +9,7 @@ import {
   type StoragePort,
 } from '@angarika/backend-core';
 import { createHub } from '@angarika/backend-hub';
+import { createMemoryRateLimit, rateLimit } from '@angarika/backend-rate-limit';
 import { serveStatic } from '@angarika/backend-static';
 
 /**
@@ -69,22 +70,7 @@ export function createDemoApp(options: DemoOptions = {}): ReturnType<typeof crea
 
   const contactLimit = options.contactLimit ?? 5;
   const contactWindowMs = 60 * 60 * 1000;
-  const contactBuckets = new Map<string, { count: number; resetAt: number }>();
-
-  const allowContact = (ip: string): boolean => {
-    const now = Date.now();
-    const bucket = contactBuckets.get(ip);
-
-    if (bucket === undefined || now >= bucket.resetAt) {
-      contactBuckets.set(ip, { count: 1, resetAt: now + contactWindowMs });
-      return true;
-    }
-
-    if (bucket.count >= contactLimit) return false;
-
-    bucket.count += 1;
-    return true;
-  };
+  const limiter = createMemoryRateLimit();
 
   return createApp({
     auth: {
@@ -93,6 +79,13 @@ export function createDemoApp(options: DemoOptions = {}): ReturnType<typeof crea
       },
     },
   })
+    .use(
+      rateLimit(limiter, {
+        limit: contactLimit,
+        windowMs: contactWindowMs,
+        when: (ctx) => ctx.method === 'POST' && ctx.path === '/contact',
+      }),
+    )
     .get('/users', {
       query: ListQuery,
       response: z.array(User),
@@ -130,12 +123,6 @@ export function createDemoApp(options: DemoOptions = {}): ReturnType<typeof crea
         // Боту отвечаем как успеху: 400 выдаёт найденный honeypot.
         if (ctx.body.website !== undefined && ctx.body.website !== '') {
           return { ok: true } as const;
-        }
-
-        const ip = ctx.header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
-
-        if (!allowContact(ip)) {
-          throw new HttpError(429, 'Слишком много сообщений', { code: 'too_many_requests' });
         }
 
         if (options.mail === undefined) {

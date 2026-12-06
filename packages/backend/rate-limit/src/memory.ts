@@ -53,7 +53,7 @@ export class MemoryRateLimit implements RateLimitPort {
     let bucket = this.#buckets.get(key);
 
     if (bucket === undefined) {
-      this.#makeRoom(now);
+      this.#makeRoom();
       bucket = { count: 0, resetAt: now + options.windowMs };
       this.#buckets.set(key, bucket);
     } else if (now >= bucket.resetAt) {
@@ -85,6 +85,11 @@ export class MemoryRateLimit implements RateLimitPort {
     return this.#sweep(this.#now());
   }
 
+  /** Текущее число ключей; для диагностики и тестов границы. */
+  get size(): number {
+    return this.#buckets.size;
+  }
+
   #sweep(now: number): number {
     let removed = 0;
 
@@ -98,11 +103,12 @@ export class MemoryRateLimit implements RateLimitPort {
     return removed;
   }
 
-  /** Не даёт Map расти от ротации IP/ключей; вытесняет самый старый bucket. */
-  #makeRoom(now: number): void {
-    if (this.#buckets.size < this.#maxKeys) return;
-
-    this.#sweep(now);
+  /**
+   * Не даёт Map расти от ротации IP/ключей; вытесняет самый старый bucket.
+   * Не делает sweep: O(n) на каждый новый ключ — усилитель под атакой;
+   * каденс-sweep уже выполняется в consume.
+   */
+  #makeRoom(): void {
     if (this.#buckets.size < this.#maxKeys) return;
 
     const oldest = this.#buckets.keys().next().value;

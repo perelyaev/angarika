@@ -22,7 +22,9 @@ export function rateLimit(port: RateLimitPort, options: RateLimitMiddlewareOptio
       return;
     }
 
-    const key = options.key?.(ctx) ?? ctx.ip ?? 'unknown';
+    const rawKey = options.key?.(ctx) ?? ctx.ip ?? 'unknown';
+    // Пустой ключ не должен превращаться в 500 от RangeError.
+    const key = rawKey === '' ? 'unknown' : rawKey;
     const result = await port.consume(key, {
       limit: options.limit,
       windowMs: options.windowMs,

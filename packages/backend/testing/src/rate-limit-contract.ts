@@ -32,17 +32,56 @@ export function describeRateLimitContract(title: string, options: RateLimitContr
       });
     });
 
+    it('отказ не сбрасывает окно и не увеличивает счётчик', async () => {
+      const port = await options.create();
+
+      const first = await port.consume('deny', { limit: 1, windowMs: 60_000 });
+      const denied = await port.consume('deny', { limit: 1, windowMs: 60_000 });
+      const deniedAgain = await port.consume('deny', { limit: 1, windowMs: 60_000 });
+
+      expect(first.allowed).toBe(true);
+      expect(denied.allowed).toBe(false);
+      expect(deniedAgain.allowed).toBe(false);
+      expect(denied.resetAt).toBe(first.resetAt);
+      expect(deniedAgain.resetAt).toBe(first.resetAt);
+    });
+
+    it('resetAt в будущем', async () => {
+      const port = await options.create();
+      const before = Date.now();
+      const result = await port.consume('reset', { limit: 1, windowMs: 60_000 });
+
+      expect(result.resetAt).toBeGreaterThan(before);
+    });
+
+    it('невалидные limit/windowMs отклоняются', async () => {
+      const port = await options.create();
+
+      await expect(port.consume('bad', { limit: 0, windowMs: 1000 })).rejects.toThrow(RangeError);
+      await expect(port.consume('bad', { limit: 1, windowMs: 0 })).rejects.toThrow(RangeError);
+    });
+
+    it('параллельные consume не превышают limit', async () => {
+      const port = await options.create();
+
+      const results = await Promise.all(
+        Array.from({ length: 6 }, () => port.consume('parallel', { limit: 5, windowMs: 60_000 })),
+      );
+
+      expect(results.filter((result) => result.allowed)).toHaveLength(5);
+    });
+
     it('после окна лимит снова доступен', async () => {
       const port = await options.create();
 
-      await port.consume('reset', { limit: 1, windowMs: 30 });
-      await expect(port.consume('reset', { limit: 1, windowMs: 30 })).resolves.toMatchObject({
+      await port.consume('reset', { limit: 1, windowMs: 100 });
+      await expect(port.consume('reset', { limit: 1, windowMs: 100 })).resolves.toMatchObject({
         allowed: false,
       });
 
-      await new Promise((resolve) => setTimeout(resolve, 60));
+      await new Promise((resolve) => setTimeout(resolve, 150));
 
-      await expect(port.consume('reset', { limit: 1, windowMs: 30 })).resolves.toMatchObject({
+      await expect(port.consume('reset', { limit: 1, windowMs: 100 })).resolves.toMatchObject({
         allowed: true,
       });
     });

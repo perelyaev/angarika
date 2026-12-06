@@ -64,6 +64,7 @@ describe('MemoryRateLimit', () => {
     await limiter.consume('b', { limit: 1, windowMs: 60_000 });
     await limiter.consume('c', { limit: 1, windowMs: 60_000 });
 
+    expect(limiter.size).toBe(2);
     await expect(limiter.consume('a', { limit: 1, windowMs: 60_000 })).resolves.toMatchObject({
       allowed: true,
     });
@@ -71,6 +72,16 @@ describe('MemoryRateLimit', () => {
 });
 
 describe('rateLimit middleware', () => {
+  it('пустой ключ middleware не превращается в 500', async () => {
+    const limiter = createMemoryRateLimit();
+    const app = createApp()
+      .use(rateLimit(limiter, { limit: 1, windowMs: 60_000, key: () => '' }))
+      .get('/limited', () => 'ok');
+
+    expect((await app.handle(request('203.0.113.1'))).status).toBe(200);
+    expect((await app.handle(request('203.0.113.2'))).status).toBe(429);
+  });
+
   it('отдаёт 429 с кодом too_many_requests', async () => {
     const limiter = createMemoryRateLimit();
     const app = createApp()

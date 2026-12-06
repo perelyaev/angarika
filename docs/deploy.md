@@ -103,11 +103,17 @@ server {
     proxy_set_header Host $host;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection $connection_upgrade;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
   }
 }
 ```
+
+**Не использовать `$proxy_add_x_forwarded_for` в этой топологии**: он
+сохраняет клиентский левый хвост, и при stream-хопе, где справа стоит
+`127.0.0.1`, этот хвост становится ключом rate limit. `$remote_addr`
+перезаписывает заголовок и не даёт подмены, но при потоке 443→8444 он равен
+`127.0.0.1`; см. раздел ниже.
 
 Кеш-заголовки приходят от `serveStatic`: HTML — `no-cache`, ассеты —
 `immutable`; прокси их не переписывает.
@@ -139,7 +145,9 @@ nginx -T | grep -nE 'proxy_protocol|8444'
 ```
 
 До исправления топологии не заявляем «per-IP rate limit на проде»: код
-готов, но адрес клиента не доходит.
+готов, но адрес клиента не доходит. Операционный рычаг —
+`CONTACT_LIMIT` (по умолчанию 5/час): при глобальном bucket его можно поднять
+или временно отключить форму, не пересобирая код.
 
 ## TLS
 

@@ -27,16 +27,26 @@ const dataDirectory =
 mkdirSync(dataDirectory, { recursive: true });
 const storage = new SqliteStorage({ path: join(dataDirectory, 'demo.sqlite') });
 
+const contactLimit = Number(process.env.CONTACT_LIMIT ?? '5');
+if (!Number.isSafeInteger(contactLimit) || contactLimit <= 0) {
+  throw new Error('CONTACT_LIMIT должен быть положительным целым');
+}
+
 const app = createDemoApp({
   storage,
   ...(mail === undefined ? {} : { mail }),
   ...(process.env.CONTACT_TO === undefined ? {} : { contactTo: process.env.CONTACT_TO }),
+  contactLimit,
 });
 
 const handle = listen(app, {
   port: Number(process.env.PORT ?? 8787),
-  host: '127.0.0.1',
+  host: process.env.HOST ?? '127.0.0.1',
   shutdownTimeout: 5000,
+  trustedProxies: (process.env.TRUSTED_PROXIES ?? '127.0.0.1')
+    .split(',')
+    .map((value) => value.trim())
+    .filter((value) => value !== ''),
   upgrade: upgradeWebSockets(app),
 });
 

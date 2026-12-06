@@ -30,8 +30,8 @@ pnpm --filter angarika-demo start
 
 ## Анти-спам
 
-- rate limit по IP: 5 сообщений в час (ключ — `X-Forwarded-For`, nginx
-  перезаписывает его `$remote_addr`);
+- rate limit по IP: 5 сообщений в час; ключ — `ctx.ip`, транспорт доверяет
+  `X-Forwarded-For` только `TRUSTED_PROXIES` (по умолчанию `127.0.0.1`);
 - honeypot `website`: заполнен → фейковый `200`, письмо не уходит;
 - лимиты полей заданы схемой.
 

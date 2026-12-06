@@ -17,9 +17,15 @@ const mail =
         ...(process.env.SMTP_PASS === undefined ? {} : { pass: process.env.SMTP_PASS }),
       });
 
+const contactLimit = Number(process.env.CONTACT_LIMIT ?? '5');
+if (!Number.isSafeInteger(contactLimit) || contactLimit <= 0) {
+  throw new Error('CONTACT_LIMIT должен быть положительным целым');
+}
+
 const app = createSiteApp({
   ...(mail === undefined ? {} : { mail }),
   ...(process.env.CONTACT_TO === undefined ? {} : { contactTo: process.env.CONTACT_TO }),
+  contactLimit,
 });
 
 const handle = listen(app, {
