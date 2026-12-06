@@ -111,7 +111,7 @@ export interface RateLimitResult {
 /**
  * Rate limit как порт: in-memory в v1.0, Redis — в v1.x без изменения
  * прикладного кода. Async, потому что удалённый адаптер не должен менять
- * форму вызова.
+ * форму вызова. Реализация обязана быть атомарной по ключу.
  */
 export interface RateLimitPort {
   consume(key: string, options: RateLimitOptions): Promise<RateLimitResult>;

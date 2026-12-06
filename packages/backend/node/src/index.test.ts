@@ -263,12 +263,15 @@ describe('listen()', () => {
   it('trusted proxy: XFF учитывается только для доверенного peer', async () => {
     const app = createApp().get('/ip', (ctx) => ({ ip: ctx.ip }));
 
-    const trusted = await startServer(app, { trustedProxies: ['127.0.0.1'] });
-    running.push(trusted);
-    const forwarded = await fetch(`${trusted.url}/ip`, {
-      headers: { 'x-forwarded-for': '203.0.113.9' },
-    });
-    await expect(forwarded.json()).resolves.toEqual({ ip: '203.0.113.9' });
+    // Оба представления одного адреса должны давать одинаковое доверие.
+    for (const trustedProxies of [['127.0.0.1'], ['::ffff:127.0.0.1']]) {
+      const trusted = await startServer(app, { trustedProxies });
+      running.push(trusted);
+      const forwarded = await fetch(`${trusted.url}/ip`, {
+        headers: { 'x-forwarded-for': '203.0.113.9' },
+      });
+      await expect(forwarded.json()).resolves.toEqual({ ip: '203.0.113.9' });
+    }
 
     const untrusted = await startServer(app);
     running.push(untrusted);

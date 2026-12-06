@@ -13,6 +13,14 @@ app.use(rateLimit(limiter, { limit: 60, windowMs: 60_000 }));
 Denied requests throw `HttpError(429, code: "too_many_requests")` with
 `retryAfterSeconds`; the middleware does not silently drop.
 
+This is a **fixed window**: at the boundary between two windows a client can
+receive up to 2× the configured limit. That is a documented property of the
+default, not a bug. A sliding-window adapter is a separate, profiled decision.
+
+The in-memory adapter increments synchronously. The async port contract
+requires any remote adapter to be **atomic per key** (Redis `INCR` + `EXPIRE`
+or a Lua script), not read-modify-write.
+
 The key defaults to `ctx.ip`. Behind a proxy, configure `trustedProxies` on
 the Node adapter first; otherwise the socket IP is used.
 

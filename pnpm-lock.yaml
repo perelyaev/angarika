@@ -314,6 +314,9 @@ importers:
         specifier: workspace:^
         version: link:../core
     devDependencies:
+      '@angarika/backend-testing':
+        specifier: workspace:^
+        version: link:../testing
       typescript:
         specifier: 5.9.3
         version: 5.9.3

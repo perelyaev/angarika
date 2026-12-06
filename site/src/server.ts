@@ -24,7 +24,7 @@ const app = createSiteApp({
 
 const handle = listen(app, {
   port: Number(process.env.PORT ?? 8080),
-  host: '127.0.0.1',
+  host: process.env.HOST ?? '127.0.0.1',
   shutdownTimeout: 5000,
 });
 

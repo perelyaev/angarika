@@ -3,6 +3,18 @@
 Граница: **single-node production**. Multi-node (Redis pub/sub, distributed
 history, durable queue across processes) — v1.x.
 
+## Package names
+
+Проверка факта: **все** публикуемые пакеты уже называются
+`@angarika/backend-*`; `@angarika/storage` — это сокращение в документации,
+а не имя в registry. Несогласованности нет.
+
+Решение до 1.0: сохраняем `@angarika/backend-*` для всех backend-пакетов.
+`backend-` резервирует пространство для будущих `@angarika/frontend-*` и
+`@angarika/cms-*`; переименование 15 опубликованных имён ради косметики —
+худшая сделка перед freeze. Новый пакет с самого начала называется
+`@angarika/backend-rate-limit`.
+
 ## Rate limiting: port, not middleware list
 
 `RateLimitPort` — async, как `StoragePort`. In-memory adapter — fixed window
@@ -11,7 +23,12 @@ history, durable queue across processes) — v1.x.
 - ключ по умолчанию — `ctx.ip`; приложение может задать свой;
 - при отказе middleware бросает `HttpError(429, code: too_many_requests)`,
   а не молча пропускает;
-- лимит и окно задаёт приложение; безопасного «универсального» числа нет.
+- лимит и окно задаёт приложение; безопасного «универсального» числа нет;
+- **fixed window** допускает до 2× лимита на стыке окон; это записано как
+  свойство дефолта. Sliding window — отдельное решение по профилю;
+- реализация обязана быть **атомарной по ключу**: Redis-адаптер делает
+  INCR/EXPIRE (Lua), а не read-modify-write. Общий контракт-сьют —
+  `describeRateLimitContract` в `@angarika/backend-testing`.
 
 ## Trusted proxy
 
