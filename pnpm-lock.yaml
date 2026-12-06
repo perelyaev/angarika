@@ -45,6 +45,9 @@ importers:
       '@angarika/backend-static':
         specifier: workspace:*
         version: link:../packages/backend/static
+      '@angarika/backend-storage-sqlite':
+        specifier: workspace:*
+        version: link:../packages/backend/storage-sqlite
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)

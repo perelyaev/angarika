@@ -1,5 +1,6 @@
 import { SEND_OK, type SendStatus, type SocketLike } from '@angarika/backend-core';
 import { createHub } from '@angarika/backend-hub';
+import { createSqliteStorage } from '@angarika/backend-storage-sqlite';
 
 /**
  * Бенч hub.broadcast: только hub + LocalBroker, без сети и backpressure.
@@ -108,4 +109,29 @@ for (const count of COUNTS) {
       }
     }
   }
+}
+
+// Реалистичный сценарий: hub с history на SQLite. Каждый broadcast пишет
+// запись в БД, поэтому это ещё и регрессия statement-кэша.
+{
+  const storage = createSqliteStorage();
+  const hub = createHub({ storage, historyLimit: 100 });
+  const sockets: FakeSocket[] = [];
+
+  for (let index = 0; index < 1000; index += 1) {
+    const socket = new FakeSocket(`s${String(index)}`);
+    sockets.push(socket);
+    hub.join('room', socket);
+  }
+
+  const message = 'x'.repeat(100);
+  const samples = measure(hub, 'room', message);
+  const p50 = percentile(samples, 0.5) * 1000;
+  const p99 = percentile(samples, 0.99) * 1000;
+
+  console.log(
+    `| 1000 + sqlite | 100 B | ${p50.toFixed(1)} | ${p99.toFixed(1)} | ${Math.round(1_000_000 / p50).toLocaleString('en-US')} |`,
+  );
+
+  storage.close();
 }
