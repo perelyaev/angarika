@@ -1,38 +1,17 @@
-# Фактическая схема angarika.ru: TLS-терминация на 127.0.0.1:8444,
-# 443 занят общим stream-роутером. Пример — для восстановления сервера.
-#
-# ВАЖНО: stream не передаёт PROXY protocol, поэтому $remote_addr здесь
-# равен 127.0.0.1. XFF перезаписывается, а не дополняется: подмена не
-# проходит, но per-IP rate limit невозможен. Целевая схема — отдельный
-# публичный IP и listen <ip>:443 ssl напрямую (см. docs/deploy.md).
-
-map $http_upgrade $angarika_connection_upgrade {
-  default upgrade;
-  ''      close;
-}
-
+# Текущая схема: HAProxy на :443 делает SNI-роутинг; только Angarika
+# получает PROXY protocol и приходит на этот listener.
 server {
-  listen 80;
-  listen [::]:80;
-  server_name angarika.ru www.angarika.ru;
-
-  location ^~ /.well-known/acme-challenge/ {
-    root /var/www/acme;
-  }
-
-  location / {
-    return 301 https://$host$request_uri;
-  }
-}
-
-server {
-  listen 127.0.0.1:8444 ssl;
+  listen 127.0.0.1:9444 ssl proxy_protocol;
   server_name angarika.ru www.angarika.ru;
 
   ssl_certificate /etc/letsencrypt/live/angarika.ru/fullchain.pem;
   ssl_certificate_key /etc/letsencrypt/live/angarika.ru/privkey.pem;
   include /etc/letsencrypt/options-ssl-nginx.conf;
   ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+  # PROXY protocol от HAProxy: $remote_addr = реальный клиент.
+  set_real_ip_from 127.0.0.1;
+  real_ip_header proxy_protocol;
 
   location / {
     proxy_pass http://127.0.0.1:8080;
