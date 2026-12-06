@@ -1,6 +1,6 @@
 {
   "name": "@angarika/backend-core",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "private": false,
   "description": "Ядро Angarika: Fetch API, роутер, middleware, контекст. Без зависимостей от Node",
   "license": "MIT",
