@@ -560,7 +560,7 @@ export class App {
     stack?: string | null;
   }): void {
     // nullLogger — дефолт; не строим объект и не платим за вызов впустую.
-    this.#metrics?.recordRequest(entry.status, entry.durationMs, entry.channel);
+    this.#metrics?.recordRequest(entry.status, entry.durationMs, entry.channel, entry.method);
 
     if (this.loggerPort === nullLogger) return;
 

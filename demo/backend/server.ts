@@ -46,7 +46,7 @@ const app = createDemoApp({
 });
 
 const handle = listen(app, {
-  port: Number(process.env.PORT ?? 8787),
+  port: Number(process.env.PORT ?? 8790),
   host: process.env.HOST ?? '127.0.0.1',
   shutdownTimeout: 5000,
   trustedProxies: (process.env.TRUSTED_PROXIES ?? '127.0.0.1')

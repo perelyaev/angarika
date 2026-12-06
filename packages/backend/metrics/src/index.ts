@@ -10,9 +10,9 @@ export class Metrics implements RequestMetricsPort {
   #count = 0;
   #sum = 0;
 
-  recordRequest(status: number, durationMs: number, channel: string): void {
+  recordRequest(status: number, durationMs: number, channel: string, method: string): void {
     this.#bump(
-      `angarika_http_requests_total{method="http",status="${String(status)}",channel="${channel}"}`,
+      `angarika_http_requests_total{method="${method}",status="${String(status)}",channel="${channel}"}`,
     );
     this.#count += 1;
     this.#sum += durationMs;
