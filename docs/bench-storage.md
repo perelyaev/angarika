@@ -44,7 +44,8 @@
 Сценарий `hub + sqlite` — каждый broadcast пишет history в SQLite; это
 реалистичная цена персистентной истории (2,2× p50 против memory), а не
 регрессия statement-кэша. Без кэша `prepare()` на каждый broadcast был бы
-ещё дороже.
+ещё дороже. Для комнат с высокой частотой и историей — memory; SQLite —
+когда persistence важнее микросекунд.
 
 Обработка `SendStatus` (ветки `SEND_CLOSED`/`SEND_BACKPRESSURED`, `try/catch`
 вокруг `send`) на p50 не отразилась: числа в пределах разброса `docs/bench-hub.md`
