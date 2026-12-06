@@ -1,15 +1,15 @@
 # @angarika/backend-auth
 
-JWT HS256 и `AuthPort` для Angarika: guards `requireAuth`/`requireRole`,
-ленивый `ctx.principal`, проверка на каждом запросе и WS-апгрейде.
+JWT HS256 and `AuthPort` for Angarika: `requireAuth`/`requireRole` guards, a
+lazy `ctx.principal`, and verification on every request and WS upgrade.
 
-## Установка
+## Install
 
 ```bash
 npm i @angarika/backend-core @angarika/backend-auth @angarika/backend-node
 ```
 
-## Пример
+## Example
 
 ```ts
 import { createApp, requireAuth } from '@angarika/backend-core';
@@ -28,6 +28,6 @@ app.get('/me', {
 });
 ```
 
-Полная документация: https://angarika.ru
+Docs: https://angarika.ru
 
 MIT © Angarika contributors

@@ -1,18 +1,19 @@
 # @angarika/backend-mail
 
-SMTP-отправка для Angarika: реализация `MailPort` через **submission-релей**.
+SMTP sending for Angarika: a `MailPort` implementation over a **submission
+relay**.
 
-## Контракт
+## Contract
 
-`SmtpMail` — клиент релея, **не** MX-клиент:
+`SmtpMail` is a relay client, **not** an MX client:
 
-- подключается к SMTP-серверу (587 STARTTLS или 465 implicit TLS);
-- проходит `AUTH`, отправляет `MAIL FROM` / `RCPT TO` / `DATA` / `QUIT`;
-- не резолвит MX, не держит очередь, не обрабатывает bounce'ы;
-- не поддерживает вложения и шаблоны — по скоуп-гейту.
+- connects to an SMTP server (587 STARTTLS or 465 implicit TLS);
+- runs `AUTH`, sends `MAIL FROM` / `RCPT TO` / `DATA` / `QUIT`;
+- does not resolve MX, keep a queue, or handle bounces;
+- does not support attachments or templates — by scope gate.
 
-Подходит для своего Postfix/OpenDKIM (письмо уходит на 587, релей подписывает
-и доставляет) или внешнего SMTP-провайдера.
+It fits your own Postfix/OpenDKIM (mail goes to 587, the relay signs and
+delivers) or an external SMTP provider.
 
 ```ts
 import { SmtpMail } from '@angarika/backend-mail';
@@ -27,29 +28,31 @@ const mail = new SmtpMail({
 
 await mail.send({
   to: 'user@example.com',
-  subject: 'Привет',
-  text: 'Текст письма',
+  subject: 'Hello',
+  text: 'Message text',
 });
 ```
 
-`from` живёт в конфиге транспорта, а не в сообщении: почтовая идентичность
-принадлежит учётным данным релея, а заголовок `From` и envelope-from совпадают
-(требование DMARC-выравнивания).
+`from` lives in the transport config, not in the message: mail identity belongs
+to the relay credentials, and the `From` header and envelope-from match (a
+DMARC alignment requirement).
 
-## Что делает
+## What it does
 
-- **RFC 2047** для не-ASCII `Subject` (`=?UTF-8?B?...?=`);
-- **8BITMIME** для тела, если сервер его предлагает, иначе base64;
-- **dot-stuffing** строк, начинающихся с `.`;
-- проверка строки ≤ 998 байт;
-- различение `4xx` (временная, `SmtpError.temporary = true`) и `5xx`
-  (постоянная, `temporary = false`);
-- `AUTH PLAIN` / `AUTH LOGIN`, `STARTTLS` (587) и implicit TLS (465);
-- таймауты и `QUIT` после успешной отправки.
+- **RFC 2047** for a non-ASCII `Subject` (`=?UTF-8?B?...?=`);
+- **8BITMIME** for the body if the server offers it, otherwise base64;
+- **dot-stuffing** of lines starting with `.`;
+- line length check of ≤ 998 bytes;
+- distinguishes `4xx` (temporary, `SmtpError.temporary = true`) from `5xx`
+  (permanent, `temporary = false`);
+- `AUTH PLAIN` / `AUTH LOGIN`, `STARTTLS` (587), and implicit TLS (465);
+- timeouts and `QUIT` after a successful send.
 
-## Ограничения
+## Limits
 
-Нет вложений, HTML-шаблонов, MX-резолвинга, очереди и bounce-обработки.
-Вложения и шаблоны — отдельный скоуп, когда появится реальная нужда.
+No attachments, HTML templates, MX resolution, queue, or bounce handling.
+Attachments and templates are a separate scope for when there is real need.
+
+Docs: https://angarika.ru
 
 MIT © Angarika contributors

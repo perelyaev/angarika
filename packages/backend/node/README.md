@@ -1,15 +1,15 @@
 # @angarika/backend-node
 
-Транспорт `node:http` поверх стандартных `Request`/`Response`: graceful
-shutdown, состояния сокетов, лимит тела и быстрый режим.
+`node:http` transport on top of the standard `Request`/`Response`: graceful
+shutdown, socket states, body limit, and a fast mode.
 
-## Установка
+## Install
 
 ```bash
 npm i @angarika/backend-core @angarika/backend-node
 ```
 
-## Пример
+## Example
 
 ```ts
 import { createApp } from '@angarika/backend-core';
@@ -30,28 +30,27 @@ process.on('SIGTERM', () => {
 
 ## Fast vs rich request
 
-По умолчанию `listen()` использует лёгкий `FastRequest` — быстрее, но
-`ctx.request` не является полным `Request`. Вернуть полный объект:
+By default `listen()` uses the lightweight `FastRequest` — faster, but
+`ctx.request` is not a full `Request`. To get the full object back:
 
 ```ts
 listen(app, { port: 3000, richRequest: true });
 ```
 
-| Возможность                               | fast (дефолт)     | richRequest: true       |
-| ----------------------------------------- | ----------------- | ----------------------- |
-| `request.method/url`                      | да                | да                      |
-| `request.pathname`                        | да (готовый путь) | нет; путь из `ctx.path` |
-| `request.headers.get/has`                 | да                | да                      |
-| `request.headers.forEach/entries`         | нет               | да                      |
-| `request.text()`                          | да                | да                      |
-| `request.clone/json/formData/arrayBuffer` | нет               | да                      |
-| `request.body` / `request.signal`         | нет               | да                      |
-| `request instanceof Request`              | false             | true                    |
+| Capability                                | fast (default)   | richRequest: true    |
+| ----------------------------------------- | ---------------- | -------------------- |
+| `request.method/url`                      | yes              | yes                  |
+| `request.pathname`                        | yes (ready path) | no; path from `ctx.path` |
+| `request.headers.get/has`                 | yes              | yes                  |
+| `request.headers.forEach/entries`         | no               | yes                  |
+| `request.text()`                          | yes              | yes                  |
+| `request.clone/json/formData/arrayBuffer` | no               | yes                  |
+| `request.body` / `request.signal`         | no               | yes                  |
+| `request instanceof Request`              | false            | true                 |
 
-Старый `fast: false` работает как `richRequest: true` (legacy-алиас).
-Если переданы оба флага, rich выигрывает и пишется
-`listen.flags.conflict` в логгер.
+The legacy `fast: false` works as `richRequest: true` (legacy alias). If both
+flags are passed, rich wins and `listen.flags.conflict` is written to the logger.
 
-Полная документация: https://angarika.ru
+Docs: https://angarika.ru
 
 MIT © Angarika contributors

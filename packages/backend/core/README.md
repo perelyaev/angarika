@@ -1,15 +1,15 @@
 # @angarika/backend-core
 
-Ядро Angarika: Web Fetch API (`Request`/`Response`), trie-роутер, middleware,
-типизированный контекст и валидация Standard Schema. Без зависимостей от Node.
+Angarika core: Web Fetch API (`Request`/`Response`), trie router, middleware,
+typed context, and Standard Schema validation. No Node dependencies.
 
-## Установка
+## Install
 
 ```bash
 npm i @angarika/backend-core
 ```
 
-## Пример
+## Example
 
 ```ts
 import { createApp } from '@angarika/backend-core';
@@ -22,8 +22,8 @@ app.get('/users/:id', (ctx) => ({ id: ctx.params.id }));
 export default app;
 ```
 
-HTTP-сервер подключается отдельно — `@angarika/backend-node`.
+The HTTP server is plugged in separately — `@angarika/backend-node`.
 
-Полная документация: https://angarika.ru
+Docs: https://angarika.ru
 
 MIT © Angarika contributors

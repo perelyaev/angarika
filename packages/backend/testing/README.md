@@ -1,15 +1,15 @@
 # @angarika/backend-testing
 
-`MemoryTransport` для тестов: виртуальные сокеты и WS-апгрейды без сети,
-с ручным управлением backpressure и закрытием.
+`MemoryTransport` for tests: virtual sockets and WS upgrades without a network,
+with manual control over backpressure and closing.
 
-## Установка
+## Install
 
 ```bash
 npm i -D @angarika/backend-testing @angarika/backend-core
 ```
 
-## Пример
+## Example
 
 ```ts
 import { createApp } from '@angarika/backend-core';
@@ -24,10 +24,10 @@ const transport = new MemoryTransport(app);
 const result = await transport.upgrade(new Request('http://localhost/chat'));
 
 if (result.decision.type === 'accept') {
-  result.socket?.send('привет');
+  result.socket?.send('hello');
 }
 ```
 
-Полная документация: https://angarika.ru
+Docs: https://angarika.ru
 
 MIT © Angarika contributors

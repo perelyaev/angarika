@@ -1,15 +1,15 @@
 # @angarika/backend-node-ws
 
-WebSocket-транспорт для Angarika на `ws`: апгрейд через `App.upgrade()`,
-middleware и guards ядра, backpressure и настраиваемый `perMessageDeflate`.
+WebSocket transport for Angarika on `ws`: upgrade through `App.upgrade()`, core
+middleware and guards, backpressure, and a configurable `perMessageDeflate`.
 
-## Установка
+## Install
 
 ```bash
 npm i @angarika/backend-core @angarika/backend-node @angarika/backend-node-ws
 ```
 
-## Пример
+## Example
 
 ```ts
 import { createApp } from '@angarika/backend-core';
@@ -25,6 +25,6 @@ app.ws('/chat', (socket) => {
 listen(app, { port: 3000, upgrade: upgradeWebSockets(app) });
 ```
 
-Полная документация: https://angarika.ru
+Docs: https://angarika.ru
 
 MIT © Angarika contributors

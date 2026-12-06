@@ -1,15 +1,16 @@
 # @angarika/backend-mcp
 
-MCP-сервер из IR Angarika: `tools/list` и `tools/call` через `app.handle`,
-JSON-RPC over stdio, `readOnlyHint` и guards как у обычных запросов.
+MCP server from the Angarika IR: `tools/list` and `tools/call` through
+`app.handle`, JSON-RPC over stdio, `readOnlyHint`, and the same guards as
+regular requests.
 
-## Установка
+## Install
 
 ```bash
 npm i @angarika/backend-core @angarika/backend-mcp
 ```
 
-## Пример
+## Example
 
 ```ts
 import { createApp } from '@angarika/backend-core';
@@ -17,7 +18,7 @@ import { createMcpServer, serveStdio } from '@angarika/backend-mcp';
 
 const app = createApp();
 app.get('/health', {
-  description: 'Проверка сервиса',
+  description: 'Service health check',
   handler: () => ({ ok: true }),
 });
 
@@ -29,6 +30,6 @@ const server = createMcpServer(app, {
 serveStdio(server);
 ```
 
-Полная документация: https://angarika.ru
+Docs: https://angarika.ru
 
 MIT © Angarika contributors

@@ -1,15 +1,15 @@
 # @angarika/backend-openapi
 
-Генератор OpenAPI 3.1 из IR Angarika: пути, параметры, body/response,
-security по guards и единый `ErrorResponse`.
+OpenAPI 3.1 generator from the Angarika IR: paths, parameters, body/response,
+security from guards, and a single `ErrorResponse`.
 
-## Установка
+## Install
 
 ```bash
 npm i @angarika/backend-core @angarika/backend-openapi zod
 ```
 
-## Пример
+## Example
 
 ```ts
 import { createApp } from '@angarika/backend-core';
@@ -25,6 +25,6 @@ const document = generateOpenApi(app.routes(), {
 });
 ```
 
-Полная документация: https://angarika.ru
+Docs: https://angarika.ru
 
 MIT © Angarika contributors

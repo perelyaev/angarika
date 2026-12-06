@@ -1,15 +1,15 @@
 # @angarika/backend-client
 
-Генератор TypeScript-клиента из IR: `client.ts`, `types.ts`, `errors.ts` и
-`ws.ts`. Без зависимостей, с типами из ваших схем и `ApiError`.
+TypeScript client generator from the IR: `client.ts`, `types.ts`, `errors.ts`,
+and `ws.ts`. No dependencies, types from your schemas, and `ApiError`.
 
-## Установка
+## Install
 
 ```bash
 npm i -D @angarika/backend-client @angarika/backend-core zod
 ```
 
-## Пример
+## Example
 
 ```ts
 import { createApp } from '@angarika/backend-core';
@@ -26,6 +26,6 @@ const files = generateClient(app.routes(), {
 await writeClient(files, './src/api');
 ```
 
-Полная документация: https://angarika.ru
+Docs: https://angarika.ru
 
 MIT © Angarika contributors

@@ -1,15 +1,16 @@
 # @angarika/backend-hub
 
-Комнаты и broadcast для WebSocket: `BrokerPort`, `LocalBroker`, авто-leave
-через `onDispose`. Один процесс — локальный брокер; несколько — свой брокер.
+Rooms and broadcast for WebSocket: `BrokerPort`, `LocalBroker`, and auto-leave
+through `onDispose`. One process — the local broker; several processes — your
+own broker.
 
-## Установка
+## Install
 
 ```bash
 npm i @angarika/backend-core @angarika/backend-hub
 ```
 
-## Пример
+## Example
 
 ```ts
 import { createApp } from '@angarika/backend-core';
@@ -28,6 +29,6 @@ app.ws('/chat', (socket) => {
 });
 ```
 
-Полная документация: https://angarika.ru
+Docs: https://angarika.ru
 
 MIT © Angarika contributors

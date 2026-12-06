@@ -1,15 +1,15 @@
 # @angarika/backend-static
 
-Раздача статики обычным роутом: стриминг, ETag/304, traversal-защита через
-`realpath`, `Cache-Control` и SPA-fallback.
+Serve static files as a regular route: streaming, ETag/304, traversal
+protection through `realpath`, `Cache-Control`, and an SPA fallback.
 
-## Установка
+## Install
 
 ```bash
 npm i @angarika/backend-core @angarika/backend-static
 ```
 
-## Пример
+## Example
 
 ```ts
 import { createApp } from '@angarika/backend-core';
@@ -18,10 +18,10 @@ import { serveStatic } from '@angarika/backend-static';
 const app = createApp();
 
 app.get('/assets/*', serveStatic({ root: './public' }));
-// SPA: неизвестный путь → index.html
+// SPA: unknown path → index.html
 app.get('/*', serveStatic({ root: './public', spa: true }));
 ```
 
-Полная документация: https://angarika.ru
+Docs: https://angarika.ru
 
 MIT © Angarika contributors

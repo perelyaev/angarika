@@ -1,15 +1,15 @@
 # @angarika/backend-queue
 
-`QueuePort` и in-memory очередь задач для Angarika. At-most-once, FIFO среди
-готовых задач, одноразовый `delayMs`, graceful `close()`.
+`QueuePort` and an in-memory task queue for Angarika. At-most-once, FIFO among
+ready tasks, one-shot `delayMs`, graceful `close()`.
 
-## Установка
+## Install
 
 ```bash
 npm i @angarika/backend-core @angarika/backend-queue
 ```
 
-## Пример
+## Example
 
 ```ts
 import { createMemoryQueue } from '@angarika/backend-queue';
@@ -26,18 +26,19 @@ const done = queue.consume(
 await queue.enqueue('send-mail', { to: 'user@example.com' });
 await queue.enqueue('remind', { id: 42 }, { delayMs: 60_000 });
 
-await queue.close(); // готовые задачи дорабатывают, отложенные не ждут
+await queue.close(); // ready tasks finish, delayed ones are not awaited
 await done;
 ```
 
-## Гарантии
+## Guarantees
 
-- **at-most-once**: задача, взятая в работу, не повторяется; падение процесса
-  теряет и её, и отложенные задачи;
-- **FIFO** среди готовых задач; `delay` сдвигает срок, а не создаёт расписание;
-- ошибка хендлера не ретраится — уходит в `onError`;
-- `close()` ждёт in-flight задачи и не принимает новые `enqueue`.
+- **at-most-once**: a task taken into work is never retried; a process crash
+  loses it and the delayed tasks;
+- **FIFO** among ready tasks; `delay` shifts the due time, it does not create a
+  schedule;
+- a handler error is not retried — it goes to `onError`;
+- `close()` waits for in-flight tasks and accepts no new `enqueue`.
 
-Полная документация: https://angarika.ru · `docs/queue.md`.
+Docs: https://angarika.ru · `docs/queue.md`
 
 MIT © Angarika contributors
