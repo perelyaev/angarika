@@ -129,6 +129,7 @@ export function createDemoApp(options: DemoOptions = {}): ReturnType<typeof crea
       handler: async (ctx) => {
         // Боту отвечаем как успеху: 400 выдаёт найденный honeypot.
         if (ctx.body.website !== undefined && ctx.body.website !== '') {
+          options.metrics?.recordContact?.('honeypot');
           return { ok: true } as const;
         }
 
@@ -146,6 +147,7 @@ export function createDemoApp(options: DemoOptions = {}): ReturnType<typeof crea
             text: `От: ${name} <${email}>\n\n${message}`,
           });
         } catch {
+          options.metrics?.recordContact?.('error');
           throw new HttpError(502, 'Не удалось отправить сообщение', {
             code: 'internal_error',
           });
@@ -160,6 +162,7 @@ export function createDemoApp(options: DemoOptions = {}): ReturnType<typeof crea
           });
         }
 
+        options.metrics?.recordContact?.('sent');
         return { ok: true } as const;
       },
     })

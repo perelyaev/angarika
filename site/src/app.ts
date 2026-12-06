@@ -60,6 +60,7 @@ export function createSiteApp(options: SiteOptions = {}): ReturnType<typeof crea
         errors: ['validation_error', 'too_many_requests'],
         handler: async (ctx) => {
           if (ctx.body.website !== undefined && ctx.body.website !== '') {
+            options.metrics?.recordContact?.('honeypot');
             return { ok: true } as const;
           }
 
@@ -77,11 +78,13 @@ export function createSiteApp(options: SiteOptions = {}): ReturnType<typeof crea
               text: `От: ${name} <${email}>\n\n${message}`,
             });
           } catch {
+            options.metrics?.recordContact?.('error');
             throw new HttpError(502, 'Не удалось отправить сообщение', {
               code: 'internal_error',
             });
           }
 
+          options.metrics?.recordContact?.('sent');
           return { ok: true } as const;
         },
       })

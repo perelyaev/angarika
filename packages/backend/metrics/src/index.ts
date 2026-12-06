@@ -29,6 +29,10 @@ export class Metrics implements RequestMetricsPort {
     this.#bump(name + (labels === '' ? '' : `{${labels}}`));
   }
 
+  recordContact(result: 'sent' | 'honeypot' | 'error'): void {
+    this.increment('angarika_contact_messages_total', `result="${result}"`);
+  }
+
   render(): string {
     const lines: string[] = [];
 
