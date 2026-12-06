@@ -78,9 +78,6 @@ export function createClient(options: ClientOptions = {}) {
   }
 
   return {
-  get(): Promise<unknown> {
-    return call<unknown>('GET', `/`, {});
-  },
   getUsers(query?: GetUsersQuery): Promise<GetUsersResponse> {
     return call<GetUsersResponse>('GET', `/users`, { query });
   },
@@ -95,6 +92,9 @@ export function createClient(options: ClientOptions = {}) {
   },
   getAssets(rest: string): Promise<unknown> {
     return call<unknown>('GET', `/assets/${rest.split('/').map(encodeURIComponent).join('/')}`, {});
+  },
+  get(rest: string): Promise<unknown> {
+    return call<unknown>('GET', `/${rest.split('/').map(encodeURIComponent).join('/')}`, {});
   }
   };
 }

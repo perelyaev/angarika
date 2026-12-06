@@ -1,4 +1,5 @@
 import { createInterface } from 'node:readline';
+import { VERSION } from '@angarika/backend-core';
 import type { App, RawBody } from '@angarika/backend-core';
 import { errorResponse, isRecord, isRequest, RpcError } from './jsonrpc.js';
 import { generateTools, type JsonSchema, type McpOptions, type ToolDefinition } from './tools.js';
@@ -85,7 +86,7 @@ export function createMcpServer(app: App, options: McpServerOptions): McpServer 
       capabilities: { tools: {} },
       serverInfo: {
         name: options.name ?? 'angarika',
-        version: options.version ?? '0.1.0',
+        version: options.version ?? VERSION,
       },
     };
   }

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { createSiteApp } from './app.js';
 
@@ -62,5 +63,16 @@ describe('сайт на Angarika', () => {
     expect(xml).toContain('<feed xmlns="http://www.w3.org/2005/Atom"');
     expect(xml).toContain('<id>https://angarika.ru/blog/from-ir-to-mailbox/</id>');
     expect(xml).toContain('<updated>2026-12-05T21:34:20+08:00</updated>');
+  });
+
+  it('playground/openapi.json не отстаёт от версии пакета', async () => {
+    const manifest = JSON.parse(
+      await readFile(new URL('../../package.json', import.meta.url), 'utf8'),
+    ) as { version: string };
+    const document = JSON.parse(
+      await readFile(new URL('../static/playground/openapi.json', import.meta.url), 'utf8'),
+    ) as { info: { version: string } };
+
+    expect(document.info.version).toBe(manifest.version);
   });
 });

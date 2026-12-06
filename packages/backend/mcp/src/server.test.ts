@@ -3,6 +3,7 @@ import {
   createApp,
   requireAuth,
   requireRole,
+  VERSION,
   type LoggerPort,
   type StandardSchemaV1,
 } from '@angarika/backend-core';
@@ -85,6 +86,8 @@ describe('createMcpServer', () => {
     expect((response?.result as Record<string, unknown>).protocolVersion).toBe(
       MCP_PROTOCOL_VERSION,
     );
+    const result = response?.result as { serverInfo?: { version?: string } };
+    expect(result.serverInfo?.version).toBe(VERSION);
   });
 
   it('notification (без id) не получает ответ', async () => {

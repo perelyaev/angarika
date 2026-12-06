@@ -161,6 +161,6 @@ export function createDemoApp(options: DemoOptions = {}): ReturnType<typeof crea
         });
       },
     })
-    .get('/', serveStatic({ root: PUBLIC_ROOT }))
-    .get('/assets/*', serveStatic({ root: PUBLIC_ROOT }));
+    .get('/assets/*', serveStatic({ root: PUBLIC_ROOT }))
+    .get('/*', serveStatic({ root: PUBLIC_ROOT }));
 }

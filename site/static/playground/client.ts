@@ -1,5 +1,5 @@
 // Сгенерировано из IR Angarika. Не редактируйте вручную — регенерируйте.
-import type { GetUsersQuery, GetUsersResponse, PostUsersBody, PostUsersResponse } from './types.js';
+import type { GetUsersQuery, GetUsersResponse, PostUsersBody, PostUsersResponse, PostContactBody, PostContactResponse } from './types.js';
 import { ApiError, type ErrorResponse } from './errors.js';
 
 export interface FetchLikeResponse {
@@ -87,8 +87,14 @@ export function createClient(options: ClientOptions = {}) {
   getUsersId(id: string): Promise<PostUsersResponse> {
     return call<PostUsersResponse>('GET', `/users/${encodeURIComponent(id)}`, {});
   },
+  postContact(body: PostContactBody): Promise<PostContactResponse> {
+    return call<PostContactResponse>('POST', `/contact`, { body });
+  },
   getAssets(rest: string): Promise<unknown> {
     return call<unknown>('GET', `/assets/${rest.split('/').map(encodeURIComponent).join('/')}`, {});
+  },
+  get(rest: string): Promise<unknown> {
+    return call<unknown>('GET', `/${rest.split('/').map(encodeURIComponent).join('/')}`, {});
   }
   };
 }

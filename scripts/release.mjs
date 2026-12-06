@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGES_DIR = join(ROOT, 'packages', 'backend');
 const TOOLS_DIR = join(ROOT, 'packages', 'tools');
+const CORE_INDEX = join(PACKAGES_DIR, 'core', 'src', 'index.ts');
 
 /** На Windows pnpm — это pnpm.cmd: execFileSync не ищет по PATHEXT. */
 const PNPM = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
@@ -203,6 +204,19 @@ async function isPublished(name, version) {
   return document.versions !== undefined && Object.hasOwn(document.versions, version);
 }
 
+/** `VERSION` в ядре — публичный API; он не должен отставать от манифеста. */
+function syncCoreVersion(version) {
+  const source = readFileSync(CORE_INDEX, 'utf8');
+  const pattern = /export const VERSION = '[^']+';/u;
+
+  if (!pattern.test(source)) {
+    throw new Error('core/src/index.ts: не найден export const VERSION');
+  }
+
+  const next = source.replace(pattern, `export const VERSION = '${version}';`);
+  if (next !== source) writeFileSync(CORE_INDEX, next);
+}
+
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   const rootManifest = readJson(join(ROOT, 'package.json'));
@@ -246,6 +260,15 @@ async function main() {
     pkg.manifest.version = version;
     writeJson(pkg.path, pkg.manifest);
   }
+
+  syncCoreVersion(version);
+
+  // VERSION попадает в dist, а playground/openapi.json читает его из ядра:
+  // без пересборки релиз уехал бы со старой версией в артефактах.
+  console.log('build...');
+  runPnpm(['-r', 'build']);
+  console.log('playground...');
+  runPnpm(['--filter', 'angarika-site', 'generate:playground']);
 
   const changelogPath = join(ROOT, 'CHANGELOG.md');
   const header = '# Changelog\n\n';

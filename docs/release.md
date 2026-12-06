@@ -10,19 +10,21 @@ node scripts/release.mjs minor --publish   # реально: bump + changelog + 
 ```
 
 - **Единый источник версии** — `package.json` в корне; все пакеты получают ту
-  же версию (синхронные версии, см. api.md).
+  же версию (синхронные версии, см. api.md). `VERSION` в ядре синхронизируется
+  там же — его читают MCP `serverInfo` и `playground/openapi.json`.
 - **Changelog** — из conventional commits с последнего тега (`git describe
 --tags`); группы `feat/fix/perf/docs/test/bench/...`, хеши и scope.
 - **Порядок публикации** — ядро → надстройщики:
-  `core → testing → node → auth → openapi → mcp → hub → static → node-ws`.
+  `core → testing → mail → node → auth → openapi → mcp → hub → static →
+node-ws → client → create`.
 - **По умолчанию dry-run**: без `--publish` ничего не пишется и не
   публикуется.
-- **Bump + changelog + коммит + тег — один шаг** (`chore(release): vX` и
-  `vX`): changelog генерируется «с последнего тега», поэтому тег — часть
-  атомарности релиза, а не отдельная команда.
+- **Bump, сборка и коммит — до публикации; тег — после**. Перед коммитом
+  пересобираются `dist` и `site/static/playground`, чтобы `VERSION` и
+  OpenAPI-артефакты не отстали от манифестов.
 - `--skip-tests` — осознанный выход (тесты уже прогнаны вручную); **в CI не
   использовать**: это последнее место, где тесты можно случайно обойти.
-- **2FA**: серия из 11 пакетов может не влезть в TTL одного OTP. Передайте
+- **2FA**: серия из 12 пакетов может не влезть в TTL одного OTP. Передайте
   код через `NPM_OTP=123456 node scripts/release.mjs 0.1.0 --publish` —
   скрипт добавит `--otp` к каждой публикации. Повторный запуск безопасен:
   уже опубликованная версия пропускается.
