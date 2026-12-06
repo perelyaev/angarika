@@ -165,9 +165,11 @@ describe('generateClient', () => {
       properties: { ids: { type: 'array', items: { type: 'string' } } },
     });
     const app = createApp().get('/ids', { query: idsQuery, handler: () => undefined });
-    const client = generateClient(app.routes(), { toJsonSchema })['client.ts'] ?? '';
+    const files = generateClient(app.routes(), { toJsonSchema });
+    const client = files['client.ts'] ?? '';
+    const types = files['types.ts'] ?? '';
 
-    expect(client).toContain('ids?: string[]');
+    expect(types).toContain('ids?: string[]');
     expect(client).toContain('for (const item of value) search.append(key, String(item))');
   });
 
