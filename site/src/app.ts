@@ -52,8 +52,7 @@ export function createSiteApp(options: SiteOptions = {}): ReturnType<typeof crea
           when: (ctx) => ctx.method === 'POST' && ctx.path === '/contact',
         }),
       )
-      // Healthcheck для reverse proxy/мониторинга: без guards, без статики.
-      .get('/healthz', () => ({ ok: true }))
+      // Healthcheck живёт в транспорте: /livez и /readyz, вне IR/OpenAPI.
       .post('/contact', {
         body: Contact,
         response: ContactResponse,

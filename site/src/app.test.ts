@@ -32,11 +32,10 @@ describe('сайт на Angarika', () => {
     expect(page.headers.get('cache-control')).toBe('no-cache');
   });
 
-  it('/healthz отвечает 200 и не трогает статику', async () => {
+  it('/healthz удалён из IR: health только /livez и /readyz', async () => {
     const response = await get('/healthz');
 
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ ok: true });
+    expect(response.status).toBe(404);
   });
 
   it('несуществующая страница — 404', async () => {
