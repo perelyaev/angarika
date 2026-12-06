@@ -10,9 +10,9 @@ receivers:
   - name: email-alerts
     email_configs:
       - to: alerts@angarika.ru
-        from: alerts@angarika.ru
-        smarthost: 127.0.0.1:25
-        smtp_require_tls: false
+        from: info@angarika.ru
+        smarthost: 127.0.0.1:2525
+        require_tls: false
         send_resolved: true
         headers:
-          Subject: '[ALERT] {{ .CommonLabels.alertname }}'
+          Subject: '[{{ .Status | toUpper }}] {{ .GroupLabels.alertname }}'
