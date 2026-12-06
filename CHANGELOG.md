@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.1] - 2026-12-06
+
+### docs
+
+- skip language switcher in llms description (c64e5f0)
+- regenerate llms.txt after README updates (ef984de)
+- English-first READMEs, Russian translation, neutral positioning (83891bf)
+
 ## [0.10.0] - 2026-12-06
 
 ### feat
