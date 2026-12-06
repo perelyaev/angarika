@@ -44,6 +44,10 @@
 | `@angarika/backend-queue`   | `QueuePort` и in-memory очередь: at-most-once, delay, graceful close                |
 | `create-angarika-backend`   | `npm create angarika-backend` — шаблон проекта                                      |
 
+В релизном конвейере **14** пакетов: 13 под скоупом `@angarika/*` плюс
+`create-angarika-backend` (он вне скоупа, поэтому при подсчёте по префиксу
+теряется).
+
 Позже по той же схеме: `@angarika/frontend-*`, `@angarika/cms-*`.
 
 ## Быстрый старт

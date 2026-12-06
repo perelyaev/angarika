@@ -14,11 +14,19 @@ import {
 export interface WsSocketOptions {
   /** Порог буфера в байтах, после которого send() возвращает SEND_BACKPRESSURED. */
   backpressureLimit?: number;
+  /**
+   * Жёсткий потолок буфера: при превышении сокет закрывается кодом 1013.
+   * Без него медленный клиент держит память вечно.
+   */
+  backpressureHardLimit?: number;
   /** Батчинг записей через cork/uncork. По умолчанию включён, если сокет умеет. */
   batching?: boolean;
   /** Логгер приложения: WS-события идут тем же портом. */
   logger?: LoggerPort;
 }
+
+const DEFAULT_BACKPRESSURE_LIMIT = 64 * 1024;
+const DEFAULT_BACKPRESSURE_HARD_LIMIT = 1024 * 1024;
 
 const WS_OPEN = 1;
 const WS_CLOSED = 3;
@@ -51,6 +59,7 @@ export class WsSocket implements SocketLike {
 
   readonly #ws: WebSocket;
   readonly #limit: number;
+  readonly #hardLimit: number;
   /** null — сокет не умеет cork/uncork: батчинг выключен, поведение как раньше. */
   readonly #cork: CorkableSocket | null;
   readonly #logger: LoggerPort;
@@ -67,7 +76,13 @@ export class WsSocket implements SocketLike {
 
   constructor(ws: WebSocket, options: WsSocketOptions = {}) {
     this.#ws = ws;
-    this.#limit = options.backpressureLimit ?? 1024 * 1024;
+    this.#limit = options.backpressureLimit ?? DEFAULT_BACKPRESSURE_LIMIT;
+    this.#hardLimit = options.backpressureHardLimit ?? DEFAULT_BACKPRESSURE_HARD_LIMIT;
+
+    if (this.#hardLimit <= this.#limit) {
+      throw new RangeError('WsSocket: backpressureHardLimit должен быть больше soft-лимита');
+    }
+
     this.id = randomUUID();
     this.#logger = options.logger ?? nullLogger;
     this.#cork = options.batching === false ? null : corkOf(ws);
@@ -108,6 +123,11 @@ export class WsSocket implements SocketLike {
   send(data: string | Uint8Array): SendStatus {
     if (this.#ws.readyState !== WS_OPEN) return SEND_CLOSED;
 
+    if (this.#ws.bufferedAmount >= this.#hardLimit) {
+      this.#closeForBackpressure(this.#ws.bufferedAmount);
+      return SEND_CLOSED;
+    }
+
     // Cork-first: записи в пределах синхронного сегмента копятся в буфере
     // сокета и уходят меньшим числом writev. Массив не нужен — данные уже
     // в буфере ws, а bufferedAmount отражает их честно.
@@ -118,6 +138,11 @@ export class WsSocket implements SocketLike {
 
     // Порог: не копим больше окна, даже если backpressure ещё не наступил.
     if (buffered > WsSocket.#BATCH_FLUSH_BYTES) this.#flush();
+
+    if (buffered >= this.#hardLimit) {
+      this.#closeForBackpressure(buffered);
+      return SEND_CLOSED;
+    }
 
     if (buffered <= this.#limit) {
       // Буфер осушен, а подписки нет — эпизод backpressure закончился сам.
@@ -134,6 +159,14 @@ export class WsSocket implements SocketLike {
     this.#flush();
     this.#logger.debug('ws.backpressure', { buffered });
     return SEND_BACKPRESSURED;
+  }
+
+  #closeForBackpressure(buffered: number): void {
+    // Недоставленные сообщения этого клиента теряются: это честная цена
+    // ограниченной памяти, а не регресс относительно бесконечного буфера.
+    this.#logger.warn('ws.backpressure.hard', { buffered });
+    this.#flush();
+    this.#ws.close(1013, 'backpressure');
   }
 
   close(code = 1000, reason = ''): void {

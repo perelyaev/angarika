@@ -1,4 +1,6 @@
 import { once } from 'node:events';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import {
   createServer,
   type IncomingHttpHeaders,
@@ -417,17 +419,12 @@ async function writeBody(
     return;
   }
 
-  // Поток: не собираем ответ в памяти. Если клиент отвалился — прекращаем.
-  // streaming ставим здесь, а не заранее: до записи ответ неотличим от обычного.
+  // Поток: не собираем ответ в памяти. pipeline уничтожает источник при
+  // закрытии/ошибке назначения — это и есть возврат fd статики.
   onState('streaming');
 
   try {
-    for await (const chunk of body) {
-      if (!outgoing.write(chunk)) {
-        await once(outgoing, 'drain');
-      }
-    }
-    outgoing.end();
+    await pipeline(Readable.from(body), outgoing);
   } catch {
     outgoing.destroy();
   }

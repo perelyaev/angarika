@@ -20,6 +20,37 @@ describe('транспорт: крайние случаи HTTP', () => {
     return handle;
   }
 
+  it('обрыв клиента прекращает чтение потока ответа', async () => {
+    let pulled = 0;
+    let handlerCalled = false;
+    const stream = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        pulled += 1;
+        controller.enqueue(new Uint8Array(1024));
+        // Даём event loop обработать close: реальный файл тоже уступает I/O.
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      },
+    });
+    const handle = await start(
+      createApp().get('/stream', () => {
+        handlerCalled = true;
+        return new Response(stream);
+      }),
+    );
+    const client = await RawClient.connect(handle.port);
+
+    client.request('GET', '/stream');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(handlerCalled).toBe(true);
+    expect(pulled).toBeGreaterThan(0);
+    client.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const afterClose = pulled;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(pulled).toBe(afterClose);
+  });
+
   it('переиспользует keep-alive соединение для двух запросов', async () => {
     const handle = await start(createApp().get('/json', () => ({ ok: true })));
     const client = await RawClient.connect(handle.port);

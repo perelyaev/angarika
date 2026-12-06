@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WebSocket } from 'ws';
-import { SEND_BACKPRESSURED, SEND_OK } from '@angarika/backend-core';
+import { SEND_BACKPRESSURED, SEND_CLOSED, SEND_OK } from '@angarika/backend-core';
 import { WsSocket } from './ws-socket.js';
 
 /**
@@ -55,7 +55,11 @@ class FakeWebSocket {
 
 function makeSocket(
   withCork = true,
-  options: { backpressureLimit?: number; batching?: boolean } = {},
+  options: {
+    backpressureLimit?: number;
+    backpressureHardLimit?: number;
+    batching?: boolean;
+  } = {},
 ): { fake: FakeWebSocket; socket: WsSocket } {
   const fake = new FakeWebSocket(withCork);
 
@@ -122,5 +126,17 @@ describe('WsSocket: батчинг записи', () => {
 
     expect(socket.send('a')).toBe(SEND_BACKPRESSURED);
     expect(fake.uncorkCount).toBe(1);
+  });
+
+  it('жёсткий лимит закрывает медленный сокет кодом 1013', () => {
+    const { fake, socket } = makeSocket(true, {
+      backpressureLimit: 10,
+      backpressureHardLimit: 100,
+    });
+
+    fake.bufferedAmount = 150;
+
+    expect(socket.send('a')).toBe(SEND_CLOSED);
+    expect(fake.closed).toEqual({ code: 1013, reason: 'backpressure' });
   });
 });

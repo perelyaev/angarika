@@ -573,6 +573,14 @@ async function* readStream(stream: ReadableStream<Uint8Array>): AsyncGenerator<U
       yield chunk.value;
     }
   } finally {
+    // Отмена нужна и при нормальном EOF: она освобождает Web Stream,
+    // а через Readable.toWeb — file descriptor статики. Без неё обрыв
+    // клиента оставлял бы открытые файлы.
+    try {
+      await reader.cancel();
+    } catch {
+      // Поток уже закрыт/отменён — освобождать нечего.
+    }
     reader.releaseLock();
   }
 }
