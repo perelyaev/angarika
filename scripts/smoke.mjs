@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /** Smoke: liveness/readiness для site и demo. */
-const targets = (process.argv.slice(2).length > 0
-  ? process.argv.slice(2)
-  : ['https://angarika.ru', 'https://demo.angarika.ru']);
+const targets =
+  process.argv.slice(2).length > 0
+    ? process.argv.slice(2)
+    : ['https://angarika.ru', 'https://demo.angarika.ru'];
 
 let failed = false;
 
