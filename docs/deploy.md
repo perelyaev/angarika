@@ -48,8 +48,10 @@ Ubuntu 24.04, nginx 1.30 уже занят другими сайтами (80/443
 - статика и playground читаются с диска, запись не нужна.
 
 Сертификат: `angarika.ru` + `www.angarika.ru`, Let's Encrypt (email
-`admin@angarika.ru`), истекает 2027-03-04, `certbot renew --dry-run` —
-успешно, таймер `certbot.timer` активен. MX у домена пока нет: ящик
+`admin@angarika.ru`), истекает 2027-03-04. `certbot renew --dry-run
+--no-random-sleep-on-renew` подтвердил renewal для angarika.ru и
+demo.angarika.ru; poputny.ru в том же прогоне падает (чужой сайт, вне
+Angarika). Таймер `certbot.timer` активен. MX у домена пока нет: ящик
 `admin@angarika.ru` нужно завести отдельно (REG.RU/Яндекс 360), на TLS это
 не влияет.
 

@@ -2,12 +2,20 @@ groups:
   - name: angarika
     rules:
       - alert: AngarikaReadyzDown
-        expr: probe_success == 0
+        expr: up{job="angarika-readyz"} == 0 or probe_success == 0 or absent(probe_success)
         for: 2m
         labels:
           severity: page
         annotations:
-          summary: 'readyz не отвечает: {{ $labels.instance }}'
+          summary: 'readyz/probe не отвечает: {{ $labels.instance }}'
+
+      - alert: AngarikaMetricsDown
+        expr: up{job=~"angarika-site|angarika-demo"} == 0
+        for: 5m
+        labels:
+          severity: warn
+        annotations:
+          summary: 'metrics listener не скрейпится: {{ $labels.job }}'
 
       - alert: Angarika5xx
         expr: sum(rate(angarika_http_requests_total{status=~"5.."}[5m])) > 0.2
