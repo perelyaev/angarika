@@ -27,6 +27,10 @@ const ALGORITHM = 'HS256';
 export interface JwtSignOptions {
   /** Обязательно: бессрочных токенов по умолчанию не выпускаем. */
   expiresInSeconds: number;
+  /** iss: только если задан. */
+  issuer?: string;
+  /** aud: только если задан. */
+  audience?: string;
   /** Для тестов и детерминированных сценариев. */
   now?: number;
 }
@@ -34,6 +38,12 @@ export interface JwtSignOptions {
 export interface JwtVerifyOptions {
   /** Текущее время в миллисекундах (как Date.now()), не в секундах. */
   now?: number;
+  /** Проверяется только при заданном значении. */
+  issuer?: string;
+  /** Проверяется только при заданном значении; поддерживает aud-массив. */
+  audience?: string;
+  /** Допустимый clock skew в секундах; по умолчанию 0. */
+  leewaySeconds?: number;
 }
 
 /**
@@ -48,6 +58,10 @@ export function signJwt(
 ): string {
   const nowSeconds = Math.floor((options.now ?? Date.now()) / 1000);
 
+  if (!Number.isSafeInteger(options.expiresInSeconds) || options.expiresInSeconds <= 0) {
+    throw new RangeError('JWT: expiresInSeconds должен быть положительным целым');
+  }
+
   const payload: Record<string, unknown> = {
     sub: principal.id,
     exp: nowSeconds + options.expiresInSeconds,
@@ -55,6 +69,8 @@ export function signJwt(
   };
 
   if (principal.roles !== undefined) payload.roles = principal.roles;
+  if (options.issuer !== undefined) payload.iss = options.issuer;
+  if (options.audience !== undefined) payload.aud = options.audience;
 
   const body = `${HEADER}.${encodeBase64Url(encoder.encode(JSON.stringify(payload)))}`;
   const signature = crypto.sign(encoder.encode(body), key);
@@ -110,9 +126,26 @@ export function verifyJwt(
   // NumericDate — целые секунды в безопасном диапазоне: Number.MAX_VALUE
   // формально «не истёк», но это не дата, а мусор; за 2^53 точность теряется.
   if (typeof expires !== 'number' || !Number.isSafeInteger(expires) || expires < 0) return null;
+
+  const leeway = options.leewaySeconds ?? 0;
+
+  if (!Number.isSafeInteger(leeway) || leeway < 0) {
+    throw new RangeError('JWT: leewaySeconds должен быть неотрицательным целым');
+  }
+
   // Сравниваем в секундах, как NumericDate: умножение на 1000 уводило бы
   // большие exp за 2^53 (Number.MAX_VALUE * 1000 = Infinity).
-  if (expires <= Math.floor((options.now ?? Date.now()) / 1000)) return null;
+  if (expires + leeway <= Math.floor((options.now ?? Date.now()) / 1000)) return null;
+
+  if (options.issuer !== undefined && payload.iss !== options.issuer) return null;
+
+  if (options.audience !== undefined) {
+    const audience = payload.aud;
+    const matches = Array.isArray(audience)
+      ? audience.includes(options.audience)
+      : audience === options.audience;
+    if (!matches) return null;
+  }
 
   const rolesResult = parseRoles(payload.roles);
   if (!rolesResult.ok) return null;

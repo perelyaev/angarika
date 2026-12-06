@@ -191,4 +191,73 @@ describe('JWT HS256', () => {
     expect(auth.verify(token)).toEqual({ id: 'user-3', roles: ['user'] });
     expect(auth.verify('мусор')).toBeNull();
   });
+
+  it('issuer и audience проверяются только при заданных опциях', () => {
+    const token = signJwt({ id: 'user-1' }, key, nodeCrypto, {
+      expiresInSeconds: 60,
+      now,
+      issuer: 'https://issuer.example',
+      audience: 'angarika-api',
+    });
+
+    expect(verifyJwt(token, key, nodeCrypto, { now })).toEqual({ id: 'user-1' });
+    expect(
+      verifyJwt(token, key, nodeCrypto, {
+        now,
+        issuer: 'https://issuer.example',
+        audience: 'angarika-api',
+      }),
+    ).toEqual({ id: 'user-1' });
+    expect(verifyJwt(token, key, nodeCrypto, { now, issuer: 'https://other.example' })).toBeNull();
+    expect(verifyJwt(token, key, nodeCrypto, { now, audience: 'other-api' })).toBeNull();
+  });
+
+  it('leeway принимает небольшой clock skew и не спасает сильно просроченный', () => {
+    const exp = Math.floor(now / 1000);
+    const token = forge({ alg: 'HS256', typ: 'JWT' }, { sub: 'user-1', exp: exp - 10 });
+
+    expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
+    expect(verifyJwt(token, key, nodeCrypto, { now, leewaySeconds: 30 })).toEqual({
+      id: 'user-1',
+    });
+
+    const old = forge({ alg: 'HS256', typ: 'JWT' }, { sub: 'user-1', exp: exp - 40 });
+    expect(verifyJwt(old, key, nodeCrypto, { now, leewaySeconds: 30 })).toBeNull();
+  });
+
+  it('expiresInSeconds и leewaySeconds валидируются', () => {
+    expect(() => signJwt({ id: 'u' }, key, nodeCrypto, { expiresInSeconds: 0, now })).toThrow(
+      RangeError,
+    );
+    expect(() => signJwt({ id: 'u' }, key, nodeCrypto, { expiresInSeconds: -1, now })).toThrow(
+      RangeError,
+    );
+    expect(() => signJwt({ id: 'u' }, key, nodeCrypto, { expiresInSeconds: 1.5, now })).toThrow(
+      RangeError,
+    );
+
+    const token = signJwt({ id: 'u' }, key, nodeCrypto, { expiresInSeconds: 60, now });
+    expect(() => verifyJwt(token, key, nodeCrypto, { now, leewaySeconds: -1 })).toThrow(RangeError);
+  });
+
+  it('jwtAuth передаёт issuer/audience/leeway', () => {
+    const token = signJwt({ id: 'user-4' }, key, nodeCrypto, {
+      expiresInSeconds: 60,
+      now,
+      issuer: 'issuer-a',
+      audience: 'aud-a',
+    });
+    const auth = jwtAuth({
+      key,
+      crypto: nodeCrypto,
+      now: () => now,
+      issuer: 'issuer-a',
+      audience: 'aud-a',
+    });
+
+    expect(auth.verify(token)).toEqual({ id: 'user-4' });
+    expect(
+      jwtAuth({ key, crypto: nodeCrypto, now: () => now, audience: 'aud-b' }).verify(token),
+    ).toBeNull();
+  });
 });
