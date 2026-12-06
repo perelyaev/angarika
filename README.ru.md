@@ -59,23 +59,23 @@ process.on('SIGTERM', () => {
 
 ## Пакеты
 
-| Пакет | Что делает |
-| --- | --- |
-| `@angarika/backend-core` | App, роутер, контекст, валидация, порты. Без `node:*` |
-| `@angarika/backend-node` | Адаптер `node:http`, graceful shutdown, fast-mode по умолчанию |
-| `@angarika/backend-node-ws` | WebSocket-транспорт для Node (`ws`) |
-| `@angarika/backend-auth` | JWT HS256, `AuthPort`, guards `requireAuth`/`requireRole` |
-| `@angarika/backend-openapi` | Генератор OpenAPI 3.1 из IR |
-| `@angarika/backend-mcp` | MCP-инструменты из IR: JSON-RPC over stdio |
-| `@angarika/backend-hub` | Комнаты, broadcast, history/replay поверх `StoragePort` |
-| `@angarika/backend-static` | Статика, ETag/304, Range, защита от traversal |
-| `@angarika/backend-client` | Генератор типизированного клиента из IR |
-| `@angarika/backend-testing` | `MemoryTransport` и общий контракт-сьют `StoragePort` |
-| `@angarika/backend-mail` | `MailPort` и SMTP-клиент через submission-релей |
-| `@angarika/backend-storage` | `StoragePort` + in-memory адаптер с TTL и префиксами |
-| `@angarika/backend-storage-sqlite` | Персистентный `StoragePort` на `node:sqlite` (WAL, TTL) |
-| `@angarika/backend-queue` | `QueuePort` + in-memory очередь: at-most-once, delay, graceful close |
-| `create-angarika-backend` | Шаблон проекта (`npm create angarika-backend`) |
+| Пакет                              | Что делает                                                           |
+| ---------------------------------- | -------------------------------------------------------------------- |
+| `@angarika/backend-core`           | App, роутер, контекст, валидация, порты. Без `node:*`                |
+| `@angarika/backend-node`           | Адаптер `node:http`, graceful shutdown, fast-mode по умолчанию       |
+| `@angarika/backend-node-ws`        | WebSocket-транспорт для Node (`ws`)                                  |
+| `@angarika/backend-auth`           | JWT HS256, `AuthPort`, guards `requireAuth`/`requireRole`            |
+| `@angarika/backend-openapi`        | Генератор OpenAPI 3.1 из IR                                          |
+| `@angarika/backend-mcp`            | MCP-инструменты из IR: JSON-RPC over stdio                           |
+| `@angarika/backend-hub`            | Комнаты, broadcast, history/replay поверх `StoragePort`              |
+| `@angarika/backend-static`         | Статика, ETag/304, Range, защита от traversal                        |
+| `@angarika/backend-client`         | Генератор типизированного клиента из IR                              |
+| `@angarika/backend-testing`        | `MemoryTransport` и общий контракт-сьют `StoragePort`                |
+| `@angarika/backend-mail`           | `MailPort` и SMTP-клиент через submission-релей                      |
+| `@angarika/backend-storage`        | `StoragePort` + in-memory адаптер с TTL и префиксами                 |
+| `@angarika/backend-storage-sqlite` | Персистентный `StoragePort` на `node:sqlite` (WAL, TTL)              |
+| `@angarika/backend-queue`          | `QueuePort` + in-memory очередь: at-most-once, delay, graceful close |
+| `create-angarika-backend`          | Шаблон проекта (`npm create angarika-backend`)                       |
 
 В релизном конвейере **15** пакетов: 14 под `@angarika/*` плюс
 `create-angarika-backend` — он вне скоупа.
@@ -171,9 +171,9 @@ JSON round-trip — явный контракт адаптера: `Date` ста�
 запросов в секунду на всех трёх сценариях.
 
 ```ts
-listen(app, { port: 3000 });                    // fast (по умолчанию)
+listen(app, { port: 3000 }); // fast (по умолчанию)
 listen(app, { port: 3000, richRequest: true }); // полный Request: clone, signal, потоки
-listen(app, { port: 3000, fast: false });       // legacy-алиас richRequest
+listen(app, { port: 3000, fast: false }); // legacy-алиас richRequest
 ```
 
 Таблица различий (headers API, `pathname`, `body`, `instanceof Request`) — в

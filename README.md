@@ -58,23 +58,23 @@ process.on('SIGTERM', () => {
 
 ## Packages
 
-| Package | What it does |
-| --- | --- |
-| `@angarika/backend-core` | App, router, context, validation, ports. No `node:*` imports |
-| `@angarika/backend-node` | `node:http` adapter, graceful shutdown, fast mode by default |
-| `@angarika/backend-node-ws` | WebSocket transport for Node (`ws`) |
-| `@angarika/backend-auth` | JWT HS256, `AuthPort`, `requireAuth`/`requireRole` guards |
-| `@angarika/backend-openapi` | OpenAPI 3.1 generator from IR |
-| `@angarika/backend-mcp` | MCP tools from IR: JSON-RPC over stdio |
-| `@angarika/backend-hub` | Rooms, broadcast, history/replay over `StoragePort` |
-| `@angarika/backend-static` | Streaming static files, ETag/304, Range, traversal protection |
-| `@angarika/backend-client` | Typed client generator from IR |
-| `@angarika/backend-testing` | `MemoryTransport` and shared `StoragePort` contract suite |
-| `@angarika/backend-mail` | `MailPort` and SMTP submission client |
-| `@angarika/backend-storage` | `StoragePort` + in-memory adapter with TTL and prefixes |
-| `@angarika/backend-storage-sqlite` | Persistent `StoragePort` on `node:sqlite` (WAL, TTL) |
-| `@angarika/backend-queue` | `QueuePort` + in-memory queue: at-most-once, delay, graceful close |
-| `create-angarika-backend` | Project scaffolder (`npm create angarika-backend`) |
+| Package                            | What it does                                                       |
+| ---------------------------------- | ------------------------------------------------------------------ |
+| `@angarika/backend-core`           | App, router, context, validation, ports. No `node:*` imports       |
+| `@angarika/backend-node`           | `node:http` adapter, graceful shutdown, fast mode by default       |
+| `@angarika/backend-node-ws`        | WebSocket transport for Node (`ws`)                                |
+| `@angarika/backend-auth`           | JWT HS256, `AuthPort`, `requireAuth`/`requireRole` guards          |
+| `@angarika/backend-openapi`        | OpenAPI 3.1 generator from IR                                      |
+| `@angarika/backend-mcp`            | MCP tools from IR: JSON-RPC over stdio                             |
+| `@angarika/backend-hub`            | Rooms, broadcast, history/replay over `StoragePort`                |
+| `@angarika/backend-static`         | Streaming static files, ETag/304, Range, traversal protection      |
+| `@angarika/backend-client`         | Typed client generator from IR                                     |
+| `@angarika/backend-testing`        | `MemoryTransport` and shared `StoragePort` contract suite          |
+| `@angarika/backend-mail`           | `MailPort` and SMTP submission client                              |
+| `@angarika/backend-storage`        | `StoragePort` + in-memory adapter with TTL and prefixes            |
+| `@angarika/backend-storage-sqlite` | Persistent `StoragePort` on `node:sqlite` (WAL, TTL)               |
+| `@angarika/backend-queue`          | `QueuePort` + in-memory queue: at-most-once, delay, graceful close |
+| `create-angarika-backend`          | Project scaffolder (`npm create angarika-backend`)                 |
 
 The release pipeline has **15** packages: 14 under `@angarika/*` plus
 `create-angarika-backend`, which is unscoped.
@@ -170,9 +170,9 @@ request. In the HTTP benchmark, p50 was **2/2/3 ms** for fast versus
 **1.8×** more requests per second on all three.
 
 ```ts
-listen(app, { port: 3000 });                    // fast (default)
+listen(app, { port: 3000 }); // fast (default)
 listen(app, { port: 3000, richRequest: true }); // full Request: clone, signal, streams
-listen(app, { port: 3000, fast: false });       // legacy alias for richRequest
+listen(app, { port: 3000, fast: false }); // legacy alias for richRequest
 ```
 
 The table of differences (headers API, `pathname`, `body`, `instanceof

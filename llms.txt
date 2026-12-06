@@ -8,6 +8,7 @@
 - [Бенч hub: broadcast](https://github.com/angarika-ru/angarika/blob/main/docs/bench-hub.md): bench-hub
 - [Бенч роутера и fast-mode](https://github.com/angarika-ru/angarika/blob/main/docs/bench-router.md): bench-router
 - [Статика: замер перед оптимизацией](https://github.com/angarika-ru/angarika/blob/main/docs/bench-static.md): bench-static
+- [Бенч 0.10.2: кэш statement и разбор query](https://github.com/angarika-ru/angarika/blob/main/docs/bench-storage.md): bench-storage
 - [Бенч валидации](https://github.com/angarika-ru/angarika/blob/main/docs/bench-validation.md): bench-validation
 - [WS-базовая линия парсера фреймов (11a)](https://github.com/angarika-ru/angarika/blob/main/docs/bench-ws.md): bench-ws
 - [Живое демо: контактная форма на Angarika](https://github.com/angarika-ru/angarika/blob/main/docs/demo.md): demo

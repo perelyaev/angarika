@@ -37,16 +37,16 @@ By default `listen()` uses the lightweight `FastRequest` — faster, but
 listen(app, { port: 3000, richRequest: true });
 ```
 
-| Capability                                | fast (default)   | richRequest: true    |
-| ----------------------------------------- | ---------------- | -------------------- |
-| `request.method/url`                      | yes              | yes                  |
+| Capability                                | fast (default)   | richRequest: true        |
+| ----------------------------------------- | ---------------- | ------------------------ |
+| `request.method/url`                      | yes              | yes                      |
 | `request.pathname`                        | yes (ready path) | no; path from `ctx.path` |
-| `request.headers.get/has`                 | yes              | yes                  |
-| `request.headers.forEach/entries`         | no               | yes                  |
-| `request.text()`                          | yes              | yes                  |
-| `request.clone/json/formData/arrayBuffer` | no               | yes                  |
-| `request.body` / `request.signal`         | no               | yes                  |
-| `request instanceof Request`              | false            | true                 |
+| `request.headers.get/has`                 | yes              | yes                      |
+| `request.headers.forEach/entries`         | no               | yes                      |
+| `request.text()`                          | yes              | yes                      |
+| `request.clone/json/formData/arrayBuffer` | no               | yes                      |
+| `request.body` / `request.signal`         | no               | yes                      |
+| `request instanceof Request`              | false            | true                     |
 
 The legacy `fast: false` works as `richRequest: true` (legacy alias). If both
 flags are passed, rich wins and `listen.flags.conflict` is written to the logger.

@@ -31,11 +31,11 @@ afterAll(async () => {
   await rm(base, { recursive: true, force: true });
 });
 
-type ServeOptions = {
+interface ServeOptions {
   spa?: boolean;
   cacheControl?: string;
   allowDotfiles?: readonly string[];
-};
+}
 
 function makeApp(options: ServeOptions = {}) {
   return createApp().get('/assets/*', serveStatic({ root, ...options }));

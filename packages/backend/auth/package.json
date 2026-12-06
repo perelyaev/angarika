@@ -1,6 +1,6 @@
 {
   "name": "@angarika/backend-auth",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "private": false,
   "description": "JWT HS256 и AuthPort для Angarika",
   "license": "MIT",
