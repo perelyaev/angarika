@@ -23,6 +23,7 @@ export class MemoryRateLimit implements RateLimitPort {
   readonly #maxKeys: number;
   readonly #now: () => number;
   #calls = 0;
+  #sweepCursor: Iterator<[string, Bucket]> | null = null;
 
   constructor(options: MemoryRateLimitOptions = {}) {
     const sweepEvery = options.sweepEvery ?? DEFAULT_SWEEP_EVERY;
@@ -64,7 +65,9 @@ export class MemoryRateLimit implements RateLimitPort {
     this.#calls += 1;
     if (this.#calls >= this.#sweepEvery) {
       this.#calls = 0;
-      this.#sweep(now);
+      // Инкрементальный проход: не сканируем все 100k ключей в одном
+      // запросе (p99-всплеск); за один тик проверяем sweepEvery записей.
+      this.#sweepSlice(now, this.#sweepEvery);
     }
 
     if (bucket.count >= options.limit) {
@@ -82,6 +85,7 @@ export class MemoryRateLimit implements RateLimitPort {
 
   /** Удалить просроченные окна; возвращает число удалённых. */
   sweep(): number {
+    this.#sweepCursor = null;
     return this.#sweep(this.#now());
   }
 
@@ -101,6 +105,19 @@ export class MemoryRateLimit implements RateLimitPort {
     }
 
     return removed;
+  }
+
+  #sweepSlice(now: number, limit: number): void {
+    if (this.#sweepCursor === null) this.#sweepCursor = this.#buckets.entries();
+
+    for (let scanned = 0; scanned < limit; scanned += 1) {
+      const next = this.#sweepCursor.next();
+      if (next.done === true) {
+        this.#sweepCursor = null;
+        return;
+      }
+      if (now >= next.value[1].resetAt) this.#buckets.delete(next.value[0]);
+    }
   }
 
   /**

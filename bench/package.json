@@ -13,6 +13,7 @@
     "@angarika/backend-hub": "workspace:*",
     "@angarika/backend-metrics": "workspace:*",
     "@angarika/backend-node-ws": "workspace:*",
+    "@angarika/backend-rate-limit": "workspace:*",
     "@angarika/backend-static": "workspace:*",
     "@angarika/backend-storage-sqlite": "workspace:*",
     "@hono/node-server": "^2.1.11",

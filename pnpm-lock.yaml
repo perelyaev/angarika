@@ -45,6 +45,9 @@ importers:
       '@angarika/backend-node-ws':
         specifier: workspace:*
         version: link:../packages/backend/node-ws
+      '@angarika/backend-rate-limit':
+        specifier: workspace:*
+        version: link:../packages/backend/rate-limit
       '@angarika/backend-static':
         specifier: workspace:*
         version: link:../packages/backend/static

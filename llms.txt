@@ -9,6 +9,7 @@
 - [SQLite backup и restore-drill](https://github.com/angarika-ru/angarika/blob/main/docs/backup.md): backup
 - [Бенч hub: broadcast](https://github.com/angarika-ru/angarika/blob/main/docs/bench-hub.md): bench-hub
 - [Бенч: overhead метрик на горячем пути](https://github.com/angarika-ru/angarika/blob/main/docs/bench-metrics.md): bench-metrics
+- [Бенч: sweep в MemoryRateLimit](https://github.com/angarika-ru/angarika/blob/main/docs/bench-rate-limit.md): bench-rate-limit
 - [Бенч роутера и fast-mode](https://github.com/angarika-ru/angarika/blob/main/docs/bench-router.md): bench-router
 - [Статика: замер перед оптимизацией](https://github.com/angarika-ru/angarika/blob/main/docs/bench-static.md): bench-static
 - [Бенч 0.10.2: кэш statement и разбор query](https://github.com/angarika-ru/angarika/blob/main/docs/bench-storage.md): bench-storage
