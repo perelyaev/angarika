@@ -11,7 +11,7 @@ import {
 } from '@angarika/core';
 import { createHub } from '@angarika/hub';
 import { createMemoryRateLimit, rateLimit } from '@angarika/rate-limit';
-import { serveStatic } from '@angarika/static-files';
+import { serveStatic } from '@angarika/file-server';
 
 /**
  * Одна схема — шесть артефактов: HTTP API, OpenAPI, MCP tools, клиент,

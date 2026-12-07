@@ -3,7 +3,7 @@
 ## API
 
 ```ts
-import { serveStatic } from '@angarika/static-files';
+import { serveStatic } from '@angarika/file-server';
 
 app.get('/assets/*', serveStatic({ root: './public' }));
 ```

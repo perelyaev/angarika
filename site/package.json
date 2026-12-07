@@ -18,7 +18,7 @@
     "@angarika/metrics": "workspace:*",
     "@angarika/node": "workspace:*",
     "@angarika/rate-limit": "workspace:*",
-    "@angarika/static-files": "workspace:*",
+    "@angarika/file-server": "workspace:*",
     "zod": "^4.1.0"
   },
   "devDependencies": {

@@ -68,7 +68,7 @@ process.on('SIGTERM', () => {
 | `@angarika/openapi`          | Генератор OpenAPI 3.1 из IR                                          |
 | `@angarika/mcp`              | MCP-инструменты из IR: JSON-RPC over stdio                           |
 | `@angarika/hub`              | Комнаты, broadcast, history/replay поверх `StoragePort`              |
-| `@angarika/static-files`     | Статика, ETag/304, Range, защита от traversal                        |
+| `@angarika/file-server`     | Статика, ETag/304, Range, защита от traversal                        |
 | `@angarika/client-generator` | Генератор типизированного клиента из IR                              |
 | `@angarika/testing`          | `MemoryTransport` и общий контракт-сьют `StoragePort`                |
 | `@angarika/mail`             | `MailPort` и SMTP-клиент через submission-релей                      |
@@ -184,7 +184,7 @@ serve(app, { port: 3000, fast: false }); // legacy-алиас richRequest
 ## Статика и Range
 
 ```ts
-import { serveStatic } from '@angarika/static-files';
+import { serveStatic } from '@angarika/file-server';
 
 app.get('/assets/*', serveStatic({ root: './public' }));
 app.get('/*', serveStatic({ root: './dist', spa: true }));

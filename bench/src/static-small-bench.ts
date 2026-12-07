@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { open, realpath, stat } from 'node:fs/promises';
 import { createApp } from '@angarika/core';
-import { serveStatic } from '@angarika/static-files';
+import { serveStatic } from '@angarika/file-server';
 
 const directory = await mkdtemp(join(tmpdir(), 'angarika-static-small-'));
 const app = createApp().get('/assets/*', serveStatic({ root: directory }));

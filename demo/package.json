@@ -18,7 +18,7 @@
     "@angarika/node": "workspace:*",
     "@angarika/websocket": "workspace:*",
     "@angarika/rate-limit": "workspace:*",
-    "@angarika/static-files": "workspace:*",
+    "@angarika/file-server": "workspace:*",
     "@angarika/storage": "workspace:*",
     "@angarika/storage-sqlite": "workspace:*",
     "zod": "^4.1.0"

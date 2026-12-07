@@ -68,7 +68,7 @@ process.on('SIGTERM', () => {
 | `@angarika/openapi`          | OpenAPI 3.1 generator from IR                                      |
 | `@angarika/mcp`              | MCP tools from IR: JSON-RPC over stdio                             |
 | `@angarika/hub`              | Rooms, broadcast, history/replay over `StoragePort`                |
-| `@angarika/static-files`     | Streaming static files, ETag/304, Range, traversal protection      |
+| `@angarika/file-server`     | Streaming static files, ETag/304, Range, traversal protection      |
 | `@angarika/client-generator` | Typed client generator from IR                                     |
 | `@angarika/testing`          | `MemoryTransport` and shared `StoragePort` contract suite          |
 | `@angarika/mail`             | `MailPort` and SMTP submission client                              |
@@ -184,7 +184,7 @@ Passing both flags logs `serve.flags.conflict`; `richRequest` wins.
 ## Static files and Range
 
 ```ts
-import { serveStatic } from '@angarika/static-files';
+import { serveStatic } from '@angarika/file-server';
 
 app.get('/assets/*', serveStatic({ root: './public' }));
 app.get('/*', serveStatic({ root: './dist', spa: true }));

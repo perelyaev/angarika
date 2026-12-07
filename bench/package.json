@@ -14,7 +14,7 @@
     "@angarika/metrics": "workspace:*",
     "@angarika/websocket": "workspace:*",
     "@angarika/rate-limit": "workspace:*",
-    "@angarika/static-files": "workspace:*",
+    "@angarika/file-server": "workspace:*",
     "@angarika/storage-sqlite": "workspace:*",
     "@hono/node-server": "^2.1.11",
     "@types/autocannon": "^7.12.7",

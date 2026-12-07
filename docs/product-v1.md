@@ -8,7 +8,7 @@ history, durable queue across processes) — v1.x.
 Все публикуемые пакеты живут в общем пространстве `@angarika/*`: префикс
 `backend-` снят, имена в registry совпадают с документацией — `@angarika/core`,
 `@angarika/node`, `@angarika/websocket`, `@angarika/storage-sqlite`,
-`@angarika/static-files`, `@angarika/client-generator` и т.д. `backend-` не
+`@angarika/file-server`, `@angarika/client-generator` и т.д. `backend-` не
 резервируется под будущие `@angarika/frontend-*`/`@angarika/cms-*`: пространство
 имён общее. Единственный внескоуповый пакет — `create-angarika`.
 

@@ -45,7 +45,7 @@ importers:
       '@angarika/rate-limit':
         specifier: workspace:*
         version: link:../packages/backend/rate-limit
-      '@angarika/static-files':
+      '@angarika/file-server':
         specifier: workspace:*
         version: link:../packages/backend/static
       '@angarika/storage-sqlite':
@@ -114,7 +114,7 @@ importers:
       '@angarika/rate-limit':
         specifier: workspace:*
         version: link:../packages/backend/rate-limit
-      '@angarika/static-files':
+      '@angarika/file-server':
         specifier: workspace:*
         version: link:../packages/backend/static
       '@angarika/storage':
@@ -458,7 +458,7 @@ importers:
       '@angarika/rate-limit':
         specifier: workspace:*
         version: link:../packages/backend/rate-limit
-      '@angarika/static-files':
+      '@angarika/file-server':
         specifier: workspace:*
         version: link:../packages/backend/static
       zod:

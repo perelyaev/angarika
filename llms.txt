@@ -48,7 +48,7 @@
 - [@angarika/openapi](https://www.npmjs.com/package/@angarika/openapi): Генератор OpenAPI 3.1 из инспекции роутов Angarika (IR)
 - [@angarika/queue](https://www.npmjs.com/package/@angarika/queue): QueuePort и in-memory очередь задач для Angarika
 - [@angarika/rate-limit](https://www.npmjs.com/package/@angarika/rate-limit): RateLimitPort и in-memory rate limiting для Angarika
-- [@angarika/static-files](https://www.npmjs.com/package/@angarika/static-files): Статика для Angarika: стриминг, ETag, path traversal-защита
+- [@angarika/file-server](https://www.npmjs.com/package/@angarika/file-server): Статика для Angarika: стриминг, ETag, path traversal-защита
 - [@angarika/storage](https://www.npmjs.com/package/@angarika/storage): StoragePort и in-memory key-value хранилище для Angarika
 - [@angarika/storage-sqlite](https://www.npmjs.com/package/@angarika/storage-sqlite): SQLite StoragePort для Angarika: персистентность между рестартами
 - [@angarika/testing](https://www.npmjs.com/package/@angarika/testing): Тестовый транспорт Angarika: виртуальные сокеты и апгрейды без сети

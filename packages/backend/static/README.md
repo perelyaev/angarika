@@ -1,4 +1,4 @@
-# @angarika/static-files
+# @angarika/file-server
 
 Serve static files as a regular route: streaming, ETag/304, traversal
 protection through `realpath`, `Cache-Control`, and an SPA fallback.
@@ -6,14 +6,14 @@ protection through `realpath`, `Cache-Control`, and an SPA fallback.
 ## Install
 
 ```bash
-npm i @angarika/core @angarika/static-files
+npm i @angarika/core @angarika/file-server
 ```
 
 ## Example
 
 ```ts
 import { createApp } from '@angarika/core';
-import { serveStatic } from '@angarika/static-files';
+import { serveStatic } from '@angarika/file-server';
 
 const app = createApp();
 

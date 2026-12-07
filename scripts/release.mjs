@@ -52,7 +52,7 @@ const PUBLISH_ORDER = [
   '@angarika/openapi',
   '@angarika/mcp',
   '@angarika/hub',
-  '@angarika/static-files',
+  '@angarika/file-server',
   '@angarika/websocket',
   '@angarika/client-generator',
   'create-angarika',

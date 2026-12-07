@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { createApp, HttpError, type LoggerPort, type MailPort } from '@angarika/core';
 import type { RequestMetricsPort } from '@angarika/core';
 import { createMemoryRateLimit, rateLimit } from '@angarika/rate-limit';
-import { serveStatic } from '@angarika/static-files';
+import { serveStatic } from '@angarika/file-server';
 
 const ROOT = fileURLToPath(new URL('../static', import.meta.url));
 
