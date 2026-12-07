@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.0.2] - 2026-12-07
+
+### feat
+
+- **cli**: Artisan-style @angarika/cli MVP (a264b48)
+- **core**: middleware response headers; feat: @angarika/cors (17dc241)
+
+### refactor
+
+- rename static-files to file-server (da4bf43)
+
+### chore
+
+- move repository links to perelyaev/angarika (97d3470)
+
+### other
+
+- feat!: rename packages to @angarika/* and serve/websocket API (6fd672e)
+
 ## [1.0.1] - 2026-12-07
 
 ### perf
