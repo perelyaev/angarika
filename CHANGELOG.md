@@ -18,7 +18,7 @@ Single-node production baseline: 17 packages (16 `@angarika/*` + create).
 ### Changed (behavior)
 
 - `RequestMetricsPort` финализирован: `recordRequest(status, durationMs,
-  channel, method)` + optional `recordContact`;
+channel, method)` + optional `recordContact`;
 - demo default `PORT` 8787 → 8790;
 - контактный rate limit считается до валидации/honeypot и на проде per-IP;
 - `/healthz` удалён из пользовательских роутов — использовать `/livez`,

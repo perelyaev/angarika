@@ -214,8 +214,9 @@ nginx -t && systemctl reload nginx
 PROXY. **no-SNI:** без SNI/с чужим SNI трафик уходит в `default_backend web`
 (nginx 8444); TURN-клиенты обязаны слать `turn.myfamily.baikalteam.ru`.
 Per-source connection limit: `stick-table ... store conn_cur`, отклонение при
->30 одновременных TLS-соединений с одного IP. Это защита общего `maxconn`,
-а не rate limit приложения.
+
+> 30 одновременных TLS-соединений с одного IP. Это защита общего `maxconn`,
+> а не rate limit приложения.
 
 ## Замечания
 
