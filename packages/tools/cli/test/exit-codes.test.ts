@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import {
   createTempDir,
   removeTempDirs,
@@ -7,6 +9,12 @@ import {
   writeFileIn,
   writeMjsConfig,
 } from './helpers.js';
+
+const CLI_VERSION = (
+  JSON.parse(
+    readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8'),
+  ) as { version: string }
+).version;
 
 afterEach(removeTempDirs);
 
@@ -143,8 +151,8 @@ describe('exit codes', () => {
     const payload = JSON.parse(about.stdout) as { version: string; contractVersion: number };
 
     expect(version.code).toBe(0);
-    expect(version.stdout).toContain('@angarika/cli 1.0.0');
+    expect(version.stdout).toContain(`@angarika/cli ${CLI_VERSION}`);
     expect(payload.contractVersion).toBe(1);
-    expect(payload.version).toBe('1.0.0');
+    expect(payload.version).toBe(CLI_VERSION);
   });
 });

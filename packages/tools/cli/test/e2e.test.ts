@@ -1,11 +1,13 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createTempDir, removeTempDirs, writeFakeApp, writeMjsConfig } from './helpers.js';
 
 const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url));
 const BIN = join(PACKAGE_DIR, 'dist', 'bin.js');
+const CLI_VERSION = (JSON.parse(readFileSync(join(PACKAGE_DIR, 'package.json'), 'utf8')) as { version: string }).version;
 
 interface BinResult {
   readonly code: number;
@@ -45,7 +47,7 @@ describe('e2e: реальный bin', () => {
     const result = runBin(directory, ['help']);
 
     expect(result.code).toBe(0);
-    expect(result.stdout).toContain('angarika 1.0.0');
+    expect(result.stdout).toContain(`angarika ${CLI_VERSION}`);
     expect(result.stdout).toContain('route:list');
     expect(result.stdout).toContain('doctor');
     expect(result.stderr).toBe('');
@@ -63,7 +65,7 @@ describe('e2e: реальный bin', () => {
 
     expect(result.code).toBe(0);
     expect(payload.name).toBe('@angarika/cli');
-    expect(payload.version).toBe('1.0.0');
+    expect(payload.version).toBe(CLI_VERSION);
     expect(payload.contractVersion).toBe(1);
     expect(payload.node.version.startsWith('v')).toBe(true);
   });
