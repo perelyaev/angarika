@@ -38,6 +38,9 @@ npm install
 npm run dev
 ```
 
+CLI проекта — IR-роуты, `make:*`, `doctor`, `dev`/`build`/`start`:
+см. [docs/cli.md](docs/cli.md) (`@angarika/cli`).
+
 Или вручную:
 
 ```ts
@@ -62,13 +65,14 @@ process.on('SIGTERM', () => {
 | Пакет                        | Что делает                                                           |
 | ---------------------------- | -------------------------------------------------------------------- |
 | `@angarika/core`             | App, роутер, контекст, валидация, порты. Без `node:*`                |
+| `@angarika/cors`             | CORS-middleware с явной политикой origin                             |
 | `@angarika/node`             | Адаптер `node:http`, graceful shutdown, fast-mode по умолчанию       |
 | `@angarika/websocket`        | WebSocket-транспорт для Node (`ws`)                                  |
 | `@angarika/auth`             | JWT HS256, `AuthPort`, guards `requireAuth`/`requireRole`            |
 | `@angarika/openapi`          | Генератор OpenAPI 3.1 из IR                                          |
 | `@angarika/mcp`              | MCP-инструменты из IR: JSON-RPC over stdio                           |
 | `@angarika/hub`              | Комнаты, broadcast, history/replay поверх `StoragePort`              |
-| `@angarika/file-server`     | Статика, ETag/304, Range, защита от traversal                        |
+| `@angarika/file-server`      | Статика, ETag/304, Range, защита от traversal                        |
 | `@angarika/client-generator` | Генератор типизированного клиента из IR                              |
 | `@angarika/testing`          | `MemoryTransport` и общий контракт-сьют `StoragePort`                |
 | `@angarika/mail`             | `MailPort` и SMTP-клиент через submission-релей                      |
@@ -76,8 +80,9 @@ process.on('SIGTERM', () => {
 | `@angarika/storage-sqlite`   | Персистентный `StoragePort` на `node:sqlite` (WAL, TTL)              |
 | `@angarika/queue`            | `QueuePort` + in-memory очередь: at-most-once, delay, graceful close |
 | `create-angarika`            | Шаблон проекта (`npm create angarika`)                               |
+| `@angarika/cli`              | CLI `angarika`: IR-роуты, make:*, doctor, dev/build/start            |
 
-В релизном конвейере **15** пакетов: 14 под `@angarika/*` плюс
+В релизном конвейере **19** пакетов: 18 под `@angarika/*` плюс
 `create-angarika` — он вне скоупа.
 
 ## Роуты и валидация

@@ -1,0 +1,244 @@
+# CLI Angarika
+
+`@angarika/cli` — одна команда `angarika` для проекта на Angarika: посмотреть
+IR-маршруты, создать файл роута или middleware, проверить проект (`doctor`) и
+запустить `dev`/`build`/`start` через скрипты проекта.
+
+- **Ноль runtime-зависимостей**: только `node:*`, поэтому CLI не тянет
+  фреймворк в проект.
+- **Не запускает сервер**: `route:list` и `doctor` импортируют только
+  app-модуль, а `listen`/`serve` на верхнем уровне — ошибка, а не побочный
+  эффект.
+- **Публичный контракт** `contractVersion = 1`: `defineCommand`,
+  `defineConfig`, типы `Command`/`CommandContext`/`OptionSpec`/`ArgSpec`,
+  `CommandRegistry`, коды выхода `0/1/2/3/130`.
+
+## Установка
+
+```bash
+npm i -D @angarika/cli
+npx angarika help
+```
+
+Глобальная установка (`npm i -g @angarika/cli`) тоже работает, но в проекте
+CLI полезнее как devDependency: версия едет вместе с проектом.
+
+## Конфиг
+
+CLI нужно знать, какой модуль является приложением:
+
+```ts
+// angarika.config.ts
+import { defineConfig } from '@angarika/cli';
+
+export default defineConfig({
+  app: './src/app.ts',
+  // необязательно: каталоги для make:*
+  // routesDir: 'src/routes',
+  // middlewareDir: 'src/middleware',
+});
+```
+
+`src/app.ts` создаёт приложение и **не запускает сервер**:
+
+```ts
+import { createApp } from '@angarika/core';
+
+export const app = createApp().get('/health', () => ({ ok: true }));
+```
+
+Запуск сервера — отдельный файл:
+
+```ts
+// src/server.ts
+import { serve } from '@angarika/node';
+import { app } from './app.js';
+
+const handle = serve(app, { port: 3000 });
+await handle.ready();
+```
+
+### Discovery
+
+Порядок поиска конфига:
+
+1. `--config <path>` (относительно cwd);
+2. переменная окружения `ANGARIKA_CONFIG`;
+3. `angarika.config.ts` → `angarika.config.mjs` → `angarika.config.js` вверх от
+   cwd;
+4. ближайший `package.json` с полем `angarika` — либо объект конфига, либо
+   строка-путь к конфиг-модулю.
+
+Если ничего не найдено, команды, которым нужен конфиг, завершаются с кодом
+`3` и списком проверенных мест.
+
+`.ts`-конфиг загружается встроенным type stripping Node 24: допустим любой
+стираемый TypeScript (типы, `satisfies`, `import type`). `enum` и `namespace`
+не поддерживаются — Node сам сообщит об этом, а CLI добавит путь к файлу.
+
+Модуль конфига экспортирует `default` или `config` — объект или функцию,
+возвращающую объект. `defineConfig` лишь типизирует и валидирует `app`.
+
+## Команды
+
+| Команда            | Что делает                                                        |
+| ------------------ | ----------------------------------------------------------------- |
+| `help [command]`   | Справка по CLI или конкретной команде                             |
+| `about`            | Имя, версия, `contractVersion`, Node/платформа, ссылки            |
+| `route:list`       | IR приложения таблицей; `--json` — машинный формат                |
+| `make:route`       | Создать `src/routes/<name>.ts` по шаблону `register<Name>Route`   |
+| `make:middleware`  | Создать `src/middleware/<name>.ts` по шаблону `<name>Middleware`  |
+| `doctor`           | Диагностика проекта: Node, strict TS, app, версии, WS, генераторы |
+| `new`              | Создать проект через `create-angarika` (если пакет резолвится)    |
+| `dev`              | `script "dev"` проекта или fallback `node --watch src/server.ts`  |
+| `build`            | `script "build"` проекта или fallback `tsc -p tsconfig.json`      |
+| `start`            | `script "start"` проекта или fallback `node dist/server.js`       |
+| `generate:client`  | _planned_: генератор клиента из IR                                |
+| `generate:openapi` | _planned_: OpenAPI 3.1 из IR                                      |
+| `generate:mcp`     | _planned_: MCP-инструменты из IR                                  |
+
+## Глобальные флаги
+
+| Флаг              | Смысл                                              |
+| ----------------- | -------------------------------------------------- |
+| `--config <path>` | Путь к конфигу (иначе discovery)                   |
+| `--json`          | Данные в stdout в JSON                             |
+| `--no-input`      | Без интерактивных вопросов                         |
+| `--yes`           | Согласиться со значениями по умолчанию             |
+| `--dry-run`       | Показать план, ничего не менять                    |
+| `--force`         | Перезаписать существующий файл (`make:*`)          |
+| `--no-color`      | Отключить ANSI-цвета (либо `NO_COLOR` в окружении) |
+| `--help`, `-h`    | Справка                                            |
+| `--version`, `-v` | Версия                                             |
+
+Правило потоков: **stdout — данные, stderr — логи и ошибки**. Исключение —
+`dev`/`build`/`start`: stdout принадлежит дочернему процессу, а план запуска
+при `--json` пишется в stderr. Ошибка при `--json` — JSON-объект
+`{ "error": "...", "code": N }` в stderr.
+
+### Коды выхода
+
+| Код   | Значение                                           |
+| ----- | -------------------------------------------------- |
+| `0`   | Успех                                              |
+| `1`   | Ошибка выполнения (битый конфиг/app, запись файла) |
+| `2`   | Ошибка использования: флаги, аргументы, команда    |
+| `3`   | Конфиг не найден (discovery)                       |
+| `130` | Прерывание SIGINT                                  |
+
+## `route:list`
+
+Источник данных — `app.routes()` (IR ядра): путь, метод, guards, описание, без
+рантайма и без `listen`. Для app-объекта CLI сначала сканирует исходник и
+отказывается импортировать модуль, если видит `listen(`/`serve(` на верхнем
+уровне: инспекция не должна поднимать сервер.
+
+```bash
+angarika route:list
+angarika route:list --json
+```
+
+JSON: `{ "contractVersion": 1, "count": N, "routes": [{ "method", "path",
+"guards", "description" }] }`.
+
+## `make:route` / `make:middleware`
+
+```bash
+angarika make:route "User Profile"           # src/routes/user-profile.ts
+angarika make:route "Create User" --method POST
+angarika make:middleware "Request Log"       # src/middleware/request-log.ts
+angarika make:middleware auth --dir src/custom
+```
+
+- Имя санитизируется: `User Profile` → `user-profile`, идентификатор —
+  `registerUserProfileRoute`/`requestLogMiddleware`; path traversal не выводит
+  файл за пределы каталога.
+- Каталог по умолчанию — `routesDir`/`middlewareDir` из конфига, иначе
+  `src/routes`/`src/middleware` относительно каталога конфига. `--dir`
+  переопределяет и разрешается от cwd.
+- Существующий файл перезаписывается только с `--force`; без него — exit `1`.
+- `--dry-run` печатает план и ничего не пишет.
+
+## `doctor`
+
+Проверки (id в `--json`):
+
+| id           | Что проверяет                                                     |
+| ------------ | ----------------------------------------------------------------- |
+| `node`       | Node ≥ 24 и соответствие `engines.node` проекта                   |
+| `tsconfig`   | `compilerOptions.strict: true` (JSONC парсится с комментариями)   |
+| `app`        | app-модуль импортируется и отдаёт `routes()`                      |
+| `listen`     | нет `listen(`/`serve(` на верхнем уровне app-модуля               |
+| `packages`   | `@angarika/core` есть, версии согласованы, установленные подходят |
+| `websocket`  | WS-роуты в IR ↔ `@angarika/websocket` в зависимостях              |
+| `generators` | пакеты-генераторы и `script "generate"` / артефакты `generated/`  |
+
+`fail` — код `1`, `warn` — код `0`. Проверку можно отключить:
+
+```ts
+export default defineConfig({
+  app: './src/app.ts',
+  doctor: { ignore: ['generators'] },
+});
+```
+
+`route:list` и `doctor` никогда не импортируют server-модуль и не запускают
+сервер: app-модуль обязан быть свободен от побочных эффектов запуска.
+
+## `dev` / `build` / `start`
+
+Команды находят ближайший `package.json` от cwd и запускают одноимённый script
+через package manager проекта (pnpm/yarn/bun/npm по lock-файлу). Если script
+не объявлен, используется fallback:
+
+- `dev` → `node --watch src/server.ts` (или `src/app.ts`, или `main`);
+- `build` → `node_modules/typescript/bin/tsc -p tsconfig.json`;
+- `start` → `node <main>` или `node dist/server.js`.
+
+`--dry-run` показывает итоговую команду и ничего не запускает. Fallback — не
+замена script: если в проекте есть свой pipeline, объявите `dev`/`build`/
+`start` в `package.json`.
+
+## `new`
+
+```bash
+angarika new "My App"
+angarika new "My App" --dir apps/my-app
+```
+
+CLI ищет `create-angarika` в проекте, затем рядом с собой и вызывает его
+`createProject(name, target)`. Если пакет не найден — exit `1` с подсказкой
+`npm create angarika@latest`. `--dry-run` показывает план без создания файлов.
+
+## Публичный API
+
+```ts
+import { defineCommand, CommandRegistry, contractVersion } from '@angarika/cli';
+
+const hello = defineCommand({
+  name: 'hello',
+  description: 'Поздороваться',
+  run: (context) => {
+    context.io.out('hello');
+    return 0;
+  },
+});
+
+const registry = new CommandRegistry().register(hello);
+```
+
+`contractVersion = 1` фиксирует форму `defineCommand`, `defineConfig`, типов
+`Command`/`CommandContext`/`OptionSpec`/`ArgSpec`, `CommandRegistry` и кодов
+выхода. Расширение (новые команды, флаги, проверки) контракт не ломает;
+изменение сигнатур — ломает.
+
+## Ограничения MVP
+
+- `generate:*` зарезервированы в реестре, но пока не реализованы: генераторы
+  доступны как библиотеки `@angarika/client-generator`, `@angarika/openapi`,
+  `@angarika/mcp`.
+- Запрет top-level `listen`/`serve` — эвристика по исходнику (комментарии,
+  строки и глубина скобок учитываются); вызов внутри функции или `if` на
+  верхнем уровне не блокируется.
+- `--no-input`/`--yes` принимаются парсером и прокидываются в контекст, но
+  интерактивных сценариев в MVP нет: команды не задают вопросов.

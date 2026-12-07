@@ -1,0 +1,292 @@
+import { readFile } from 'node:fs/promises';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { CliError, ConfigNotFoundError, errorMessage } from './errors.js';
+import { findTopLevelServerStart } from './scan.js';
+import type {
+  AngarikaConfig,
+  AngarikaDoctorConfig,
+  AppLike,
+  LoadedApp,
+  LoadedConfig,
+} from './types.js';
+import { displayPath, isRecord } from './util.js';
+import { fileExists } from './project.js';
+
+export const CONFIG_FILE_NAMES = [
+  'angarika.config.ts',
+  'angarika.config.mjs',
+  'angarika.config.js',
+] as const;
+
+export const CONFIG_ENV_VAR = 'ANGARIKA_CONFIG';
+export const PACKAGE_JSON_FIELD = 'angarika';
+
+/** Модульный загрузчик подменяем: тесты и встраивание не должны зависеть от Vite. */
+export type ModuleImporter = (url: string) => Promise<Record<string, unknown>>;
+
+export const defaultModuleImporter: ModuleImporter = async (url) =>
+  (await import(/* @vite-ignore */ url)) as Record<string, unknown>;
+
+export interface ConfigLocation {
+  readonly path: string;
+  readonly kind: 'file' | 'package';
+  /** true — путь задан --config/ANGARIKA_CONFIG, а не найден поиском. */
+  readonly explicit: boolean;
+}
+
+export interface DiscoverConfigOptions {
+  readonly cwd: string;
+  readonly explicitPath?: string | undefined;
+  readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+}
+
+function* ancestors(start: string): Generator<string> {
+  let current = resolve(start);
+
+  for (;;) {
+    yield current;
+    const parent = dirname(current);
+    if (parent === current) return;
+    current = parent;
+  }
+}
+
+async function locationFromExplicit(path: string, cwd: string): Promise<ConfigLocation> {
+  const resolved = isAbsolute(path) ? path : resolve(cwd, path);
+
+  if (!(await fileExists(resolved))) {
+    throw new ConfigNotFoundError(`конфиг не найден: ${path} (${resolved})`);
+  }
+
+  return { path: resolved, kind: 'file', explicit: true };
+}
+
+/**
+ * Discovery: --config → ANGARIKA_CONFIG → angarika.config.{ts,mjs,js} вверх от
+ * cwd → ближайший package.json с полем `angarika`. Иначе ConfigNotFoundError
+ * (exit 3) с перечнем проверенных мест.
+ */
+export async function discoverConfig(options: DiscoverConfigOptions): Promise<ConfigLocation> {
+  const { cwd } = options;
+
+  if (typeof options.explicitPath === 'string' && options.explicitPath.trim() !== '') {
+    return locationFromExplicit(options.explicitPath, cwd);
+  }
+
+  const fromEnv = options.env?.[CONFIG_ENV_VAR];
+  if (typeof fromEnv === 'string' && fromEnv.trim() !== '') {
+    return locationFromExplicit(fromEnv, cwd);
+  }
+
+  for (const directory of ancestors(cwd)) {
+    for (const name of CONFIG_FILE_NAMES) {
+      const candidate = join(directory, name);
+      if (await fileExists(candidate)) {
+        return { path: candidate, kind: 'file', explicit: false };
+      }
+    }
+  }
+
+  for (const directory of ancestors(cwd)) {
+    const candidate = join(directory, 'package.json');
+    if (!(await fileExists(candidate))) continue;
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(await readFile(candidate, 'utf8')) as unknown;
+    } catch (error) {
+      throw new CliError(`невалидный JSON в ${candidate}: ${errorMessage(error)}`);
+    }
+
+    if (isRecord(parsed) && PACKAGE_JSON_FIELD in parsed) {
+      return { path: candidate, kind: 'package', explicit: false };
+    }
+  }
+
+  throw new ConfigNotFoundError(
+    `angarika-конфиг не найден в ${cwd} и выше. Создайте angarika.config.ts ` +
+      '(defineConfig({ app: "./src/app.ts" })), задайте ANGARIKA_CONFIG или --config.',
+  );
+}
+
+function normalizeDoctor(raw: Record<string, unknown>): AngarikaDoctorConfig {
+  const ignore = Array.isArray(raw.ignore)
+    ? raw.ignore.filter((item): item is string => typeof item === 'string')
+    : [];
+
+  return { ignore };
+}
+
+function normalizeConfig(raw: Record<string, unknown>, source: string): AngarikaConfig {
+  const app = raw.app;
+  if (typeof app !== 'string' || app.trim() === '') {
+    throw new CliError(`angarika config (${source}): поле "app" должно быть непустой строкой`);
+  }
+
+  return {
+    app,
+    ...(typeof raw.name === 'string' ? { name: raw.name } : {}),
+    ...(typeof raw.port === 'number' ? { port: raw.port } : {}),
+    ...(typeof raw.host === 'string' ? { host: raw.host } : {}),
+    ...(typeof raw.routesDir === 'string' ? { routesDir: raw.routesDir } : {}),
+    ...(typeof raw.middlewareDir === 'string' ? { middlewareDir: raw.middlewareDir } : {}),
+    ...(isRecord(raw.doctor) ? { doctor: normalizeDoctor(raw.doctor) } : {}),
+  };
+}
+
+async function importConfigModule(path: string, importer: ModuleImporter): Promise<AngarikaConfig> {
+  let loaded: Record<string, unknown>;
+  try {
+    loaded = await importer(pathToFileURL(path).href);
+  } catch (error) {
+    throw new CliError(`angarika config: не удалось загрузить ${path}: ${errorMessage(error)}`);
+  }
+
+  let exported: unknown = loaded.default ?? loaded.config;
+  if (typeof exported === 'function') {
+    exported = await (exported as () => unknown)();
+  }
+
+  if (!isRecord(exported)) {
+    throw new CliError(
+      `angarika config (${path}): экспортируйте объект конфига (default или config)`,
+    );
+  }
+
+  return normalizeConfig(exported, path);
+}
+
+/** Загрузка конфига из найденного места. Ошибки загрузки — exit 1. */
+export async function loadConfig(
+  location: ConfigLocation,
+  importer: ModuleImporter = defaultModuleImporter,
+): Promise<LoadedConfig> {
+  if (location.kind === 'package') {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(await readFile(location.path, 'utf8')) as unknown;
+    } catch (error) {
+      throw new CliError(`невалидный package.json ${location.path}: ${errorMessage(error)}`);
+    }
+
+    const field = isRecord(parsed) ? parsed[PACKAGE_JSON_FIELD] : undefined;
+
+    if (typeof field === 'string') {
+      const configPath = resolve(dirname(location.path), field);
+      if (!(await fileExists(configPath))) {
+        throw new ConfigNotFoundError(`package.json → angarika: конфиг не найден: ${configPath}`);
+      }
+
+      return {
+        config: await importConfigModule(configPath, importer),
+        path: configPath,
+        kind: 'file',
+        dir: dirname(configPath),
+        explicit: location.explicit,
+      };
+    }
+
+    if (isRecord(field)) {
+      return {
+        config: normalizeConfig(field, `${location.path}#angarika`),
+        path: location.path,
+        kind: 'package',
+        dir: dirname(location.path),
+        explicit: location.explicit,
+      };
+    }
+
+    throw new CliError(
+      `package.json → angarika: ожидается объект конфига или путь к файлу конфига`,
+    );
+  }
+
+  return {
+    config: await importConfigModule(location.path, importer),
+    path: location.path,
+    kind: 'file',
+    dir: dirname(location.path),
+    explicit: location.explicit,
+  };
+}
+
+function pickAppExport(
+  loaded: Record<string, unknown>,
+): { readonly app: unknown; readonly exportName: LoadedApp['exportName'] } | null {
+  const createApp = loaded.createApp;
+  if (typeof createApp === 'function') {
+    return { app: createApp, exportName: 'createApp' };
+  }
+
+  if (loaded.app !== undefined) return { app: loaded.app, exportName: 'app' };
+  if (loaded.default !== undefined) return { app: loaded.default, exportName: 'default' };
+
+  return null;
+}
+
+/**
+ * Загрузка app-модуля без server-модуля: CLI импортирует только app и сразу
+ * отказывается работать, если тот запускает сервер на верхнем уровне.
+ */
+export async function loadApp(
+  loaded: LoadedConfig,
+  importer: ModuleImporter = defaultModuleImporter,
+): Promise<LoadedApp> {
+  const appPath = resolve(loaded.dir, loaded.config.app);
+
+  if (!(await fileExists(appPath))) {
+    throw new CliError(
+      `app-модуль не найден: ${appPath} (проверьте "app" в ${displayPath(loaded.path, loaded.dir)})`,
+    );
+  }
+
+  let source: string;
+  try {
+    source = await readFile(appPath, 'utf8');
+  } catch (error) {
+    throw new CliError(`не удалось прочитать app-модуль ${appPath}: ${errorMessage(error)}`);
+  }
+
+  const serverStart = findTopLevelServerStart(source);
+  if (serverStart !== null) {
+    throw new CliError(
+      `app-модуль ${displayPath(appPath, loaded.dir)}:${String(serverStart.line)} запускает ` +
+        `сервер на верхнем уровне (${serverStart.kind}). Уберите запуск в src/server.ts: ` +
+        'route:list и doctor не должны поднимать сервер.',
+    );
+  }
+
+  let module: Record<string, unknown>;
+  try {
+    module = await importer(pathToFileURL(appPath).href);
+  } catch (error) {
+    throw new CliError(`app-модуль ${appPath} упал при импорте: ${errorMessage(error)}`);
+  }
+
+  const picked = pickAppExport(module);
+  if (picked === null) {
+    throw new CliError(
+      `app-модуль ${appPath}: экспортируйте createApp(), app или default ` +
+        '(объект с методом routes()).',
+    );
+  }
+
+  const app =
+    picked.exportName === 'createApp' || typeof picked.app === 'function'
+      ? await (picked.app as () => unknown)()
+      : picked.app;
+
+  if (!isRecord(app) || typeof app.routes !== 'function') {
+    throw new CliError(
+      `app-модуль ${appPath}: createApp()/app должен возвращать объект с routes() — ` +
+        'это источник IR для route:list.',
+    );
+  }
+
+  return {
+    app: app as unknown as AppLike,
+    modulePath: appPath,
+    exportName: picked.exportName,
+  };
+}

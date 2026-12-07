@@ -37,6 +37,9 @@ npm install
 npm run dev
 ```
 
+Project CLI — route IR, `make:*`, `doctor`, `dev`/`build`/`start`:
+see [docs/cli.md](docs/cli.md) (`@angarika/cli`).
+
 Or wire it manually:
 
 ```ts
@@ -61,6 +64,7 @@ process.on('SIGTERM', () => {
 | Package                      | What it does                                                       |
 | ---------------------------- | ------------------------------------------------------------------ |
 | `@angarika/core`             | App, router, context, validation, ports. No `node:*` imports       |
+| `@angarika/cors`             | CORS middleware with explicit origin policy                        |
 | `@angarika/metrics`          | Prometheus text, loopback listener, zero dependencies              |
 | `@angarika/node`             | `node:http` adapter, graceful shutdown, fast mode by default       |
 | `@angarika/websocket`        | WebSocket transport for Node (`ws`)                                |
@@ -68,7 +72,7 @@ process.on('SIGTERM', () => {
 | `@angarika/openapi`          | OpenAPI 3.1 generator from IR                                      |
 | `@angarika/mcp`              | MCP tools from IR: JSON-RPC over stdio                             |
 | `@angarika/hub`              | Rooms, broadcast, history/replay over `StoragePort`                |
-| `@angarika/file-server`     | Streaming static files, ETag/304, Range, traversal protection      |
+| `@angarika/file-server`      | Streaming static files, ETag/304, Range, traversal protection      |
 | `@angarika/client-generator` | Typed client generator from IR                                     |
 | `@angarika/testing`          | `MemoryTransport` and shared `StoragePort` contract suite          |
 | `@angarika/mail`             | `MailPort` and SMTP submission client                              |
@@ -77,8 +81,9 @@ process.on('SIGTERM', () => {
 | `@angarika/rate-limit`       | `RateLimitPort` + in-memory fixed-window adapter                   |
 | `@angarika/queue`            | `QueuePort` + in-memory queue: at-most-once, delay, graceful close |
 | `create-angarika`            | Project scaffolder (`npm create angarika`)                         |
+| `@angarika/cli`              | `angarika` CLI: route IR, make:*, doctor, dev/build/start          |
 
-The release pipeline has **17** packages: 16 under `@angarika/*` plus
+The release pipeline has **19** packages: 18 under `@angarika/*` plus
 `create-angarika`, which is unscoped.
 
 ## Routes and validation

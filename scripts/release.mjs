@@ -56,6 +56,7 @@ const PUBLISH_ORDER = [
   '@angarika/websocket',
   '@angarika/client-generator',
   'create-angarika',
+  '@angarika/cli',
 ];
 
 /**

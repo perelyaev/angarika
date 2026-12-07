@@ -36,6 +36,9 @@ importers:
       '@angarika/auth':
         specifier: workspace:*
         version: link:../packages/backend/auth
+      '@angarika/file-server':
+        specifier: workspace:*
+        version: link:../packages/backend/static
       '@angarika/hub':
         specifier: workspace:*
         version: link:../packages/backend/hub
@@ -45,9 +48,6 @@ importers:
       '@angarika/rate-limit':
         specifier: workspace:*
         version: link:../packages/backend/rate-limit
-      '@angarika/file-server':
-        specifier: workspace:*
-        version: link:../packages/backend/static
       '@angarika/storage-sqlite':
         specifier: workspace:*
         version: link:../packages/backend/storage-sqlite
@@ -99,6 +99,9 @@ importers:
       '@angarika/core':
         specifier: workspace:*
         version: link:../packages/backend/core
+      '@angarika/file-server':
+        specifier: workspace:*
+        version: link:../packages/backend/static
       '@angarika/hub':
         specifier: workspace:*
         version: link:../packages/backend/hub
@@ -114,9 +117,6 @@ importers:
       '@angarika/rate-limit':
         specifier: workspace:*
         version: link:../packages/backend/rate-limit
-      '@angarika/file-server':
-        specifier: workspace:*
-        version: link:../packages/backend/static
       '@angarika/storage':
         specifier: workspace:*
         version: link:../packages/backend/storage
@@ -435,6 +435,21 @@ importers:
         specifier: 3.2.4
         version: 3.2.4(@types/node@26.6.11)(supports-color@7.2.0)(tsx@4.23.15)
 
+  packages/tools/cli:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      create-angarika:
+        specifier: workspace:*
+        version: link:../create-angarika-backend
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 3.2.4
+        version: 3.2.4(@types/node@26.6.11)(supports-color@7.2.0)(tsx@4.23.15)
+
   packages/tools/create-angarika-backend:
     devDependencies:
       vitest:
@@ -446,6 +461,9 @@ importers:
       '@angarika/core':
         specifier: workspace:*
         version: link:../packages/backend/core
+      '@angarika/file-server':
+        specifier: workspace:*
+        version: link:../packages/backend/static
       '@angarika/mail':
         specifier: workspace:*
         version: link:../packages/backend/mail
@@ -458,9 +476,6 @@ importers:
       '@angarika/rate-limit':
         specifier: workspace:*
         version: link:../packages/backend/rate-limit
-      '@angarika/file-server':
-        specifier: workspace:*
-        version: link:../packages/backend/static
       zod:
         specifier: ^4.1.0
         version: 4.6.7

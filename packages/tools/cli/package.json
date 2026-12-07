@@ -1,0 +1,57 @@
+{
+  "name": "@angarika/cli",
+  "version": "1.0.0",
+  "private": false,
+  "description": "CLI Angarika: маршруты, генерация, doctor и запуск проекта",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "angarika": "dist/bin.js"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "create-angarika": "workspace:*",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/angarika-ru/angarika.git",
+    "directory": "packages/tools/cli"
+  },
+  "homepage": "https://angarika.ru",
+  "bugs": {
+    "url": "https://github.com/angarika-ru/angarika/issues"
+  },
+  "keywords": [
+    "angarika",
+    "cli",
+    "backend",
+    "framework",
+    "codegen",
+    "doctor",
+    "typescript"
+  ]
+}
