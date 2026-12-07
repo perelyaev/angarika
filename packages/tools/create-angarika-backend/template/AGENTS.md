@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Инструкции для агентов и контрибьюторов проекта на Angarika. Этот файл — часть
-шаблона `create-angarika-backend`, а не документация фреймворка.
+шаблона `create-angarika`, а не документация фреймворка.
 
 ## Структура
 
@@ -51,7 +51,7 @@ PR принимаются по согласованию: сначала issue и
 ## Правила
 
 - Ядро не должно импортировать `node:*`; Node-специфика — в
-  `@angarika/backend-node`.
+  `@angarika/node`.
 - Клиент генерируется из IR; не редактируйте сгенерированные файлы руками.
 - Детерминированность: одинаковый IR → одинаковые артефакты (важно для гейта).
 - Не коммитьте секреты; `.env` — только локально.
@@ -59,7 +59,7 @@ PR принимаются по согласованию: сначала issue и
 ## Регенерация клиента
 
 ```ts
-import { generateClient, writeClient } from '@angarika/backend-client';
+import { generateClient, writeClient } from '@angarika/client-generator';
 import { z } from 'zod';
 
 const files = generateClient(app.routes(), {

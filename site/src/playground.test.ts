@@ -3,10 +3,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { VERSION } from '@angarika/backend-core';
-import { generateClient } from '@angarika/backend-client';
-import { generateTools } from '@angarika/backend-mcp';
-import { generateOpenApi } from '@angarika/backend-openapi';
+import { VERSION } from '@angarika/core';
+import { generateClient } from '@angarika/client-generator';
+import { generateTools } from '@angarika/mcp';
+import { generateOpenApi } from '@angarika/openapi';
 import { createDemoApp } from '../../demo/backend/app.js';
 
 const directory = fileURLToPath(new URL('../static/playground', import.meta.url));

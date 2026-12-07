@@ -1,4 +1,4 @@
-# @angarika/backend-storage-sqlite
+# @angarika/storage-sqlite
 
 SQLite `StoragePort` on the built-in `node:sqlite`: data survives restarts,
 with no external infrastructure and no runtime dependencies.
@@ -6,13 +6,13 @@ with no external infrastructure and no runtime dependencies.
 ## Install
 
 ```bash
-npm i @angarika/backend-storage-sqlite
+npm i @angarika/storage-sqlite
 ```
 
 ## Example
 
 ```ts
-import { createSqliteStorage } from '@angarika/backend-storage-sqlite';
+import { createSqliteStorage } from '@angarika/storage-sqlite';
 
 const storage = createSqliteStorage({ path: './data/app.sqlite' });
 

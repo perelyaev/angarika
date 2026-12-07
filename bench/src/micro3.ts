@@ -1,4 +1,4 @@
-import { createApp, type RequestLike } from '@angarika/backend-core';
+import { createApp, type RequestLike } from '@angarika/core';
 
 /**
  * Сколько стоит ядро в fast-режиме без сети: handle(RequestLike) → RawResponse.

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createApp } from '@angarika/backend-core';
-import { listen, type ListenHandle } from './index.js';
+import { createApp } from '@angarika/core';
+import { serve, type ListenHandle } from './index.js';
 import { RawClient } from './test/raw-client.js';
 
 const encoder = new TextEncoder();
@@ -26,7 +26,7 @@ describe('shutdown()', () => {
       return { ok: true };
     });
 
-    const handle = listen(app, { port: 0, host: '127.0.0.1', shutdownTimeout: 5000 });
+    const handle = serve(app, { port: 0, host: '127.0.0.1', shutdownTimeout: 5000 });
     handles.push(handle);
     await handle.ready();
 
@@ -50,7 +50,7 @@ describe('shutdown()', () => {
 
   it('закрывает idle keep-alive соединение сразу', async () => {
     const app = createApp().get('/', () => ({ ok: true }));
-    const handle = listen(app, { port: 0, host: '127.0.0.1' });
+    const handle = serve(app, { port: 0, host: '127.0.0.1' });
     handles.push(handle);
     await handle.ready();
 
@@ -68,7 +68,7 @@ describe('shutdown()', () => {
   });
 
   it('после shutdown новые соединения не принимаются', async () => {
-    const handle = listen(createApp(), { port: 0, host: '127.0.0.1' });
+    const handle = serve(createApp(), { port: 0, host: '127.0.0.1' });
     handles.push(handle);
     await handle.ready();
     const { port } = handle;
@@ -90,7 +90,7 @@ describe('shutdown()', () => {
       return new Response(stream, { headers: { 'content-type': 'text/event-stream' } });
     });
 
-    const handle = listen(app, { port: 0, host: '127.0.0.1', shutdownTimeout: 100 });
+    const handle = serve(app, { port: 0, host: '127.0.0.1', shutdownTimeout: 100 });
     handles.push(handle);
     await handle.ready();
 
@@ -108,7 +108,7 @@ describe('shutdown()', () => {
       return { ok: true };
     });
 
-    const handle = listen(app, { port: 0, host: '127.0.0.1', shutdownTimeout: 100 });
+    const handle = serve(app, { port: 0, host: '127.0.0.1', shutdownTimeout: 100 });
     handles.push(handle);
     await handle.ready();
 
@@ -124,7 +124,7 @@ describe('shutdown()', () => {
   });
 
   it('повторный shutdown идемпотентен', async () => {
-    const handle = listen(createApp(), { port: 0, host: '127.0.0.1' });
+    const handle = serve(createApp(), { port: 0, host: '127.0.0.1' });
     handles.push(handle);
     await handle.ready();
 
@@ -141,7 +141,7 @@ describe('shutdown()', () => {
       return { ok: true };
     });
 
-    const handle = listen(app, { port: 0, host: '127.0.0.1', shutdownTimeout: 10_000 });
+    const handle = serve(app, { port: 0, host: '127.0.0.1', shutdownTimeout: 10_000 });
     handles.push(handle);
     await handle.ready();
 

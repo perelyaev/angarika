@@ -1,7 +1,7 @@
 # Angarika
 
 [![CI](https://github.com/angarika-ru/angarika/actions/workflows/ci.yml/badge.svg)](https://github.com/angarika-ru/angarika/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/@angarika/backend-core.svg)](https://www.npmjs.com/package/@angarika/backend-core)
+[![npm](https://img.shields.io/npm/v/@angarika/core.svg)](https://www.npmjs.com/package/@angarika/core)
 
 **English** | [Русский](./README.ru.md)
 
@@ -31,7 +31,7 @@ Repository: **https://github.com/angarika-ru/angarika**
 ## Quick start
 
 ```bash
-npm create angarika-backend@latest my-app
+npm create angarika@latest my-app
 cd my-app
 npm install
 npm run dev
@@ -40,15 +40,15 @@ npm run dev
 Or wire it manually:
 
 ```ts
-import { createApp } from '@angarika/backend-core';
-import { listen } from '@angarika/backend-node';
+import { createApp } from '@angarika/core';
+import { serve } from '@angarika/node';
 
 const app = createApp();
 
 app.get('/health', () => ({ ok: true }));
 app.get('/users/:id', (ctx) => ({ id: ctx.params.id }));
 
-const server = listen(app, { port: 3000 });
+const server = serve(app, { port: 3000 });
 await server.ready();
 
 process.on('SIGTERM', () => {
@@ -58,28 +58,28 @@ process.on('SIGTERM', () => {
 
 ## Packages
 
-| Package                            | What it does                                                       |
-| ---------------------------------- | ------------------------------------------------------------------ |
-| `@angarika/backend-core`           | App, router, context, validation, ports. No `node:*` imports       |
-| `@angarika/backend-metrics`        | Prometheus text, loopback listener, zero dependencies              |
-| `@angarika/backend-node`           | `node:http` adapter, graceful shutdown, fast mode by default       |
-| `@angarika/backend-node-ws`        | WebSocket transport for Node (`ws`)                                |
-| `@angarika/backend-auth`           | JWT HS256, `AuthPort`, `requireAuth`/`requireRole` guards          |
-| `@angarika/backend-openapi`        | OpenAPI 3.1 generator from IR                                      |
-| `@angarika/backend-mcp`            | MCP tools from IR: JSON-RPC over stdio                             |
-| `@angarika/backend-hub`            | Rooms, broadcast, history/replay over `StoragePort`                |
-| `@angarika/backend-static`         | Streaming static files, ETag/304, Range, traversal protection      |
-| `@angarika/backend-client`         | Typed client generator from IR                                     |
-| `@angarika/backend-testing`        | `MemoryTransport` and shared `StoragePort` contract suite          |
-| `@angarika/backend-mail`           | `MailPort` and SMTP submission client                              |
-| `@angarika/backend-storage`        | `StoragePort` + in-memory adapter with TTL and prefixes            |
-| `@angarika/backend-storage-sqlite` | Persistent `StoragePort` on `node:sqlite` (WAL, TTL)               |
-| `@angarika/backend-rate-limit`     | `RateLimitPort` + in-memory fixed-window adapter                   |
-| `@angarika/backend-queue`          | `QueuePort` + in-memory queue: at-most-once, delay, graceful close |
-| `create-angarika-backend`          | Project scaffolder (`npm create angarika-backend`)                 |
+| Package                      | What it does                                                       |
+| ---------------------------- | ------------------------------------------------------------------ |
+| `@angarika/core`             | App, router, context, validation, ports. No `node:*` imports       |
+| `@angarika/metrics`          | Prometheus text, loopback listener, zero dependencies              |
+| `@angarika/node`             | `node:http` adapter, graceful shutdown, fast mode by default       |
+| `@angarika/websocket`        | WebSocket transport for Node (`ws`)                                |
+| `@angarika/auth`             | JWT HS256, `AuthPort`, `requireAuth`/`requireRole` guards          |
+| `@angarika/openapi`          | OpenAPI 3.1 generator from IR                                      |
+| `@angarika/mcp`              | MCP tools from IR: JSON-RPC over stdio                             |
+| `@angarika/hub`              | Rooms, broadcast, history/replay over `StoragePort`                |
+| `@angarika/static-files`     | Streaming static files, ETag/304, Range, traversal protection      |
+| `@angarika/client-generator` | Typed client generator from IR                                     |
+| `@angarika/testing`          | `MemoryTransport` and shared `StoragePort` contract suite          |
+| `@angarika/mail`             | `MailPort` and SMTP submission client                              |
+| `@angarika/storage`          | `StoragePort` + in-memory adapter with TTL and prefixes            |
+| `@angarika/storage-sqlite`   | Persistent `StoragePort` on `node:sqlite` (WAL, TTL)               |
+| `@angarika/rate-limit`       | `RateLimitPort` + in-memory fixed-window adapter                   |
+| `@angarika/queue`            | `QueuePort` + in-memory queue: at-most-once, delay, graceful close |
+| `create-angarika`            | Project scaffolder (`npm create angarika`)                         |
 
 The release pipeline has **17** packages: 16 under `@angarika/*` plus
-`create-angarika-backend`, which is unscoped.
+`create-angarika`, which is unscoped.
 
 ## Routes and validation
 
@@ -121,8 +121,8 @@ from IR should fill this field rather than introduce a second format.
 The same IR feeds OpenAPI, the typed client, MCP tools, and admin UIs.
 
 ```ts
-import { generateOpenApi } from '@angarika/backend-openapi';
-import { generateClient, writeClient } from '@angarika/backend-client';
+import { generateOpenApi } from '@angarika/openapi';
+import { generateClient, writeClient } from '@angarika/client-generator';
 import { z } from 'zod';
 
 const spec = generateOpenApi(app.routes(), {
@@ -146,8 +146,8 @@ gate regenerates the demo artifacts from the current IR.
 sites. Values are JSON-compatible; the adapter serializes them.
 
 ```ts
-import { createMemoryStorage } from '@angarika/backend-storage';
-import { createSqliteStorage } from '@angarika/backend-storage-sqlite';
+import { createMemoryStorage } from '@angarika/storage';
+import { createSqliteStorage } from '@angarika/storage-sqlite';
 
 const memory = createMemoryStorage();
 const sqlite = createSqliteStorage({ path: './data/app.sqlite' });
@@ -156,7 +156,7 @@ await sqlite.set('session:42', { userId: 42 }, { ttlMs: 60_000 });
 ```
 
 Both adapters pass the same `describeStorageContract` suite from
-`@angarika/backend-testing`. SQLite uses WAL and `busy_timeout`, supports TTL
+`@angarika/testing`. SQLite uses WAL and `busy_timeout`, supports TTL
 and `sweep()`, and scans `keys(prefix)` by range rather than `LIKE`.
 
 JSON round-trip is an explicit adapter contract: `Date` becomes a string,
@@ -166,25 +166,25 @@ is documented with its large-value boundary in `docs/storage-sqlite.md`.
 
 ## Node adapter
 
-`listen()` uses the fast path by default: no full `Request`/`Response` per
+`serve()` uses the fast path by default: no full `Request`/`Response` per
 request. In the HTTP benchmark, p50 was **2/2/3 ms** for fast versus
 **4/4/6 ms** for rich on GET `/`, GET `/json`, and POST `/echo` — roughly
 **1.8×** more requests per second on all three.
 
 ```ts
-listen(app, { port: 3000 }); // fast (default)
-listen(app, { port: 3000, richRequest: true }); // full Request: clone, signal, streams
-listen(app, { port: 3000, fast: false }); // legacy alias for richRequest
+serve(app, { port: 3000 }); // fast (default)
+serve(app, { port: 3000, richRequest: true }); // full Request: clone, signal, streams
+serve(app, { port: 3000, fast: false }); // legacy alias for richRequest
 ```
 
 The table of differences (headers API, `pathname`, `body`, `instanceof
 Request`) is in [`packages/backend/node/README.md`](packages/backend/node/README.md).
-Passing both flags logs `listen.flags.conflict`; `richRequest` wins.
+Passing both flags logs `serve.flags.conflict`; `richRequest` wins.
 
 ## Static files and Range
 
 ```ts
-import { serveStatic } from '@angarika/backend-static';
+import { serveStatic } from '@angarika/static-files';
 
 app.get('/assets/*', serveStatic({ root: './public' }));
 app.get('/*', serveStatic({ root: './dist', spa: true }));
@@ -199,16 +199,16 @@ returns 416; multiple ranges fall back to 200 (no multipart/byteranges).
 ## WebSockets
 
 ```ts
-import { upgradeWebSockets } from '@angarika/backend-node-ws';
+import { websocket } from '@angarika/websocket';
 
 app.ws('/chat/:room', (socket, handshake) => {
   socket.data.set('room', handshake.params.room);
   socket.onMessage((data) => socket.send(data));
 });
 
-const server = listen(app, {
+const server = serve(app, {
   port: 3000,
-  upgrade: upgradeWebSockets(app),
+  ...websocket(app),
 });
 ```
 
@@ -253,7 +253,7 @@ pnpm format
 
 - **Zero runtime dependencies** in the core and transports.
 - **The core never imports `node:*`**; platform code lives in
-  `@angarika/backend-node`.
+  `@angarika/node`.
 - **Ports over hard coupling**: sync ports on the hot path, async ports for
   sidecars.
 - **Comments explain why**, not what.

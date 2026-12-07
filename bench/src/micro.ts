@@ -1,4 +1,4 @@
-import { createApp } from '@angarika/backend-core';
+import { createApp } from '@angarika/core';
 
 /**
  * Микро-бенч ядра без HTTP: отделяет стоимость App.fetch от адаптера.

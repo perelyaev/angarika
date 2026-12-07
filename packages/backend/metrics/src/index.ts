@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:http';
-import type { RequestMetricsPort } from '@angarika/backend-core';
+import type { RequestMetricsPort } from '@angarika/core';
 
 const BUCKETS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
 

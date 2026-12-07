@@ -23,7 +23,7 @@ export function logLevelWeight(level: LogLevel): number {
   return LEVELS[level];
 }
 
-/** Дефолт ядра: чистый backend-core ничего не пишет. */
+/** Дефолт ядра: чистый @angarika/core ничего не пишет. */
 export const nullLogger: LoggerPort = Object.freeze({
   debug(): void {
     // NullLogger молчит по определению.

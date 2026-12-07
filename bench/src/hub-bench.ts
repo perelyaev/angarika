@@ -1,6 +1,6 @@
-import { SEND_OK, type SendStatus, type SocketLike } from '@angarika/backend-core';
-import { createHub } from '@angarika/backend-hub';
-import { createSqliteStorage } from '@angarika/backend-storage-sqlite';
+import { SEND_OK, type SendStatus, type SocketLike } from '@angarika/core';
+import { createHub } from '@angarika/hub';
+import { createSqliteStorage } from '@angarika/storage-sqlite';
 
 /**
  * Бенч hub.broadcast: только hub + LocalBroker, без сети и backpressure.

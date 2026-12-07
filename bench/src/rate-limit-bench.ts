@@ -1,4 +1,4 @@
-import { createMemoryRateLimit } from '@angarika/backend-rate-limit';
+import { createMemoryRateLimit } from '@angarika/rate-limit';
 
 const KEYS = 100_000;
 const CALLS = 200_000;

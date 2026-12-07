@@ -36,23 +36,23 @@
 
 ## Packages
 
-- [@angarika/backend-auth](https://www.npmjs.com/package/@angarika/backend-auth): JWT HS256 и AuthPort для Angarika
-- [@angarika/backend-client](https://www.npmjs.com/package/@angarika/backend-client): Генератор клиента из IR: client.ts, types.ts, errors.ts, ws.ts
-- [@angarika/backend-core](https://www.npmjs.com/package/@angarika/backend-core): Ядро Angarika: Fetch API, роутер, middleware, контекст. Без зависимостей от Node
-- [@angarika/backend-hub](https://www.npmjs.com/package/@angarika/backend-hub): Комнаты и broadcast для Angarika: BrokerPort + LocalBroker
-- [@angarika/backend-mail](https://www.npmjs.com/package/@angarika/backend-mail): SMTP-отправка для Angarika: MailPort через submission-релей, без MX и очередей
-- [@angarika/backend-mcp](https://www.npmjs.com/package/@angarika/backend-mcp): MCP-инструменты из IR Angarika: JSON-RPC over stdio
-- [@angarika/backend-metrics](https://www.npmjs.com/package/@angarika/backend-metrics): Prometheus-метрики без зависимостей для Angarika
-- [@angarika/backend-node](https://www.npmjs.com/package/@angarika/backend-node): Node-транспорт для Angarika: адаптер node:http поверх стандартных Request/Response
-- [@angarika/backend-node-ws](https://www.npmjs.com/package/@angarika/backend-node-ws): WebSocket-транспорт Angarika для Node на основе ws
-- [@angarika/backend-openapi](https://www.npmjs.com/package/@angarika/backend-openapi): Генератор OpenAPI 3.1 из инспекции роутов Angarika (IR)
-- [@angarika/backend-queue](https://www.npmjs.com/package/@angarika/backend-queue): QueuePort и in-memory очередь задач для Angarika
-- [@angarika/backend-rate-limit](https://www.npmjs.com/package/@angarika/backend-rate-limit): RateLimitPort и in-memory rate limiting для Angarika
-- [@angarika/backend-static](https://www.npmjs.com/package/@angarika/backend-static): Статика для Angarika: стриминг, ETag, path traversal-защита
-- [@angarika/backend-storage](https://www.npmjs.com/package/@angarika/backend-storage): StoragePort и in-memory key-value хранилище для Angarika
-- [@angarika/backend-storage-sqlite](https://www.npmjs.com/package/@angarika/backend-storage-sqlite): SQLite StoragePort для Angarika: персистентность между рестартами
-- [@angarika/backend-testing](https://www.npmjs.com/package/@angarika/backend-testing): Тестовый транспорт Angarika: виртуальные сокеты и апгрейды без сети
-- [create-angarika-backend](https://www.npmjs.com/package/create-angarika-backend): Создание приложения Angarika: npm create angarika-backend
+- [@angarika/auth](https://www.npmjs.com/package/@angarika/auth): JWT HS256 и AuthPort для Angarika
+- [@angarika/client-generator](https://www.npmjs.com/package/@angarika/client-generator): Генератор клиента из IR: client.ts, types.ts, errors.ts, ws.ts
+- [@angarika/core](https://www.npmjs.com/package/@angarika/core): Ядро Angarika: Fetch API, роутер, middleware, контекст. Без зависимостей от Node
+- [@angarika/hub](https://www.npmjs.com/package/@angarika/hub): Комнаты и broadcast для Angarika: BrokerPort + LocalBroker
+- [@angarika/mail](https://www.npmjs.com/package/@angarika/mail): SMTP-отправка для Angarika: MailPort через submission-релей, без MX и очередей
+- [@angarika/mcp](https://www.npmjs.com/package/@angarika/mcp): MCP-инструменты из IR Angarika: JSON-RPC over stdio
+- [@angarika/metrics](https://www.npmjs.com/package/@angarika/metrics): Prometheus-метрики без зависимостей для Angarika
+- [@angarika/node](https://www.npmjs.com/package/@angarika/node): Node-транспорт для Angarika: адаптер node:http поверх стандартных Request/Response
+- [@angarika/openapi](https://www.npmjs.com/package/@angarika/openapi): Генератор OpenAPI 3.1 из инспекции роутов Angarika (IR)
+- [@angarika/queue](https://www.npmjs.com/package/@angarika/queue): QueuePort и in-memory очередь задач для Angarika
+- [@angarika/rate-limit](https://www.npmjs.com/package/@angarika/rate-limit): RateLimitPort и in-memory rate limiting для Angarika
+- [@angarika/static-files](https://www.npmjs.com/package/@angarika/static-files): Статика для Angarika: стриминг, ETag, path traversal-защита
+- [@angarika/storage](https://www.npmjs.com/package/@angarika/storage): StoragePort и in-memory key-value хранилище для Angarika
+- [@angarika/storage-sqlite](https://www.npmjs.com/package/@angarika/storage-sqlite): SQLite StoragePort для Angarika: персистентность между рестартами
+- [@angarika/testing](https://www.npmjs.com/package/@angarika/testing): Тестовый транспорт Angarika: виртуальные сокеты и апгрейды без сети
+- [@angarika/websocket](https://www.npmjs.com/package/@angarika/websocket): WebSocket-транспорт Angarika для Node на основе ws
+- [create-angarika](https://www.npmjs.com/package/create-angarika): Создание приложения Angarika: npm create angarika
 
 ## Links
 

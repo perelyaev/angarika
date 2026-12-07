@@ -17,9 +17,9 @@ export interface LoggerPort {
 
 - **Структура, не строки**: порт принимает `msg` + поля; формат решает реализация.
 - **Никакой конфигурации уровней в порте**: фильтрацию делает реализация.
-- **Дефолт — `nullLogger`**: чистый `backend-core` ничего не пишет.
+- **Дефолт — `nullLogger`**: чистый `@angarika/core` ничего не пишет.
 
-## Реализация (backend-node)
+## Реализация (`@angarika/node`)
 
 ```ts
 createApp({ logger: stderrLogger({ level: 'info' }) });

@@ -1,4 +1,4 @@
-import { describeRateLimitContract } from '@angarika/backend-testing';
+import { describeRateLimitContract } from '@angarika/testing';
 import { createMemoryRateLimit } from './memory.js';
 
 describeRateLimitContract('MemoryRateLimit', {

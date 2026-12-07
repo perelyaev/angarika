@@ -18,7 +18,7 @@ export default tseslint.config(
       'demo/frontend/api/generated/**',
       // Playground: прекомпилированные артефакты демо.
       'site/static/playground/**',
-      // Шаблон create-angarika-backend — данные для генератора, не код монорепы
+      // Шаблон create-angarika — данные для генератора, не код монорепы
       // (зависимости резолвятся в проекте пользователя).
       'packages/tools/create-angarika-backend/template/**',
       // bin-скрипт — Node ESM вне tsconfig, как scripts/**.

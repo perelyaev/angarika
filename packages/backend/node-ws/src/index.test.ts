@@ -9,11 +9,11 @@ import {
   type App,
   type LoggerPort,
   type SocketLike,
-} from '@angarika/backend-core';
-import { listen, type ListenHandle } from '@angarika/backend-node';
-import { upgradeWebSockets, type WebSocketOptions } from './index.js';
+} from '@angarika/core';
+import { serve, type ListenHandle } from '@angarika/node';
+import { websocket, upgradeWebSockets, type WebSocketOptions } from './index.js';
 
-describe('upgradeWebSockets', () => {
+describe('websocket()', () => {
   const handles: ListenHandle[] = [];
   const clients: WebSocket[] = [];
 
@@ -28,11 +28,11 @@ describe('upgradeWebSockets', () => {
   });
 
   async function start(app: App, options: WebSocketOptions = {}): Promise<ListenHandle> {
-    const handle = listen(app, {
+    const handle = serve(app, {
       port: 0,
       host: '127.0.0.1',
       shutdownTimeout: 500,
-      upgrade: upgradeWebSockets(app, options),
+      ...websocket(app, options),
     });
     await handle.ready();
     handles.push(handle);
@@ -168,11 +168,17 @@ describe('upgradeWebSockets', () => {
     expect(client.protocol).toBe('chat');
   });
 
+  it('upgradeWebSockets — deprecated alias websocket()', () => {
+    // Проверяем сам deprecated-алиас — здесь его использование намеренное.
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
+    expect(upgradeWebSockets).toBe(websocket);
+  });
+
   it('heartbeatMs: невалидное значение — ошибка конфигурации', () => {
     const app = createApp().ws('/x', () => undefined);
 
-    expect(() => upgradeWebSockets(app, { heartbeatMs: -1 })).toThrow(RangeError);
-    expect(() => upgradeWebSockets(app, { heartbeatMs: 1.5 })).toThrow(RangeError);
+    expect(() => websocket(app, { heartbeatMs: -1 })).toThrow(RangeError);
+    expect(() => websocket(app, { heartbeatMs: 1.5 })).toThrow(RangeError);
   });
 
   it('throw в onMessage не роняет процесс, а уходит в onError', async () => {
@@ -337,10 +343,10 @@ describe('upgradeWebSockets', () => {
     );
   });
 
-  it('без upgrade в listen — ошибка старта с подсказкой', () => {
+  it('без upgrade в serve — ошибка старта с подсказкой', () => {
     const app = createApp().ws('/chat', () => undefined);
 
-    expect(() => listen(app, { port: 0 })).toThrow(/backend-node-ws/);
+    expect(() => serve(app, { port: 0 })).toThrow(/@angarika\/websocket/u);
   });
 
   it('send после close возвращает SEND_CLOSED', async () => {
@@ -433,11 +439,11 @@ describe('upgradeWebSockets', () => {
       holder.socket = socket;
     });
 
-    const handle = listen(app, {
+    const handle = serve(app, {
       port: 0,
       host: '127.0.0.1',
       shutdownTimeout: 500,
-      upgrade: upgradeWebSockets(app, { backpressureLimit: 1024 }),
+      ...websocket(app, { backpressureLimit: 1024 }),
     });
     await handle.ready();
     handles.push(handle);

@@ -1,4 +1,4 @@
-# @angarika/backend-storage
+# @angarika/storage
 
 `StoragePort` and an in-memory key-value store for Angarika. The port is an
 async `get/set/delete/has/keys/clear` with TTL; memory is the first
@@ -7,13 +7,13 @@ implementation, with no external dependencies.
 ## Install
 
 ```bash
-npm i @angarika/backend-core @angarika/backend-storage
+npm i @angarika/core @angarika/storage
 ```
 
 ## Example
 
 ```ts
-import { createMemoryStorage } from '@angarika/backend-storage';
+import { createMemoryStorage } from '@angarika/storage';
 
 const storage = createMemoryStorage();
 

@@ -1,9 +1,4 @@
-import type {
-  QueueConsumeOptions,
-  QueueHandler,
-  QueuePort,
-  QueueTask,
-} from '@angarika/backend-core';
+import type { QueueConsumeOptions, QueueHandler, QueuePort, QueueTask } from '@angarika/core';
 
 interface InternalTask extends QueueTask {
   dueAt: number;

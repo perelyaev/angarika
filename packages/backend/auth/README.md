@@ -1,4 +1,4 @@
-# @angarika/backend-auth
+# @angarika/auth
 
 JWT HS256 and `AuthPort` for Angarika: `requireAuth`/`requireRole` guards, a
 lazy `ctx.principal`, and verification on every request and WS upgrade.
@@ -6,15 +6,15 @@ lazy `ctx.principal`, and verification on every request and WS upgrade.
 ## Install
 
 ```bash
-npm i @angarika/backend-core @angarika/backend-auth @angarika/backend-node
+npm i @angarika/core @angarika/auth @angarika/node
 ```
 
 ## Example
 
 ```ts
-import { createApp, requireAuth } from '@angarika/backend-core';
-import { jwtAuth } from '@angarika/backend-auth';
-import { nodeCrypto } from '@angarika/backend-node';
+import { createApp, requireAuth } from '@angarika/core';
+import { jwtAuth } from '@angarika/auth';
+import { nodeCrypto } from '@angarika/node';
 
 const key = new TextEncoder().encode(process.env.JWT_SECRET);
 

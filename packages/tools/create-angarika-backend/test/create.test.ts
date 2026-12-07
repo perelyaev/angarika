@@ -5,11 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const bin = fileURLToPath(new URL('../bin/create-angarika-backend.js', import.meta.url));
+const bin = fileURLToPath(new URL('../bin/create-angarika.js', import.meta.url));
 const created: string[] = [];
 
 function tempDirectory(): string {
-  const directory = mkdtempSync(join(tmpdir(), 'create-angarika-backend-'));
+  const directory = mkdtempSync(join(tmpdir(), 'create-angarika-'));
   created.push(directory);
   return directory;
 }
@@ -19,7 +19,7 @@ afterEach(() => {
   created.length = 0;
 });
 
-describe('create-angarika-backend', () => {
+describe('create-angarika', () => {
   it('создаёт каркас и подставляет имя проекта', () => {
     const directory = tempDirectory();
 

@@ -9,7 +9,7 @@ import {
   type LoggerPort,
   type SendStatus,
   type SocketLike,
-} from '@angarika/backend-core';
+} from '@angarika/core';
 
 export interface WsSocketOptions {
   /** Порог буфера в байтах, после которого send() возвращает SEND_BACKPRESSURED. */

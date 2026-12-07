@@ -1,7 +1,7 @@
 # Angarika
 
 [![CI](https://github.com/angarika-ru/angarika/actions/workflows/ci.yml/badge.svg)](https://github.com/angarika-ru/angarika/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/@angarika/backend-core.svg)](https://www.npmjs.com/package/@angarika/backend-core)
+[![npm](https://img.shields.io/npm/v/@angarika/core.svg)](https://www.npmjs.com/package/@angarika/core)
 
 [English](./README.md) | **Русский**
 
@@ -32,7 +32,7 @@
 ## Быстрый старт
 
 ```bash
-npm create angarika-backend@latest my-app
+npm create angarika@latest my-app
 cd my-app
 npm install
 npm run dev
@@ -41,15 +41,15 @@ npm run dev
 Или вручную:
 
 ```ts
-import { createApp } from '@angarika/backend-core';
-import { listen } from '@angarika/backend-node';
+import { createApp } from '@angarika/core';
+import { serve } from '@angarika/node';
 
 const app = createApp();
 
 app.get('/health', () => ({ ok: true }));
 app.get('/users/:id', (ctx) => ({ id: ctx.params.id }));
 
-const server = listen(app, { port: 3000 });
+const server = serve(app, { port: 3000 });
 await server.ready();
 
 process.on('SIGTERM', () => {
@@ -59,26 +59,26 @@ process.on('SIGTERM', () => {
 
 ## Пакеты
 
-| Пакет                              | Что делает                                                           |
-| ---------------------------------- | -------------------------------------------------------------------- |
-| `@angarika/backend-core`           | App, роутер, контекст, валидация, порты. Без `node:*`                |
-| `@angarika/backend-node`           | Адаптер `node:http`, graceful shutdown, fast-mode по умолчанию       |
-| `@angarika/backend-node-ws`        | WebSocket-транспорт для Node (`ws`)                                  |
-| `@angarika/backend-auth`           | JWT HS256, `AuthPort`, guards `requireAuth`/`requireRole`            |
-| `@angarika/backend-openapi`        | Генератор OpenAPI 3.1 из IR                                          |
-| `@angarika/backend-mcp`            | MCP-инструменты из IR: JSON-RPC over stdio                           |
-| `@angarika/backend-hub`            | Комнаты, broadcast, history/replay поверх `StoragePort`              |
-| `@angarika/backend-static`         | Статика, ETag/304, Range, защита от traversal                        |
-| `@angarika/backend-client`         | Генератор типизированного клиента из IR                              |
-| `@angarika/backend-testing`        | `MemoryTransport` и общий контракт-сьют `StoragePort`                |
-| `@angarika/backend-mail`           | `MailPort` и SMTP-клиент через submission-релей                      |
-| `@angarika/backend-storage`        | `StoragePort` + in-memory адаптер с TTL и префиксами                 |
-| `@angarika/backend-storage-sqlite` | Персистентный `StoragePort` на `node:sqlite` (WAL, TTL)              |
-| `@angarika/backend-queue`          | `QueuePort` + in-memory очередь: at-most-once, delay, graceful close |
-| `create-angarika-backend`          | Шаблон проекта (`npm create angarika-backend`)                       |
+| Пакет                        | Что делает                                                           |
+| ---------------------------- | -------------------------------------------------------------------- |
+| `@angarika/core`             | App, роутер, контекст, валидация, порты. Без `node:*`                |
+| `@angarika/node`             | Адаптер `node:http`, graceful shutdown, fast-mode по умолчанию       |
+| `@angarika/websocket`        | WebSocket-транспорт для Node (`ws`)                                  |
+| `@angarika/auth`             | JWT HS256, `AuthPort`, guards `requireAuth`/`requireRole`            |
+| `@angarika/openapi`          | Генератор OpenAPI 3.1 из IR                                          |
+| `@angarika/mcp`              | MCP-инструменты из IR: JSON-RPC over stdio                           |
+| `@angarika/hub`              | Комнаты, broadcast, history/replay поверх `StoragePort`              |
+| `@angarika/static-files`     | Статика, ETag/304, Range, защита от traversal                        |
+| `@angarika/client-generator` | Генератор типизированного клиента из IR                              |
+| `@angarika/testing`          | `MemoryTransport` и общий контракт-сьют `StoragePort`                |
+| `@angarika/mail`             | `MailPort` и SMTP-клиент через submission-релей                      |
+| `@angarika/storage`          | `StoragePort` + in-memory адаптер с TTL и префиксами                 |
+| `@angarika/storage-sqlite`   | Персистентный `StoragePort` на `node:sqlite` (WAL, TTL)              |
+| `@angarika/queue`            | `QueuePort` + in-memory очередь: at-most-once, delay, graceful close |
+| `create-angarika`            | Шаблон проекта (`npm create angarika`)                               |
 
 В релизном конвейере **15** пакетов: 14 под `@angarika/*` плюс
-`create-angarika-backend` — он вне скоупа.
+`create-angarika` — он вне скоупа.
 
 ## Роуты и валидация
 
@@ -120,8 +120,8 @@ app.get('/users', {
 Этот же IR питает OpenAPI, типизированный клиент, MCP-инструменты и админки.
 
 ```ts
-import { generateOpenApi } from '@angarika/backend-openapi';
-import { generateClient, writeClient } from '@angarika/backend-client';
+import { generateOpenApi } from '@angarika/openapi';
+import { generateClient, writeClient } from '@angarika/client-generator';
 import { z } from 'zod';
 
 const spec = generateOpenApi(app.routes(), {
@@ -145,8 +145,8 @@ await writeClient(files, './frontend/api/generated');
 места вызова. Значения — JSON-совместимые; сериализацию делает адаптер.
 
 ```ts
-import { createMemoryStorage } from '@angarika/backend-storage';
-import { createSqliteStorage } from '@angarika/backend-storage-sqlite';
+import { createMemoryStorage } from '@angarika/storage';
+import { createSqliteStorage } from '@angarika/storage-sqlite';
 
 const memory = createMemoryStorage();
 const sqlite = createSqliteStorage({ path: './data/app.sqlite' });
@@ -155,7 +155,7 @@ await sqlite.set('session:42', { userId: 42 }, { ttlMs: 60_000 });
 ```
 
 Оба адаптера проходят один `describeStorageContract` из
-`@angarika/backend-testing`. SQLite использует WAL и `busy_timeout`,
+`@angarika/testing`. SQLite использует WAL и `busy_timeout`,
 поддерживает TTL и `sweep()`, а `keys(prefix)` сканирует диапазоном, не `LIKE`.
 
 JSON round-trip — явный контракт адаптера: `Date` становится строкой,
@@ -165,26 +165,26 @@ JSON round-trip — явный контракт адаптера: `Date` ста�
 
 ## Node-адаптер
 
-`listen()` по умолчанию использует fast-путь: без полного `Request`/`Response`
+`serve()` по умолчанию использует fast-путь: без полного `Request`/`Response`
 на каждый запрос. В HTTP-замере p50 — **2/2/3 мс** у fast против **4/4/6 мс**
 у rich на GET `/`, GET `/json` и POST `/echo`: примерно **1,8×** больше
 запросов в секунду на всех трёх сценариях.
 
 ```ts
-listen(app, { port: 3000 }); // fast (по умолчанию)
-listen(app, { port: 3000, richRequest: true }); // полный Request: clone, signal, потоки
-listen(app, { port: 3000, fast: false }); // legacy-алиас richRequest
+serve(app, { port: 3000 }); // fast (по умолчанию)
+serve(app, { port: 3000, richRequest: true }); // полный Request: clone, signal, потоки
+serve(app, { port: 3000, fast: false }); // legacy-алиас richRequest
 ```
 
 Таблица различий (headers API, `pathname`, `body`, `instanceof Request`) — в
 [`packages/backend/node/README.md`](packages/backend/node/README.md).
-Если переданы оба флага, пишется `listen.flags.conflict`; побеждает
+Если переданы оба флага, пишется `serve.flags.conflict`; побеждает
 `richRequest`.
 
 ## Статика и Range
 
 ```ts
-import { serveStatic } from '@angarika/backend-static';
+import { serveStatic } from '@angarika/static-files';
 
 app.get('/assets/*', serveStatic({ root: './public' }));
 app.get('/*', serveStatic({ root: './dist', spa: true }));
@@ -199,16 +199,16 @@ Range. Детали: `docs/static.md`.
 ## WebSocket
 
 ```ts
-import { upgradeWebSockets } from '@angarika/backend-node-ws';
+import { websocket } from '@angarika/websocket';
 
 app.ws('/chat/:room', (socket, handshake) => {
   socket.data.set('room', handshake.params.room);
   socket.onMessage((data) => socket.send(data));
 });
 
-const server = listen(app, {
+const server = serve(app, {
   port: 3000,
-  upgrade: upgradeWebSockets(app),
+  ...websocket(app),
 });
 ```
 
@@ -253,7 +253,7 @@ pnpm format
 
 - **Ноль runtime-зависимостей** в ядре и транспортах.
 - **Ядро не импортирует `node:*`**; платформенный код живёт в
-  `@angarika/backend-node`.
+  `@angarika/node`.
 - **Порты вместо жёстких связей**: синхронные на горячем пути, асинхронные для
   sidecar.
 - **Комментарии объясняют «почему»**, а не «что».

@@ -1,5 +1,5 @@
-import { createApp } from '@angarika/backend-core';
-import { listen } from '@angarika/backend-node';
+import { createApp } from '@angarika/core';
+import { serve } from '@angarika/node';
 import { z } from 'zod';
 
 const Hello = z.object({ name: z.string().min(1) });
@@ -12,7 +12,7 @@ const app = createApp()
     handler: (ctx) => ({ hello: ctx.body.name }),
   });
 
-const handle = listen(app, {
+const handle = serve(app, {
   port: Number(process.env['PORT'] ?? 3000),
   host: '127.0.0.1',
 });

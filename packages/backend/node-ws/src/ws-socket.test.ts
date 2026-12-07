@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WebSocket } from 'ws';
-import { SEND_BACKPRESSURED, SEND_CLOSED, SEND_OK } from '@angarika/backend-core';
+import { SEND_BACKPRESSURED, SEND_CLOSED, SEND_OK } from '@angarika/core';
 import { WsSocket } from './ws-socket.js';
 
 /**

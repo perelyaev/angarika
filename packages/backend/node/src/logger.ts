@@ -4,7 +4,7 @@ import {
   type LogFields,
   type LoggerPort,
   type LogLevel,
-} from '@angarika/backend-core';
+} from '@angarika/core';
 
 export interface StderrLoggerOptions {
   /** Порог: ниже — не пишется. По умолчанию ANGARIKA_LOG_LEVEL или 'info'. */
@@ -14,7 +14,7 @@ export interface StderrLoggerOptions {
 }
 
 /**
- * Реализация логгера в backend-node: одна строка JSON на запись в stderr.
+ * Реализация логгера в @angarika/node: одна строка JSON на запись в stderr.
  *
  * Фильтрация уровней — здесь, а не в порте: «не настроил — работает»
  * (дефолт info), ядро остаётся чистым.

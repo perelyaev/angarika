@@ -1,4 +1,4 @@
-# @angarika/backend-testing
+# @angarika/testing
 
 `MemoryTransport` for tests: virtual sockets and WS upgrades without a network,
 with manual control over backpressure and closing.
@@ -6,14 +6,14 @@ with manual control over backpressure and closing.
 ## Install
 
 ```bash
-npm i -D @angarika/backend-testing @angarika/backend-core
+npm i -D @angarika/testing @angarika/core
 ```
 
 ## Example
 
 ```ts
-import { createApp } from '@angarika/backend-core';
-import { MemoryTransport } from '@angarika/backend-testing';
+import { createApp } from '@angarika/core';
+import { MemoryTransport } from '@angarika/testing';
 
 const app = createApp();
 app.ws('/chat', (socket) => {

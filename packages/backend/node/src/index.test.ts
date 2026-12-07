@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createApp } from '@angarika/backend-core';
-import { listen, type ListenHandle } from './index.js';
+import { createApp } from '@angarika/core';
+import { listen, serve, type ListenHandle } from './index.js';
 
 interface Running {
   handle: ListenHandle;
@@ -21,7 +21,7 @@ async function startServer(
     health?: { readyCheck?: () => boolean | Promise<boolean> };
   } = {},
 ): Promise<Running> {
-  const handle = listen(app, { port: 0, host: '127.0.0.1', ...options });
+  const handle = serve(app, { port: 0, host: '127.0.0.1', ...options });
   await handle.ready();
   return { handle, url: `http://127.0.0.1:${String(handle.port)}` };
 }
@@ -30,7 +30,13 @@ function stop(handle: ListenHandle): Promise<void> {
   return handle.shutdown({ signal: AbortSignal.timeout(1000) }).then(() => undefined);
 }
 
-describe('listen()', () => {
+describe('serve()', () => {
+  it('listen — deprecated alias serve()', () => {
+    // Проверяем сам deprecated-алиас — здесь его использование намеренное.
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
+    expect(listen).toBe(serve);
+  });
+
   const running: Running[] = [];
 
   afterEach(async () => {
@@ -301,7 +307,7 @@ describe('listen()', () => {
 
   it('trustedProxies отклоняет CIDR при старте', () => {
     expect(() =>
-      listen(createApp(), {
+      serve(createApp(), {
         port: 0,
         host: '127.0.0.1',
         trustedProxies: ['10.0.0.0/8'],
@@ -383,7 +389,7 @@ describe('listen()', () => {
     await expect((await fetch(`${instance.url}/flags`)).json()).resolves.toEqual({
       clone: 'function',
     });
-    expect(warnings).toContain('listen.flags.conflict');
+    expect(warnings).toContain('serve.flags.conflict');
   });
 
   it('413 при превышении maxBodyBytes, хендлер не вызывается', async () => {
@@ -392,7 +398,7 @@ describe('listen()', () => {
       handled = true;
       return { ok: true };
     });
-    const handle = listen(app, { port: 0, host: '127.0.0.1', maxBodyBytes: 64 });
+    const handle = serve(app, { port: 0, host: '127.0.0.1', maxBodyBytes: 64 });
     await handle.ready();
     const instance = { handle, url: `http://127.0.0.1:${String(handle.port)}` };
     running.push(instance);

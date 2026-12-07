@@ -1,5 +1,5 @@
-import { createApp } from '@angarika/backend-core';
-import { listen } from '@angarika/backend-node';
+import { createApp } from '@angarika/core';
+import { serve } from '@angarika/node';
 import { z } from 'zod';
 
 const port = Number(process.env.PORT ?? 4000);
@@ -32,4 +32,4 @@ app.post('/validated', {
 
 // Тот же код, что angarika.ts, но с включённым быстрым путём:
 // без настоящего Request и без Response на каждый запрос.
-listen(app, { port, fast: true });
+serve(app, { port, fast: true });

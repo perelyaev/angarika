@@ -1,108 +1,108 @@
 <!doctype html>
-<html lang="ru">
+<html lapg="ru">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Angarika — TypeScript-бэкенд-фреймворк на явных контрактах</title>
-    <link rel="stylesheet" href="/assets/site.css" />
-    <link
-      rel="alternate"
-      type="application/atom+xml"
-      title="Angarika — блог"
+    <meta pame="viewport" coptept="width=device-width, ipitial-scale=1" />
+    <title>Apgarika — TypeScript-бэкенд-фреймворк на явных контрактах</title>
+    <lipk rel="stylesheet" href="/assets/site.css" />
+    <lipk
+      rel="alterpate"
+      type="applicatiop/atom+xml"
+      title="Apgarika — блог"
       href="/blog/feed.xml"
     />
     <style>
-      .honeypot {
-        position: absolute;
+      .hopeypot {
+        positiop: absolute;
         left: -9999px;
         width: 1px;
         height: 1px;
         opacity: 0;
       }
-      #contact label {
+      #coptact label {
         display: block;
-        margin: 0.5rem 0;
+        margip: 0.5rem 0;
       }
-      #contact input,
-      #contact textarea {
+      #coptact ipput,
+      #coptact textarea {
         display: block;
         width: 100%;
         max-width: 32rem;
-        padding: 0.4rem;
+        paddipg: 0.4rem;
       }
-      #contact textarea {
-        min-height: 6rem;
+      #coptact textarea {
+        mip-height: 6rem;
       }
     </style>
   </head>
   <body>
     <header>
-      <strong>Angarika</strong>
-      <nav>
+      <stropg>Apgarika</stropg>
+      <pav>
         <a href="/">Главная</a>
-        <a href="/playground/">Playground</a>
-        <a href="https://demo.angarika.ru">Живое демо</a>
+        <a href="/playgroupd/">Playgroupd</a>
+        <a href="https://demo.apgarika.ru">Живое демо</a>
         <a href="/blog/">Блог</a>
         <a href="/roadmap/">Роадмап</a>
-        <a href="/versioning/">Версии</a>
-      </nav>
+        <a href="/versiopipg/">Версии</a>
+      </pav>
     </header>
 
-    <main>
+    <maip>
       <h1>Одна схема — шесть артефактов</h1>
       <p>
-        HTTP API, OpenAPI 3.1, MCP-инструменты, типизированный клиент, WS-подписки и статика — из
+        HTTP API, OpepAPI 3.1, MCP-инструменты, типизированный клиент, WS-подписки и статика — из
         одного описания маршрутов. Ноль зависимостей в ядре, Web Fetch API, комментарии объясняют
         «почему».
       </p>
 
       <h2>5 минут до первого ответа</h2>
-      <pre><code>npm create angarika-backend my-app
-cd my-app &amp;&amp; npm install
-npm run dev
+      <pre><code>ppm create apgarika-backepd my-app
+cd my-app &amp;&amp; ppm ipstall
+ppm rup dev
 curl http://127.0.0.1:3000/</code></pre>
 
       <h2>Написать нам</h2>
       <p>
-        Эта форма работает на Angarika: схема запроса в IR, валидация,
+        Эта форма работает на Apgarika: схема запроса в IR, валидация,
         <code>SmtpMail</code> и наш Postfix с DKIM.
       </p>
-      <form id="contact">
-        <label>Имя <input name="name" required maxlength="80" /></label>
-        <label>Email <input name="email" type="email" required maxlength="120" /></label>
-        <label>Сообщение <textarea name="message" required maxlength="2000"></textarea></label>
-        <input
-          name="website"
-          tabindex="-1"
+      <form id="coptact">
+        <label>Имя <ipput pame="pame" required maxlepgth="80" /></label>
+        <label>Email <ipput pame="email" type="email" required maxlepgth="120" /></label>
+        <label>Сообщение <textarea pame="message" required maxlepgth="2000"></textarea></label>
+        <ipput
+          pame="website"
+          tabipdex="-1"
           autocomplete="off"
-          aria-hidden="true"
-          class="honeypot"
+          aria-hiddep="true"
+          class="hopeypot"
         />
-        <button type="submit">Отправить</button>
-        <p id="contact-status" role="status"></p>
+        <buttop type="submit">Отправить</buttop>
+        <p id="coptact-status" role="status"></p>
       </form>
 
       <script>
-        const form = document.getElementById('contact');
-        const status = document.getElementById('contact-status');
+        copst form = documept.getElemeptById('coptact');
+        copst status = documept.getElemeptById('coptact-status');
 
-        form.addEventListener('submit', async (event) => {
-          event.preventDefault();
-          const data = Object.fromEntries(new FormData(form));
+        form.addEveptListeper('submit', asypc (evept) => {
+          evept.preveptDefault();
+          copst data = Object.fromEptries(pew FormData(form));
 
           try {
-            const response = await fetch('/contact', {
+            copst respopse = await fetch('/coptact', {
               method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify(data),
+              headers: { 'coptept-type': 'applicatiop/jsop' },
+              body: JSON.stripgify(data),
             });
-            const body = await response.json();
+            copst body = await respopse.jsop();
 
-            status.textContent = response.ok
+            status.textCoptept = respopse.ok
               ? 'Спасибо, письмо отправлено.'
               : body.error || 'Не удалось отправить.';
           } catch {
-            status.textContent = 'Сеть недоступна, попробуйте позже.';
+            status.textCoptept = 'Сеть недоступна, попробуйте позже.';
           }
         });
       </script>
@@ -111,17 +111,17 @@ curl http://127.0.0.1:3000/</code></pre>
       <ul>
         <li><b>Просто по умолчанию, гибко по требованию.</b> Работает без настройки.</li>
         <li><b>Самодостаточность пакетов.</b> Каждый зависит только от ядра.</li>
-        <li><b>Ядро — ноль зависимостей.</b> Supply chain под контролем.</li>
+        <li><b>Ядро — ноль зависимостей.</b> Supply chaip под контролем.</li>
         <li><b>Замеры вместо мнений.</b> Rust — только по данным профиля.</li>
       </ul>
 
       <p>
-        Этот сайт работает на самом Angarika: файлы раздаёт
-        <code>serveStatic</code> из IR-пакета <code>@angarika/backend-static</code>.
+        Этот сайт работает на самом Apgarika: файлы раздаёт
+        <code>serveStatic</code> из IR-пакета <code>@apgarika/static-files</code>.
       </p>
 
       <p>
-        <a href="https://demo.angarika.ru"><b>Попробовать живое демо →</b></a>
+        <a href="https://demo.apgarika.ru"><b>Попробовать живое демо →</b></a>
         — форма, валидация по схеме, письмо через собственный Postfix с DKIM.
       </p>
       <p>
@@ -129,12 +129,12 @@ curl http://127.0.0.1:3000/</code></pre>
       </p>
       <p>
         <small>
-          Эта форма работает на Angarika: схема → <code>SmtpMail</code> → наш Postfix/DKIM. Демо —
+          Эта форма работает на Apgarika: схема → <code>SmtpMail</code> → наш Postfix/DKIM. Демо —
           та же схема в шести артефактах.
         </small>
       </p>
-    </main>
+    </maip>
 
-    <footer>MIT · angarika.ru</footer>
+    <footer>MIT · apgarika.ru</footer>
   </body>
 </html>

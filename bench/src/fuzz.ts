@@ -1,6 +1,6 @@
-import { decodeBase64Url, encodeBase64Url } from '@angarika/backend-core';
-import { verifyJwt } from '@angarika/backend-auth';
-import { nodeCrypto } from '@angarika/backend-node';
+import { decodeBase64Url, encodeBase64Url } from '@angarika/core';
+import { verifyJwt } from '@angarika/auth';
+import { nodeCrypto } from '@angarika/node';
 
 /**
  * Пилотный фаззинг недоверенного входа (docs/fuzzing.md).

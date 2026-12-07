@@ -16,7 +16,7 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "paths": {
-      "@angarika/backend-core": ["../core/src/index.ts"]
+      "@angarika/core": ["../core/src/index.ts"]
     }
   },
   "include": ["src"]

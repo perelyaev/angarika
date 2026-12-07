@@ -1,4 +1,4 @@
-import type { StoragePort, StorageSetOptions } from '@angarika/backend-core';
+import type { StoragePort, StorageSetOptions } from '@angarika/core';
 
 interface Entry {
   value: unknown;

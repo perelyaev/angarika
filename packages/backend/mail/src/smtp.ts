@@ -3,7 +3,7 @@ import { createConnection as netConnect, type Socket } from 'node:net';
 import { hostname } from 'node:os';
 import { createInterface, type Interface } from 'node:readline';
 import { connect as tlsConnect, type TLSSocket } from 'node:tls';
-import type { MailMessage, MailPort } from '@angarika/backend-core';
+import type { MailMessage, MailPort } from '@angarika/core';
 
 /**
  * SMTP-отправка через submission-релей (587/465), а не через MX.

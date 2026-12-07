@@ -2,10 +2,10 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { VERSION } from '@angarika/backend-core';
-import { generateOpenApi } from '@angarika/backend-openapi';
-import { generateTools } from '@angarika/backend-mcp';
-import { generateClient } from '@angarika/backend-client';
+import { VERSION } from '@angarika/core';
+import { generateOpenApi } from '@angarika/openapi';
+import { generateTools } from '@angarika/mcp';
+import { generateClient } from '@angarika/client-generator';
 import { createDemoApp } from '../../demo/backend/app.js';
 
 /**

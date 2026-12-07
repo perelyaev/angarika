@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { StoragePort } from '@angarika/backend-core';
+import type { StoragePort } from '@angarika/core';
 
 export interface StorageContractOptions {
   create: () => StoragePort | Promise<StoragePort>;

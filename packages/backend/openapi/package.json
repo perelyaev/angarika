@@ -1,5 +1,5 @@
 {
-  "name": "@angarika/backend-openapi",
+  "name": "@angarika/openapi",
   "version": "1.0.1",
   "private": false,
   "description": "Генератор OpenAPI 3.1 из инспекции роутов Angarika (IR)",
@@ -16,7 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/backend-core": "workspace:^"
+    "@angarika/core": "workspace:^"
   },
   "devDependencies": {
     "ajv": "^8.17.1",

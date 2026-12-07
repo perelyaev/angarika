@@ -9,9 +9,9 @@ import {
   type RequestLike,
   type SendStatus,
   type SocketLike,
-} from '@angarika/backend-core';
-import { createMemoryStorage } from '@angarika/backend-storage';
-import { MemorySocket, MemoryTransport } from '@angarika/backend-testing';
+} from '@angarika/core';
+import { createMemoryStorage } from '@angarika/storage';
+import { MemorySocket, MemoryTransport } from '@angarika/testing';
 import { createLocalBroker } from './broker.js';
 import { createHub, type BackpressureInfo } from './hub.js';
 

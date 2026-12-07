@@ -1,5 +1,5 @@
 {
-  "name": "@angarika/backend-node-ws",
+  "name": "@angarika/websocket",
   "version": "1.0.1",
   "private": false,
   "description": "WebSocket-транспорт Angarika для Node на основе ws",
@@ -16,8 +16,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/backend-core": "workspace:^",
-    "@angarika/backend-node": "workspace:^",
+    "@angarika/core": "workspace:^",
+    "@angarika/node": "workspace:^",
     "ws": "^8.18.0"
   },
   "devDependencies": {

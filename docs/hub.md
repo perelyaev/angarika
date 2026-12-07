@@ -3,7 +3,7 @@
 ## API
 
 ```ts
-import { createHub } from '@angarika/backend-hub';
+import { createHub } from '@angarika/hub';
 
 const hub = createHub(); // LocalBroker по умолчанию
 
@@ -27,8 +27,8 @@ app.ws('/chat/:room', {
 История — opt-in: без `storage` `hub.history()` возвращает `[]`.
 
 ```ts
-import { createMemoryStorage } from '@angarika/backend-storage';
-import { createHub } from '@angarika/backend-hub';
+import { createMemoryStorage } from '@angarika/storage';
+import { createHub } from '@angarika/hub';
 
 const hub = createHub({
   storage: createMemoryStorage(),

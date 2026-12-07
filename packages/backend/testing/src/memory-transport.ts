@@ -9,7 +9,7 @@ import {
   type SendStatus,
   type SocketLike,
   type UpgradeDecision,
-} from '@angarika/backend-core';
+} from '@angarika/core';
 
 /**
  * Виртуальный сокет: без сети, с детерминированным управлением.

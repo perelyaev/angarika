@@ -1,4 +1,4 @@
-import { operationIdOf, type RouteInfo, type StandardSchemaV1 } from '@angarika/backend-core';
+import { operationIdOf, type RouteInfo, type StandardSchemaV1 } from '@angarika/core';
 
 export type JsonSchema = Record<string, unknown>;
 

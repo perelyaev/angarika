@@ -5,15 +5,12 @@ history, durable queue across processes) — v1.x.
 
 ## Package names
 
-Проверка факта: **все** публикуемые пакеты уже называются
-`@angarika/backend-*`; `@angarika/storage` — это сокращение в документации,
-а не имя в registry. Несогласованности нет.
-
-Решение до 1.0: сохраняем `@angarika/backend-*` для всех backend-пакетов.
-`backend-` резервирует пространство для будущих `@angarika/frontend-*` и
-`@angarika/cms-*`; переименование 15 опубликованных имён ради косметики —
-худшая сделка перед freeze. Новый пакет с самого начала называется
-`@angarika/backend-rate-limit`.
+Все публикуемые пакеты живут в общем пространстве `@angarika/*`: префикс
+`backend-` снят, имена в registry совпадают с документацией — `@angarika/core`,
+`@angarika/node`, `@angarika/websocket`, `@angarika/storage-sqlite`,
+`@angarika/static-files`, `@angarika/client-generator` и т.д. `backend-` не
+резервируется под будущие `@angarika/frontend-*`/`@angarika/cms-*`: пространство
+имён общее. Единственный внескоуповый пакет — `create-angarika`.
 
 ## Rate limiting: port, not middleware list
 
@@ -28,7 +25,7 @@ history, durable queue across processes) — v1.x.
   свойство дефолта. Sliding window — отдельное решение по профилю;
 - реализация обязана быть **атомарной по ключу**: Redis-адаптер делает
   INCR/EXPIRE (Lua), а не read-modify-write. Общий контракт-сьют —
-  `describeRateLimitContract` в `@angarika/backend-testing`.
+  `describeRateLimitContract` в `@angarika/testing`.
 
 ## Trusted proxy
 

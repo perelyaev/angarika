@@ -1,9 +1,9 @@
-# @angarika/backend-rate-limit
+# @angarika/rate-limit
 
 `RateLimitPort` and an in-memory fixed-window adapter for Angarika.
 
 ```ts
-import { createMemoryRateLimit, rateLimit } from '@angarika/backend-rate-limit';
+import { createMemoryRateLimit, rateLimit } from '@angarika/rate-limit';
 
 const limiter = createMemoryRateLimit();
 

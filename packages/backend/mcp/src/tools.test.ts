@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createApp, type StandardSchemaV1 } from '@angarika/backend-core';
+import { createApp, type StandardSchemaV1 } from '@angarika/core';
 import { generateTools, type JsonSchema } from './tools.js';
 
 const jsonBySchema = new Map<StandardSchemaV1, JsonSchema>();

@@ -1,12 +1,12 @@
 {
-  "name": "create-angarika-backend",
+  "name": "create-angarika",
   "version": "1.0.1",
   "private": false,
-  "description": "Создание приложения Angarika: npm create angarika-backend",
+  "description": "Создание приложения Angarika: npm create angarika",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "create-angarika-backend": "bin/create-angarika-backend.js"
+    "create-angarika": "bin/create-angarika.js"
   },
   "files": [
     "bin",

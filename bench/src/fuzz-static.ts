@@ -1,5 +1,5 @@
 import { sep } from 'node:path';
-import { resolvePath } from '@angarika/backend-static';
+import { resolvePath } from '@angarika/static-files';
 
 /**
  * Фаззинг чистого резолвера статики (docs/fuzzing.md).

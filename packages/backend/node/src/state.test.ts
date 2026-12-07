@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createApp } from '@angarika/backend-core';
-import { listen, type ListenHandle } from './index.js';
+import { createApp } from '@angarika/core';
+import { serve, type ListenHandle } from './index.js';
 import { RawClient } from './test/raw-client.js';
 
 const encoder = new TextEncoder();
@@ -16,7 +16,7 @@ describe('состояния сокета в реестре', () => {
   });
 
   async function start(app: ReturnType<typeof createApp>): Promise<ListenHandle> {
-    const handle = listen(app, { port: 0, host: '127.0.0.1', shutdownTimeout: 500 });
+    const handle = serve(app, { port: 0, host: '127.0.0.1', shutdownTimeout: 500 });
     handles.push(handle);
     await handle.ready();
     return handle;

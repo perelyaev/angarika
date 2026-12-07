@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * create-angarika-backend — каркас приложения из шаблона.
+ * create-angarika — каркас приложения из шаблона.
  *
  * Собирается из того же набора решений, что scaffold пакета: package.json,
  * tsconfig, src. Zero-dep: только node:fs.
@@ -17,7 +17,7 @@ const FILES = ['package.json', 'tsconfig.json', 'README.md', '.gitignore', 'src/
 
 export async function createProject(name, targetDirectory) {
   if (name === undefined || name === '') {
-    throw new Error('usage: create-angarika-backend <name>');
+    throw new Error('usage: create-angarika <name>');
   }
 
   const packageName = name
@@ -27,7 +27,7 @@ export async function createProject(name, targetDirectory) {
     .replace(/^-+|-+$/gu, '');
 
   if (packageName === '') {
-    throw new Error(`create-angarika-backend: недопустимое имя проекта: ${name}`);
+    throw new Error(`create-angarika: недопустимое имя проекта: ${name}`);
   }
 
   const target = resolve(targetDirectory ?? packageName);
@@ -47,7 +47,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 
   try {
     const result = await createProject(name);
-    console.log(`create-angarika-backend: ${result.packageName} → ${result.target}`);
+    console.log(`create-angarika: ${result.packageName} → ${result.target}`);
     console.log('next: cd ' + result.packageName + ' && npm install && npm run dev');
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));

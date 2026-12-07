@@ -1,5 +1,5 @@
-import type { RequestLike, StandardSchemaV1 } from '@angarika/backend-core';
-import { createApp } from '@angarika/backend-core';
+import type { RequestLike, StandardSchemaV1 } from '@angarika/core';
+import { createApp } from '@angarika/core';
 
 /**
  * Бенч цены валидации: app.handle() end-to-end, без HTTP-парсинга

@@ -1,5 +1,5 @@
 {
-  "name": "@angarika/backend-node",
+  "name": "@angarika/node",
   "version": "1.0.1",
   "private": false,
   "description": "Node-транспорт для Angarika: адаптер node:http поверх стандартных Request/Response",
@@ -16,7 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/backend-core": "workspace:^"
+    "@angarika/core": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

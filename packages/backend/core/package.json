@@ -1,5 +1,5 @@
 {
-  "name": "@angarika/backend-core",
+  "name": "@angarika/core",
   "version": "1.0.1",
   "private": false,
   "description": "Ядро Angarika: Fetch API, роутер, middleware, контекст. Без зависимостей от Node",

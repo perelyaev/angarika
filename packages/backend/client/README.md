@@ -1,4 +1,4 @@
-# @angarika/backend-client
+# @angarika/client-generator
 
 TypeScript client generator from the IR: `client.ts`, `types.ts`, `errors.ts`,
 and `ws.ts`. No dependencies, types from your schemas, and `ApiError`.
@@ -6,14 +6,14 @@ and `ws.ts`. No dependencies, types from your schemas, and `ApiError`.
 ## Install
 
 ```bash
-npm i -D @angarika/backend-client @angarika/backend-core zod
+npm i -D @angarika/client-generator @angarika/core zod
 ```
 
 ## Example
 
 ```ts
-import { createApp } from '@angarika/backend-core';
-import { generateClient, writeClient } from '@angarika/backend-client';
+import { createApp } from '@angarika/core';
+import { generateClient, writeClient } from '@angarika/client-generator';
 import { z } from 'zod';
 
 const app = createApp();

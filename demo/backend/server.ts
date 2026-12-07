@@ -1,11 +1,11 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { listen, stderrLogger } from '@angarika/backend-node';
-import { Metrics, startMetricsServer } from '@angarika/backend-metrics';
-import { upgradeWebSockets } from '@angarika/backend-node-ws';
-import { SmtpMail } from '@angarika/backend-mail';
-import { SqliteStorage } from '@angarika/backend-storage-sqlite';
+import { serve, stderrLogger } from '@angarika/node';
+import { Metrics, startMetricsServer } from '@angarika/metrics';
+import { websocket } from '@angarika/websocket';
+import { SmtpMail } from '@angarika/mail';
+import { SqliteStorage } from '@angarika/storage-sqlite';
 import { createDemoApp } from './app.js';
 
 const smtpHost = process.env.SMTP_HOST;
@@ -45,7 +45,7 @@ const app = createDemoApp({
   metrics,
 });
 
-const handle = listen(app, {
+const handle = serve(app, {
   port: Number(process.env.PORT ?? 8790),
   host: process.env.HOST ?? '127.0.0.1',
   shutdownTimeout: 5000,
@@ -59,7 +59,7 @@ const handle = listen(app, {
       return true;
     },
   },
-  upgrade: upgradeWebSockets(app),
+  ...websocket(app),
 });
 
 await handle.ready();

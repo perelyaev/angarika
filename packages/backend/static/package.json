@@ -1,5 +1,5 @@
 {
-  "name": "@angarika/backend-static",
+  "name": "@angarika/static-files",
   "version": "1.0.1",
   "private": false,
   "description": "Статика для Angarika: стриминг, ETag, path traversal-защита",
@@ -16,7 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/backend-core": "workspace:^"
+    "@angarika/core": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

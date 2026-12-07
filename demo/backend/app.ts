@@ -8,10 +8,10 @@ import {
   type LoggerPort,
   type MailPort,
   type StoragePort,
-} from '@angarika/backend-core';
-import { createHub } from '@angarika/backend-hub';
-import { createMemoryRateLimit, rateLimit } from '@angarika/backend-rate-limit';
-import { serveStatic } from '@angarika/backend-static';
+} from '@angarika/core';
+import { createHub } from '@angarika/hub';
+import { createMemoryRateLimit, rateLimit } from '@angarika/rate-limit';
+import { serveStatic } from '@angarika/static-files';
 
 /**
  * Одна схема — шесть артефактов: HTTP API, OpenAPI, MCP tools, клиент,
@@ -61,7 +61,7 @@ export interface DemoOptions {
   /** Логгер приложения; в проде — stderrLogger. */
   logger?: LoggerPort;
   /** Метрики запросов. */
-  metrics?: import('@angarika/backend-core').RequestMetricsPort;
+  metrics?: import('@angarika/core').RequestMetricsPort;
 }
 
 export const DEMO_TOKEN = 'demo-token';

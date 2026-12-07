@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { listen, type ListenHandle } from '@angarika/backend-node';
-import { upgradeWebSockets } from '@angarika/backend-node-ws';
+import { serve, type ListenHandle } from '@angarika/node';
+import { websocket } from '@angarika/websocket';
 import { createClient } from './frontend/api/generated/client.js';
 import { ApiError } from './frontend/api/generated/errors.js';
 import { connectWsChat } from './frontend/api/generated/ws.js';
@@ -11,11 +11,11 @@ let handle: ListenHandle;
 
 beforeAll(async () => {
   const app = createDemoApp();
-  handle = listen(app, {
+  handle = serve(app, {
     port: 0,
     host: '127.0.0.1',
     shutdownTimeout: 1000,
-    upgrade: upgradeWebSockets(app),
+    ...websocket(app),
   });
   await handle.ready();
 });

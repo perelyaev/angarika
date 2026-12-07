@@ -1,5 +1,5 @@
-import { createApp, type Middleware } from '@angarika/backend-core';
-import { listen } from '@angarika/backend-node';
+import { createApp, type Middleware } from '@angarika/core';
+import { serve } from '@angarika/node';
 import { z } from 'zod';
 
 const port = Number(process.env.PORT ?? 4000);
@@ -29,4 +29,4 @@ app.post('/validated', {
 });
 
 // Контрольный лагерь для замера fast vs rich: полный Request и Response.
-listen(app, { port, richRequest: true });
+serve(app, { port, richRequest: true });

@@ -1,4 +1,4 @@
-# @angarika/backend-core
+# @angarika/core
 
 Angarika core: Web Fetch API (`Request`/`Response`), trie router, middleware,
 typed context, and Standard Schema validation. No Node dependencies.
@@ -6,13 +6,13 @@ typed context, and Standard Schema validation. No Node dependencies.
 ## Install
 
 ```bash
-npm i @angarika/backend-core
+npm i @angarika/core
 ```
 
 ## Example
 
 ```ts
-import { createApp } from '@angarika/backend-core';
+import { createApp } from '@angarika/core';
 
 const app = createApp();
 
@@ -22,7 +22,7 @@ app.get('/users/:id', (ctx) => ({ id: ctx.params.id }));
 export default app;
 ```
 
-The HTTP server is plugged in separately — `@angarika/backend-node`.
+The HTTP server is plugged in separately — `@angarika/node`.
 
 Docs: https://angarika.ru
 

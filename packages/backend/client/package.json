@@ -1,5 +1,5 @@
 {
-  "name": "@angarika/backend-client",
+  "name": "@angarika/client-generator",
   "version": "1.0.1",
   "private": false,
   "description": "Генератор клиента из IR: client.ts, types.ts, errors.ts, ws.ts",
@@ -16,7 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/backend-core": "workspace:^"
+    "@angarika/core": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

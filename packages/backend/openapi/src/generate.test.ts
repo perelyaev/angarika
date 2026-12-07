@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import { createApp, requireAuth, requireRole, type StandardSchemaV1 } from '@angarika/backend-core';
+import { createApp, requireAuth, requireRole, type StandardSchemaV1 } from '@angarika/core';
 import { generateOpenApi } from './generate.js';
 import type { JsonSchema } from './types.js';
 

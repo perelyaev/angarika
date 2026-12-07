@@ -1,4 +1,4 @@
-# @angarika/backend-openapi
+# @angarika/openapi
 
 OpenAPI 3.1 generator from the Angarika IR: paths, parameters, body/response,
 security from guards, and a single `ErrorResponse`.
@@ -6,14 +6,14 @@ security from guards, and a single `ErrorResponse`.
 ## Install
 
 ```bash
-npm i @angarika/backend-core @angarika/backend-openapi zod
+npm i @angarika/core @angarika/openapi zod
 ```
 
 ## Example
 
 ```ts
-import { createApp } from '@angarika/backend-core';
-import { generateOpenApi } from '@angarika/backend-openapi';
+import { createApp } from '@angarika/core';
+import { generateOpenApi } from '@angarika/openapi';
 import { z } from 'zod';
 
 const app = createApp();

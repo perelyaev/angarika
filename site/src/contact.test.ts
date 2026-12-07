@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { MailMessage, MailPort } from '@angarika/backend-core';
-import { listen } from '@angarika/backend-node';
+import type { MailMessage, MailPort } from '@angarika/core';
+import { serve } from '@angarika/node';
 import { createSiteApp } from './app.js';
 
 function contactRequest(body: unknown, ip = '203.0.113.20', forwarded = ip): Request {
@@ -120,10 +120,10 @@ describe('POST /contact на лендинге', () => {
     expect(entries.some((entry) => entry.fields?.status === 429)).toBe(true);
   });
 
-  it('E2E через реальный listen: trusted proxy игнорирует подделанный XFF', async () => {
+  it('E2E через реальный serve: trusted proxy игнорирует подделанный XFF', async () => {
     const { port } = mailCollector();
     const app = createSiteApp({ mail: port, contactLimit: 1 });
-    const handle = listen(app, {
+    const handle = serve(app, {
       port: 0,
       host: '127.0.0.1',
       trustedProxies: ['127.0.0.1'],

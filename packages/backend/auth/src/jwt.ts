@@ -1,9 +1,4 @@
-import {
-  decodeBase64Url,
-  encodeBase64Url,
-  type CryptoPort,
-  type Principal,
-} from '@angarika/backend-core';
+import { decodeBase64Url, encodeBase64Url, type CryptoPort, type Principal } from '@angarika/core';
 
 /**
  * JWT HS256 (RFC 7519) — минимальная, но полная реализация для наших нужд.

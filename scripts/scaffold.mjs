@@ -40,7 +40,7 @@ function packageJson(name, description) {
       typecheck: 'tsc --noEmit',
       test: 'vitest run',
     },
-    dependencies: { '@angarika/backend-core': 'workspace:*' },
+    dependencies: { '@angarika/core': 'workspace:*' },
     devDependencies: {
       '@types/node': '^26.6.11',
       typescript: '5.9.3',
@@ -85,8 +85,8 @@ function main() {
     process.exit(1);
   }
 
-  const dirName = name.replace(/^@angarika\/backend-/u, '').replace(/^backend-/u, '');
-  const packageName = `@angarika/backend-${dirName}`;
+  const dirName = name.replace(/^@angarika\//u, '').replace(/^backend-/u, '');
+  const packageName = `@angarika/${dirName}`;
   const dir = join(out, dirName);
 
   if (existsSync(join(dir, 'package.json'))) {

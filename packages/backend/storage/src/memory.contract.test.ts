@@ -1,4 +1,4 @@
-import { describeStorageContract } from '@angarika/backend-testing';
+import { describeStorageContract } from '@angarika/testing';
 import { MemoryStorage } from './memory.js';
 
 describeStorageContract('MemoryStorage', {

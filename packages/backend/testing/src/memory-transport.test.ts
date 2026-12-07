@@ -7,7 +7,7 @@ import {
   createApp,
   type RequestLike,
   type SocketLike,
-} from '@angarika/backend-core';
+} from '@angarika/core';
 import { MemoryTransport } from './memory-transport.js';
 
 function upgradeRequest(path: string, headers: Record<string, string> = {}): RequestLike {

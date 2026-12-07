@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RateLimitPort } from '@angarika/backend-core';
+import type { RateLimitPort } from '@angarika/core';
 
 export interface RateLimitContractOptions {
   create: () => RateLimitPort | Promise<RateLimitPort>;

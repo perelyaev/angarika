@@ -1,8 +1,8 @@
 import { STATUS_CODES } from 'node:http';
 import type { Socket } from 'node:net';
 import { WebSocketServer, type WebSocket as WsConnection } from 'ws';
-import type { App, RawBody, RawResponse } from '@angarika/backend-core';
-import type { UpgradeContext, UpgradeListener } from '@angarika/backend-node';
+import type { App, RawBody, RawResponse } from '@angarika/core';
+import type { UpgradeContext, UpgradeListener } from '@angarika/node';
 import { WsSocket, type WsSocketOptions } from './ws-socket.js';
 
 export interface WebSocketOptions extends WsSocketOptions {
@@ -24,12 +24,34 @@ export interface WebSocketOptions extends WsSocketOptions {
 }
 
 /**
+ * Runtime-опции транспорта: раскладываются в опции `serve()`.
+ * Для Node это `{ upgrade }` — обработчик `upgrade`-события node:http.
+ */
+export interface WebSocketRuntimeOptions {
+  upgrade: UpgradeListener;
+}
+
+/**
  * WebSocket-транспорт поверх ws.
  *
  * Апгрейд идёт через App.upgrade(): middleware, auth, выбор subprotocol —
  * всё в ядре. Здесь только handshake по RFC 6455 и SocketLike.
+ *
+ * Возвращает runtime-опции для `serve()`: `serve(app, { port, ...websocket(app) })`.
  */
-export function upgradeWebSockets(app: App, options: WebSocketOptions = {}): UpgradeListener {
+export function websocket(app: App, options: WebSocketOptions = {}): WebSocketRuntimeOptions {
+  return { upgrade: createUpgradeListener(app, options) };
+}
+
+/**
+ * @deprecated Переименовано в `websocket()`; алиас сохранён для обратной
+ * совместимости и будет удалён в следующем мажорном релизе. Учтите, что
+ * deprecated-алиас возвращает те же runtime-опции `{ upgrade }`, а не листенер:
+ * `serve(app, { ...upgradeWebSockets(app) })`.
+ */
+export const upgradeWebSockets: typeof websocket = websocket;
+
+function createUpgradeListener(app: App, options: WebSocketOptions): UpgradeListener {
   // handleProtocols видит только request, а выбранный ядром subprotocol
   // известен на момент апгрейда — передаём его через WeakMap.
   //

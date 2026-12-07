@@ -1,5 +1,5 @@
 {
-  "name": "@angarika/backend-storage-sqlite",
+  "name": "@angarika/storage-sqlite",
   "version": "1.0.1",
   "private": false,
   "description": "SQLite StoragePort для Angarika: персистентность между рестартами",
@@ -19,10 +19,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/backend-core": "workspace:^"
+    "@angarika/core": "workspace:^"
   },
   "devDependencies": {
-    "@angarika/backend-testing": "workspace:^",
+    "@angarika/testing": "workspace:^",
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",
     "typescript": "5.9.3",

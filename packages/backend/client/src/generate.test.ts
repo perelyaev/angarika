@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createApp, requireAuth, type StandardSchemaV1 } from '@angarika/backend-core';
+import { createApp, requireAuth, type StandardSchemaV1 } from '@angarika/core';
 import { generateClient } from './generate.js';
 
 type JsonSchema = Record<string, unknown>;

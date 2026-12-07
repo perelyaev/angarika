@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { generateClient, writeClient } from '@angarika/backend-client';
+import { generateClient, writeClient } from '@angarika/client-generator';
 import { createDemoApp } from './backend/app.js';
 
 const files = generateClient(createDemoApp().routes(), {

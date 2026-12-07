@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { listen, stderrLogger } from '@angarika/backend-node';
-import { Metrics, startMetricsServer } from '@angarika/backend-metrics';
-import { SmtpMail } from '@angarika/backend-mail';
+import { serve, stderrLogger } from '@angarika/node';
+import { Metrics, startMetricsServer } from '@angarika/metrics';
+import { SmtpMail } from '@angarika/mail';
 import { createSiteApp } from './app.js';
 
 const smtpHost = process.env.SMTP_HOST;
@@ -38,7 +38,7 @@ const app = createSiteApp({
 
 const READY_FILE = fileURLToPath(new URL('../static/index.html', import.meta.url));
 
-const handle = listen(app, {
+const handle = serve(app, {
   port: Number(process.env.PORT ?? 8080),
   host: process.env.HOST ?? '127.0.0.1',
   trustedProxies: (process.env.TRUSTED_PROXIES ?? '127.0.0.1')

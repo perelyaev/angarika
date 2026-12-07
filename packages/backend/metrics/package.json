@@ -1,5 +1,5 @@
 {
-  "name": "@angarika/backend-metrics",
+  "name": "@angarika/metrics",
   "version": "1.0.1",
   "private": false,
   "description": "Prometheus-метрики без зависимостей для Angarika",
@@ -16,11 +16,20 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/backend-core": "workspace:^"
+    "@angarika/core": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "typescript": "5.9.3",
     "vitest": "3.2.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/angarika-ru/angarika.git",
+    "directory": "packages/backend/metrics"
+  },
+  "homepage": "https://angarika.ru",
+  "bugs": {
+    "url": "https://github.com/angarika-ru/angarika/issues"
   }
 }

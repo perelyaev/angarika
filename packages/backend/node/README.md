@@ -1,4 +1,4 @@
-# @angarika/backend-node
+# @angarika/node
 
 `node:http` transport on top of the standard `Request`/`Response`: graceful
 shutdown, socket states, body limit, and a fast mode.
@@ -6,19 +6,19 @@ shutdown, socket states, body limit, and a fast mode.
 ## Install
 
 ```bash
-npm i @angarika/backend-core @angarika/backend-node
+npm i @angarika/core @angarika/node
 ```
 
 ## Example
 
 ```ts
-import { createApp } from '@angarika/backend-core';
-import { listen } from '@angarika/backend-node';
+import { createApp } from '@angarika/core';
+import { serve } from '@angarika/node';
 
 const app = createApp();
 app.get('/health', () => ({ ok: true }));
 
-const server = listen(app, { port: 3000 });
+const server = serve(app, { port: 3000 });
 await server.ready();
 
 process.on('SIGTERM', () => {
@@ -30,11 +30,11 @@ process.on('SIGTERM', () => {
 
 ## Fast vs rich request
 
-By default `listen()` uses the lightweight `FastRequest` — faster, but
+By default `serve()` uses the lightweight `FastRequest` — faster, but
 `ctx.request` is not a full `Request`. To get the full object back:
 
 ```ts
-listen(app, { port: 3000, richRequest: true });
+serve(app, { port: 3000, richRequest: true });
 ```
 
 | Capability                                | fast (default)   | richRequest: true        |
@@ -49,7 +49,7 @@ listen(app, { port: 3000, richRequest: true });
 | `request instanceof Request`              | false            | true                     |
 
 The legacy `fast: false` works as `richRequest: true` (legacy alias). If both
-flags are passed, rich wins and `listen.flags.conflict` is written to the logger.
+flags are passed, rich wins and `serve.flags.conflict` is written to the logger.
 
 Docs: https://angarika.ru
 

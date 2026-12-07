@@ -1,7 +1,7 @@
 # Queue: фоновые задачи
 
 `QueuePort` — асинхронная очередь в ядре. Первая реализация —
-`@angarika/backend-queue` (`MemoryQueue`) — живёт в процессе, без брокера.
+`@angarika/queue` (`MemoryQueue`) — живёт в процессе, без брокера.
 
 ## API
 
@@ -20,7 +20,7 @@ interface QueueTask {
 ```
 
 ```ts
-import { createMemoryQueue } from '@angarika/backend-queue';
+import { createMemoryQueue } from '@angarika/queue';
 
 const queue = createMemoryQueue();
 

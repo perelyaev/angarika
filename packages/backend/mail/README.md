@@ -1,4 +1,4 @@
-# @angarika/backend-mail
+# @angarika/mail
 
 SMTP sending for Angarika: a `MailPort` implementation over a **submission
 relay**.
@@ -16,7 +16,7 @@ It fits your own Postfix/OpenDKIM (mail goes to 587, the relay signs and
 delivers) or an external SMTP provider.
 
 ```ts
-import { SmtpMail } from '@angarika/backend-mail';
+import { SmtpMail } from '@angarika/mail';
 
 const mail = new SmtpMail({
   host: 'mail.angarika.ru',

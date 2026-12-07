@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createApp, type RequestLike } from '@angarika/backend-core';
+import { createApp, type RequestLike } from '@angarika/core';
 import { createMemoryRateLimit } from './memory.js';
 import { rateLimit } from './middleware.js';
 

@@ -1,6 +1,6 @@
-import { createApp } from '@angarika/backend-core';
-import { listen } from '@angarika/backend-node';
-import { upgradeWebSockets } from '@angarika/backend-node-ws';
+import { createApp } from '@angarika/core';
+import { serve } from '@angarika/node';
+import { websocket } from '@angarika/websocket';
 import WebSocket from 'ws';
 
 /**
@@ -25,10 +25,10 @@ if (mode === 'server') {
     });
   });
 
-  const handle = listen(app, {
+  const handle = serve(app, {
     port,
     host,
-    upgrade: upgradeWebSockets(app, { batching }),
+    ...websocket(app, { batching }),
   });
   await handle.ready();
   console.log(

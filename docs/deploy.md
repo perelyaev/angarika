@@ -197,7 +197,7 @@ node scripts/release.mjs patch --publish
 ```
 
 11 пакетов синхронно, 2FA на npm включён. README и шаблон
-`create-angarika-backend` уже ссылаются на `angarika.ru`.
+`create-angarika` уже ссылаются на `angarika.ru`.
 
 ## HAProxy-вход
 

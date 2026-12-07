@@ -1,9 +1,4 @@
-import {
-  errorCodes,
-  operationIdOf,
-  type RouteInfo,
-  type StandardSchemaV1,
-} from '@angarika/backend-core';
+import { errorCodes, operationIdOf, type RouteInfo, type StandardSchemaV1 } from '@angarika/core';
 import type { JsonSchema, OpenApiDocument, OpenApiInfo, OpenApiServer } from './types.js';
 
 export interface OpenApiOptions {

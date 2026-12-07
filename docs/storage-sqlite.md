@@ -1,7 +1,7 @@
 # SQLite StoragePort
 
 ```ts
-import { createSqliteStorage } from '@angarika/backend-storage-sqlite';
+import { createSqliteStorage } from '@angarika/storage-sqlite';
 
 const storage = createSqliteStorage({ path: './data/app.sqlite' });
 await storage.set('session:1', { userId: 7 }, { ttlMs: 60_000 });

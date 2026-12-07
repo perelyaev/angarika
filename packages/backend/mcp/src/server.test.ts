@@ -6,7 +6,7 @@ import {
   VERSION,
   type LoggerPort,
   type StandardSchemaV1,
-} from '@angarika/backend-core';
+} from '@angarika/core';
 import { createMcpServer, MCP_PROTOCOL_VERSION } from './server.js';
 import type { JsonSchema } from './tools.js';
 

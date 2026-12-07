@@ -26,34 +26,34 @@ importers:
 
   bench:
     dependencies:
-      '@angarika/backend-core':
+      '@angarika/core':
         specifier: workspace:*
         version: link:../packages/backend/core
-      '@angarika/backend-node':
+      '@angarika/node':
         specifier: workspace:*
         version: link:../packages/backend/node
     devDependencies:
-      '@angarika/backend-auth':
+      '@angarika/auth':
         specifier: workspace:*
         version: link:../packages/backend/auth
-      '@angarika/backend-hub':
+      '@angarika/hub':
         specifier: workspace:*
         version: link:../packages/backend/hub
-      '@angarika/backend-metrics':
+      '@angarika/metrics':
         specifier: workspace:*
         version: link:../packages/backend/metrics
-      '@angarika/backend-node-ws':
-        specifier: workspace:*
-        version: link:../packages/backend/node-ws
-      '@angarika/backend-rate-limit':
+      '@angarika/rate-limit':
         specifier: workspace:*
         version: link:../packages/backend/rate-limit
-      '@angarika/backend-static':
+      '@angarika/static-files':
         specifier: workspace:*
         version: link:../packages/backend/static
-      '@angarika/backend-storage-sqlite':
+      '@angarika/storage-sqlite':
         specifier: workspace:*
         version: link:../packages/backend/storage-sqlite
+      '@angarika/websocket':
+        specifier: workspace:*
+        version: link:../packages/backend/node-ws
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
@@ -96,41 +96,41 @@ importers:
 
   demo:
     dependencies:
-      '@angarika/backend-core':
+      '@angarika/core':
         specifier: workspace:*
         version: link:../packages/backend/core
-      '@angarika/backend-hub':
+      '@angarika/hub':
         specifier: workspace:*
         version: link:../packages/backend/hub
-      '@angarika/backend-mail':
+      '@angarika/mail':
         specifier: workspace:*
         version: link:../packages/backend/mail
-      '@angarika/backend-metrics':
+      '@angarika/metrics':
         specifier: workspace:*
         version: link:../packages/backend/metrics
-      '@angarika/backend-node':
+      '@angarika/node':
         specifier: workspace:*
         version: link:../packages/backend/node
-      '@angarika/backend-node-ws':
-        specifier: workspace:*
-        version: link:../packages/backend/node-ws
-      '@angarika/backend-rate-limit':
+      '@angarika/rate-limit':
         specifier: workspace:*
         version: link:../packages/backend/rate-limit
-      '@angarika/backend-static':
+      '@angarika/static-files':
         specifier: workspace:*
         version: link:../packages/backend/static
-      '@angarika/backend-storage':
+      '@angarika/storage':
         specifier: workspace:*
         version: link:../packages/backend/storage
-      '@angarika/backend-storage-sqlite':
+      '@angarika/storage-sqlite':
         specifier: workspace:*
         version: link:../packages/backend/storage-sqlite
+      '@angarika/websocket':
+        specifier: workspace:*
+        version: link:../packages/backend/node-ws
       zod:
         specifier: ^4.1.0
         version: 4.6.7
     devDependencies:
-      '@angarika/backend-client':
+      '@angarika/client-generator':
         specifier: workspace:*
         version: link:../packages/backend/client
       '@types/node':
@@ -154,11 +154,11 @@ importers:
 
   packages/backend/auth:
     dependencies:
-      '@angarika/backend-core':
+      '@angarika/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
-      '@angarika/backend-node':
+      '@angarika/node':
         specifier: workspace:^
         version: link:../node
       '@types/node':
@@ -173,7 +173,7 @@ importers:
 
   packages/backend/client:
     dependencies:
-      '@angarika/backend-core':
+      '@angarika/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
@@ -198,14 +198,14 @@ importers:
 
   packages/backend/hub:
     dependencies:
-      '@angarika/backend-core':
+      '@angarika/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
-      '@angarika/backend-storage':
+      '@angarika/storage':
         specifier: workspace:^
         version: link:../storage
-      '@angarika/backend-testing':
+      '@angarika/testing':
         specifier: workspace:^
         version: link:../testing
       typescript:
@@ -217,7 +217,7 @@ importers:
 
   packages/backend/mail:
     dependencies:
-      '@angarika/backend-core':
+      '@angarika/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
@@ -233,7 +233,7 @@ importers:
 
   packages/backend/mcp:
     dependencies:
-      '@angarika/backend-core':
+      '@angarika/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
@@ -249,7 +249,7 @@ importers:
 
   packages/backend/metrics:
     dependencies:
-      '@angarika/backend-core':
+      '@angarika/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
@@ -265,7 +265,7 @@ importers:
 
   packages/backend/node:
     dependencies:
-      '@angarika/backend-core':
+      '@angarika/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
@@ -281,10 +281,10 @@ importers:
 
   packages/backend/node-ws:
     dependencies:
-      '@angarika/backend-core':
+      '@angarika/core':
         specifier: workspace:^
         version: link:../core
-      '@angarika/backend-node':
+      '@angarika/node':
         specifier: workspace:^
         version: link:../node
       ws:
@@ -306,7 +306,7 @@ importers:
 
   packages/backend/openapi:
     dependencies:
-      '@angarika/backend-core':
+      '@angarika/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
@@ -322,7 +322,7 @@ importers:
 
   packages/backend/queue:
     dependencies:
-      '@angarika/backend-core':
+      '@angarika/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
@@ -338,11 +338,11 @@ importers:
 
   packages/backend/rate-limit:
     dependencies:
-      '@angarika/backend-core':
+      '@angarika/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
-      '@angarika/backend-testing':
+      '@angarika/testing':
         specifier: workspace:^
         version: link:../testing
       typescript:
@@ -354,7 +354,7 @@ importers:
 
   packages/backend/static:
     dependencies:
-      '@angarika/backend-core':
+      '@angarika/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
@@ -370,11 +370,11 @@ importers:
 
   packages/backend/storage:
     dependencies:
-      '@angarika/backend-core':
+      '@angarika/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
-      '@angarika/backend-testing':
+      '@angarika/testing':
         specifier: workspace:^
         version: link:../testing
       typescript:
@@ -386,11 +386,11 @@ importers:
 
   packages/backend/storage-sqlite:
     dependencies:
-      '@angarika/backend-core':
+      '@angarika/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
-      '@angarika/backend-testing':
+      '@angarika/testing':
         specifier: workspace:^
         version: link:../testing
       '@types/node':
@@ -408,7 +408,7 @@ importers:
 
   packages/backend/testing:
     dependencies:
-      '@angarika/backend-core':
+      '@angarika/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
@@ -427,35 +427,35 @@ importers:
 
   site:
     dependencies:
-      '@angarika/backend-core':
+      '@angarika/core':
         specifier: workspace:*
         version: link:../packages/backend/core
-      '@angarika/backend-mail':
+      '@angarika/mail':
         specifier: workspace:*
         version: link:../packages/backend/mail
-      '@angarika/backend-metrics':
+      '@angarika/metrics':
         specifier: workspace:*
         version: link:../packages/backend/metrics
-      '@angarika/backend-node':
+      '@angarika/node':
         specifier: workspace:*
         version: link:../packages/backend/node
-      '@angarika/backend-rate-limit':
+      '@angarika/rate-limit':
         specifier: workspace:*
         version: link:../packages/backend/rate-limit
-      '@angarika/backend-static':
+      '@angarika/static-files':
         specifier: workspace:*
         version: link:../packages/backend/static
       zod:
         specifier: ^4.1.0
         version: 4.6.7
     devDependencies:
-      '@angarika/backend-client':
+      '@angarika/client-generator':
         specifier: workspace:*
         version: link:../packages/backend/client
-      '@angarika/backend-mcp':
+      '@angarika/mcp':
         specifier: workspace:*
         version: link:../packages/backend/mcp
-      '@angarika/backend-openapi':
+      '@angarika/openapi':
         specifier: workspace:*
         version: link:../packages/backend/openapi
       '@types/node':

@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { CryptoPort } from '@angarika/backend-core';
+import type { CryptoPort } from '@angarika/core';
 
 /**
  * CryptoPort на node:crypto: HMAC-SHA256 и случайные байты.

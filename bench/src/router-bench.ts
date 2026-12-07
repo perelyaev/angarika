@@ -1,4 +1,4 @@
-import { Router } from '@angarika/backend-core';
+import { Router } from '@angarika/core';
 
 /**
  * Изолированный матчинг: без Context, логирования и Fetch-моста.

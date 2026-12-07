@@ -18,7 +18,7 @@ import {
   type HeadersLike,
   type RawBody,
   type RequestLike,
-} from '@angarika/backend-core';
+} from '@angarika/core';
 
 export { nodeCrypto } from './crypto.js';
 export { stderrLogger, type StderrLoggerOptions } from './logger.js';
@@ -105,9 +105,10 @@ export interface ListenOptions {
    */
   maxBodyBytes?: number;
   /**
-   * Обработчик WebSocket-апгрейдов. Сюда передаётся то, что возвращает
-   * `upgradeWebSockets()` из @angarika/backend-node-ws. Без него апгрейды
-   * не обслуживаются, а наличие WS-роутов в приложении — ошибка старта.
+   * Обработчик WebSocket-апгрейдов. Сюда передаётся `upgrade` из
+   * runtime-опций `websocket(app)` (@angarika/websocket): `serve(app, { ...websocket(app) })`.
+   * Без него апгрейды не обслуживаются, а наличие WS-роутов в приложении —
+   * ошибка старта.
    */
   upgrade?: UpgradeListener;
   onReady?: (server: Server) => void;
@@ -592,10 +593,12 @@ function applySecurityHeaders(outgoing: ServerResponse): void {
  * Ядро ничего не знает про node:http — здесь только мост. Поэтому этот пакет
  * опционален: Bun/Deno используют своё, а те, кому не нужен сервер (CF Workers,
  * тесты), не тащат node:http вообще.
+ *
+ * `serve()` — основная точка входа; `listen` оставлен deprecated-алиасом.
  */
-export function listen(app: App, options: ListenOptions = {}): ListenHandle {
+export function serve(app: App, options: ListenOptions = {}): ListenHandle {
   if (options.fast !== undefined && options.richRequest !== undefined) {
-    app.logger.warn('listen.flags.conflict', {
+    app.logger.warn('serve.flags.conflict', {
       fast: options.fast,
       richRequest: options.richRequest,
     });
@@ -613,7 +616,7 @@ export function listen(app: App, options: ListenOptions = {}): ListenHandle {
       const ip = normalizeIp(value);
       if (isIP(ip) === 0) {
         throw new TypeError(
-          `listen: trustedProxies допускает только точные IP, получено «${value}»`,
+          `serve: trustedProxies допускает только точные IP, получено «${value}»`,
         );
       }
       return ip;
@@ -622,11 +625,11 @@ export function listen(app: App, options: ListenOptions = {}): ListenHandle {
   const health = options.health;
 
   if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0) {
-    throw new TypeError('listen: maxBodyBytes должен быть положительным целым числом');
+    throw new TypeError('serve: maxBodyBytes должен быть положительным целым числом');
   }
 
   if (!Number.isSafeInteger(maxHeaderBytes) || maxHeaderBytes < 1024) {
-    throw new TypeError('listen: maxHeaderBytes должен быть целым >= 1024');
+    throw new TypeError('serve: maxHeaderBytes должен быть целым >= 1024');
   }
 
   // Реестр соединений: closeIdleConnections не знает ни про наши стримы, ни
@@ -677,7 +680,7 @@ export function listen(app: App, options: ListenOptions = {}): ListenHandle {
   if (app.hasWebSocketRoutes() && options.upgrade === undefined) {
     throw new Error(
       'app.ws() зарегистрировал WS-роуты, но WS-транспорт не подключён. ' +
-        'Установите @angarika/backend-node-ws и передайте его в listen({ upgrade }).',
+        'Установите @angarika/websocket и передайте serve(app, { ...websocket(app) }).',
     );
   }
 
@@ -823,3 +826,9 @@ export function listen(app: App, options: ListenOptions = {}): ListenHandle {
     },
   };
 }
+
+/**
+ * @deprecated Переименовано в `serve()`; алиас сохранён для обратной
+ * совместимости и будет удалён в следующем мажорном релизе.
+ */
+export const listen: typeof serve = serve;

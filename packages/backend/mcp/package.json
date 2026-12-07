@@ -1,5 +1,5 @@
 {
-  "name": "@angarika/backend-mcp",
+  "name": "@angarika/mcp",
   "version": "1.0.1",
   "private": false,
   "description": "MCP-инструменты из IR Angarika: JSON-RPC over stdio",
@@ -16,7 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/backend-core": "workspace:^"
+    "@angarika/core": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

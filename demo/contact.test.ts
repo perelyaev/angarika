@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { MailMessage, MailPort } from '@angarika/backend-core';
-import { MemoryStorage } from '@angarika/backend-storage';
+import type { MailMessage, MailPort } from '@angarika/core';
+import { MemoryStorage } from '@angarika/storage';
 import { createDemoApp } from './backend/app.js';
 
 function contactRequest(body: unknown, ip = '203.0.113.10', forwarded = ip): Request {

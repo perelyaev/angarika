@@ -1,9 +1,4 @@
-import {
-  HttpError,
-  type Context,
-  type Middleware,
-  type RateLimitPort,
-} from '@angarika/backend-core';
+import { HttpError, type Context, type Middleware, type RateLimitPort } from '@angarika/core';
 
 export interface RateLimitMiddlewareOptions {
   limit: number;

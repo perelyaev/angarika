@@ -1,5 +1,5 @@
 {
-  "name": "@angarika/backend-hub",
+  "name": "@angarika/hub",
   "version": "1.0.1",
   "private": false,
   "description": "Комнаты и broadcast для Angarika: BrokerPort + LocalBroker",
@@ -16,11 +16,11 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/backend-core": "workspace:^"
+    "@angarika/core": "workspace:^"
   },
   "devDependencies": {
-    "@angarika/backend-storage": "workspace:^",
-    "@angarika/backend-testing": "workspace:^",
+    "@angarika/storage": "workspace:^",
+    "@angarika/testing": "workspace:^",
     "typescript": "5.9.3",
     "vitest": "3.2.4"
   },

@@ -1,4 +1,4 @@
-# @angarika/backend-queue
+# @angarika/queue
 
 `QueuePort` and an in-memory task queue for Angarika. At-most-once, FIFO among
 ready tasks, one-shot `delayMs`, graceful `close()`.
@@ -6,13 +6,13 @@ ready tasks, one-shot `delayMs`, graceful `close()`.
 ## Install
 
 ```bash
-npm i @angarika/backend-core @angarika/backend-queue
+npm i @angarika/core @angarika/queue
 ```
 
 ## Example
 
 ```ts
-import { createMemoryQueue } from '@angarika/backend-queue';
+import { createMemoryQueue } from '@angarika/queue';
 
 const queue = createMemoryQueue();
 

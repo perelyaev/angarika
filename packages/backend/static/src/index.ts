@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs';
 import { realpath, stat } from 'node:fs/promises';
 import { extname, join, sep } from 'node:path';
 import { Readable } from 'node:stream';
-import { HttpError, type Context, type Handler } from '@angarika/backend-core';
+import { HttpError, type Context, type Handler } from '@angarika/core';
 import { resolvePath } from './resolve.js';
 
 export interface ServeStaticOptions {

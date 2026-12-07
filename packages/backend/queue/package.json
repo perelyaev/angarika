@@ -1,5 +1,5 @@
 {
-  "name": "@angarika/backend-queue",
+  "name": "@angarika/queue",
   "version": "1.0.1",
   "private": false,
   "description": "QueuePort и in-memory очередь задач для Angarika",
@@ -16,7 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/backend-core": "workspace:^"
+    "@angarika/core": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

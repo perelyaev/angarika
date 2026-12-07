@@ -1,4 +1,4 @@
-# @angarika/backend-hub
+# @angarika/hub
 
 Rooms and broadcast for WebSocket: `BrokerPort`, `LocalBroker`, and auto-leave
 through `onDispose`. One process — the local broker; several processes — your
@@ -7,14 +7,14 @@ own broker.
 ## Install
 
 ```bash
-npm i @angarika/backend-core @angarika/backend-hub
+npm i @angarika/core @angarika/hub
 ```
 
 ## Example
 
 ```ts
-import { createApp } from '@angarika/backend-core';
-import { createHub } from '@angarika/backend-hub';
+import { createApp } from '@angarika/core';
+import { createHub } from '@angarika/hub';
 
 const hub = createHub();
 const app = createApp();

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { generateClient } from '@angarika/backend-client';
+import { generateClient } from '@angarika/client-generator';
 import { createDemoApp } from './backend/app.js';
 
 const directory = fileURLToPath(new URL('./frontend/api/generated', import.meta.url));

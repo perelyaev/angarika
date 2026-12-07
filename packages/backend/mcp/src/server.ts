@@ -1,6 +1,6 @@
 import { createInterface } from 'node:readline';
-import { VERSION } from '@angarika/backend-core';
-import type { App, RawBody } from '@angarika/backend-core';
+import { VERSION } from '@angarika/core';
+import type { App, RawBody } from '@angarika/core';
 import { errorResponse, isRecord, isRequest, RpcError } from './jsonrpc.js';
 import { generateTools, type JsonSchema, type McpOptions, type ToolDefinition } from './tools.js';
 

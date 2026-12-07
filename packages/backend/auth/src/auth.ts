@@ -1,4 +1,4 @@
-import type { AuthPort, CryptoPort, Principal } from '@angarika/backend-core';
+import type { AuthPort, CryptoPort, Principal } from '@angarika/core';
 import { verifyJwt } from './jwt.js';
 
 export interface JwtAuthOptions {

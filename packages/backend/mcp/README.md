@@ -1,4 +1,4 @@
-# @angarika/backend-mcp
+# @angarika/mcp
 
 MCP server from the Angarika IR: `tools/list` and `tools/call` through
 `app.handle`, JSON-RPC over stdio, `readOnlyHint`, and the same guards as
@@ -7,14 +7,14 @@ regular requests.
 ## Install
 
 ```bash
-npm i @angarika/backend-core @angarika/backend-mcp
+npm i @angarika/core @angarika/mcp
 ```
 
 ## Example
 
 ```ts
-import { createApp } from '@angarika/backend-core';
-import { createMcpServer, serveStdio } from '@angarika/backend-mcp';
+import { createApp } from '@angarika/core';
+import { createMcpServer, serveStdio } from '@angarika/mcp';
 
 const app = createApp();
 app.get('/health', {
