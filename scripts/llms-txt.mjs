@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const REPO = 'https://github.com/angarika-ru/angarika';
+const REPO = 'https://github.com/perelyaev/angarika';
 const BLOB = `${REPO}/blob/main`;
 const SITE = 'https://angarika.ru';
 

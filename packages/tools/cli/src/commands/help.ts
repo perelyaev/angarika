@@ -8,7 +8,7 @@ import type { CommandRegistry } from '../registry.js';
 import { defineCommand, type Command, type OptionSpec } from '../types.js';
 
 export const DOCS_URL = 'https://angarika.ru';
-export const REPOSITORY_URL = 'https://github.com/angarika-ru/angarika';
+export const REPOSITORY_URL = 'https://github.com/perelyaev/angarika';
 
 function usageLine(command: Command): string {
   const args = (command.args ?? []).map((arg) => {

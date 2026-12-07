@@ -25,11 +25,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/angarika-ru/angarika.git",
+    "url": "git+https://github.com/perelyaev/angarika.git",
     "directory": "packages/backend/metrics"
   },
   "homepage": "https://angarika.ru",
   "bugs": {
-    "url": "https://github.com/angarika-ru/angarika/issues"
+    "url": "https://github.com/perelyaev/angarika/issues"
   }
 }

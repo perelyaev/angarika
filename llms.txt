@@ -4,36 +4,36 @@
 
 ## Documentation
 
-- [Архитектурные решения](https://github.com/angarika-ru/angarika/blob/main/docs/architecture-decisions.md): architecture-decisions
-- [Auth: guards, AuthPort, JWT HS256](https://github.com/angarika-ru/angarika/blob/main/docs/auth.md): auth
-- [SQLite backup и restore-drill](https://github.com/angarika-ru/angarika/blob/main/docs/backup.md): backup
-- [Бенч hub: broadcast](https://github.com/angarika-ru/angarika/blob/main/docs/bench-hub.md): bench-hub
-- [Бенч: overhead метрик на горячем пути](https://github.com/angarika-ru/angarika/blob/main/docs/bench-metrics.md): bench-metrics
-- [Бенч: sweep в MemoryRateLimit](https://github.com/angarika-ru/angarika/blob/main/docs/bench-rate-limit.md): bench-rate-limit
-- [Бенч роутера и fast-mode](https://github.com/angarika-ru/angarika/blob/main/docs/bench-router.md): bench-router
-- [Статика: замер перед оптимизацией](https://github.com/angarika-ru/angarika/blob/main/docs/bench-static.md): bench-static
-- [Бенч 0.10.2: кэш statement и разбор query](https://github.com/angarika-ru/angarika/blob/main/docs/bench-storage.md): bench-storage
-- [Бенч валидации](https://github.com/angarika-ru/angarika/blob/main/docs/bench-validation.md): bench-validation
-- [WS-базовая линия парсера фреймов (11a)](https://github.com/angarika-ru/angarika/blob/main/docs/bench-ws.md): bench-ws
-- [CLI Angarika](https://github.com/angarika-ru/angarika/blob/main/docs/cli.md): cli
-- [Живое демо: контактная форма на Angarika](https://github.com/angarika-ru/angarika/blob/main/docs/demo.md): demo
-- [Деплой сайта (angarika.ru)](https://github.com/angarika-ru/angarika/blob/main/docs/deploy.md): deploy
-- [Пилотный фаззинг недоверенного входа](https://github.com/angarika-ru/angarika/blob/main/docs/fuzzing.md): fuzzing
-- [Hub: комнаты и broadcast](https://github.com/angarika-ru/angarika/blob/main/docs/hub.md): hub
-- [Out-of-box install](https://github.com/angarika-ru/angarika/blob/main/docs/install.md): install
-- [Аудит достаточности IR (перед клиент-генератором)](https://github.com/angarika-ru/angarika/blob/main/docs/ir-audit.md): ir-audit
-- [Логирование: LoggerPort](https://github.com/angarika-ru/angarika/blob/main/docs/logging.md): logging
-- [Почта angarika.ru (собственный сервер)](https://github.com/angarika-ru/angarika/blob/main/docs/mail.md): mail
-- [MCP-инструменты из IR](https://github.com/angarika-ru/angarika/blob/main/docs/mcp.md): mcp
-- [Metrics: Prometheus без зависимостей](https://github.com/angarika-ru/angarika/blob/main/docs/metrics.md): metrics
-- [Product v1.0: safety and operations decisions](https://github.com/angarika-ru/angarika/blob/main/docs/product-v1.md): product-v1
-- [Queue: фоновые задачи](https://github.com/angarika-ru/angarika/blob/main/docs/queue.md): queue
-- [Релиз и scaffold](https://github.com/angarika-ru/angarika/blob/main/docs/release.md): release
-- [Runbook: эксплуатация Angarika](https://github.com/angarika-ru/angarika/blob/main/docs/runbook.md): runbook
-- [Статика: serveStatic](https://github.com/angarika-ru/angarika/blob/main/docs/static.md): static
-- [SQLite StoragePort](https://github.com/angarika-ru/angarika/blob/main/docs/storage-sqlite.md): storage-sqlite
-- [Storage: key-value порт](https://github.com/angarika-ru/angarika/blob/main/docs/storage.md): storage
-- [WebSocket-контракт (проект)](https://github.com/angarika-ru/angarika/blob/main/docs/ws-contract.md): ws-contract
+- [Архитектурные решения](https://github.com/perelyaev/angarika/blob/main/docs/architecture-decisions.md): architecture-decisions
+- [Auth: guards, AuthPort, JWT HS256](https://github.com/perelyaev/angarika/blob/main/docs/auth.md): auth
+- [SQLite backup и restore-drill](https://github.com/perelyaev/angarika/blob/main/docs/backup.md): backup
+- [Бенч hub: broadcast](https://github.com/perelyaev/angarika/blob/main/docs/bench-hub.md): bench-hub
+- [Бенч: overhead метрик на горячем пути](https://github.com/perelyaev/angarika/blob/main/docs/bench-metrics.md): bench-metrics
+- [Бенч: sweep в MemoryRateLimit](https://github.com/perelyaev/angarika/blob/main/docs/bench-rate-limit.md): bench-rate-limit
+- [Бенч роутера и fast-mode](https://github.com/perelyaev/angarika/blob/main/docs/bench-router.md): bench-router
+- [Статика: замер перед оптимизацией](https://github.com/perelyaev/angarika/blob/main/docs/bench-static.md): bench-static
+- [Бенч 0.10.2: кэш statement и разбор query](https://github.com/perelyaev/angarika/blob/main/docs/bench-storage.md): bench-storage
+- [Бенч валидации](https://github.com/perelyaev/angarika/blob/main/docs/bench-validation.md): bench-validation
+- [WS-базовая линия парсера фреймов (11a)](https://github.com/perelyaev/angarika/blob/main/docs/bench-ws.md): bench-ws
+- [CLI Angarika](https://github.com/perelyaev/angarika/blob/main/docs/cli.md): cli
+- [Живое демо: контактная форма на Angarika](https://github.com/perelyaev/angarika/blob/main/docs/demo.md): demo
+- [Деплой сайта (angarika.ru)](https://github.com/perelyaev/angarika/blob/main/docs/deploy.md): deploy
+- [Пилотный фаззинг недоверенного входа](https://github.com/perelyaev/angarika/blob/main/docs/fuzzing.md): fuzzing
+- [Hub: комнаты и broadcast](https://github.com/perelyaev/angarika/blob/main/docs/hub.md): hub
+- [Out-of-box install](https://github.com/perelyaev/angarika/blob/main/docs/install.md): install
+- [Аудит достаточности IR (перед клиент-генератором)](https://github.com/perelyaev/angarika/blob/main/docs/ir-audit.md): ir-audit
+- [Логирование: LoggerPort](https://github.com/perelyaev/angarika/blob/main/docs/logging.md): logging
+- [Почта angarika.ru (собственный сервер)](https://github.com/perelyaev/angarika/blob/main/docs/mail.md): mail
+- [MCP-инструменты из IR](https://github.com/perelyaev/angarika/blob/main/docs/mcp.md): mcp
+- [Metrics: Prometheus без зависимостей](https://github.com/perelyaev/angarika/blob/main/docs/metrics.md): metrics
+- [Product v1.0: safety and operations decisions](https://github.com/perelyaev/angarika/blob/main/docs/product-v1.md): product-v1
+- [Queue: фоновые задачи](https://github.com/perelyaev/angarika/blob/main/docs/queue.md): queue
+- [Релиз и scaffold](https://github.com/perelyaev/angarika/blob/main/docs/release.md): release
+- [Runbook: эксплуатация Angarika](https://github.com/perelyaev/angarika/blob/main/docs/runbook.md): runbook
+- [Статика: serveStatic](https://github.com/perelyaev/angarika/blob/main/docs/static.md): static
+- [SQLite StoragePort](https://github.com/perelyaev/angarika/blob/main/docs/storage-sqlite.md): storage-sqlite
+- [Storage: key-value порт](https://github.com/perelyaev/angarika/blob/main/docs/storage.md): storage
+- [WebSocket-контракт (проект)](https://github.com/perelyaev/angarika/blob/main/docs/ws-contract.md): ws-contract
 
 ## Packages
 
@@ -60,5 +60,5 @@
 ## Links
 
 - [Сайт](https://angarika.ru)
-- [Репозиторий](https://github.com/angarika-ru/angarika)
-- [README](https://github.com/angarika-ru/angarika/blob/main/README.md)
+- [Репозиторий](https://github.com/perelyaev/angarika)
+- [README](https://github.com/perelyaev/angarika/blob/main/README.md)

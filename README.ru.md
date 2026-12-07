@@ -1,6 +1,6 @@
 # Angarika
 
-[![CI](https://github.com/angarika-ru/angarika/actions/workflows/ci.yml/badge.svg)](https://github.com/angarika-ru/angarika/actions/workflows/ci.yml)
+[![CI](https://github.com/perelyaev/angarika/actions/workflows/ci.yml/badge.svg)](https://github.com/perelyaev/angarika/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@angarika/core.svg)](https://www.npmjs.com/package/@angarika/core)
 
 [English](./README.md) | **Русский**
@@ -10,7 +10,7 @@
 касается внешнего мира — хранилищ, очередей, почты, WebSocket.
 
 Сайт: **https://angarika.ru** · Демо: **https://demo.angarika.ru** ·
-Репозиторий: **https://github.com/angarika-ru/angarika**
+Репозиторий: **https://github.com/perelyaev/angarika**
 
 ![Контактная форма Angarika: валидация по схеме, письмо через SmtpMail](docs/assets/demo.png)
 
