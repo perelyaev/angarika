@@ -16,6 +16,8 @@ export type Params = Record<string, string>;
  */
 export type RedirectStatus = 301 | 302 | 303 | 307 | 308;
 
+const EMPTY_RESPONSE_HEADERS: Readonly<Record<string, string>> = Object.freeze({});
+
 export class Context {
   /**
    * Обычно это настоящий Request. В быстром режиме адаптер может передать
@@ -49,6 +51,17 @@ export class Context {
 
   /** Ленивый: Map создаётся только если middleware реально положил состояние. */
   #state?: Map<string, unknown>;
+
+  /** Заголовки ответа, которые middleware добавляет к любому ответу. */
+  #responseHeaders?: Record<string, string>;
+
+  setResponseHeader(name: string, value: string): void {
+    (this.#responseHeaders ??= {})[name] = value;
+  }
+
+  get responseHeaders(): Readonly<Record<string, string>> {
+    return this.#responseHeaders ?? EMPTY_RESPONSE_HEADERS;
+  }
 
   /** Словарь приложения: сообщения для клиента, не логи. */
   readonly #messages: Messages;

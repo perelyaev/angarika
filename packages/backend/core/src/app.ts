@@ -487,10 +487,12 @@ export class App {
         this.checkResponse(match.schemas.response, result, pathname);
       }
 
-      const response: RawResponse =
+      const response: RawResponse = mergeResponseHeaders(
         result === NOT_HANDLED
           ? { status: 204, headers: [['x-request-id', requestId]], body: null }
-          : toRawResponse(result, requestId);
+          : toRawResponse(result, requestId),
+        ctx.responseHeaders,
+      );
 
       if (this.loggerPort !== nullLogger || this.#metrics !== undefined) {
         this.logRequest({
@@ -505,7 +507,10 @@ export class App {
 
       return response;
     } catch (error) {
-      const response = toRawErrorResponse(error, requestId, this.messages);
+      const response = mergeResponseHeaders(
+        toRawErrorResponse(error, requestId, this.messages),
+        ctx.responseHeaders,
+      );
 
       // Непойманное исключение: одна запись с error + стек, отдельной
       // «доступ + ошибка» пары на каждый 500 нет.
@@ -594,6 +599,23 @@ export function createApp(options: AppOptions = {}): App {
  * в нём уже лежит строка. Настоящий Response с телом отдаём потоком: читать
  * его в память целиком нельзя — хендлер мог вернуть прокси или файл.
  */
+function mergeResponseHeaders(
+  response: RawResponse,
+  headers: Readonly<Record<string, string>>,
+): RawResponse {
+  const entries = Object.entries(headers);
+  if (entries.length === 0) return response;
+
+  const existing = new Set(response.headers.map(([name]) => name.toLowerCase()));
+  return {
+    ...response,
+    headers: [
+      ...response.headers,
+      ...entries.filter(([name]) => !existing.has(name.toLowerCase())),
+    ],
+  };
+}
+
 function toRawResponse(result: unknown, requestId: string): RawResponse {
   if (result instanceof LiteResponse) {
     const raw = result.toRaw();

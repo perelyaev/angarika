@@ -39,6 +39,7 @@
 - [@angarika/auth](https://www.npmjs.com/package/@angarika/auth): JWT HS256 и AuthPort для Angarika
 - [@angarika/client-generator](https://www.npmjs.com/package/@angarika/client-generator): Генератор клиента из IR: client.ts, types.ts, errors.ts, ws.ts
 - [@angarika/core](https://www.npmjs.com/package/@angarika/core): Ядро Angarika: Fetch API, роутер, middleware, контекст. Без зависимостей от Node
+- [@angarika/cors](https://www.npmjs.com/package/@angarika/cors): CORS middleware для Angarika
 - [@angarika/hub](https://www.npmjs.com/package/@angarika/hub): Комнаты и broadcast для Angarika: BrokerPort + LocalBroker
 - [@angarika/mail](https://www.npmjs.com/package/@angarika/mail): SMTP-отправка для Angarika: MailPort через submission-релей, без MX и очередей
 - [@angarika/mcp](https://www.npmjs.com/package/@angarika/mcp): MCP-инструменты из IR Angarika: JSON-RPC over stdio
