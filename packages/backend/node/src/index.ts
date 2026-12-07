@@ -544,7 +544,9 @@ async function answerHealth(
 ): Promise<HealthResult | null> {
   if (health === undefined || (method !== 'GET' && method !== 'HEAD')) return null;
 
-  const path = incoming.url?.split('?')[0] ?? '/';
+  const rawUrl = incoming.url ?? '/';
+  const queryIndex = rawUrl.indexOf('?');
+  const path = queryIndex === -1 ? rawUrl : rawUrl.slice(0, queryIndex);
   const live = health.live ?? '/livez';
   const ready = health.ready ?? '/readyz';
 

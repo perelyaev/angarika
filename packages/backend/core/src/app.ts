@@ -492,14 +492,16 @@ export class App {
           ? { status: 204, headers: [['x-request-id', requestId]], body: null }
           : toRawResponse(result, requestId);
 
-      this.logRequest({
-        method,
-        path: pathname,
-        status: response.status,
-        durationMs: Date.now() - startedAt,
-        requestId,
-        channel: options.channel ?? 'http',
-      });
+      if (this.loggerPort !== nullLogger || this.#metrics !== undefined) {
+        this.logRequest({
+          method,
+          path: pathname,
+          status: response.status,
+          durationMs: Date.now() - startedAt,
+          requestId,
+          channel: options.channel ?? 'http',
+        });
+      }
 
       return response;
     } catch (error) {
@@ -507,17 +509,19 @@ export class App {
 
       // Непойманное исключение: одна запись с error + стек, отдельной
       // «доступ + ошибка» пары на каждый 500 нет.
-      this.logRequest({
-        method,
-        path: pathname,
-        status: response.status,
-        durationMs: Date.now() - startedAt,
-        requestId,
-        channel: options.channel ?? 'http',
-        ...(error instanceof Error
-          ? { error: error.message, stack: error.stack ?? null }
-          : { error: String(error), stack: null }),
-      });
+      if (this.loggerPort !== nullLogger || this.#metrics !== undefined) {
+        this.logRequest({
+          method,
+          path: pathname,
+          status: response.status,
+          durationMs: Date.now() - startedAt,
+          requestId,
+          channel: options.channel ?? 'http',
+          ...(error instanceof Error
+            ? { error: error.message, stack: error.stack ?? null }
+            : { error: String(error), stack: null }),
+        });
+      }
 
       return response;
     }
