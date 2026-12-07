@@ -1,5 +1,30 @@
 # Changelog
 
+## [1.0.1] - 2026-12-07
+
+### perf
+
+- skip log object without sinks; health path without split (b6361c3)
+- **rate-limit**: incremental sweep, p999 73x lower (3dcf243)
+- **node**: fast path for single XFF (8021260)
+- **metrics**: numeric request keys remove hot-path overhead (8cc35ad)
+
+### test
+
+- fix benchmark unused var (f658131)
+
+### bench
+
+- **static**: close O5, stat->fstat below 5% (813eed6)
+
+### chore
+
+- format release docs (c067b64)
+
+### other
+
+- HAProxy per-source connection limit (d4f1924)
+
 ## [1.0.0] - 2026-12-06
 
 Single-node production baseline: 17 packages (16 `@angarika/*` + create).

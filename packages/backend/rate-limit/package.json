@@ -1,6 +1,6 @@
 {
   "name": "@angarika/backend-rate-limit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": false,
   "description": "RateLimitPort и in-memory rate limiting для Angarika",
   "license": "MIT",
