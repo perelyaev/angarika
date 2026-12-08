@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.5.0] - 2026-12-08
+
+### feat
+
+- SQL migrations and db CLI commands (67e6854)
+
 ## [1.4.0] - 2026-12-08
 
 ### feat
