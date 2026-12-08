@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.0] - 2026-12-08
+
+### feat
+
+- **frontend**: useSubscription for react/vue (828aa18)
+
 ## [1.2.0] - 2026-12-08
 
 ### feat
