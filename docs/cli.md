@@ -94,7 +94,7 @@ await handle.ready();
 | `doctor`           | Диагностика проекта: Node, strict TS, app, версии, WS, генераторы |
 | `add`              | Добавить интеграцию: `add render react/vue` (пакет `web/`)        |
 | `new`              | Создать проект через `create-angarika` (runtime-зависимость)      |
-| `dev`              | `script "dev"` проекта или fallback `node --watch src/server.ts`  |
+| `dev`              | `script "dev"` или `node --watch`; `--web` — ещё и Vite из `web/` |
 | `build`            | `script "build"` проекта или fallback `tsc -p tsconfig.json`      |
 | `start`            | `script "start"` проекта или fallback `node dist/server.js`       |
 | `generate:client`  | Клиент из IR → `src/generated/client/` (`--out`, `--check`)       |
@@ -202,6 +202,34 @@ export default defineConfig({
 `--dry-run` показывает итоговую команду и ничего не запускает. Fallback — не
 замена script: если в проекте есть свой pipeline, объявите `dev`/`build`/
 `start` в `package.json`.
+
+### `dev --web`
+
+```bash
+angarika dev --web                    # backend + Vite из web/ параллельно
+angarika dev --web --port 3001        # backend получит env PORT=3001
+angarika dev --web --host 0.0.0.0     # backend получит env HOST=0.0.0.0
+angarika dev --web --dry-run --json   # оба плана без запуска
+```
+
+- Без `--web` поведение прежнее: один backend-процесс (`script "dev"` проекта
+  или fallback `node --watch`).
+- С `--web` CLI требует `web/package.json` со script `dev` (его создаёт
+  `angarika add render react|vue`). Нет каталога или script — exit `3` с
+  подсказкой `angarika add render react|vue`.
+- Web запускается через package manager проекта: `npm --prefix web run dev`,
+  `pnpm --dir web run dev`, `yarn --cwd web run dev` (lock-файл в `web/`
+  важнее корневого). Web-порт остаётся за Vite (`vite.config.ts`), CLI его не
+  переопределяет.
+- `--port`/`--host` пробрасываются backend-процессу через env `PORT`/`HOST`
+  (и для script, и для fallback). Web env не трогается.
+- Процессы живут параллельно. SIGINT/SIGTERM (Ctrl+C) прокидывается обоим,
+  CLI дожидается завершения обоих и выходит с кодом `130`. Если один процесс
+  завершился сам (упал или закончил), второй гасится вместе с деревом
+  (`taskkill /T /F` на Windows, SIGTERM/SIGKILL process group на POSIX), а
+  код возврата — код завершившегося процесса. Зомби не остаются.
+- `--json` с `--web`: план `{ command: "dev", mode: "dry-run"|"run", backend,
+web }`; в режиме запуска план пишется в stderr, stdout остаётся процессам.
 
 ## `new`
 

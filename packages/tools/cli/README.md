@@ -46,6 +46,7 @@ config module). Without a config, commands that need one exit with code `3`.
 | `add render`          | Add a React/Vue frontend as a separate `web/` package             |
 | `new`                 | Delegate project scaffolding to `create-angarika`                 |
 | `dev`/`build`/`start` | Run the project's scripts, with safe fallbacks                    |
+| `dev --web`           | Run backend and `web/` (Vite) in parallel, shared signals         |
 | `generate:client`     | Typed client from IR via `@angarika/client-generator`             |
 | `generate:openapi`    | OpenAPI 3.1 from IR via `@angarika/openapi`                       |
 | `generate:mcp`        | MCP tools from IR via `@angarika/mcp`                             |
@@ -73,6 +74,7 @@ npx angarika route:list --json
 npx angarika make:route "User Profile" --method POST
 npx angarika generate:openapi --out openapi.json
 npx angarika generate:client --check
+npx angarika dev --web
 npx angarika doctor
 npx angarika dev --dry-run
 ```

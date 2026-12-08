@@ -11,7 +11,7 @@ import {
 import { createMakeCommand } from './commands/make.js';
 import { createNewCommand } from './commands/new.js';
 import { createRouteListCommand } from './commands/route-list.js';
-import { createScriptCommand } from './commands/scripts.js';
+import { createDevCommand, createScriptCommand } from './commands/scripts.js';
 import { discoverConfig, loadApp, loadConfig } from './config.js';
 import { CliError, ExitCode, UsageError, errorMessage, isAbortError } from './errors.js';
 import { GLOBAL_OPTIONS } from './globals.js';
@@ -52,7 +52,7 @@ export function createRegistry(manifest: CliManifest): CommandRegistry {
   registry.register(createMakeCommand('middleware'));
   registry.register(createAddCommand());
   registry.register(createNewCommand());
-  registry.register(createScriptCommand('dev'));
+  registry.register(createDevCommand());
   registry.register(createScriptCommand('build'));
   registry.register(createScriptCommand('start'));
   registry.register(createGenerateCommand('client'));

@@ -190,6 +190,25 @@ export async function readInstalledVersion(
   return typeof parsed.version === 'string' ? parsed.version : null;
 }
 
+/** Есть ли в каталоге lock-файл любого поддерживаемого менеджера. */
+export async function hasLockfile(directory: string): Promise<boolean> {
+  const candidates = [
+    'pnpm-lock.yaml',
+    'pnpm-workspace.yaml',
+    'yarn.lock',
+    'package-lock.json',
+    'npm-shrinkwrap.json',
+    'bun.lockb',
+    'bun.lock',
+  ];
+
+  for (const candidate of candidates) {
+    if (await fileExists(join(directory, candidate))) return true;
+  }
+
+  return false;
+}
+
 /** Менеджер пакетов проекта по lock-файлам; по умолчанию npm. */
 export async function detectPackageManager(projectDir: string): Promise<PackageManager> {
   const pnpm =

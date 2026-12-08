@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,13 +17,21 @@ export interface BinResult {
   readonly stderr: string;
 }
 
+export interface RunBinOptions {
+  readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+}
+
 /** Запуск собранного bin (e2e): только реальный процесс, без импортов src. */
-export function runBin(cwd: string, args: readonly string[]): BinResult {
+export function runBin(
+  cwd: string,
+  args: readonly string[],
+  options: RunBinOptions = {},
+): BinResult {
   const result = spawnSync(process.execPath, [CLI_BIN, ...args], {
     cwd,
     encoding: 'utf8',
     timeout: 60_000,
-    env: { ...process.env, NO_COLOR: '1' },
+    env: { ...process.env, NO_COLOR: '1', ...(options.env ?? {}) },
   });
 
   if (result.error !== undefined) throw result.error;
@@ -304,4 +312,110 @@ export async function writeGeneratorProject(
   await writeFixturePackage(directory, '@angarika/mcp', {
     'index.mjs': FIXTURE_MCP,
   });
+}
+
+// --- dev --web: fake package manager и ожидание процессов ------------------
+
+const FAKE_PACKAGE_MANAGER_RUNNER = `
+import { appendFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const args = process.argv.slice(2);
+const isWeb = args.includes('--prefix') || args.includes('--dir') || args.includes('--cwd');
+const role = isWeb ? 'web' : 'backend';
+const logDir = process.env.FAKE_LOG ?? '.';
+const mode = process.env.FAKE_MODE ?? 'run';
+
+appendFileSync(
+  join(logDir, 'calls.log'),
+  role + ': ' + args.join(' ') +
+    ' | PORT=' + (process.env.PORT ?? '') +
+    ' HOST=' + (process.env.HOST ?? '') + '\\n',
+);
+writeFileSync(join(logDir, role + '.pid'), String(process.pid));
+
+const stop = (signal) => {
+  writeFileSync(join(logDir, role + '.' + signal), 'terminated');
+  process.exit(0);
+};
+process.on('SIGINT', () => stop('SIGINT'));
+process.on('SIGTERM', () => stop('SIGTERM'));
+
+if (mode === 'crash-backend' && role === 'backend') {
+  setTimeout(() => process.exit(7), 1000);
+} else if (mode === 'crash-web' && role === 'web') {
+  setTimeout(() => process.exit(9), 1000);
+}
+
+setInterval(() => {}, 1000);
+`;
+
+export interface FakePackageManager {
+  /** Каталог с shim `npm`, который нужно поставить первым в PATH. */
+  readonly binDir: string;
+  /** Куда fake-runner пишет `calls.log` и `<role>.pid`. */
+  readonly logDir: string;
+}
+
+/**
+ * Fake `npm`: позволяет e2e проверить spawn/signals/exit codes без
+ * установки реальных зависимостей web/. Пишет args, PID и слушает сигналы.
+ */
+export async function writeFakePackageManager(projectDir: string): Promise<FakePackageManager> {
+  const root = join(projectDir, '.fake');
+  const binDir = join(root, 'bin');
+  const logDir = join(root, 'log');
+  const runnerPath = join(root, 'runner.mjs');
+
+  await writeFileIn(root, 'runner.mjs', FAKE_PACKAGE_MANAGER_RUNNER);
+  await mkdir(logDir, { recursive: true });
+
+  if (process.platform === 'win32') {
+    await writeFileIn(
+      binDir,
+      'npm.cmd',
+      `@echo off\r\n"${process.execPath}" "${runnerPath}" %*\r\n`,
+    );
+  } else {
+    const shim = await writeFileIn(
+      binDir,
+      'npm',
+      `#!/bin/sh\nexec "${process.execPath}" "${runnerPath}" "$@"\n`,
+    );
+    await chmod(shim, 0o755);
+  }
+
+  return { binDir, logDir };
+}
+
+/** PATH с fake-менеджером первым (для spawn/in-process runCli). */
+export function pathWithBin(binDir: string): string {
+  const delimiter = process.platform === 'win32' ? ';' : ':';
+  return `${binDir}${delimiter}${process.env.PATH ?? ''}`;
+}
+
+/** Жив ли процесс (для проверки «нет зомби» после выхода CLI). */
+export function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function waitFor(
+  predicate: () => boolean | Promise<boolean>,
+  timeoutMs = 10_000,
+  intervalMs = 50,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+
+  for (;;) {
+    if (await predicate()) return;
+    if (Date.now() > deadline) throw new Error('waitFor: таймаут ожидания условия');
+    await new Promise<void>((resolveDelay) => {
+      setTimeout(resolveDelay, intervalMs);
+    });
+  }
 }
