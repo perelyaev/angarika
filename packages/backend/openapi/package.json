@@ -1,6 +1,6 @@
 {
   "name": "@angarika/openapi",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "private": false,
   "description": "Генератор OpenAPI 3.1 из инспекции роутов Angarika (IR)",
   "license": "MIT",

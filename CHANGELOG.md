@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.1.0] - 2026-12-08
+
+### feat
+
+- **frontend**: react/vue adapters and add render command (07c2c38)
+
+### test
+
+- **cli**: derive version from package.json (8dc20ab)
+
 ## [1.0.2] - 2026-12-07
 
 ### feat

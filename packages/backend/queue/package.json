@@ -1,6 +1,6 @@
 {
   "name": "@angarika/queue",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "private": false,
   "description": "QueuePort и in-memory очередь задач для Angarika",
   "license": "MIT",
