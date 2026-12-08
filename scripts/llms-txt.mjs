@@ -57,7 +57,7 @@ function docEntries() {
 function packageEntries() {
   const entries = [];
 
-  for (const base of ['packages/backend', 'packages/tools']) {
+  for (const base of ['packages/backend', 'packages/frontend', 'packages/tools']) {
     const directory = join(ROOT, base);
     if (!existsSync(directory)) continue;
 

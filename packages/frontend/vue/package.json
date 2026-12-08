@@ -1,0 +1,56 @@
+{
+  "name": "@angarika/vue",
+  "version": "1.0.2",
+  "private": false,
+  "description": "Vue-адаптеры Angarika: плагин клиента, useQuery и useMutation с AbortSignal",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "vue": ">=3.4 <4"
+  },
+  "devDependencies": {
+    "@vue/server-renderer": "^3.5.47",
+    "@vue/test-utils": "^2.6.0",
+    "jsdom": "^26.1.0",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4",
+    "vue": "^3.5.47"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/perelyaev/angarika.git",
+    "directory": "packages/frontend/vue"
+  },
+  "homepage": "https://angarika.ru",
+  "bugs": {
+    "url": "https://github.com/perelyaev/angarika/issues"
+  },
+  "keywords": [
+    "angarika",
+    "vue",
+    "composables",
+    "useQuery",
+    "useMutation",
+    "frontend"
+  ]
+}

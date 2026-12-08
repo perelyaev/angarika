@@ -1,4 +1,5 @@
 import { createAboutCommand } from './commands/about.js';
+import { createAddCommand } from './commands/add.js';
 import { createDoctorCommand } from './commands/doctor.js';
 import {
   createHelpCommand,
@@ -49,6 +50,7 @@ export function createRegistry(manifest: CliManifest): CommandRegistry {
   registry.register(createRouteListCommand());
   registry.register(createMakeCommand('route'));
   registry.register(createMakeCommand('middleware'));
+  registry.register(createAddCommand());
   registry.register(createNewCommand());
   registry.register(createScriptCommand('dev'));
   registry.register(createScriptCommand('build'));

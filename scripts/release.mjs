@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGES_DIR = join(ROOT, 'packages', 'backend');
+const FRONTEND_DIR = join(ROOT, 'packages', 'frontend');
 const TOOLS_DIR = join(ROOT, 'packages', 'tools');
 const CORE_INDEX = join(PACKAGES_DIR, 'core', 'src', 'index.ts');
 
@@ -55,6 +56,10 @@ const PUBLISH_ORDER = [
   '@angarika/file-server',
   '@angarika/websocket',
   '@angarika/client-generator',
+  // Адаптеры фронтенда зависят от контракта клиента (AbortSignal в init),
+  // поэтому едут сразу после генератора.
+  '@angarika/react',
+  '@angarika/vue',
   'create-angarika',
   '@angarika/cli',
 ];
@@ -104,7 +109,7 @@ function writeJson(path, value) {
 function workspacePackages() {
   const packages = [];
 
-  for (const directory of [PACKAGES_DIR, TOOLS_DIR]) {
+  for (const directory of [PACKAGES_DIR, FRONTEND_DIR, TOOLS_DIR]) {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
 
@@ -384,7 +389,7 @@ async function main() {
     const publishArgs = ['--filter', name, 'publish', '--access', 'public', '--no-git-checks'];
 
     // 2FA интерактивно: OTP можно передать через NPM_OTP, чтобы серия
-    // из 12 пакетов не упиралась в TTL кода.
+    // из 21 пакета не упиралась в TTL кода.
     if (process.env['NPM_OTP'] !== undefined) {
       publishArgs.push('--otp', process.env['NPM_OTP']);
     }

@@ -74,6 +74,8 @@ process.on('SIGTERM', () => {
 | `@angarika/hub`              | Комнаты, broadcast, history/replay поверх `StoragePort`              |
 | `@angarika/file-server`      | Статика, ETag/304, Range, защита от traversal                        |
 | `@angarika/client-generator` | Генератор типизированного клиента из IR                              |
+| `@angarika/react`            | React-хуки: провайдер, `useQuery`, `useMutation` с AbortSignal       |
+| `@angarika/vue`              | Vue-композаблы: плагин, `useQuery`, `useMutation` с AbortSignal      |
 | `@angarika/testing`          | `MemoryTransport` и общий контракт-сьют `StoragePort`                |
 | `@angarika/mail`             | `MailPort` и SMTP-клиент через submission-релей                      |
 | `@angarika/storage`          | `StoragePort` + in-memory адаптер с TTL и префиксами                 |
@@ -82,7 +84,7 @@ process.on('SIGTERM', () => {
 | `create-angarika`            | Шаблон проекта (`npm create angarika`)                               |
 | `@angarika/cli`              | CLI `angarika`: IR-роуты, make:*, doctor, dev/build/start            |
 
-В релизном конвейере **19** пакетов: 18 под `@angarika/*` плюс
+В релизном конвейере **21** пакет: 20 под `@angarika/*` плюс
 `create-angarika` — он вне скоупа.
 
 ## Роуты и валидация
@@ -143,6 +145,41 @@ await writeClient(files, './frontend/api/generated');
 Сгенерированный клиент самодостаточен: `client.ts`, `types.ts`, `errors.ts` и
 `ws.ts` лежат в вашем проекте без runtime-пакета. Побайтовый гейт в CI
 перегенерирует артефакты демо из текущего IR.
+
+### Frontend-адаптеры
+
+`@angarika/react` и `@angarika/vue` добавляют к сгенерированному клиенту
+провайдер и `useQuery`/`useMutation`. Каждый фетчер и мутатор получает
+`AbortSignal`: unmount, смена deps и refetch отменяют устаревший запрос.
+Оба пакета — только peer-зависимости: бэкенд не зависит от React и Vue.
+
+```tsx
+import { AngarikaProvider, useQuery } from '@angarika/react';
+import { createClient } from './api/generated/client.js';
+
+const client = createClient({ baseUrl: '/api' });
+
+function Users() {
+  const { data, isLoading } = useQuery((signal) => client.getUsers(undefined, { signal }));
+  return isLoading ? (
+    <p>Loading…</p>
+  ) : (
+    <ul>
+      {data?.map((user) => (
+        <li key={user.id}>{user.name}</li>
+      ))}
+    </ul>
+  );
+}
+
+<AngarikaProvider client={client}>
+  <Users />
+</AngarikaProvider>;
+```
+
+`angarika add render react|vue` создаёт отдельный пакет `web/` (Vite с
+dev-прокси на бэкенд), не трогая `package.json` бэкенда. Детали и SSR:
+[`docs/frontend.md`](docs/frontend.md).
 
 ## Хранилище
 

@@ -1,0 +1,59 @@
+{
+  "name": "@angarika/react",
+  "version": "1.0.2",
+  "private": false,
+  "description": "React-адаптеры Angarika: провайдер клиента, useQuery и useMutation с AbortSignal",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "react": ">=18.2 <20"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "jsdom": "^26.1.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/perelyaev/angarika.git",
+    "directory": "packages/frontend/react"
+  },
+  "homepage": "https://angarika.ru",
+  "bugs": {
+    "url": "https://github.com/perelyaev/angarika/issues"
+  },
+  "keywords": [
+    "angarika",
+    "react",
+    "hooks",
+    "useQuery",
+    "useMutation",
+    "frontend"
+  ]
+}

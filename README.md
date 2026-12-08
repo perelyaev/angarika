@@ -61,29 +61,31 @@ process.on('SIGTERM', () => {
 
 ## Packages
 
-| Package                      | What it does                                                       |
-| ---------------------------- | ------------------------------------------------------------------ |
-| `@angarika/core`             | App, router, context, validation, ports. No `node:*` imports       |
-| `@angarika/cors`             | CORS middleware with explicit origin policy                        |
-| `@angarika/metrics`          | Prometheus text, loopback listener, zero dependencies              |
-| `@angarika/node`             | `node:http` adapter, graceful shutdown, fast mode by default       |
-| `@angarika/websocket`        | WebSocket transport for Node (`ws`)                                |
-| `@angarika/auth`             | JWT HS256, `AuthPort`, `requireAuth`/`requireRole` guards          |
-| `@angarika/openapi`          | OpenAPI 3.1 generator from IR                                      |
-| `@angarika/mcp`              | MCP tools from IR: JSON-RPC over stdio                             |
-| `@angarika/hub`              | Rooms, broadcast, history/replay over `StoragePort`                |
-| `@angarika/file-server`      | Streaming static files, ETag/304, Range, traversal protection      |
-| `@angarika/client-generator` | Typed client generator from IR                                     |
-| `@angarika/testing`          | `MemoryTransport` and shared `StoragePort` contract suite          |
-| `@angarika/mail`             | `MailPort` and SMTP submission client                              |
-| `@angarika/storage`          | `StoragePort` + in-memory adapter with TTL and prefixes            |
-| `@angarika/storage-sqlite`   | Persistent `StoragePort` on `node:sqlite` (WAL, TTL)               |
-| `@angarika/rate-limit`       | `RateLimitPort` + in-memory fixed-window adapter                   |
-| `@angarika/queue`            | `QueuePort` + in-memory queue: at-most-once, delay, graceful close |
-| `create-angarika`            | Project scaffolder (`npm create angarika`)                         |
-| `@angarika/cli`              | `angarika` CLI: route IR, make:*, doctor, dev/build/start          |
+| Package                      | What it does                                                        |
+| ---------------------------- | ------------------------------------------------------------------- |
+| `@angarika/core`             | App, router, context, validation, ports. No `node:*` imports        |
+| `@angarika/cors`             | CORS middleware with explicit origin policy                         |
+| `@angarika/metrics`          | Prometheus text, loopback listener, zero dependencies               |
+| `@angarika/node`             | `node:http` adapter, graceful shutdown, fast mode by default        |
+| `@angarika/websocket`        | WebSocket transport for Node (`ws`)                                 |
+| `@angarika/auth`             | JWT HS256, `AuthPort`, `requireAuth`/`requireRole` guards           |
+| `@angarika/openapi`          | OpenAPI 3.1 generator from IR                                       |
+| `@angarika/mcp`              | MCP tools from IR: JSON-RPC over stdio                              |
+| `@angarika/hub`              | Rooms, broadcast, history/replay over `StoragePort`                 |
+| `@angarika/file-server`      | Streaming static files, ETag/304, Range, traversal protection       |
+| `@angarika/client-generator` | Typed client generator from IR                                      |
+| `@angarika/react`            | React hooks: provider, `useQuery`, `useMutation` with AbortSignal   |
+| `@angarika/vue`              | Vue composables: plugin, `useQuery`, `useMutation` with AbortSignal |
+| `@angarika/testing`          | `MemoryTransport` and shared `StoragePort` contract suite           |
+| `@angarika/mail`             | `MailPort` and SMTP submission client                               |
+| `@angarika/storage`          | `StoragePort` + in-memory adapter with TTL and prefixes             |
+| `@angarika/storage-sqlite`   | Persistent `StoragePort` on `node:sqlite` (WAL, TTL)                |
+| `@angarika/rate-limit`       | `RateLimitPort` + in-memory fixed-window adapter                    |
+| `@angarika/queue`            | `QueuePort` + in-memory queue: at-most-once, delay, graceful close  |
+| `create-angarika`            | Project scaffolder (`npm create angarika`)                          |
+| `@angarika/cli`              | `angarika` CLI: route IR, make:*, doctor, dev/build/start           |
 
-The release pipeline has **19** packages: 18 under `@angarika/*` plus
+The release pipeline has **21** packages: 20 under `@angarika/*` plus
 `create-angarika`, which is unscoped.
 
 ## Routes and validation
@@ -144,6 +146,42 @@ await writeClient(files, './frontend/api/generated');
 The generated client is self-contained: `client.ts`, `types.ts`, `errors.ts`,
 and `ws.ts` live in your project with no runtime package. A byte-for-byte CI
 gate regenerates the demo artifacts from the current IR.
+
+### Frontend adapters
+
+`@angarika/react` and `@angarika/vue` add a provider plus `useQuery` /
+`useMutation` on top of the generated client. Every fetcher and mutator
+receives an `AbortSignal`; unmount, deps change and refetch cancel the stale
+request. Both packages are peer-only — the backend never depends on React or
+Vue.
+
+```tsx
+import { AngarikaProvider, useQuery } from '@angarika/react';
+import { createClient } from './api/generated/client.js';
+
+const client = createClient({ baseUrl: '/api' });
+
+function Users() {
+  const { data, isLoading } = useQuery((signal) => client.getUsers(undefined, { signal }));
+  return isLoading ? (
+    <p>Loading…</p>
+  ) : (
+    <ul>
+      {data?.map((user) => (
+        <li key={user.id}>{user.name}</li>
+      ))}
+    </ul>
+  );
+}
+
+<AngarikaProvider client={client}>
+  <Users />
+</AngarikaProvider>;
+```
+
+`angarika add render react|vue` scaffolds a separate `web/` package (Vite dev
+proxy to the backend) without touching the backend `package.json`.
+Details and SSR notes: [`docs/frontend.md`](docs/frontend.md).
 
 ## Storage
 

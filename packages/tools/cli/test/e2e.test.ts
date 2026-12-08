@@ -7,7 +7,9 @@ import { createTempDir, removeTempDirs, writeFakeApp, writeMjsConfig } from './h
 
 const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url));
 const BIN = join(PACKAGE_DIR, 'dist', 'bin.js');
-const CLI_VERSION = (JSON.parse(readFileSync(join(PACKAGE_DIR, 'package.json'), 'utf8')) as { version: string }).version;
+const CLI_VERSION = (
+  JSON.parse(readFileSync(join(PACKAGE_DIR, 'package.json'), 'utf8')) as { version: string }
+).version;
 
 interface BinResult {
   readonly code: number;

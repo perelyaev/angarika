@@ -68,8 +68,11 @@ async function entryCandidates(manifestPath: string): Promise<string[]> {
 
 /**
  * createProject из create-angarika, если пакет резолвится и экспорт есть.
- * Ноль runtime-зависимостей: пакет ищется в cwd пользователя, затем рядом
- * с самим CLI; отсутствие — внятная ошибка, а не падение импорта.
+ *
+ * `create-angarika` — runtime-зависимость CLI (dependencies), поэтому пакет
+ * находится и у установленного из registry CLI, а не только в монорепе, где
+ * он был devDependency. Первый кандидат — cwd пользователя: если он поставил
+ * create-angarika сам, используется его версия.
  */
 export async function loadCreateProject(cwd: string): Promise<CreateProjectFn | null> {
   const packageRoot = fileURLToPath(new URL('../../', import.meta.url));

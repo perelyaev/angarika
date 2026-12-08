@@ -10,14 +10,27 @@ export interface FetchLikeResponse {
 
 export type FetchLike = (
   input: string,
-  init?: { method?: string; headers?: Record<string, string>; body?: string },
+  init?: {
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string;
+    /** Отмена запроса; совместимо с fetch(RequestInit.signal). */
+    signal?: AbortSignal;
+  },
 ) => Promise<FetchLikeResponse>;
+
+/** Опции отдельного вызова: сигнал отмены (useQuery/useMutation передают его). */
+export interface RequestOptions {
+  signal?: AbortSignal;
+}
 
 export interface ClientOptions {
   /** '' — относительные URL (браузер); в Node передайте абсолютный. */
   baseUrl?: string;
   fetch?: FetchLike;
   headers?: Record<string, string>;
+  /** AbortSignal по умолчанию для всех запросов клиента. */
+  signal?: AbortSignal;
 }
 
 export function createClient(options: ClientOptions = {}) {
@@ -30,6 +43,7 @@ export function createClient(options: ClientOptions = {}) {
     method: string,
     path: string,
     callOptions: { query?: object | undefined; body?: unknown } = {},
+    requestOptions: RequestOptions = {},
   ): Promise<T> {
     const search = new URLSearchParams();
 
@@ -55,11 +69,19 @@ export function createClient(options: ClientOptions = {}) {
       payload = JSON.stringify(callOptions.body);
     }
 
-    const response = await fetchImpl(url, {
-      method,
-      headers,
-      ...(payload === undefined ? {} : { body: payload }),
-    });
+    // signal вызова важнее дефолтного: компонент отменяет конкретный запрос.
+    const signal = requestOptions.signal ?? options.signal;
+    const init: {
+      method: string;
+      headers: Record<string, string>;
+      body?: string;
+      signal?: AbortSignal;
+    } = { method, headers };
+
+    if (payload !== undefined) init.body = payload;
+    if (signal !== undefined) init.signal = signal;
+
+    const response = await fetchImpl(url, init);
     const text = await response.text();
 
     if (!response.ok) {
@@ -78,23 +100,23 @@ export function createClient(options: ClientOptions = {}) {
   }
 
   return {
-  getUsers(query?: GetUsersQuery): Promise<GetUsersResponse> {
-    return call<GetUsersResponse>('GET', "/users", { query });
+  getUsers(query?: GetUsersQuery, requestOptions?: RequestOptions): Promise<GetUsersResponse> {
+    return call<GetUsersResponse>('GET', "/users", { query }, requestOptions);
   },
-  postUsers(body: PostUsersBody): Promise<PostUsersResponse> {
-    return call<PostUsersResponse>('POST', "/users", { body });
+  postUsers(body: PostUsersBody, requestOptions?: RequestOptions): Promise<PostUsersResponse> {
+    return call<PostUsersResponse>('POST', "/users", { body }, requestOptions);
   },
-  getUsersId(id: string): Promise<PostUsersResponse> {
-    return call<PostUsersResponse>('GET', "/users/" + encodeURIComponent(id), {});
+  getUsersId(id: string, requestOptions?: RequestOptions): Promise<PostUsersResponse> {
+    return call<PostUsersResponse>('GET', "/users/" + encodeURIComponent(id), {}, requestOptions);
   },
-  postContact(body: PostContactBody): Promise<PostContactResponse> {
-    return call<PostContactResponse>('POST', "/contact", { body });
+  postContact(body: PostContactBody, requestOptions?: RequestOptions): Promise<PostContactResponse> {
+    return call<PostContactResponse>('POST', "/contact", { body }, requestOptions);
   },
-  getAssets(rest: string): Promise<unknown> {
-    return call<unknown>('GET', "/assets/" + rest.split('/').map(encodeURIComponent).join('/'), {});
+  getAssets(rest: string, requestOptions?: RequestOptions): Promise<unknown> {
+    return call<unknown>('GET', "/assets/" + rest.split('/').map(encodeURIComponent).join('/'), {}, requestOptions);
   },
-  get(rest: string): Promise<unknown> {
-    return call<unknown>('GET', "/" + rest.split('/').map(encodeURIComponent).join('/'), {});
+  get(rest: string, requestOptions?: RequestOptions): Promise<unknown> {
+    return call<unknown>('GET', "/" + rest.split('/').map(encodeURIComponent).join('/'), {}, requestOptions);
   }
   };
 }

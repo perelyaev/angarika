@@ -106,12 +106,42 @@ describe('generateClient', () => {
   it('client.ts: функции на маршрут, путь и query', () => {
     const client = files['client.ts'] ?? '';
 
-    expect(client).toContain('getUsers(query?: GetUsersQuery): Promise<GetUsersResponse>');
+    expect(client).toContain(
+      'getUsers(query?: GetUsersQuery, requestOptions?: RequestOptions): Promise<GetUsersResponse>',
+    );
     // response-схема общая для двух маршрутов — дедуплицирована в один тип.
-    expect(client).toContain('getUsersId(id: string): Promise<GetUsersResponse>');
-    expect(client).toContain('postUsers(body: PostUsersBody): Promise<GetUsersResponse>');
+    expect(client).toContain(
+      'getUsersId(id: string, requestOptions?: RequestOptions): Promise<GetUsersResponse>',
+    );
+    expect(client).toContain(
+      'postUsers(body: PostUsersBody, requestOptions?: RequestOptions): Promise<GetUsersResponse>',
+    );
     expect(client).toContain('"/users/" + encodeURIComponent(id)');
-    expect(client).toContain(`return call<GetUsersResponse>('POST', "/users", { body });`);
+    expect(client).toContain(
+      `return call<GetUsersResponse>('POST', "/users", { body }, requestOptions);`,
+    );
+  });
+
+  it('client.ts: AbortSignal в init и RequestOptions на каждом методе', () => {
+    const client = files['client.ts'] ?? '';
+
+    // P0: фетчеры useQuery/useMutation получают signal и прокидывают его в fetch.
+    expect(client).toContain('signal?: AbortSignal;');
+    expect(client).toContain('export interface RequestOptions');
+    expect(client).toContain('const signal = requestOptions.signal ?? options.signal;');
+    expect(client).toContain('if (signal !== undefined) init.signal = signal;');
+    expect(client).toContain('fetchImpl(url, init)');
+    // Каждый сгенерированный метод принимает опции вызова последним аргументом
+    // и передаёт их в call — иначе отмена из UI не работает.
+    expect(client.match(/requestOptions\?: RequestOptions/gu)?.length).toBe(3);
+    expect(client.match(/, requestOptions\);/gu)?.length).toBe(3);
+  });
+
+  it('client.ts: дефолтный signal клиента перекрывается сигналом вызова', () => {
+    const client = files['client.ts'] ?? '';
+
+    expect(client).toContain('signal?: AbortSignal;');
+    expect(client).toMatch(/interface ClientOptions \{[\s\S]*signal\?: AbortSignal;[\s\S]*\}/u);
   });
 
   it('errors.ts: встроенные коды + коды маршрутов', () => {
@@ -155,7 +185,9 @@ describe('generateClient', () => {
     const wildcardFiles = generateClient(app.routes(), { toJsonSchema });
     const client = wildcardFiles['client.ts'] ?? '';
 
-    expect(client).toContain('getFiles(rest: string): Promise<unknown>');
+    expect(client).toContain(
+      'getFiles(rest: string, requestOptions?: RequestOptions): Promise<unknown>',
+    );
     expect(client).toContain(`"/files/" + rest.split('/').map(encodeURIComponent).join('/')`);
   });
 
@@ -197,7 +229,7 @@ describe('generateClient', () => {
     >[0];
     const client = generateClient(routes, { toJsonSchema })['client.ts'] ?? '';
 
-    expect(client).toContain('(id: string)');
+    expect(client).toContain('(id: string, requestOptions?: RequestOptions)');
     expect(client).not.toContain('id: string, id: string');
     expect(client).toContain(`"/dup/" + encodeURIComponent(id) + "/" + encodeURIComponent(id)`);
   });

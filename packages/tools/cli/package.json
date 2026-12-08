@@ -30,9 +30,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
+  "dependencies": {
+    "create-angarika": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "^26.6.11",
-    "create-angarika": "workspace:*",
     "typescript": "5.9.3",
     "vitest": "3.2.4"
   },

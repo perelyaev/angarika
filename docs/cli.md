@@ -1,11 +1,13 @@
 # CLI Angarika
 
 `@angarika/cli` — одна команда `angarika` для проекта на Angarika: посмотреть
-IR-маршруты, создать файл роута или middleware, проверить проект (`doctor`) и
-запустить `dev`/`build`/`start` через скрипты проекта.
+IR-маршруты, создать файл роута или middleware, добавить фронтенд
+(`add render`), проверить проект (`doctor`) и запустить `dev`/`build`/`start`
+через скрипты проекта.
 
-- **Ноль runtime-зависимостей**: только `node:*`, поэтому CLI не тянет
-  фреймворк в проект.
+- **Одна runtime-зависимость — `create-angarika`** (нужна команде `new`),
+  остальное — только `node:*`. Фронтенд-адаптеры `@angarika/react|vue` CLI не
+  тянет: `add render` лишь пишет файлы `web/`.
 - **Не запускает сервер**: `route:list` и `doctor` импортируют только
   app-модуль, а `listen`/`serve` на верхнем уровне — ошибка, а не побочный
   эффект.
@@ -89,7 +91,8 @@ await handle.ready();
 | `make:route`       | Создать `src/routes/<name>.ts` по шаблону `register<Name>Route`   |
 | `make:middleware`  | Создать `src/middleware/<name>.ts` по шаблону `<name>Middleware`  |
 | `doctor`           | Диагностика проекта: Node, strict TS, app, версии, WS, генераторы |
-| `new`              | Создать проект через `create-angarika` (если пакет резолвится)    |
+| `add`              | Добавить интеграцию: `add render react/vue` (пакет `web/`)        |
+| `new`              | Создать проект через `create-angarika` (runtime-зависимость)      |
 | `dev`              | `script "dev"` проекта или fallback `node --watch src/server.ts`  |
 | `build`            | `script "build"` проекта или fallback `tsc -p tsconfig.json`      |
 | `start`            | `script "start"` проекта или fallback `node dist/server.js`       |
@@ -206,9 +209,52 @@ angarika new "My App"
 angarika new "My App" --dir apps/my-app
 ```
 
-CLI ищет `create-angarika` в проекте, затем рядом с собой и вызывает его
-`createProject(name, target)`. Если пакет не найден — exit `1` с подсказкой
-`npm create angarika@latest`. `--dry-run` показывает план без создания файлов.
+CLI вызывает `createProject(name, target)` из `create-angarika`. Пакет —
+**runtime-зависимость** CLI (`dependencies`), поэтому он резолвится и у
+установленного из registry `@angarika/cli`, а не только в монорепе. Сначала
+ищется версия в проекте пользователя (cwd), затем — в `node_modules` самого
+CLI. `--dry-run` показывает план без создания файлов.
+
+## `add render react|vue`
+
+```bash
+angarika add render react
+angarika add render vue
+angarika add render react --dry-run
+angarika add render vue --force
+angarika add render react --json
+```
+
+Команда добавляет фронтенд в **существующий** backend-проект отдельным
+npm-пакетом `web/` и не меняет `package.json` бэкенда: `react`/`vue` и
+`@angarika/react|vue` живут только в `web/package.json`.
+
+Что создаётся:
+
+```text
+web/package.json      # @angarika/react|vue + react|vue + vite (+ plugin)
+web/vite.config.ts    # proxy /api → http://127.0.0.1:3000, rewrite префикса
+web/index.html
+web/tsconfig.json
+web/README.md
+web/src/main.tsx|ts
+web/src/App.tsx|App.vue
+web/src/api/client.ts # плейсхолдер клиента, уже с AbortSignal
+```
+
+Поведение:
+
+- framework — позиционный аргумент; `--framework` не нужен. Неизвестный или
+  пропущенный framework — exit `2`.
+- `--dry-run` печатает план и ничего не пишет; `--json` отдаёт
+  `{ command, target, framework, dryRun, files }`.
+- `--force` перезаписывает `web/` и удаляет entry-файлы другого framework'а
+  (`App.tsx`/`main.tsx` ↔ `App.vue`/`main.ts`); остальные файлы не удаляются.
+- `--no-input`/`--yes` принимаются глобально; интерактивных вопросов нет.
+- Вне проекта (нет `package.json` вверх от cwd) — exit `1`.
+- Зависимости не устанавливаются: следующий шаг — `cd web && npm install && npm run dev`.
+
+Подробности и SSR: [`frontend.md`](frontend.md).
 
 ## Публичный API
 
@@ -237,6 +283,9 @@ const registry = new CommandRegistry().register(hello);
 - `generate:*` зарезервированы в реестре, но пока не реализованы: генераторы
   доступны как библиотеки `@angarika/client-generator`, `@angarika/openapi`,
   `@angarika/mcp`.
+- `add render` только пишет `web/` и не ставит зависимости и не создаёт
+  workspace: следующий шаг — `cd web && npm install`. Других целей у `add`
+  пока нет.
 - Запрет top-level `listen`/`serve` — эвристика по исходнику (комментарии,
   строки и глубина скобок учитываются); вызов внутри функции или `if` на
   верхнем уровне не блокируется.

@@ -4,6 +4,8 @@
 
 ## Documentation
 
+- [ADR: CLI и цикл схемы (MVP)](https://github.com/perelyaev/angarika/blob/main/docs/adr-cli.md): adr-cli
+- [ADR: файловый роутинг, страницы и рендеринг](https://github.com/perelyaev/angarika/blob/main/docs/adr-routing.md): adr-routing
 - [Архитектурные решения](https://github.com/perelyaev/angarika/blob/main/docs/architecture-decisions.md): architecture-decisions
 - [Auth: guards, AuthPort, JWT HS256](https://github.com/perelyaev/angarika/blob/main/docs/auth.md): auth
 - [SQLite backup и restore-drill](https://github.com/perelyaev/angarika/blob/main/docs/backup.md): backup
@@ -18,6 +20,7 @@
 - [CLI Angarika](https://github.com/perelyaev/angarika/blob/main/docs/cli.md): cli
 - [Живое демо: контактная форма на Angarika](https://github.com/perelyaev/angarika/blob/main/docs/demo.md): demo
 - [Деплой сайта (angarika.ru)](https://github.com/perelyaev/angarika/blob/main/docs/deploy.md): deploy
+- [Frontend-адаптеры: React и Vue](https://github.com/perelyaev/angarika/blob/main/docs/frontend.md): frontend
 - [Пилотный фаззинг недоверенного входа](https://github.com/perelyaev/angarika/blob/main/docs/fuzzing.md): fuzzing
 - [Hub: комнаты и broadcast](https://github.com/perelyaev/angarika/blob/main/docs/hub.md): hub
 - [Out-of-box install](https://github.com/perelyaev/angarika/blob/main/docs/install.md): install
@@ -51,9 +54,11 @@
 - [@angarika/openapi](https://www.npmjs.com/package/@angarika/openapi): Генератор OpenAPI 3.1 из инспекции роутов Angarika (IR)
 - [@angarika/queue](https://www.npmjs.com/package/@angarika/queue): QueuePort и in-memory очередь задач для Angarika
 - [@angarika/rate-limit](https://www.npmjs.com/package/@angarika/rate-limit): RateLimitPort и in-memory rate limiting для Angarika
+- [@angarika/react](https://www.npmjs.com/package/@angarika/react): React-адаптеры Angarika: провайдер клиента, useQuery и useMutation с AbortSignal
 - [@angarika/storage](https://www.npmjs.com/package/@angarika/storage): StoragePort и in-memory key-value хранилище для Angarika
 - [@angarika/storage-sqlite](https://www.npmjs.com/package/@angarika/storage-sqlite): SQLite StoragePort для Angarika: персистентность между рестартами
 - [@angarika/testing](https://www.npmjs.com/package/@angarika/testing): Тестовый транспорт Angarika: виртуальные сокеты и апгрейды без сети
+- [@angarika/vue](https://www.npmjs.com/package/@angarika/vue): Vue-адаптеры Angarika: плагин клиента, useQuery и useMutation с AbortSignal
 - [@angarika/websocket](https://www.npmjs.com/package/@angarika/websocket): WebSocket-транспорт Angarika для Node на основе ws
 - [create-angarika](https://www.npmjs.com/package/create-angarika): Создание приложения Angarika: npm create angarika
 

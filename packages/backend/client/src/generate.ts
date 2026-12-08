@@ -119,9 +119,14 @@ function collectHttp(
   const optionsArgument = callOptions.length === 0 ? '{}' : `{ ${callOptions.join(', ')} }`;
   const returnType = responseName ?? 'unknown';
 
+  // AbortSignal — часть контракта клиента, а не «опция вызова»: фетчер
+  // useQuery получает signal и обязан уметь отменить запрос. Аргумент
+  // последний, поэтому существующие вызовы методов остаются валидными.
+  args.push('requestOptions?: RequestOptions');
+
   methods.push(
     `  ${fn}(${args.join(', ')}): Promise<${returnType}> {\n` +
-      `    return call<${returnType}>('${route.method}', ${pathExpression}, ${optionsArgument});\n` +
+      `    return call<${returnType}>('${route.method}', ${pathExpression}, ${optionsArgument}, requestOptions);\n` +
       '  }',
   );
 }
@@ -172,14 +177,27 @@ export interface FetchLikeResponse {
 
 export type FetchLike = (
   input: string,
-  init?: { method?: string; headers?: Record<string, string>; body?: string },
+  init?: {
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string;
+    /** Отмена запроса; совместимо с fetch(RequestInit.signal). */
+    signal?: AbortSignal;
+  },
 ) => Promise<FetchLikeResponse>;
+
+/** Опции отдельного вызова: сигнал отмены (useQuery/useMutation передают его). */
+export interface RequestOptions {
+  signal?: AbortSignal;
+}
 
 export interface ClientOptions {
   /** '' — относительные URL (браузер); в Node передайте абсолютный. */
   baseUrl?: string;
   fetch?: FetchLike;
   headers?: Record<string, string>;
+  /** AbortSignal по умолчанию для всех запросов клиента. */
+  signal?: AbortSignal;
 }
 
 export function createClient(options: ClientOptions = {}) {
@@ -192,6 +210,7 @@ export function createClient(options: ClientOptions = {}) {
     method: string,
     path: string,
     callOptions: { query?: object | undefined; body?: unknown } = {},
+    requestOptions: RequestOptions = {},
   ): Promise<T> {
     const search = new URLSearchParams();
 
@@ -217,11 +236,19 @@ export function createClient(options: ClientOptions = {}) {
       payload = JSON.stringify(callOptions.body);
     }
 
-    const response = await fetchImpl(url, {
-      method,
-      headers,
-      ...(payload === undefined ? {} : { body: payload }),
-    });
+    // signal вызова важнее дефолтного: компонент отменяет конкретный запрос.
+    const signal = requestOptions.signal ?? options.signal;
+    const init: {
+      method: string;
+      headers: Record<string, string>;
+      body?: string;
+      signal?: AbortSignal;
+    } = { method, headers };
+
+    if (payload !== undefined) init.body = payload;
+    if (signal !== undefined) init.signal = signal;
+
+    const response = await fetchImpl(url, init);
     const text = await response.text();
 
     if (!response.ok) {

@@ -11,9 +11,9 @@ import {
 } from './helpers.js';
 
 const CLI_VERSION = (
-  JSON.parse(
-    readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8'),
-  ) as { version: string }
+  JSON.parse(readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8')) as {
+    version: string;
+  }
 ).version;
 
 afterEach(removeTempDirs);

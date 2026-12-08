@@ -1,6 +1,6 @@
 import { SEND_OK, type SendStatus, type SocketLike } from '@angarika/core';
 import { createHub } from '@angarika/hub';
-import { createSqliteStorage } from '@angarika/storage-sqlite';
+import { createMemoryStorage } from '@angarika/storage';
 
 /**
  * Бенч hub.broadcast: только hub + LocalBroker, без сети и backpressure.
@@ -111,10 +111,10 @@ for (const count of COUNTS) {
   }
 }
 
-// Реалистичный сценарий: hub с history на SQLite. Каждый broadcast пишет
-// запись в БД, поэтому это ещё и регрессия statement-кэша.
+// Реалистичный сценарий: hub с history в памяти. Каждый broadcast пишет
+// запись в StoragePort, поэтому замер показывает цену персистентной истории.
 {
-  const storage = createSqliteStorage();
+  const storage = createMemoryStorage();
   const hub = createHub({ storage, historyLimit: 100 });
   const sockets: FakeSocket[] = [];
 
@@ -130,8 +130,6 @@ for (const count of COUNTS) {
   const p99 = percentile(samples, 0.99) * 1000;
 
   console.log(
-    `| 1000 + sqlite | 100 B | ${p50.toFixed(1)} | ${p99.toFixed(1)} | ${Math.round(1_000_000 / p50).toLocaleString('en-US')} |`,
+    `| 1000 + memory history | 100 B | ${p50.toFixed(1)} | ${p99.toFixed(1)} | ${Math.round(1_000_000 / p50).toLocaleString('en-US')} |`,
   );
-
-  storage.close();
 }

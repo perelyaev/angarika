@@ -1,11 +1,8 @@
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { serve, stderrLogger } from '@angarika/node';
 import { Metrics, startMetricsServer } from '@angarika/metrics';
 import { websocket } from '@angarika/websocket';
 import { SmtpMail } from '@angarika/mail';
-import { SqliteStorage } from '@angarika/storage-sqlite';
+import { createMemoryStorage } from '@angarika/storage';
 import { createDemoApp } from './app.js';
 
 const smtpHost = process.env.SMTP_HOST;
@@ -23,10 +20,8 @@ const mail =
         ...(process.env.SMTP_PASS === undefined ? {} : { pass: process.env.SMTP_PASS }),
       });
 
-const dataDirectory =
-  process.env.DEMO_DATA_DIR ?? fileURLToPath(new URL('../.data/', import.meta.url));
-mkdirSync(dataDirectory, { recursive: true });
-const storage = new SqliteStorage({ path: join(dataDirectory, 'demo.sqlite') });
+// Демо: данные в памяти, при рестарте теряются (персистентности в MVP нет).
+const storage = createMemoryStorage();
 
 const contactLimit = Number(process.env.CONTACT_LIMIT ?? '5');
 if (!Number.isSafeInteger(contactLimit) || contactLimit <= 0) {
