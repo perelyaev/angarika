@@ -174,7 +174,7 @@ describe('doctor', () => {
     expect(checkOf(payload, 'packages').detail).toContain('установлен 2.0.0');
   });
 
-  it('генератор без script generate — warn', async () => {
+  it('пакеты-генераторы в зависимостях — pass с подсказкой generate:*', async () => {
     const directory = await createTempDir();
     await writeHealthyProject(directory);
     const packageJson = {
@@ -191,8 +191,19 @@ describe('doctor', () => {
 
     const { payload } = await doctorJson(directory);
 
+    expect(checkOf(payload, 'generators').status).toBe('pass');
+    expect(checkOf(payload, 'generators').detail).toContain('angarika generate:*');
+  });
+
+  it('артефакты generated/ без пакета-генератора — warn', async () => {
+    const directory = await createTempDir();
+    await writeHealthyProject(directory);
+    await writeFileIn(directory, 'src/generated/client/client.ts', '// stale\n');
+
+    const { payload } = await doctorJson(directory);
+
     expect(checkOf(payload, 'generators').status).toBe('warn');
-    expect(checkOf(payload, 'generators').detail).toContain('generate');
+    expect(checkOf(payload, 'generators').detail).toContain('пакет-генератор не подключён');
   });
 
   it('doctor.ignore убирает проверку из отчёта', async () => {

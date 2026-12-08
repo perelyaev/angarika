@@ -6,9 +6,12 @@ import { findTopLevelServerStart } from './scan.js';
 import type {
   AngarikaConfig,
   AngarikaDoctorConfig,
+  AngarikaGeneratorsConfig,
   AppLike,
   LoadedApp,
   LoadedConfig,
+  OpenApiInfoConfig,
+  ToJsonSchema,
 } from './types.js';
 import { displayPath, isRecord } from './util.js';
 import { fileExists } from './project.js';
@@ -118,6 +121,27 @@ function normalizeDoctor(raw: Record<string, unknown>): AngarikaDoctorConfig {
   return { ignore };
 }
 
+function normalizeOpenApiInfo(raw: Record<string, unknown>): OpenApiInfoConfig {
+  return {
+    ...(typeof raw.title === 'string' ? { title: raw.title } : {}),
+    ...(typeof raw.version === 'string' ? { version: raw.version } : {}),
+    ...(typeof raw.description === 'string' ? { description: raw.description } : {}),
+  };
+}
+
+function normalizeGenerators(raw: Record<string, unknown>): AngarikaGeneratorsConfig {
+  return {
+    ...(typeof raw.toJsonSchema === 'function'
+      ? { toJsonSchema: raw.toJsonSchema as ToJsonSchema }
+      : {}),
+    ...(typeof raw.clientOut === 'string' ? { clientOut: raw.clientOut } : {}),
+    ...(typeof raw.openapiOut === 'string' ? { openapiOut: raw.openapiOut } : {}),
+    ...(typeof raw.mcpOut === 'string' ? { mcpOut: raw.mcpOut } : {}),
+    ...(isRecord(raw.openapi) ? { openapi: normalizeOpenApiInfo(raw.openapi) } : {}),
+    ...(typeof raw.mutations === 'boolean' ? { mutations: raw.mutations } : {}),
+  };
+}
+
 function normalizeConfig(raw: Record<string, unknown>, source: string): AngarikaConfig {
   const app = raw.app;
   if (typeof app !== 'string' || app.trim() === '') {
@@ -132,6 +156,7 @@ function normalizeConfig(raw: Record<string, unknown>, source: string): Angarika
     ...(typeof raw.routesDir === 'string' ? { routesDir: raw.routesDir } : {}),
     ...(typeof raw.middlewareDir === 'string' ? { middlewareDir: raw.middlewareDir } : {}),
     ...(isRecord(raw.doctor) ? { doctor: normalizeDoctor(raw.doctor) } : {}),
+    ...(isRecord(raw.generators) ? { generators: normalizeGenerators(raw.generators) } : {}),
   };
 }
 

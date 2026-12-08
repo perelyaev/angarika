@@ -69,15 +69,17 @@ describe('exit codes', () => {
     expect(result.stdout).toBe('');
   });
 
-  it('planned-команда — 1 с внятным сообщением', async () => {
+  it('generate:* зарегистрированы как реальные команды, а не planned', async () => {
     const directory = await createTempDir();
 
-    const result = await runIn(directory, ['generate:client']);
     const help = await runIn(directory, ['help']);
+    const result = await runIn(directory, ['generate:client']);
 
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain('следующем релизе');
-    expect(help.stdout).toContain('(planned)');
+    expect(help.code).toBe(0);
+    expect(help.stdout).toContain('generate:client');
+    expect(help.stdout).not.toContain('(planned)');
+    // Без конфига discovery завершается 3 раньше, чем резолв генератора.
+    expect(result.code).toBe(3);
   });
 
   it('ошибка выполнения команды — 1', async () => {

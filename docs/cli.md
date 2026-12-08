@@ -2,12 +2,13 @@
 
 `@angarika/cli` — одна команда `angarika` для проекта на Angarika: посмотреть
 IR-маршруты, создать файл роута или middleware, добавить фронтенд
-(`add render`), проверить проект (`doctor`) и запустить `dev`/`build`/`start`
-через скрипты проекта.
+(`add render`), сгенерировать артефакты из IR (`generate:*`), проверить проект
+(`doctor`) и запустить `dev`/`build`/`start` через скрипты проекта.
 
 - **Одна runtime-зависимость — `create-angarika`** (нужна команде `new`),
   остальное — только `node:*`. Фронтенд-адаптеры `@angarika/react|vue` CLI не
-  тянет: `add render` лишь пишет файлы `web/`.
+  тянет: `add render` лишь пишет файлы `web/`. Пакеты-генераторы и конвертер
+  схем (`generate:*`) тоже берутся из проекта, а не из зависимостей CLI.
 - **Не запускает сервер**: `route:list` и `doctor` импортируют только
   app-модуль, а `listen`/`serve` на верхнем уровне — ошибка, а не побочный
   эффект.
@@ -96,9 +97,9 @@ await handle.ready();
 | `dev`              | `script "dev"` проекта или fallback `node --watch src/server.ts`  |
 | `build`            | `script "build"` проекта или fallback `tsc -p tsconfig.json`      |
 | `start`            | `script "start"` проекта или fallback `node dist/server.js`       |
-| `generate:client`  | _planned_: генератор клиента из IR                                |
-| `generate:openapi` | _planned_: OpenAPI 3.1 из IR                                      |
-| `generate:mcp`     | _planned_: MCP-инструменты из IR                                  |
+| `generate:client`  | Клиент из IR → `src/generated/client/` (`--out`, `--check`)       |
+| `generate:openapi` | OpenAPI 3.1 из IR → `openapi.json` (`--out`, `--check`)           |
+| `generate:mcp`     | MCP-инструменты из IR → `mcp-tools.json` (`--out`, `--check`)     |
 
 ## Глобальные флаги
 
@@ -121,13 +122,13 @@ await handle.ready();
 
 ### Коды выхода
 
-| Код   | Значение                                           |
-| ----- | -------------------------------------------------- |
-| `0`   | Успех                                              |
-| `1`   | Ошибка выполнения (битый конфиг/app, запись файла) |
-| `2`   | Ошибка использования: флаги, аргументы, команда    |
-| `3`   | Конфиг не найден (discovery)                       |
-| `130` | Прерывание SIGINT                                  |
+| Код   | Значение                                                           |
+| ----- | ------------------------------------------------------------------ |
+| `0`   | Успех                                                              |
+| `1`   | Ошибка выполнения (битый конфиг/app, запись файла)                 |
+| `2`   | Ошибка использования: флаги, аргументы, команда                    |
+| `3`   | Конфиг не найден, либо нет зависимости/конвертера/пакет-генератора |
+| `130` | Прерывание SIGINT                                                  |
 
 ## `route:list`
 
@@ -174,7 +175,7 @@ angarika make:middleware auth --dir src/custom
 | `listen`     | нет `listen(`/`serve(` на верхнем уровне app-модуля               |
 | `packages`   | `@angarika/core` есть, версии согласованы, установленные подходят |
 | `websocket`  | WS-роуты в IR ↔ `@angarika/websocket` в зависимостях              |
-| `generators` | пакеты-генераторы и `script "generate"` / артефакты `generated/`  |
+| `generators` | пакеты-генераторы в зависимостях и артефакты `generated/`         |
 
 `fail` — код `1`, `warn` — код `0`. Проверку можно отключить:
 
@@ -256,6 +257,68 @@ web/src/api/client.ts # плейсхолдер клиента, уже с AbortSi
 
 Подробности и SSR: [`frontend.md`](frontend.md).
 
+## `generate:client|openapi|mcp`
+
+Артефакты из того же IR, что показывает `route:list`: CLI загружает
+app-модуль (без server), резолвит пакет-генератор из зависимостей проекта и
+вызывает его чистую функцию. Генераторов нет в зависимостях CLI — они живут в
+проекте.
+
+```bash
+angarika generate:client                 # src/generated/client/*.ts
+angarika generate:openapi                # openapi.json
+angarika generate:mcp                    # mcp-tools.json
+angarika generate:openapi --out artifacts/api.json
+angarika generate:client --check         # exit 1 при расхождении
+angarika generate:openapi --json         # отчёт о файлах
+angarika generate:mcp --dry-run          # план без записи
+```
+
+Пакеты по командам: `@angarika/client-generator` (`generateClient`),
+`@angarika/openapi` (`generateOpenApi`), `@angarika/mcp` (`generateTools`).
+Резолв идёт `createRequire` от каталога конфига/cwd, как у пользовательских
+зависимостей. Пакета нет — exit `3` с подсказкой `npm i -D <пакет>`. Ошибка
+внутри генератора или конвертера схем — тоже exit `3` с текстом ошибки и
+ссылкой на `route:list`.
+
+Пути по умолчанию (от каталога конфига) и переопределения:
+
+| Команда            | По умолчанию            | Конфиг                  | Флаг    |
+| ------------------ | ----------------------- | ----------------------- | ------- |
+| `generate:client`  | `src/generated/client/` | `generators.clientOut`  | `--out` |
+| `generate:openapi` | `openapi.json`          | `generators.openapiOut` | `--out` |
+| `generate:mcp`     | `mcp-tools.json`        | `generators.mcpOut`     | `--out` |
+
+`--out` разрешается от cwd; значения конфига — от каталога конфига. OpenAPI
+`info.title`/`info.version` берутся из `generators.openapi`, иначе из
+`package.json` проекта (`name`/`version`), иначе `Angarika API`/`1.0.0`.
+
+Схемы: генераторы получают `toJsonSchema`, по умолчанию — `zod.toJSONSchema`
+(zod >= 4) из зависимостей проекта. Для других Standard Schema-валидаторов
+задайте конвертер явно:
+
+```ts
+export default defineConfig({
+  app: './src/app.ts',
+  generators: {
+    // любой конвертер Standard Schema → JSON Schema
+    toJsonSchema: (schema) => myConvert(schema),
+    mutations: false, // MCP: write-инструменты по умолчанию выключены
+  },
+});
+```
+
+Если в IR нет схем, конвертер не требуется.
+
+`--check` перегенерирует всё в память и сравнивает с файлами на диске
+(`unchanged`/`changed`/`missing`); любое расхождение — exit `1` — это CI-гейт
+для «артефакты не устарели». `--json` отдаёт отчёт
+`{ command, generator: { package, version }, out, mode, ok, files }`, где
+`mode` — `write`/`check`/`dry-run`, а `status` — `created`/`updated`/
+`unchanged`/`changed`/`missing`/`planned`. Генерация детерминирована: порядок
+маршрутов — порядок регистрации, файлы клиента сортируются по имени, JSON —
+отступ 2 и завершающий перевод строки.
+
 ## Публичный API
 
 ```ts
@@ -280,9 +343,9 @@ const registry = new CommandRegistry().register(hello);
 
 ## Ограничения MVP
 
-- `generate:*` зарезервированы в реестре, но пока не реализованы: генераторы
-  доступны как библиотеки `@angarika/client-generator`, `@angarika/openapi`,
-  `@angarika/mcp`.
+- `generate:*` требуют пакет-генератор в зависимостях проекта и конвертер
+  схем для маршрутов со схемами (zod или `generators.toJsonSchema`); CLI не
+  устанавливает их сам и не подставляет схемы в обход валидатора.
 - `add render` только пишет `web/` и не ставит зависимости и не создаёт
   workspace: следующий шаг — `cd web && npm install`. Других целей у `add`
   пока нет.

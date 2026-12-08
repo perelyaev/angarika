@@ -38,11 +38,43 @@ export interface AngarikaConfig {
   /** Каталог `make:middleware`; по умолчанию `src/middleware`. */
   readonly middlewareDir?: string;
   readonly doctor?: AngarikaDoctorConfig;
+  readonly generators?: AngarikaGeneratorsConfig;
 }
 
 export interface AngarikaDoctorConfig {
   /** Id проверок doctor, которые нужно пропустить. */
   readonly ignore?: readonly string[];
+}
+
+/** Конвертер Standard Schema → JSON Schema: zod v4 `toJSONSchema` по умолчанию. */
+export type ToJsonSchema = (schema: unknown) => Record<string, unknown> | null;
+
+export interface OpenApiInfoConfig {
+  readonly title?: string;
+  readonly version?: string;
+  readonly description?: string;
+}
+
+/**
+ * Настройки `generate:*`. Генераторы — это чистые функции из пакетов проекта;
+ * CLI только загружает app, вызывает их и пишет/сверяет артефакты.
+ */
+export interface AngarikaGeneratorsConfig {
+  /**
+   * Конвертер схем для не-zod валидаторов. Если не задан, CLI ищет zod в
+   * проекте и использует его `toJSONSchema` (zod >= 4).
+   */
+  readonly toJsonSchema?: ToJsonSchema;
+  /** Куда писать `generate:client` (каталог); по умолчанию `src/generated/client`. */
+  readonly clientOut?: string;
+  /** Куда писать `generate:openapi` (файл); по умолчанию `openapi.json`. */
+  readonly openapiOut?: string;
+  /** Куда писать `generate:mcp` (файл); по умолчанию `mcp-tools.json`. */
+  readonly mcpOut?: string;
+  /** info OpenAPI; по умолчанию name/version из package.json проекта. */
+  readonly openapi?: OpenApiInfoConfig;
+  /** Write-инструменты в MCP: по умолчанию false (только чтение). */
+  readonly mutations?: boolean;
 }
 
 /** Загруженный конфиг: сам конфиг, откуда он взят и база относительных путей. */
@@ -68,6 +100,15 @@ export interface RouteIR {
   readonly path: string;
   readonly description?: string;
   readonly guards?: readonly GuardInfoIR[];
+  /** Схемы Standard Schema; нужны генераторам, список маршрутов их не показывает. */
+  readonly schemas?: {
+    readonly body?: unknown;
+    readonly query?: unknown;
+    readonly headers?: unknown;
+    readonly response?: unknown;
+  };
+  /** Коды ошибок маршрута: попадают в клиент. */
+  readonly errors?: readonly string[];
 }
 
 /** Любой объект приложения с IR: App из @angarika/core подходит структурно. */

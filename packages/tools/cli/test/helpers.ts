@@ -1,10 +1,35 @@
+import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { runCli } from '../src/run.js';
 import { CliError } from '../src/errors.js';
 
 const tempDirs: string[] = [];
+
+export const CLI_PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url));
+export const CLI_BIN = join(CLI_PACKAGE_DIR, 'dist', 'bin.js');
+
+export interface BinResult {
+  readonly code: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+/** Запуск собранного bin (e2e): только реальный процесс, без импортов src. */
+export function runBin(cwd: string, args: readonly string[]): BinResult {
+  const result = spawnSync(process.execPath, [CLI_BIN, ...args], {
+    cwd,
+    encoding: 'utf8',
+    timeout: 60_000,
+    env: { ...process.env, NO_COLOR: '1' },
+  });
+
+  if (result.error !== undefined) throw result.error;
+
+  return { code: result.status ?? -1, stdout: result.stdout, stderr: result.stderr };
+}
 
 export interface CliRunResult {
   readonly code: number;
@@ -170,4 +195,113 @@ export async function writeHealthyProject(directory: string): Promise<void> {
     'tsconfig.json',
     JSON.stringify({ compilerOptions: { strict: true } }, null, 2),
   );
+}
+
+/** Фикстура пакета в node_modules проекта: резолв идёт через createRequire. */
+export async function writeFixturePackage(
+  projectDir: string,
+  packageName: string,
+  files: Readonly<Record<string, string>>,
+  version = '9.9.9',
+): Promise<void> {
+  const packageDir = join(projectDir, 'node_modules', ...packageName.split('/'));
+
+  await writeFileIn(
+    packageDir,
+    'package.json',
+    JSON.stringify({ name: packageName, version, type: 'module', main: 'index.mjs' }, null, 2),
+  );
+
+  for (const [name, content] of Object.entries(files)) {
+    await writeFileIn(packageDir, name, content);
+  }
+}
+
+export const FIXTURE_CLIENT = `
+export function generateClient(routes) {
+  return {
+    'client.ts': '// client: ' + routes.length + ' routes\\n',
+    'types.ts': '// types\\n',
+    'errors.ts': '// errors\\n',
+  };
+}
+`;
+
+export const FIXTURE_OPENAPI = `
+export function generateOpenApi(routes, options) {
+  const converted = routes
+    .filter((route) => route.schemas?.body !== undefined)
+    .map((route) => options.toJsonSchema(route.schemas.body));
+
+  return {
+    openapi: '3.1.0',
+    info: options.info,
+    paths: Object.fromEntries(routes.map((route) => [route.path, { method: route.method }])),
+    converted,
+  };
+}
+`;
+
+export const FIXTURE_MCP = `
+export function generateTools(routes, options) {
+  return routes.map((route) => ({
+    name: route.method + ' ' + route.path,
+    mutations: options.mutations,
+  }));
+}
+`;
+
+export const FIXTURE_ZOD = `
+exports.toJSONSchema = (schema) => ({ type: 'object', convertedFrom: schema.marker ?? null });
+`;
+
+/** Приложение с одной схемой: конвертер нужен только для неё. */
+export const FAKE_APP_WITH_SCHEMA = `
+export function createApp() {
+  return {
+    routes() {
+      return [
+        {
+          method: 'POST',
+          path: '/users',
+          schemas: { body: { marker: 'users-body' } },
+          description: 'create user',
+        },
+        { method: 'GET', path: '/health' },
+      ];
+    },
+  };
+}
+`;
+
+/** Проект с фикстурами генераторов; zod не установлен. */
+export async function writeGeneratorProject(
+  directory: string,
+  options: { readonly withSchema?: boolean } = {},
+): Promise<void> {
+  await writeFileIn(
+    directory,
+    'package.json',
+    JSON.stringify(
+      { name: 'generated-app', version: '2.3.4', private: true, type: 'module' },
+      null,
+      2,
+    ),
+  );
+  await writeFileIn(
+    directory,
+    'src/app.mjs',
+    options.withSchema === true ? FAKE_APP_WITH_SCHEMA : FAKE_APP,
+  );
+  await writeMjsConfig(directory);
+
+  await writeFixturePackage(directory, '@angarika/client-generator', {
+    'index.mjs': FIXTURE_CLIENT,
+  });
+  await writeFixturePackage(directory, '@angarika/openapi', {
+    'index.mjs': FIXTURE_OPENAPI,
+  });
+  await writeFixturePackage(directory, '@angarika/mcp', {
+    'index.mjs': FIXTURE_MCP,
+  });
 }

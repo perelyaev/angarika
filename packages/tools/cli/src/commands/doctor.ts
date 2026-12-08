@@ -306,14 +306,7 @@ async function checkGenerators(
     );
   }
 
-  const scripts =
-    project !== null && isRecord(project.manifest.scripts) ? project.manifest.scripts : null;
-  const hasGenerateScript = scripts !== null && typeof scripts.generate === 'string';
-
-  const details = [`пакеты: ${present.join(', ')}`];
-  if (!hasGenerateScript) details.push('в package.json нет script "generate"');
-
-  return result('generators', hasGenerateScript ? 'pass' : 'warn', details.join('; '));
+  return result('generators', 'pass', `пакеты: ${present.join(', ')}; запуск: angarika generate:*`);
 }
 
 async function collectChecks(config: LoadedConfig): Promise<DoctorCheckResult[]> {

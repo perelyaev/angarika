@@ -1,10 +1,10 @@
 # @angarika/cli
 
 Command-line tooling for Angarika projects: inspect the IR, scaffold routes and
-middleware, diagnose the project, and delegate `dev`/`build`/`start` to the
-project's own scripts.
+middleware, add a frontend, generate artifacts from the IR, diagnose the
+project, and delegate `dev`/`build`/`start` to the project's own scripts.
 
-Zero runtime dependencies. Public contract: `contractVersion = 1`.
+Public contract: `contractVersion = 1`.
 
 ## Install
 
@@ -43,10 +43,17 @@ config module). Without a config, commands that need one exit with code `3`.
 | `make:route`          | Create `src/routes/<name>.ts` from a template                     |
 | `make:middleware`     | Create `src/middleware/<name>.ts` from a template                 |
 | `doctor`              | Node/engines, strict TS, app loading, versions, WS, generators    |
+| `add render`          | Add a React/Vue frontend as a separate `web/` package             |
 | `new`                 | Delegate project scaffolding to `create-angarika`                 |
 | `dev`/`build`/`start` | Run the project's scripts, with safe fallbacks                    |
+| `generate:client`     | Typed client from IR via `@angarika/client-generator`             |
+| `generate:openapi`    | OpenAPI 3.1 from IR via `@angarika/openapi`                       |
+| `generate:mcp`        | MCP tools from IR via `@angarika/mcp`                             |
 
-`generate:*` commands are registered as planned for a next release.
+Generators are resolved from the project's dependencies; routes with schemas
+need `zod >= 4` (or `generators.toJsonSchema` in the config). `--out` overrides
+the target path, `--check` regenerates in memory and exits `1` on drift,
+`--dry-run`/`--json` show the plan or a machine report.
 
 ## Global flags
 
@@ -54,8 +61,9 @@ config module). Without a config, commands that need one exit with code `3`.
 `--no-color`, `--help`, `--version`. Data goes to stdout; logs and errors go to
 stderr. `NO_COLOR` disables ANSI colors.
 
-Exit codes: `0` success, `1` runtime error, `2` usage error, `3` config not
-found, `130` SIGINT.
+Exit codes: `0` success, `1` runtime error / `--check` drift, `2` usage error,
+`3` missing config or project dependency (generator package, schema converter),
+`130` SIGINT.
 
 ## Example
 
@@ -63,6 +71,8 @@ found, `130` SIGINT.
 npx angarika route:list
 npx angarika route:list --json
 npx angarika make:route "User Profile" --method POST
+npx angarika generate:openapi --out openapi.json
+npx angarika generate:client --check
 npx angarika doctor
 npx angarika dev --dry-run
 ```

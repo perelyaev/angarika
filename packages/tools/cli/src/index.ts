@@ -15,6 +15,7 @@ export { defineCommand, defineConfig } from './types.js';
 export type {
   AngarikaConfig,
   AngarikaDoctorConfig,
+  AngarikaGeneratorsConfig,
   AppLike,
   ArgSpec,
   Command,
@@ -22,7 +23,9 @@ export type {
   GuardInfoIR,
   LoadedApp,
   LoadedConfig,
+  OpenApiInfoConfig,
   OptionSpec,
   ParsedOptions,
   RouteIR,
+  ToJsonSchema,
 } from './types.js';

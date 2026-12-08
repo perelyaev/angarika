@@ -1,43 +1,18 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createTempDir, removeTempDirs, writeFakeApp, writeMjsConfig } from './helpers.js';
+import {
+  CLI_PACKAGE_DIR,
+  createTempDir,
+  removeTempDirs,
+  runBin,
+  writeFakeApp,
+  writeMjsConfig,
+} from './helpers.js';
 
-const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url));
-const BIN = join(PACKAGE_DIR, 'dist', 'bin.js');
 const CLI_VERSION = (
-  JSON.parse(readFileSync(join(PACKAGE_DIR, 'package.json'), 'utf8')) as { version: string }
+  JSON.parse(readFileSync(join(CLI_PACKAGE_DIR, 'package.json'), 'utf8')) as { version: string }
 ).version;
-
-interface BinResult {
-  readonly code: number;
-  readonly stdout: string;
-  readonly stderr: string;
-}
-
-function runBin(cwd: string, args: readonly string[]): BinResult {
-  const result = spawnSync(process.execPath, [BIN, ...args], {
-    cwd,
-    encoding: 'utf8',
-    timeout: 30_000,
-    env: { ...process.env, NO_COLOR: '1' },
-  });
-
-  if (result.error !== undefined) throw result.error;
-
-  return { code: result.status ?? -1, stdout: result.stdout, stderr: result.stderr };
-}
-
-beforeAll(() => {
-  const tsc = join(PACKAGE_DIR, 'node_modules', 'typescript', 'bin', 'tsc');
-  execFileSync(process.execPath, [tsc, '-p', 'tsconfig.build.json'], {
-    cwd: PACKAGE_DIR,
-    stdio: 'pipe',
-    timeout: 120_000,
-  });
-}, 180_000);
 
 afterEach(removeTempDirs);
 
@@ -45,7 +20,7 @@ afterAll(removeTempDirs);
 
 describe('e2e: реальный bin', () => {
   it('help — exit 0 и список команд', () => {
-    const directory = PACKAGE_DIR;
+    const directory = CLI_PACKAGE_DIR;
     const result = runBin(directory, ['help']);
 
     expect(result.code).toBe(0);
@@ -56,7 +31,7 @@ describe('e2e: реальный bin', () => {
   });
 
   it('about --json — контракт 1 и версия 1.0.0', () => {
-    const directory = PACKAGE_DIR;
+    const directory = CLI_PACKAGE_DIR;
     const result = runBin(directory, ['about', '--json']);
     const payload = JSON.parse(result.stdout) as {
       name: string;
@@ -73,7 +48,7 @@ describe('e2e: реальный bin', () => {
   });
 
   it('неизвестная команда — exit 2', () => {
-    const directory = PACKAGE_DIR;
+    const directory = CLI_PACKAGE_DIR;
     const result = runBin(directory, ['nope']);
 
     expect(result.code).toBe(2);

@@ -1,6 +1,7 @@
 import { createAboutCommand } from './commands/about.js';
 import { createAddCommand } from './commands/add.js';
 import { createDoctorCommand } from './commands/doctor.js';
+import { createGenerateCommand } from './commands/generate.js';
 import {
   createHelpCommand,
   generalHelpJson,
@@ -9,7 +10,6 @@ import {
 } from './commands/help.js';
 import { createMakeCommand } from './commands/make.js';
 import { createNewCommand } from './commands/new.js';
-import { createPlannedCommand } from './commands/planned.js';
 import { createRouteListCommand } from './commands/route-list.js';
 import { createScriptCommand } from './commands/scripts.js';
 import { discoverConfig, loadApp, loadConfig } from './config.js';
@@ -55,11 +55,9 @@ export function createRegistry(manifest: CliManifest): CommandRegistry {
   registry.register(createScriptCommand('dev'));
   registry.register(createScriptCommand('build'));
   registry.register(createScriptCommand('start'));
-  registry.register(
-    createPlannedCommand('generate:client', 'Сгенерировать типизированный клиент из IR'),
-  );
-  registry.register(createPlannedCommand('generate:openapi', 'Сгенерировать OpenAPI 3.1 из IR'));
-  registry.register(createPlannedCommand('generate:mcp', 'Сгенерировать MCP-инструменты из IR'));
+  registry.register(createGenerateCommand('client'));
+  registry.register(createGenerateCommand('openapi'));
+  registry.register(createGenerateCommand('mcp'));
 
   return registry;
 }
