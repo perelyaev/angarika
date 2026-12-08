@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.4.0] - 2026-12-08
+
+### feat
+
+- **cli**: dev --web with parallel Vite server (1a4cb88)
+
 ## [1.3.0] - 2026-12-08
 
 ### feat
