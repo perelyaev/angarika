@@ -5,6 +5,7 @@ import { CliError, ConfigNotFoundError, errorMessage } from './errors.js';
 import { findTopLevelServerStart } from './scan.js';
 import type {
   AngarikaConfig,
+  AngarikaDatabaseConfig,
   AngarikaDoctorConfig,
   AngarikaGeneratorsConfig,
   AppLike,
@@ -142,6 +143,49 @@ function normalizeGenerators(raw: Record<string, unknown>): AngarikaGeneratorsCo
   };
 }
 
+/** Строка или массив строк; пустые элементы отбрасываются. */
+function normalizePathList(value: unknown): string | readonly string[] | undefined {
+  if (typeof value === 'string') return value.trim() === '' ? undefined : value;
+
+  if (Array.isArray(value)) {
+    const items = value.filter(
+      (item): item is string => typeof item === 'string' && item.trim() !== '',
+    );
+    return items.length === 0 ? undefined : items;
+  }
+
+  return undefined;
+}
+
+function normalizeDatabase(raw: Record<string, unknown>): AngarikaDatabaseConfig {
+  const rawTimeout = raw.busyTimeoutMs;
+  let busyTimeoutMs: number | undefined;
+
+  if (rawTimeout !== undefined) {
+    if (typeof rawTimeout !== 'number' || !Number.isSafeInteger(rawTimeout) || rawTimeout < 0) {
+      throw new CliError(
+        'angarika config: database.busyTimeoutMs должен быть неотрицательным целым',
+      );
+    }
+    busyTimeoutMs = rawTimeout;
+  }
+
+  const migrations = normalizePathList(raw.migrations);
+  const seeds = normalizePathList(raw.seeds);
+
+  return {
+    ...(typeof raw.driver === 'string' && raw.driver.trim() !== ''
+      ? { driver: raw.driver }
+      : {}),
+    ...(typeof raw.filename === 'string' && raw.filename.trim() !== ''
+      ? { filename: raw.filename }
+      : {}),
+    ...(migrations === undefined ? {} : { migrations }),
+    ...(seeds === undefined ? {} : { seeds }),
+    ...(busyTimeoutMs === undefined ? {} : { busyTimeoutMs }),
+  };
+}
+
 function normalizeConfig(raw: Record<string, unknown>, source: string): AngarikaConfig {
   const app = raw.app;
   if (typeof app !== 'string' || app.trim() === '') {
@@ -157,6 +201,7 @@ function normalizeConfig(raw: Record<string, unknown>, source: string): Angarika
     ...(typeof raw.middlewareDir === 'string' ? { middlewareDir: raw.middlewareDir } : {}),
     ...(isRecord(raw.doctor) ? { doctor: normalizeDoctor(raw.doctor) } : {}),
     ...(isRecord(raw.generators) ? { generators: normalizeGenerators(raw.generators) } : {}),
+    ...(isRecord(raw.database) ? { database: normalizeDatabase(raw.database) } : {}),
   };
 }
 

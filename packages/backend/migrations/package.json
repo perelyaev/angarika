@@ -1,0 +1,43 @@
+{
+  "name": "@angarika/migrations",
+  "version": "1.0.0",
+  "private": false,
+  "description": "SQL-миграции и сиды Angarika: порты, строгий порядок, checksum, rollback",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/perelyaev/angarika.git",
+    "directory": "packages/backend/migrations"
+  },
+  "homepage": "https://angarika.ru",
+  "bugs": {
+    "url": "https://github.com/perelyaev/angarika/issues"
+  },
+  "keywords": [
+    "angarika",
+    "migrations",
+    "sqlite",
+    "rollback",
+    "seeds"
+  ]
+}

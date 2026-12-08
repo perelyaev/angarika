@@ -14,6 +14,7 @@ export type { RunCliOptions } from './run.js';
 export { defineCommand, defineConfig } from './types.js';
 export type {
   AngarikaConfig,
+  AngarikaDatabaseConfig,
   AngarikaDoctorConfig,
   AngarikaGeneratorsConfig,
   AppLike,

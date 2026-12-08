@@ -84,7 +84,7 @@ process.on('SIGTERM', () => {
 | `create-angarika`            | Шаблон проекта (`npm create angarika`)                                             |
 | `@angarika/cli`              | CLI `angarika`: IR, `make:*`, `generate:*`, `add render`, doctor, dev/build/start  |
 
-В релизном конвейере **21** пакет: 20 под `@angarika/*` плюс
+В релизном конвейере **22** пакета: 21 под `@angarika/*` плюс
 `create-angarika` — он вне скоупа.
 
 ## Роуты и валидация

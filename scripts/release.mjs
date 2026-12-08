@@ -46,6 +46,9 @@ const PUBLISH_ORDER = [
   '@angarika/mail',
   '@angarika/storage',
   '@angarika/storage-sqlite',
+  // Миграции: порт без зависимостей; SQLite-драйвер живёт в storage-sqlite,
+  // поэтому пакет едет сразу после адаптера и до остальных надстроек.
+  '@angarika/migrations',
   '@angarika/rate-limit',
   '@angarika/queue',
   '@angarika/node',
@@ -389,7 +392,7 @@ async function main() {
     const publishArgs = ['--filter', name, 'publish', '--access', 'public', '--no-git-checks'];
 
     // 2FA интерактивно: OTP можно передать через NPM_OTP, чтобы серия
-    // из 21 пакета не упиралась в TTL кода.
+    // из 22 пакетов не упиралась в TTL кода.
     if (process.env['NPM_OTP'] !== undefined) {
       publishArgs.push('--otp', process.env['NPM_OTP']);
     }

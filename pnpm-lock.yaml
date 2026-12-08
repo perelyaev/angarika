@@ -282,6 +282,18 @@ importers:
         specifier: 3.2.4
         version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
 
+  packages/backend/migrations:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 3.2.4
+        version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
+
   packages/backend/node:
     dependencies:
       '@angarika/core':
@@ -408,6 +420,9 @@ importers:
       '@angarika/core':
         specifier: workspace:^
         version: link:../core
+      '@angarika/migrations':
+        specifier: workspace:^
+        version: link:../migrations
     devDependencies:
       '@angarika/testing':
         specifier: workspace:^
@@ -495,6 +510,12 @@ importers:
         specifier: workspace:*
         version: link:../create-angarika-backend
     devDependencies:
+      '@angarika/migrations':
+        specifier: workspace:^
+        version: link:../../backend/migrations
+      '@angarika/storage-sqlite':
+        specifier: workspace:^
+        version: link:../../backend/storage-sqlite
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11

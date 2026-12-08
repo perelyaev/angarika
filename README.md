@@ -85,7 +85,7 @@ process.on('SIGTERM', () => {
 | `create-angarika`            | Project scaffolder (`npm create angarika`)                                             |
 | `@angarika/cli`              | `angarika` CLI: IR, `make:*`, `generate:*`, `add render`, doctor, dev/build/start      |
 
-The release pipeline has **21** packages: 20 under `@angarika/*` plus
+The release pipeline has **22** packages: 21 under `@angarika/*` plus
 `create-angarika`, which is unscoped.
 
 ## Routes and validation

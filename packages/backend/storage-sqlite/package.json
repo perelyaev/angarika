@@ -19,7 +19,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/core": "workspace:^"
+    "@angarika/core": "workspace:^",
+    "@angarika/migrations": "workspace:^"
   },
   "devDependencies": {
     "@angarika/testing": "workspace:^",

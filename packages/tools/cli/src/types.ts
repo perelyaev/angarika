@@ -39,6 +39,25 @@ export interface AngarikaConfig {
   readonly middlewareDir?: string;
   readonly doctor?: AngarikaDoctorConfig;
   readonly generators?: AngarikaGeneratorsConfig;
+  /** База данных для `db:*`: драйвер, файл, каталоги миграций и сидов. */
+  readonly database?: AngarikaDatabaseConfig;
+}
+
+/**
+ * Настройки `db:*`. Драйвер и его пакет резолвятся из зависимостей проекта:
+ * `sqlite` → `@angarika/storage-sqlite`; сам CLI их не тянет.
+ */
+export interface AngarikaDatabaseConfig {
+  /** `sqlite` — единственный драйвер MVP; без него `db:*` завершится exit 3. */
+  readonly driver?: string;
+  /** Файл SQLite относительно каталога конфига, либо `:memory:`. */
+  readonly filename?: string;
+  /** Каталог(и) миграций относительно каталога конфига; по умолчанию `migrations`. */
+  readonly migrations?: string | readonly string[];
+  /** Каталог(и) сидов относительно каталога конфига; по умолчанию `seeds`. */
+  readonly seeds?: string | readonly string[];
+  /** `PRAGMA busy_timeout` для SQLite, мс. */
+  readonly busyTimeoutMs?: number;
 }
 
 export interface AngarikaDoctorConfig {
@@ -134,6 +153,8 @@ export interface CommandContext {
   readonly cwd: string;
   readonly io: CliIo;
   readonly signal: AbortSignal;
+  /** Окружение процесса: настройки БД можно задать env-переменными. */
+  readonly env: Readonly<Record<string, string | undefined>>;
   readonly config: LoadedConfig | null;
   loadConfig(): Promise<LoadedConfig>;
   loadApp(): Promise<LoadedApp>;

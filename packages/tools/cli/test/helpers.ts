@@ -2,7 +2,8 @@ import { spawnSync } from 'node:child_process';
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runCli } from '../src/run.js';
 import { CliError } from '../src/errors.js';
 
@@ -10,6 +11,8 @@ const tempDirs: string[] = [];
 
 export const CLI_PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url));
 export const CLI_BIN = join(CLI_PACKAGE_DIR, 'dist', 'bin.js');
+/** Пакеты backend-монорепы: фикстуры db:* ссылаются на их собранный dist. */
+export const BACKEND_PACKAGES_DIR = fileURLToPath(new URL('../../../backend/', import.meta.url));
 
 export interface BinResult {
   readonly code: number;
@@ -312,6 +315,105 @@ export async function writeGeneratorProject(
   await writeFixturePackage(directory, '@angarika/mcp', {
     'index.mjs': FIXTURE_MCP,
   });
+}
+
+// --- db:*: фикстуры проекта с миграциями и SQLite ---------------------------
+
+/** Пакеты монорепы, на собранный dist которых ссылаются db-фикстуры. */
+const WORKSPACE_PACKAGES: Readonly<Record<string, string>> = {
+  '@angarika/migrations': 'migrations',
+  '@angarika/storage-sqlite': 'storage-sqlite',
+};
+
+/**
+ * Пакет-обёртка в node_modules проекта: `export *` из реального dist пакета.
+ * Так e2e проверяет настоящий SQLite-драйвер, не копируя код в фикстуру.
+ */
+export async function writeWorkspacePackage(
+  projectDir: string,
+  packageName: string,
+): Promise<void> {
+  const folder = WORKSPACE_PACKAGES[packageName];
+  if (folder === undefined) throw new Error(`неизвестный workspace-пакет: ${packageName}`);
+
+  const distIndex = join(BACKEND_PACKAGES_DIR, folder, 'dist', 'index.js');
+  await writeFixturePackage(projectDir, packageName, {
+    'index.mjs': `export * from ${JSON.stringify(pathToFileURL(distIndex).href)};\n`,
+  });
+}
+
+export const DB_MIGRATIONS: Readonly<Record<string, string>> = {
+  '001_users.up.sql': 'CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL);\n',
+  '001_users.down.sql': 'DROP TABLE users;\n',
+  '002_posts.up.sql': 'CREATE TABLE posts (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL);\n',
+  '002_posts.down.sql': 'DROP TABLE posts;\n',
+};
+
+export const DB_SEEDS: Readonly<Record<string, string>> = {
+  '001_users.sql': "INSERT INTO users (id, email) VALUES (1, 'a@b.c');\n",
+  '002_posts.sql': 'INSERT INTO posts (id, user_id) VALUES (1, 1);\n',
+};
+
+export interface DbProjectOptions {
+  readonly migrations?: Readonly<Record<string, string>>;
+  readonly seeds?: Readonly<Record<string, string>>;
+  /** JS-объект для database; null — конфиг без database (проверка exit 3). */
+  readonly database?: string | null;
+  /** false — не линковать пакеты (проверка «драйвер не установлен»). */
+  readonly packages?: boolean;
+}
+
+export const DEFAULT_DATABASE_CONFIG =
+  "{ driver: 'sqlite', filename: './data/app.sqlite', migrations: 'migrations', seeds: 'seeds' }";
+
+/** Проект с миграциями, сидами, конфигом и SQLite-пакетами в node_modules. */
+export async function writeDbProject(
+  directory: string,
+  options: DbProjectOptions = {},
+): Promise<void> {
+  const migrations = options.migrations ?? DB_MIGRATIONS;
+  const seeds = options.seeds ?? DB_SEEDS;
+  const database = options.database === undefined ? DEFAULT_DATABASE_CONFIG : options.database;
+
+  await writeFakeApp(directory);
+  await writeFileIn(
+    directory,
+    'angarika.config.mjs',
+    database === null
+      ? "export default { app: './src/app.mjs' };\n"
+      : `export default { app: './src/app.mjs', database: ${database} };\n`,
+  );
+
+  for (const [name, content] of Object.entries(migrations)) {
+    await writeFileIn(directory, join('migrations', name), content);
+  }
+  for (const [name, content] of Object.entries(seeds)) {
+    await writeFileIn(directory, join('seeds', name), content);
+  }
+
+  if (options.packages !== false) {
+    await writeWorkspacePackage(directory, '@angarika/migrations');
+    await writeWorkspacePackage(directory, '@angarika/storage-sqlite');
+  } else {
+    // Каталоги нужны всегда: без пакетов ошибка должна быть про пакет.
+    await writeFileIn(directory, join('migrations', '.keep'), '');
+    await writeFileIn(directory, join('seeds', '.keep'), '');
+  }
+}
+
+export function dbFile(directory: string): string {
+  return join(directory, 'data', 'app.sqlite');
+}
+
+/** Миграционная таблица или значение из рабочей БД теста (read-only). */
+export function readSqlite<T>(path: string, read: (db: DatabaseSync) => T): T {
+  const db = new DatabaseSync(path, { readOnly: true });
+
+  try {
+    return read(db);
+  } finally {
+    db.close();
+  }
 }
 
 // --- dev --web: fake package manager и ожидание процессов ------------------

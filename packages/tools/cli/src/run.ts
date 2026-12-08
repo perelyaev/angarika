@@ -1,5 +1,6 @@
 import { createAboutCommand } from './commands/about.js';
 import { createAddCommand } from './commands/add.js';
+import { createDbCommands } from './commands/db.js';
 import { createDoctorCommand } from './commands/doctor.js';
 import { createGenerateCommand } from './commands/generate.js';
 import {
@@ -58,6 +59,7 @@ export function createRegistry(manifest: CliManifest): CommandRegistry {
   registry.register(createGenerateCommand('client'));
   registry.register(createGenerateCommand('openapi'));
   registry.register(createGenerateCommand('mcp'));
+  for (const command of createDbCommands()) registry.register(command);
 
   return registry;
 }
@@ -120,6 +122,7 @@ interface ContextInit {
   readonly cwd: string;
   readonly io: CliIo;
   readonly signal: AbortSignal;
+  readonly env: Readonly<Record<string, string | undefined>>;
   readonly config: LoadedConfig | null;
 }
 
@@ -133,6 +136,7 @@ function createContext(init: ContextInit): CommandContext {
     cwd: init.cwd,
     io: init.io,
     signal: init.signal,
+    env: init.env,
     config: init.config,
     loadConfig(): Promise<LoadedConfig> {
       if (init.config === null) {
@@ -300,6 +304,7 @@ export async function runCli(
       cwd,
       io,
       signal,
+      env,
       config,
     });
 

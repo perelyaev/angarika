@@ -14,13 +14,15 @@ function build(directory: string): void {
 }
 
 /**
- * Один раз перед всеми test-файлами: собранный bin CLI и реальные
- * пакеты-генераторы. e2e тесты не собирают их параллельно в воркерах.
+ * Один раз перед всеми test-файлами: собранный bin CLI, реальные
+ * пакеты-генераторы и SQLite-драйвер миграций. e2e тесты не собирают их
+ * параллельно в воркерах.
  */
 export function setup(): void {
   build(CLI_DIR);
 
-  for (const name of ['core', 'openapi', 'client', 'mcp']) {
+  // migrations раньше storage-sqlite: адаптер импортирует его типы.
+  for (const name of ['core', 'openapi', 'client', 'mcp', 'migrations', 'storage-sqlite']) {
     build(join(BACKEND_DIR, name));
   }
 }

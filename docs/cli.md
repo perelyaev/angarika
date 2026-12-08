@@ -2,13 +2,16 @@
 
 `@angarika/cli` — одна команда `angarika` для проекта на Angarika: посмотреть
 IR-маршруты, создать файл роута или middleware, добавить фронтенд
-(`add render`), сгенерировать артефакты из IR (`generate:*`), проверить проект
-(`doctor`) и запустить `dev`/`build`/`start` через скрипты проекта.
+(`add render`), сгенерировать артефакты из IR (`generate:*`), применить
+SQL-миграции (`db:*`), проверить проект (`doctor`) и запустить
+`dev`/`build`/`start` через скрипты проекта.
 
 - **Одна runtime-зависимость — `create-angarika`** (нужна команде `new`),
   остальное — только `node:*`. Фронтенд-адаптеры `@angarika/react|vue` CLI не
   тянет: `add render` лишь пишет файлы `web/`. Пакеты-генераторы и конвертер
   схем (`generate:*`) тоже берутся из проекта, а не из зависимостей CLI.
+  Так же и `db:*`: `@angarika/migrations` и драйвер
+  (`@angarika/storage-sqlite`) резолвятся из `node_modules` проекта.
 - **Не запускает сервер**: `route:list` и `doctor` импортируют только
   app-модуль, а `listen`/`serve` на верхнем уровне — ошибка, а не побочный
   эффект.
@@ -39,6 +42,13 @@ export default defineConfig({
   // необязательно: каталоги для make:*
   // routesDir: 'src/routes',
   // middlewareDir: 'src/middleware',
+  // необязательно: база для db:*
+  // database: {
+  //   driver: 'sqlite',
+  //   filename: './data/app.sqlite',
+  //   migrations: 'migrations',
+  //   seeds: 'seeds',
+  // },
 });
 ```
 
@@ -100,6 +110,10 @@ await handle.ready();
 | `generate:client`  | Клиент из IR → `src/generated/client/` (`--out`, `--check`)       |
 | `generate:openapi` | OpenAPI 3.1 из IR → `openapi.json` (`--out`, `--check`)           |
 | `generate:mcp`     | MCP-инструменты из IR → `mcp-tools.json` (`--out`, `--check`)     |
+| `db:migrate`       | Применить ожидающие SQL-миграции (`database` в конфиге)           |
+| `db:status`        | Applied/pending по каждому файлу; БД не изменяется                |
+| `db:rollback`      | Откатить последние миграции (`--steps N`, по умолчанию 1)         |
+| `db:seed`          | Выполнить `seeds/*.sql` из `database.seeds`                       |
 
 ## Глобальные флаги
 
@@ -127,7 +141,7 @@ await handle.ready();
 | `0`   | Успех                                                              |
 | `1`   | Ошибка выполнения (битый конфиг/app, запись файла)                 |
 | `2`   | Ошибка использования: флаги, аргументы, команда                    |
-| `3`   | Конфиг не найден, либо нет зависимости/конвертера/пакет-генератора |
+| `3`   | Конфиг не найден, либо нет зависимости/конвертера/пакет-генератора; для `db:*` — нет настроек БД, драйвера, пакета или каталога миграций/сидов |
 | `130` | Прерывание SIGINT                                                  |
 
 ## `route:list`
@@ -347,6 +361,79 @@ export default defineConfig({
 маршрутов — порядок регистрации, файлы клиента сортируются по имени, JSON —
 отступ 2 и завершающий перевод строки.
 
+## `db:migrate` / `db:status` / `db:rollback` / `db:seed`
+
+```bash
+angarika db:migrate
+angarika db:migrate --dry-run
+angarika db:status --json
+angarika db:rollback --steps 2
+angarika db:rollback --dry-run
+angarika db:seed
+```
+
+Миграции — SQL-файлы `<id>.up.sql` / `<id>.down.sql`, сиды — `<name>.sql`.
+Пакеты `@angarika/migrations` (раннер и порт) и `@angarika/storage-sqlite`
+(SQLite-драйвер) берутся из зависимостей проекта, как генераторы:
+
+```bash
+npm i @angarika/migrations @angarika/storage-sqlite
+```
+
+Конфиг (`database` опционален; без него `db:*` завершится exit `3`):
+
+```ts
+export default defineConfig({
+  app: './src/app.ts',
+  database: {
+    driver: 'sqlite', // единственный драйвер MVP
+    filename: './data/app.sqlite', // относительно каталога конфига; можно :memory:
+    migrations: 'migrations', // строка или массив каталогов
+    seeds: 'seeds',
+    // busyTimeoutMs: 5000,
+  },
+});
+```
+
+Env-фолбэк (конфиг важнее; относительные пути env — от cwd):
+
+| Переменная                  | Что задаёт                    |
+| --------------------------- | ----------------------------- |
+| `ANGARIKA_DATABASE_DRIVER`  | `database.driver`             |
+| `ANGARIKA_DATABASE_FILENAME`| `database.filename`           |
+| `ANGARIKA_MIGRATIONS_DIR`   | каталог миграций              |
+| `ANGARIKA_SEEDS_DIR`        | каталог сидов                 |
+
+Поведение:
+
+- **Строгий порядок**: `id` сравниваются лексикографически, порядок — как у
+  файлов; используйте числовой префикс `001_`, `002_`. Применённые миграции
+  обязаны быть префиксом списка файлов: применить «через одну» или удалить
+  применённый файл нельзя (`MigrationOrderError`, exit `1`).
+- **Checksum SHA-256** считается по `up` (CRLF и LF дают один хеш). Изменение
+  применённого файла — `ChecksumMismatchError`, exit `1`: создайте новую
+  миграцию, а не правьте старую.
+- **Транзакция на миграцию**: SQL и запись в `_angarika_migrations`
+  (`id`, `checksum`, `applied_at`, `execution_ms`) коммитятся вместе; падение
+  SQL откатывает DDL и запись.
+- **Идемпотентность**: повторный `db:migrate` ничего не пишет; уже применённое
+  попадает в `skipped`.
+- **`--dry-run`** проверяет историю, checksum и показывает план, ничего не
+  записывая; `db:status` и `--dry-run` не создают файл БД (read-only).
+- **`db:rollback`** требует `down` у каждой миграции в плане: план проверяется
+  целиком до первого SQL, `--steps` больше применённых откатывает все.
+- **Сиды** выполняются по порядку, каждый в своей транзакции, и не
+  отслеживаются таблицей: идемпотентность (`INSERT OR IGNORE` и т.п.) — на
+  стороне SQL.
+- `--json` отдаёт отчёт `{ command, driver, filename, mode, ok, ... }`; ошибки
+  в `--json` — JSON `{ error, code }` в stderr, как у остальных команд.
+- Ошибки: нет `database`/`driver`/`filename`, неизвестный драйвер, нет пакета
+  драйвера, нет каталога миграций/сидов — exit `3` с действием; ошибки файлов,
+  checksum, порядка, SQL — exit `1`; неверный `--steps` — exit `2`.
+
+Каталог файла БД создаётся при записи (`db:migrate`, `db:seed`,
+`db:rollback`); `status`/`--dry-run` файл не создают.
+
 ## Публичный API
 
 ```ts
@@ -366,8 +453,9 @@ const registry = new CommandRegistry().register(hello);
 
 `contractVersion = 1` фиксирует форму `defineCommand`, `defineConfig`, типов
 `Command`/`CommandContext`/`OptionSpec`/`ArgSpec`, `CommandRegistry` и кодов
-выхода. Расширение (новые команды, флаги, проверки) контракт не ломает;
-изменение сигнатур — ломает.
+выхода. `CommandContext` расширен полем `env` (настройки БД из окружения), а
+`AngarikaConfig` — полем `database`; это расширение контракт не ломает.
+Изменение сигнатур — ломает.
 
 ## Ограничения MVP
 
@@ -382,3 +470,7 @@ const registry = new CommandRegistry().register(hello);
   верхнем уровне не блокируется.
 - `--no-input`/`--yes` принимаются парсером и прокидываются в контекст, но
   интерактивных сценариев в MVP нет: команды не задают вопросов.
+- `db:*` поддерживают только драйвер `sqlite` (`@angarika/storage-sqlite`).
+  Checksum покрывает `up`: изменение `down` не отслеживается. Сиды не
+  записываются в таблицу истории — повторный `db:seed` выполнит их снова.
+  Отдельного `--to <id>` и автосоздания миграций нет.

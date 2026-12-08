@@ -48,3 +48,25 @@ storage.close(): void
 
 Для тестов `:memory:`; для персистентности — путь к файлу во временном
 каталоге. `close()` обязателен перед удалением файла.
+
+## Драйвер миграций
+
+`@angarika/storage-sqlite` содержит SQLite-реализацию порта
+`MigrationStore` из `@angarika/migrations`:
+
+```ts
+import { createSqliteMigrationStore } from '@angarika/storage-sqlite';
+
+const store = createSqliteMigrationStore({ path: './data/app.sqlite' });
+// store.setup(), store.applied(), store.transaction(...)
+store.close();
+```
+
+- Таблица `_angarika_migrations` (`id`, `checksum`, `applied_at`,
+  `execution_ms`) создаётся идемпотентно.
+- Одна транзакция на миграцию: `BEGIN IMMEDIATE` → SQL → запись → `COMMIT`;
+  ошибка откатывает и DDL, и запись.
+- `readOnly: true` не создаёт файл: `status` и `--dry-run` видят пустую
+  историю вместо пустой БД, а `transaction()` отказывает.
+- Драйвер синхронный (`node:sqlite`), порт асинхронный; контракт и
+  ограничения — в [`migrations.md`](migrations.md).

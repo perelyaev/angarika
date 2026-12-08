@@ -1,8 +1,6 @@
-import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { CliError, ExitCode, errorMessage } from './errors.js';
-import { fileExists, readJsonFile, type ProjectManifest } from './project.js';
+import { importPackageModule, locateProjectPackage } from './packages.js';
+import type { ProjectManifest } from './project.js';
 import type { AngarikaConfig, RouteIR, ToJsonSchema } from './types.js';
 import { isRecord } from './util.js';
 export type GeneratorKind = 'client' | 'openapi' | 'mcp';
@@ -54,159 +52,13 @@ export type GeneratedBundle =
   | { readonly output: 'directory'; readonly files: ReadonlyMap<string, string> }
   | { readonly output: 'file'; readonly content: string };
 
-type RequireFn = ReturnType<typeof createRequire>;
-
-function requireFrom(root: string): RequireFn {
-  return createRequire(join(root, '__angarika_cli__.cjs'));
-}
-
-/** Кандидаты входа из манифеста: exports → main → bin → index.js. */
-function entryCandidates(manifestPath: string, manifest: Record<string, unknown>): string[] {
-  const packageDir = dirname(manifestPath);
-  const candidates: string[] = [];
-
-  const exportsField = manifest.exports;
-  if (typeof exportsField === 'string') {
-    candidates.push(resolve(packageDir, exportsField));
-  } else if (isRecord(exportsField)) {
-    const dot = exportsField['.'];
-    if (typeof dot === 'string') {
-      candidates.push(resolve(packageDir, dot));
-    } else if (isRecord(dot)) {
-      for (const key of ['import', 'default', 'node']) {
-        const value = dot[key];
-        if (typeof value === 'string') candidates.push(resolve(packageDir, value));
-      }
-    }
-  }
-
-  const main = manifest.main;
-  if (typeof main === 'string') candidates.push(resolve(packageDir, main));
-
-  const bin = manifest.bin;
-  if (typeof bin === 'string') {
-    candidates.push(resolve(packageDir, bin));
-  } else if (isRecord(bin)) {
-    for (const value of Object.values(bin)) {
-      if (typeof value === 'string') candidates.push(resolve(packageDir, value));
-    }
-  }
-
-  candidates.push(join(packageDir, 'index.js'));
-
-  return [...new Set(candidates)];
-}
-
-interface PackageLocation {
-  readonly entries: readonly string[];
-  readonly version: string | null;
-}
-
-/**
- * package.json объявленного пакета в node_modules проекта (и его предков).
- * Явный обход, а не require.resolve: глобальный NODE_PATH (pnpm virtual store
- * при `pnpm -r test`) не должен делать вид, что пакета нет в проекте.
- */
-async function findProjectPackageManifest(
-  root: string,
-  packageName: string,
-): Promise<string | null> {
-  const parts = packageName.split('/').filter((part) => part !== '');
-  let current = resolve(root);
-
-  for (;;) {
-    const candidate = join(current, 'node_modules', ...parts, 'package.json');
-    if (await fileExists(candidate)) return candidate;
-
-    const parent = dirname(current);
-    if (parent === current) return null;
-    current = parent;
-  }
-}
-
-/**
- * Резолв пакета из проекта: сначала убеждаемся, что пакет объявлен в
- * node_modules проекта, затем createRequire даёт фактический вход (с учётом
- * exports-карт). Пакеты валидатора и генераторов никогда не берутся из
- * зависимостей самого CLI.
- */
-async function locatePackage(
-  fromDirs: readonly string[],
-  packageName: string,
-): Promise<PackageLocation | null> {
-  for (const root of fromDirs) {
-    const manifestPath = await findProjectPackageManifest(root, packageName);
-    if (manifestPath === null) continue;
-
-    let parsed: unknown;
-    try {
-      parsed = await readJsonFile(manifestPath);
-    } catch (error) {
-      throw new CliError(
-        `generate: не удалось прочитать package.json пакета ${packageName}: ${errorMessage(error)}`,
-        ExitCode.NoConfig,
-      );
-    }
-
-    if (!isRecord(parsed)) continue;
-
-    const entries = new Set<string>();
-    let requireFromRoot: RequireFn | null;
-    try {
-      requireFromRoot = requireFrom(root);
-    } catch {
-      requireFromRoot = null;
-    }
-
-    if (requireFromRoot !== null) {
-      try {
-        entries.add(requireFromRoot.resolve(packageName));
-      } catch {
-        // exports-карта не даёт require-вход — останутся кандидаты из манифеста.
-      }
-    }
-
-    for (const candidate of entryCandidates(manifestPath, parsed)) entries.add(candidate);
-
-    return {
-      entries: [...entries],
-      version: typeof parsed.version === 'string' ? parsed.version : null,
-    };
-  }
-
-  return null;
-}
-
-async function importFirstAvailable(entries: readonly string[]): Promise<{
-  readonly module: Record<string, unknown> | null;
-  readonly error: string | null;
-}> {
-  let lastError: string | null = null;
-
-  for (const candidate of entries) {
-    if (!(await fileExists(candidate))) continue;
-
-    try {
-      const module = (await import(/* @vite-ignore */ pathToFileURL(candidate).href)) as Record<
-        string,
-        unknown
-      >;
-      return { module, error: null };
-    } catch (error) {
-      lastError = errorMessage(error);
-    }
-  }
-
-  return { module: null, error: lastError };
-}
-
 /** Загрузка пакета-генератора проекта; любые проблемы — exit 3. */
 export async function loadGenerator(
   fromDirs: readonly string[],
   kind: GeneratorKind,
 ): Promise<LoadedGenerator> {
   const spec = GENERATOR_SPECS[kind];
-  const location = await locatePackage(fromDirs, spec.packageName);
+  const location = await locateProjectPackage(fromDirs, spec.packageName);
 
   if (location === null) {
     throw new CliError(
@@ -216,7 +68,7 @@ export async function loadGenerator(
     );
   }
 
-  const imported = await importFirstAvailable(location.entries);
+  const imported = await importPackageModule(location.entries);
   if (imported.module === null) {
     throw new CliError(
       `generate:${kind}: не удалось загрузить ${spec.packageName}` +
@@ -261,8 +113,8 @@ export async function resolveToJsonSchema(
   const configured = config.generators?.toJsonSchema;
   if (configured !== undefined) return configured;
 
-  const location = await locatePackage(fromDirs, 'zod');
-  const imported = location === null ? null : await importFirstAvailable(location.entries);
+  const location = await locateProjectPackage(fromDirs, 'zod');
+  const imported = location === null ? null : await importPackageModule(location.entries);
   const toJSONSchema = imported?.module?.toJSONSchema;
 
   if (typeof toJSONSchema !== 'function') {
