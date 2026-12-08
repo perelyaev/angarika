@@ -1,10 +1,13 @@
 # @angarika/react
 
-React adapters for Angarika: `AngarikaProvider`, `useQuery`, `useMutation`.
+React adapters for Angarika: `AngarikaProvider`, `useQuery`, `useMutation`,
+`useSubscription`.
 
 - **Zero runtime dependencies** (only the `react` peer, `>=18.2 <20`).
 - **Cancellation first**: every fetcher/mutator receives an `AbortSignal`;
   unmount, deps change, refetch and StrictMode remount abort the stale request.
+- **WS subscriptions**: `useSubscription` wraps the generated `connect<Name>`
+  client, closes the socket on unmount/deps change and never connects during SSR.
 - **SSR-safe**: `useQuery` renders `initialData` during `renderToString`.
 
 ## Install
@@ -85,6 +88,49 @@ StrictMode-safe: the double mount never leaks an `AbortError` into state.
 request; unmount aborts the active one; `reset()` clears state and aborts.
 `mutate` resolves with data or `undefined` (errors land in `error`).
 
+### `useSubscription(connector, options?)`
+
+The generator emits a WS client per route, e.g.
+`connectWsChat(url, factory, handlers) → { send, close }`. Wrap it into a
+connector — the hook owns the connection lifecycle:
+
+```tsx
+import { connectWsChat, type ChatInbound, type ChatOutbound } from './api/generated/ws.js';
+import { useSubscription } from '@angarika/react';
+
+const connector = (handlers: {
+  onMessage: (message: ChatOutbound) => void;
+  onClose: (code: number, reason: string) => void;
+}) => connectWsChat('/ws/chat', (url) => new WebSocket(url), handlers);
+
+function Chat({ roomId }: { roomId: string }) {
+  const { data, isConnected, error, send, close, reconnect } = useSubscription<
+    ChatOutbound,
+    ChatInbound
+  >(connector, { deps: [roomId] });
+
+  return (
+    <>
+      <p>{isConnected ? 'online' : 'offline'}</p>
+      {error ? <p>connect error</p> : null}
+      <p>{data?.text}</p>
+      <button onClick={() => send({ text: 'hi' })}>send</button>
+      <button onClick={close}>close</button>
+      <button onClick={reconnect}>reconnect</button>
+    </>
+  );
+}
+```
+
+Options: `enabled`, `deps`, `onMessage`, `onError`, `onClose`. Result:
+`{ data, error, isConnected, send, close, reconnect }` — `data` is the last
+received message, `error` is a connection error only.
+
+Lifecycle: connects in an effect after mount, closes on unmount, on `deps`
+change and on `reconnect()`; StrictMode's double effect closes the duplicate
+connection and ignores its late messages. On the server the effect never runs,
+so `isConnected` is `false` during SSR.
+
 ## SSR
 
 ```tsx
@@ -103,6 +149,8 @@ hydrate with the same `initialData` on the client.
 ## Limitations (MVP)
 
 - No cache, deduplication, retries, polling or window-focus refetching.
+- No automatic reconnect/backoff: `reconnect()` is manual; `data` keeps only the
+  last message and there is no history buffer.
 - `deps` is a stable-length array; changing its length between renders is a bug.
 - `onSuccess`/`onError` live in refs and are not part of the query identity.
 - No `Suspense` integration and no `useInfiniteQuery`.

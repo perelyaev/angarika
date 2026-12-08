@@ -61,29 +61,29 @@ process.on('SIGTERM', () => {
 
 ## Packages
 
-| Package                      | What it does                                                                      |
-| ---------------------------- | --------------------------------------------------------------------------------- |
-| `@angarika/core`             | App, router, context, validation, ports. No `node:*` imports                      |
-| `@angarika/cors`             | CORS middleware with explicit origin policy                                       |
-| `@angarika/metrics`          | Prometheus text, loopback listener, zero dependencies                             |
-| `@angarika/node`             | `node:http` adapter, graceful shutdown, fast mode by default                      |
-| `@angarika/websocket`        | WebSocket transport for Node (`ws`)                                               |
-| `@angarika/auth`             | JWT HS256, `AuthPort`, `requireAuth`/`requireRole` guards                         |
-| `@angarika/openapi`          | OpenAPI 3.1 generator from IR                                                     |
-| `@angarika/mcp`              | MCP tools from IR: JSON-RPC over stdio                                            |
-| `@angarika/hub`              | Rooms, broadcast, history/replay over `StoragePort`                               |
-| `@angarika/file-server`      | Streaming static files, ETag/304, Range, traversal protection                     |
-| `@angarika/client-generator` | Typed client generator from IR                                                    |
-| `@angarika/react`            | React hooks: provider, `useQuery`, `useMutation` with AbortSignal                 |
-| `@angarika/vue`              | Vue composables: plugin, `useQuery`, `useMutation` with AbortSignal               |
-| `@angarika/testing`          | `MemoryTransport` and shared `StoragePort` contract suite                         |
-| `@angarika/mail`             | `MailPort` and SMTP submission client                                             |
-| `@angarika/storage`          | `StoragePort` + in-memory adapter with TTL and prefixes                           |
-| `@angarika/storage-sqlite`   | Persistent `StoragePort` on `node:sqlite` (WAL, TTL)                              |
-| `@angarika/rate-limit`       | `RateLimitPort` + in-memory fixed-window adapter                                  |
-| `@angarika/queue`            | `QueuePort` + in-memory queue: at-most-once, delay, graceful close                |
-| `create-angarika`            | Project scaffolder (`npm create angarika`)                                        |
-| `@angarika/cli`              | `angarika` CLI: IR, `make:*`, `generate:*`, `add render`, doctor, dev/build/start |
+| Package                      | What it does                                                                           |
+| ---------------------------- | -------------------------------------------------------------------------------------- |
+| `@angarika/core`             | App, router, context, validation, ports. No `node:*` imports                           |
+| `@angarika/cors`             | CORS middleware with explicit origin policy                                            |
+| `@angarika/metrics`          | Prometheus text, loopback listener, zero dependencies                                  |
+| `@angarika/node`             | `node:http` adapter, graceful shutdown, fast mode by default                           |
+| `@angarika/websocket`        | WebSocket transport for Node (`ws`)                                                    |
+| `@angarika/auth`             | JWT HS256, `AuthPort`, `requireAuth`/`requireRole` guards                              |
+| `@angarika/openapi`          | OpenAPI 3.1 generator from IR                                                          |
+| `@angarika/mcp`              | MCP tools from IR: JSON-RPC over stdio                                                 |
+| `@angarika/hub`              | Rooms, broadcast, history/replay over `StoragePort`                                    |
+| `@angarika/file-server`      | Streaming static files, ETag/304, Range, traversal protection                          |
+| `@angarika/client-generator` | Typed client generator from IR                                                         |
+| `@angarika/react`            | React hooks: provider, `useQuery`, `useMutation`, `useSubscription` with AbortSignal   |
+| `@angarika/vue`              | Vue composables: plugin, `useQuery`, `useMutation`, `useSubscription` with AbortSignal |
+| `@angarika/testing`          | `MemoryTransport` and shared `StoragePort` contract suite                              |
+| `@angarika/mail`             | `MailPort` and SMTP submission client                                                  |
+| `@angarika/storage`          | `StoragePort` + in-memory adapter with TTL and prefixes                                |
+| `@angarika/storage-sqlite`   | Persistent `StoragePort` on `node:sqlite` (WAL, TTL)                                   |
+| `@angarika/rate-limit`       | `RateLimitPort` + in-memory fixed-window adapter                                       |
+| `@angarika/queue`            | `QueuePort` + in-memory queue: at-most-once, delay, graceful close                     |
+| `create-angarika`            | Project scaffolder (`npm create angarika`)                                             |
+| `@angarika/cli`              | `angarika` CLI: IR, `make:*`, `generate:*`, `add render`, doctor, dev/build/start      |
 
 The release pipeline has **21** packages: 20 under `@angarika/*` plus
 `create-angarika`, which is unscoped.
@@ -149,11 +149,11 @@ gate regenerates the demo artifacts from the current IR.
 
 ### Frontend adapters
 
-`@angarika/react` and `@angarika/vue` add a provider plus `useQuery` /
-`useMutation` on top of the generated client. Every fetcher and mutator
-receives an `AbortSignal`; unmount, deps change and refetch cancel the stale
-request. Both packages are peer-only — the backend never depends on React or
-Vue.
+`@angarika/react` and `@angarika/vue` add a provider plus `useQuery`,
+`useMutation` and `useSubscription` on top of the generated client. Every
+fetcher and mutator receives an `AbortSignal`; unmount, deps change and refetch
+cancel the stale request, and WS subscriptions close the socket on unmount.
+Both packages are peer-only — the backend never depends on React or Vue.
 
 ```tsx
 import { AngarikaProvider, useQuery } from '@angarika/react';

@@ -1,11 +1,14 @@
 # @angarika/vue
 
 Vue adapters for Angarika: `createAngarikaPlugin`, `provideAngarika`,
-`useQuery`, `useMutation`.
+`useQuery`, `useMutation`, `useSubscription`.
 
 - **Zero runtime dependencies** (only the `vue` peer, `>=3.4 <4`).
 - **Cancellation first**: every fetcher/mutator receives an `AbortSignal`;
   scope dispose, deps change and refetch abort the stale request.
+- **WS subscriptions**: `useSubscription` wraps the generated `connect<Name>`
+  client, closes the socket in `onScopeDispose`/on deps change and never
+  connects during SSR.
 - **SSR-safe**: `useQuery` renders `initialData` during `renderToString`.
 
 ## Install
@@ -88,6 +91,46 @@ the fetcher ignored the signal.
 request; scope dispose aborts the active one; `reset()` clears state and aborts.
 `mutate` resolves with data or `undefined` (errors land in `error`).
 
+### `useSubscription(connector, options?)`
+
+The generator emits a WS client per route, e.g.
+`connectWsChat(url, factory, handlers) → { send, close }`. Wrap it into a
+connector — the composable owns the connection lifecycle:
+
+```vue
+<script setup lang="ts">
+import { useSubscription } from '@angarika/vue';
+import { connectWsChat, type ChatInbound, type ChatOutbound } from './api/generated/ws.js';
+
+const connector = (handlers: {
+  onMessage: (message: ChatOutbound) => void;
+  onClose: (code: number, reason: string) => void;
+}) => connectWsChat('/ws/chat', (url) => new WebSocket(url), handlers);
+
+const { data, isConnected, error, send, close, reconnect } = useSubscription<
+  ChatOutbound,
+  ChatInbound
+>(connector, { deps: [] });
+</script>
+
+<template>
+  <p>{{ isConnected ? 'online' : 'offline' }}</p>
+  <p v-if="error">connect error</p>
+  <p>{{ data?.text }}</p>
+  <button @click="send({ text: 'hi' })">send</button>
+  <button @click="close">close</button>
+  <button @click="reconnect">reconnect</button>
+</template>
+```
+
+Options: `enabled` (`boolean | Ref<boolean>`), `deps` (`watch` sources),
+`onMessage`, `onError`, `onClose`. Result refs: `{ data, error, isConnected }`
+plus `send`, `close`, `reconnect`; `data` is the last received message.
+
+Lifecycle: connects in `onMounted`, closes in `onScopeDispose` (unmount), on
+`deps` change and on `reconnect()`. On the server `onMounted`/watchers do not
+run, so no socket is opened and `isConnected` is `false` during SSR.
+
 ## SSR
 
 ```ts
@@ -106,6 +149,8 @@ hydrate with the same `initialData` on the client.
 ## Limitations (MVP)
 
 - No cache, deduplication, retries, polling or window-focus refetching.
+- No automatic reconnect/backoff: `reconnect()` is manual; `data` keeps only the
+  last message and there is no history buffer.
 - `fetcher` and callbacks are captured once in `setup()`: read reactive state
   through refs/getters inside them.
 - `deps` accepts Vue `watch` sources (refs/getters); plain values do not react.

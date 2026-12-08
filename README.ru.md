@@ -62,27 +62,27 @@ process.on('SIGTERM', () => {
 
 ## Пакеты
 
-| Пакет                        | Что делает                                                                        |
-| ---------------------------- | --------------------------------------------------------------------------------- |
-| `@angarika/core`             | App, роутер, контекст, валидация, порты. Без `node:*`                             |
-| `@angarika/cors`             | CORS-middleware с явной политикой origin                                          |
-| `@angarika/node`             | Адаптер `node:http`, graceful shutdown, fast-mode по умолчанию                    |
-| `@angarika/websocket`        | WebSocket-транспорт для Node (`ws`)                                               |
-| `@angarika/auth`             | JWT HS256, `AuthPort`, guards `requireAuth`/`requireRole`                         |
-| `@angarika/openapi`          | Генератор OpenAPI 3.1 из IR                                                       |
-| `@angarika/mcp`              | MCP-инструменты из IR: JSON-RPC over stdio                                        |
-| `@angarika/hub`              | Комнаты, broadcast, history/replay поверх `StoragePort`                           |
-| `@angarika/file-server`      | Статика, ETag/304, Range, защита от traversal                                     |
-| `@angarika/client-generator` | Генератор типизированного клиента из IR                                           |
-| `@angarika/react`            | React-хуки: провайдер, `useQuery`, `useMutation` с AbortSignal                    |
-| `@angarika/vue`              | Vue-композаблы: плагин, `useQuery`, `useMutation` с AbortSignal                   |
-| `@angarika/testing`          | `MemoryTransport` и общий контракт-сьют `StoragePort`                             |
-| `@angarika/mail`             | `MailPort` и SMTP-клиент через submission-релей                                   |
-| `@angarika/storage`          | `StoragePort` + in-memory адаптер с TTL и префиксами                              |
-| `@angarika/storage-sqlite`   | Персистентный `StoragePort` на `node:sqlite` (WAL, TTL)                           |
-| `@angarika/queue`            | `QueuePort` + in-memory очередь: at-most-once, delay, graceful close              |
-| `create-angarika`            | Шаблон проекта (`npm create angarika`)                                            |
-| `@angarika/cli`              | CLI `angarika`: IR, `make:*`, `generate:*`, `add render`, doctor, dev/build/start |
+| Пакет                        | Что делает                                                                         |
+| ---------------------------- | ---------------------------------------------------------------------------------- |
+| `@angarika/core`             | App, роутер, контекст, валидация, порты. Без `node:*`                              |
+| `@angarika/cors`             | CORS-middleware с явной политикой origin                                           |
+| `@angarika/node`             | Адаптер `node:http`, graceful shutdown, fast-mode по умолчанию                     |
+| `@angarika/websocket`        | WebSocket-транспорт для Node (`ws`)                                                |
+| `@angarika/auth`             | JWT HS256, `AuthPort`, guards `requireAuth`/`requireRole`                          |
+| `@angarika/openapi`          | Генератор OpenAPI 3.1 из IR                                                        |
+| `@angarika/mcp`              | MCP-инструменты из IR: JSON-RPC over stdio                                         |
+| `@angarika/hub`              | Комнаты, broadcast, history/replay поверх `StoragePort`                            |
+| `@angarika/file-server`      | Статика, ETag/304, Range, защита от traversal                                      |
+| `@angarika/client-generator` | Генератор типизированного клиента из IR                                            |
+| `@angarika/react`            | React-хуки: провайдер, `useQuery`, `useMutation`, `useSubscription` с AbortSignal  |
+| `@angarika/vue`              | Vue-композаблы: плагин, `useQuery`, `useMutation`, `useSubscription` с AbortSignal |
+| `@angarika/testing`          | `MemoryTransport` и общий контракт-сьют `StoragePort`                              |
+| `@angarika/mail`             | `MailPort` и SMTP-клиент через submission-релей                                    |
+| `@angarika/storage`          | `StoragePort` + in-memory адаптер с TTL и префиксами                               |
+| `@angarika/storage-sqlite`   | Персистентный `StoragePort` на `node:sqlite` (WAL, TTL)                            |
+| `@angarika/queue`            | `QueuePort` + in-memory очередь: at-most-once, delay, graceful close               |
+| `create-angarika`            | Шаблон проекта (`npm create angarika`)                                             |
+| `@angarika/cli`              | CLI `angarika`: IR, `make:*`, `generate:*`, `add render`, doctor, dev/build/start  |
 
 В релизном конвейере **21** пакет: 20 под `@angarika/*` плюс
 `create-angarika` — он вне скоупа.
@@ -149,9 +149,10 @@ await writeClient(files, './frontend/api/generated');
 ### Frontend-адаптеры
 
 `@angarika/react` и `@angarika/vue` добавляют к сгенерированному клиенту
-провайдер и `useQuery`/`useMutation`. Каждый фетчер и мутатор получает
-`AbortSignal`: unmount, смена deps и refetch отменяют устаревший запрос.
-Оба пакета — только peer-зависимости: бэкенд не зависит от React и Vue.
+провайдер и `useQuery`/`useMutation`/`useSubscription`. Каждый фетчер и мутатор
+получает `AbortSignal`: unmount, смена deps и refetch отменяют устаревший
+запрос, а WS-подписки закрывают сокет при unmount. Оба пакета — только
+peer-зависимости: бэкенд не зависит от React и Vue.
 
 ```tsx
 import { AngarikaProvider, useQuery } from '@angarika/react';

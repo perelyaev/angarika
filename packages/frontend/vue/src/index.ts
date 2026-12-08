@@ -6,3 +6,11 @@ export {
   type UseQueryOptions,
   type UseQueryResult,
 } from './use-query.js';
+export {
+  useSubscription,
+  type SubscriptionConnection,
+  type SubscriptionConnector,
+  type SubscriptionHandlers,
+  type UseSubscriptionOptions,
+  type UseSubscriptionResult,
+} from './subscription.js';

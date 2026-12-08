@@ -8,9 +8,10 @@
 
 `@angarika/client-generator` уже отдаёт самодостаточный типизированный клиент
 из IR (`client.ts`, `types.ts`, `errors.ts`, `ws.ts`). Адаптеры добавляют к нему
-тонкий UI-слой: провайдер клиента и два примитива работы с запросами —
-`useQuery` и `useMutation`. Никакого собственного кэша и «магического»
-состояния: только отмена, актуальность ответа и совместимость с SSR.
+тонкий UI-слой: провайдер клиента и три примитива — `useQuery`, `useMutation`
+и `useSubscription` (WS-подписки поверх сгенерированного `ws.ts`). Никакого
+собственного кэша и «магического» состояния: только отмена, актуальность
+ответа, закрытие сокета и совместимость с SSR.
 
 Правила, которые не меняются:
 
@@ -22,13 +23,16 @@
   `dependencies` у пакетов нет.
 - **Отмена — часть контракта, а не опция.** Фетчеры и мутаторы получают
   `AbortSignal` из адаптера и обязаны прокинуть его в клиент.
+- **Жизненный цикл сокета — на адаптере.** `useSubscription` открывает
+  соединение после mount, закрывает его при unmount/смене deps/ручном
+  reconnect и не подключается на сервере.
 
 ## Пакеты
 
-| Пакет             | Peer               | Экспорт                                                                             |
-| ----------------- | ------------------ | ----------------------------------------------------------------------------------- |
-| `@angarika/react` | `react >=18.2 <20` | `AngarikaProvider`, `useAngarika`, `useQuery`, `useMutation`                        |
-| `@angarika/vue`   | `vue >=3.4 <4`     | `createAngarikaPlugin`, `provideAngarika`, `useAngarika`, `useQuery`, `useMutation` |
+| Пакет             | Peer               | Экспорт                                                                                                |
+| ----------------- | ------------------ | ------------------------------------------------------------------------------------------------------ |
+| `@angarika/react` | `react >=18.2 <20` | `AngarikaProvider`, `useAngarika`, `useQuery`, `useMutation`, `useSubscription`                        |
+| `@angarika/vue`   | `vue >=3.4 <4`     | `createAngarikaPlugin`, `provideAngarika`, `useAngarika`, `useQuery`, `useMutation`, `useSubscription` |
 
 ## Отмена в сгенерированном клиенте
 
@@ -56,6 +60,67 @@ await client.getUsers(undefined, { signal: controller.signal });
 `createClient({ signal })` задаёт сигнал по умолчанию, `RequestOptions.signal`
 конкретного вызова его перекрывает. Так `useQuery`/`useMutation` отменяют
 именно свой запрос, не ломая остальные.
+
+## WebSocket-подписки
+
+Для WS-маршрутов `generateClient` кладёт в `ws.ts` функцию на маршрут:
+
+```ts
+// ws.ts, сгенерирован из IR
+export function connectWsChat(
+  url: string,
+  factory: (url: string) => WebSocketLike,
+  handlers: {
+    onMessage: (message: WsChatOutbound) => void;
+    onClose?: (code: number, reason: string) => void;
+  },
+): { send: (message: WsChatInbound) => void; close: (code?: number, reason?: string) => void };
+```
+
+Адаптер не меняет этот контракт: `useSubscription` принимает
+`SubscriptionConnector` — обвязку, которая передаёт handlers в сгенерированный
+`connect<Name>` и возвращает `{ send, close }`. Типовой коннектор:
+
+```ts
+import { connectWsChat, type ChatInbound, type ChatOutbound } from './api/generated/ws.js';
+import type { SubscriptionConnector } from '@angarika/react'; // или @angarika/vue
+
+const chatConnector: SubscriptionConnector<ChatOutbound, ChatInbound> = (handlers) =>
+  connectWsChat('/ws/chat', (url) => new WebSocket(url), handlers);
+```
+
+API одинаковый в обеих библиотеках (в Vue `data`/`error`/`isConnected` — refs):
+
+```ts
+const { data, error, isConnected, send, close, reconnect } = useSubscription(chatConnector, {
+  deps: [roomId],
+  onMessage,
+  onError,
+  onClose,
+});
+```
+
+- `data` — последнее сообщение (не история); сбрасывается при переподключении.
+- `error` — только ошибка создания соединения (исключение коннектора), не
+  ошибка отдельного сообщения.
+- `isConnected` — соединение открыто и ещё не закрыто.
+- `send(message)` — отправка через сгенерированный клиент; no-op без соединения.
+- `close(code?, reason?)` — ручное закрытие; `reconnect()` — пересоздать
+  соединение (без автоматического backoff).
+
+Жизненный цикл:
+
+- **React**: connect в `useEffect` после mount; cleanup закрывает сокет при
+  unmount, смене `deps`, `reconnect()` и в StrictMode (дубль эффекта
+  закрывается, его поздние сообщения игнорируются). На сервере эффекты не
+  выполняются — `isConnected` в SSR всегда `false`.
+- **Vue**: connect в `onMounted`, закрытие в `onScopeDispose`, пересоздание по
+  `watch` (enabled, `attempt` от `reconnect`, `deps`). На сервере
+  `onMounted`/watch не срабатывают, сокет не открывается.
+
+Сгенерированный клиент остаётся единственным местом, где парсится JSON и
+типизируются сообщения: адаптер получает уже распарсенное сообщение и только
+хранит последнее.
 
 ## React
 
@@ -113,6 +178,10 @@ signal. StrictMode-safe: двойной запуск эффекта не ост�
 unmount абортит активный, `reset()` очищает состояние и абортит. `mutate`
 резолвится данными или `undefined`; ошибка остаётся в `error`.
 
+`useSubscription` для WS-маршрутов описан в разделе «WebSocket-подписки»:
+коннектор оборачивает сгенерированный `connect<Name>`, а хук закрывает сокет
+при unmount/смене deps/reconnect.
+
 ## Vue
 
 ```bash
@@ -134,9 +203,12 @@ createApp(App).use(createAngarikaPlugin(client)).mount('#app');
 `deps` — это watch-источники (`ref`/геттеры), а не «сырые» значения: так
 изменение реактивного id перезапускает запрос. `onScopeDispose` (unmount)
 абортит запрос. `useMutation` повторяет контракт React-версии, но на refs.
+`useSubscription` возвращает refs `{ data, error, isConnected }` и функции
+`send`/`close`/`reconnect`; сокет живёт от `onMounted` до `onScopeDispose`.
 
 SSR: watch-эффекты на сервере не запускаются, поэтому первый HTML содержит
-`initialData`; на клиенте гидратируйте с тем же `initialData`.
+`initialData`; на клиенте гидратируйте с тем же `initialData`. Подписка в SSR
+не открывается: `onMounted`/watch не срабатывают, `isConnected` = `false`.
 
 ## `angarika add render react|vue`
 
@@ -218,6 +290,9 @@ const html = await renderToString(app);
 
 - Нет кэша, дедупликации, ретраев, polling и refetch по фокусу окна.
 - Нет `Suspense`, `useInfiniteQuery`, оптимистичных обновлений и devtools.
+- Нет автоматического reconnect/backoff и истории сообщений: только последнее
+  сообщение в `data` и ручной `reconnect()`; `error` относится к созданию
+  соединения, а не к отдельному сообщению.
 - `onSuccess`/`onError` — уведомления, а не часть идентичности запроса;
   в Vue `fetcher` и колбэки захватываются один раз в `setup()` (читайте
   реактивное состояние через refs/геттеры).
@@ -233,9 +308,13 @@ const html = await renderToString(app);
 dev`; Vite-прокси отдаёт `/api` с бэкенда без CORS.
 2. Отмена: уйти со страницы/сменить `deps` во время запроса — в Network виден
    `canceled`, в состоянии нет ошибки и «мигания» данных.
-3. SSR: HTML первого ответа содержит `initialData` (значения из него видны в
-   `view-source`), гидратация не даёт hydration mismatch.
-4. Независимость: `npm ls react vue` в каталоге бэкенда — пусто; `web/` —
+3. WS: DevTools → Network → WS; при уходе со страницы/смене `deps` сокет
+   закрывается (код 1000), двойной mount в StrictMode не оставляет второго
+   соединения, `reconnect()` открывает новое.
+4. SSR: HTML первого ответа содержит `initialData` (значения из него видны в
+   `view-source`), подписка на сервере не открывается, гидратация не даёт
+   hydration mismatch.
+5. Независимость: `npm ls react vue` в каталоге бэкенда — пусто; `web/` —
    единственный пакет, где живут UI-зависимости.
 
 ## Проверка
@@ -249,6 +328,9 @@ pnpm verify
 
 Тесты адаптеров идут на vitest + jsdom: `@testing-library/react` для React и
 `@vue/test-utils` для Vue, SSR-рендер проверяется `renderToString`
-(`react-dom/server` и `@vue/server-renderer`). Побайтовый гейт
-`demo/gate.test.ts` перегенерирует клиент демо из текущего IR и проверяет,
-что `RequestOptions`/`signal` не «протухли».
+(`react-dom/server` и `@vue/server-renderer`). WS-подписки тестируются против
+fixture, повторяющей фактический `ws.ts` генератора (`connectWsChat` +
+`WebSocketLike`), плюс consumer-fixture, который проверяет типы обвязки
+сгенерированного клиента. Побайтовый гейт `demo/gate.test.ts` перегенерирует
+клиент демо из текущего IR и проверяет, что `RequestOptions`/`signal` не
+«протухли».
