@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.6.1] - 2026-12-09
+
+### fix
+
+- review finalization for 1.6.1 (d8aa53d)
+- **websocket**: catch async handler rejections (1d919e6)
+- **cli**: mask source literals and reuse core operationId (8e19c32)
+
+### docs
+
+- address external review brief findings (c684010)
+- external review brief for 1.6.0 (0092b8f)
+
+### test
+
+- close migration review nits (9dfa96a)
+- close auth/mail review nits (2810238)
+
 ## [1.6.0] - 2026-12-09
 
 ### feat
