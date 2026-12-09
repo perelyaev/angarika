@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.6.0] - 2026-12-09
+
+### feat
+
+- **cli**: route scanner and route:list FILE/SOURCE (36dec2a)
+
+### docs
+
+- per-package code review packets (edf9fbe)
+
 ## [1.5.0] - 2026-12-08
 
 ### feat
