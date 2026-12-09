@@ -162,3 +162,25 @@ describe('route-scan: конфликты 1.7.0', () => {
     await expect(scanRoutes(root)).rejects.toThrow(/POST \/webhooks/);
   });
 });
+
+it('объектная форма route сохраняет метод', async () => {
+  const root = await project({
+    'app/object/page.tsx': "export const route = { method: 'PUT', path: '/custom/:id' };",
+  });
+  const [route] = (await scanRoutes(root)).routes;
+  expect(route).toMatchObject({ method: 'PUT', route: '/custom/:id' });
+});
+
+it('невалидный метод объекта падает в GET', async () => {
+  const root = await project({
+    'app/bad-method/page.tsx': "export const route = { method: 'TRACE', path: '/x' };",
+  });
+  const [route] = (await scanRoutes(root)).routes;
+  expect(route).toMatchObject({ method: 'GET', route: '/x' });
+});
+
+it('index.page.tsx не добавляет сегмент index', async () => {
+  const root = await project({ 'app/webhooks/index.page.tsx': 'export const data = 1;' });
+  const [route] = (await scanRoutes(root)).routes;
+  expect(route).toMatchObject({ route: '/webhooks', source: 'legacy' });
+});

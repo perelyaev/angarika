@@ -68,3 +68,5 @@ SOURCE. Это включает:
 - мутации без `page.tsx` создают API-only роуты, а не игнорируются;
 - `route`-экспорт страницы задаёт путь её мутациям;
 - `--filter` работает и в IR-fallback без `app/`.
+
+index.page.tsx трактуется как страница каталога: pp/webhooks/index.page.tsx`n→ GET /webhooks, без сегмента index.

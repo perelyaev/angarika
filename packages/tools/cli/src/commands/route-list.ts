@@ -109,7 +109,7 @@ export function createRouteListCommand(): Command {
         name: 'verbose',
         flags: ['--verbose'],
         type: 'boolean',
-        description: 'Показать operationId, cache и tags',
+        description: 'Показать operationId, cache и tags (только для app/)',
       },
     ],
     run: async (context) => {

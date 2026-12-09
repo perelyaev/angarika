@@ -116,3 +116,10 @@ shutdown-хуков в core нет by design (закрытие через listen
 (core/src/public-api.test.ts). Исправлен React mutate после unmount.
 Бэклог: захват колбэков Vue (задокументирован), refetch-паритет,
 exports core (v2), TOCTOU-подсказка, seed-checksum. Релиз 1.6.1.
+
+### Ре-ревью route-scan 1.7.0
+
+Changes requested: объектная форма
+oute теряла метод (маскирование);
+исправлено через resolveString + allowlist, тесты PUT и invalid->GET.
+Заодно: index.page.tsx больше не даёт /dir/index; --verbose`nпомечен как app-only. Релиз 1.7.1.

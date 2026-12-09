@@ -215,14 +215,23 @@ function routeValue(masked: MaskedSource): { method: HttpMethod; path: string } 
 
   const object = /\bexport\s+(?:const|let|var)\s+route\s*=\s*\{([\s\S]*?)\}/.exec(masked.code)?.[1];
   if (object === undefined) return undefined;
-  const methodRaw = /method\s*:\s*(['"])(GET|POST|PATCH|DELETE|PUT|HEAD|OPTIONS)\1/.exec(
-    object,
-  )?.[2];
+  const methodRaw = /method\s*:\s*(['"])([^'"]*)\1/.exec(object)?.[2];
   const pathRaw = /path\s*:\s*(['"])([^'"]*)\1/.exec(object)?.[2];
   if (pathRaw === undefined) return undefined;
 
+  const methods: readonly HttpMethod[] = [
+    'GET',
+    'POST',
+    'PUT',
+    'PATCH',
+    'DELETE',
+    'HEAD',
+    'OPTIONS',
+  ];
+  const methodValue = resolveString(methodRaw ?? '', masked.strings).toUpperCase();
+  const method = methods.includes(methodValue as HttpMethod) ? (methodValue as HttpMethod) : 'GET';
   const path = resolveString(pathRaw, masked.strings);
-  return { method: (methodRaw ?? 'GET') as HttpMethod, path };
+  return { method, path };
 }
 
 function toSegments(relativePath: string): string[] {
@@ -270,7 +279,8 @@ function pageFileInfo(
   // Плоский legacy-файл: app/products/[id].page.tsx.
   if (basename.endsWith('.page.tsx') || basename.endsWith('.page.ts')) {
     const withoutExt = basename.replace(/\.page\.(tsx|ts)$/, '');
-    const flatSegments = [...segments.slice(0, -1), withoutExt];
+    const flatSegments =
+      withoutExt === 'index' ? segments.slice(0, -1) : [...segments.slice(0, -1), withoutExt];
     return { route: deriveRoute(flatSegments), source: 'legacy', segments: flatSegments };
   }
 
