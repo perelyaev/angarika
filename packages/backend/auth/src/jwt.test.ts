@@ -261,3 +261,10 @@ describe('JWT HS256', () => {
     ).toBeNull();
   });
 });
+
+describe('jwtAuth: длина ключа', () => {
+  it('отклоняет пустой и короткий ключ', () => {
+    expect(() => jwtAuth({ key: new Uint8Array(), crypto: nodeCrypto })).toThrow(RangeError);
+    expect(() => jwtAuth({ key: new Uint8Array(31), crypto: nodeCrypto })).toThrow(/32/);
+  });
+});

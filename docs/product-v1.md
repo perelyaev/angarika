@@ -84,3 +84,12 @@ build/typecheck/test. Вне скоупа: рендер, revalidate, --diff.
 и точечный прогон cli-тестов. Ревью кода было заблокировано недоступностью
 репозитория из окружения ревьюера; репозиторий публичный, подготовлен
 review-архив.
+
+### Ревью 1.6.0: результаты
+
+- Приоритет 3 (route-scan): changes requested (парсинг сырых строк,
+  вторая конвенция operationId) — исправлено; CLI 194 теста, verify зелёный.
+- Приоритет 1 (частично): resolveClientIp, static, JWT, mail — approve.
+- JWT nit: длина ключа теперь enforced (>=32 байта) + тест.
+- Mail nit: добавлены регрессионные тесты CRLF-инъекций в to/from/subject/replyTo.
+- Осталось: миграции, graceful shutdown/WS, React/Vue-хуки, semver-аудит core.

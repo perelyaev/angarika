@@ -514,3 +514,39 @@ describe('SmtpMail', () => {
     ).rejects.toThrow(/998/u);
   });
 });
+
+describe('SmtpMail: CRLF-инъекции', () => {
+  it.each([
+    ['to', { to: 'user@example.com\r\nRCPT TO:<evil@example.com>', subject: 'x', text: 'y' }],
+    ['subject', { to: 'user@example.com', subject: 'x\r\nBcc: evil@example.com', text: 'y' }],
+    [
+      'replyTo',
+      {
+        to: 'user@example.com',
+        subject: 'x',
+        text: 'y',
+        replyTo: 'a@example.com\r\nBcc: evil@example.com',
+      },
+    ],
+  ])('отклоняет CRLF в %s', async (_field, message) => {
+    const server = await fakeSmtp();
+    servers.push(server);
+    const mail = mailFor(server);
+    await expect(mail.send(message as Parameters<typeof mail.send>[0])).rejects.toThrow(TypeError);
+  });
+
+  it('отклоняет CRLF в from', async () => {
+    const server = await fakeSmtp();
+    servers.push(server);
+    const mail = new SmtpMail({
+      host: '127.0.0.1',
+      port: server.port,
+      from: 'info@example.com\r\nRCPT TO:<evil@example.com>',
+      requireTls: false,
+      onWarning: () => undefined,
+    });
+    await expect(mail.send({ to: 'user@example.com', subject: 'x', text: 'y' })).rejects.toThrow(
+      TypeError,
+    );
+  });
+});
