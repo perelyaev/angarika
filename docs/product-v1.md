@@ -123,3 +123,9 @@ Changes requested: объектная форма
 oute теряла метод (маскирование);
 исправлено через resolveString + allowlist, тесты PUT и invalid->GET.
 Заодно: index.page.tsx больше не даёт /dir/index; --verbose`nпомечен как app-only. Релиз 1.7.1.
+
+### Ре-ревью route-scan 1.7.1 — approve
+
+Регрессия объектной формы закрыта; index.page.tsx и --verbose — ок.
+Nit: метод только строковым литералом (задокументировано); lowercase
+нормализуется (тест добавлен).

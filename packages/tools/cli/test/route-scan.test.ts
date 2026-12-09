@@ -184,3 +184,11 @@ it('index.page.tsx не добавляет сегмент index', async () => {
   const [route] = (await scanRoutes(root)).routes;
   expect(route).toMatchObject({ route: '/webhooks', source: 'legacy' });
 });
+
+it('lowercase-метод объекта нормализуется в uppercase', async () => {
+  const root = await project({
+    'app/lower/page.tsx': "export const route = { method: 'put', path: '/lower' };",
+  });
+  const [route] = (await scanRoutes(root)).routes;
+  expect(route).toMatchObject({ method: 'PUT', route: '/lower' });
+});
