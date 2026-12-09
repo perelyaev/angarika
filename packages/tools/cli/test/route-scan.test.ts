@@ -142,3 +142,23 @@ describe('route-scan: расширенные случаи', () => {
     expect(routes.map((r) => `${r.method} ${r.route}`)).toEqual(['GET /new/:id', 'PATCH /new/:id']);
   });
 });
+
+describe('route-scan: конфликты 1.7.0', () => {
+  it('override-мутация конфликтует с колоцированной мутацией нового пути', async () => {
+    const root = await project({
+      'app/old/page.tsx': 'export const route = "GET /new/:id";',
+      'app/old/update.ts': 'export const update = 1;',
+      'app/new/[id]/page.tsx': 'export const data = 1;',
+      'app/new/[id]/update.ts': 'export const update = 1;',
+    });
+    await expect(scanRoutes(root)).rejects.toThrow(/PATCH \/new\/:id/);
+  });
+
+  it('API-only мутация конфликтует с существующим POST', async () => {
+    const root = await project({
+      'app/webhooks/create.ts': 'export const create = 1;',
+      'app/other/page.tsx': 'export const route = "POST /webhooks";',
+    });
+    await expect(scanRoutes(root)).rejects.toThrow(/POST \/webhooks/);
+  });
+});

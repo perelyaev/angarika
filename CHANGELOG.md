@@ -6,6 +6,17 @@
 
 - **cli**: route-scan backlog extensions (3c0b441)
 
+### behavior changes
+
+- `route`-экспорт сохраняет `PUT`/`HEAD`/`OPTIONS` буквально; в 1.6 они
+  коэрцились в `PATCH`/`GET`;
+- мутации без `page.tsx` создают API-only роуты (`app/webhooks/create.ts` →
+  `POST /webhooks`), а не игнорируются;
+- `route`-экспорт страницы задаёт путь её колоцированным мутациям;
+- изменение `route`-экспорта меняет `operationId` и может изменить OpenAPI.
+
+Подробности: `docs/route-conventions.md`.
+
 ## [1.6.1] - 2026-12-09
 
 ### fix

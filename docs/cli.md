@@ -491,7 +491,7 @@ const registry = new CommandRegistry().register(hello);
   записываются в таблицу истории — повторный `db:seed` выполнит их снова.
   Отдельного `--to <id>` и автосоздания миграций нет.
 
-Дополнительно: override сохраняет PUT/HEAD/OPTIONS как есть;
-мутация без page.tsx даёт API-only роут (pp/webhooks/create.ts →
-POST /webhooks);
-oute-экспорт страницы задаёт путь и её мутациям.
+Дополнительно: override сохраняет `PUT`/`HEAD`/`OPTIONS` как есть;
+мутация без `page.tsx` даёт API-only роут (`app/webhooks/create.ts` →
+`POST /webhooks`); `route`-экспорт страницы задаёт путь и её мутациям.
+Полные правила: [route-conventions.md](./route-conventions.md).

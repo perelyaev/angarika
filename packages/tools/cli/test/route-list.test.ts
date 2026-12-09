@@ -181,3 +181,10 @@ describe('route:list — сканер app/', () => {
     expect(result.stderr).toContain('app/a/page.tsx');
   });
 });
+it('--filter работает в IR-fallback без app/', async () => {
+  const directory = await fakeProject();
+  const result = await runIn(directory, ['route:list', '--filter', 'health']);
+  expect(result.code).toBe(0);
+  expect(result.stdout).toContain('/health');
+  expect(result.stdout).not.toContain('/users');
+});
