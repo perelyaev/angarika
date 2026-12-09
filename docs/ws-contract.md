@@ -64,6 +64,10 @@ interface Handshake {
 type SocketHandler = (socket: SocketLike, handshake: Handshake) => void;
 ```
 
+`SocketHandler` может быть async: транспорт подписывается на возвращённый
+промис, при reject логирует `ws.handler.async_error` и закрывает сокет
+кодом `1011`, не роняя процесс.
+
 Всё долгоживущее — в `socket.data`. Типы устроены так, что `Context` в `SocketHandler`
 не передаётся вообще: компилятор не даст сохранить HTTP-контекст на годы.
 

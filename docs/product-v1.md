@@ -100,3 +100,11 @@ Checksum/order/traversal/DDL-rollback/идемпотентность закры�
 Исправлены nit: тест DDL-rollback проверяет отсутствие таблицы; пустые
 up.sql/seed.sql отклоняются. Остались: TOCTOU-сообщение при конкурентном
 migrate, seed-checksum как задел. Приоритет 1 закрыт полностью.
+
+### Ревью 1.6.0: shutdown/WS
+
+Changes requested: async WS-хендлер ронял процесс через unhandled rejection —
+исправлено (catch промиса, close 1011, тест). Nit: guard upgrade при
+shutdown, unref drain-таймера и комментарий про cork исправлены;
+shutdown-хуков в core нет by design (закрытие через listenHandle.shutdown).
+Порядок остановки, race upgrade, slow-client/broadcast и утечки — закрыты.

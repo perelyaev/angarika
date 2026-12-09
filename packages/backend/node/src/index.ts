@@ -687,6 +687,11 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
   const upgradeListener = options.upgrade;
 
   server.on('upgrade', (incoming: IncomingMessage, socket: Socket, head: Buffer) => {
+    if (shuttingDown) {
+      socket.destroy();
+      return;
+    }
+
     if (upgradeListener === undefined) {
       socket.destroy();
       return;

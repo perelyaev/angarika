@@ -523,3 +523,42 @@ async function waitFor(check: () => boolean, timeoutMs = 2000): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
+
+it('async-хендлер с reject закрывает сокет 1011 и не роняет процесс', async () => {
+  // Намеренно async-хендлер: проверяем именно unhandled rejection.
+  // eslint-disable-next-line @typescript-eslint/no-misused-promises
+  const app = createApp().ws('/async-error', async () => {
+    await Promise.resolve();
+    throw new Error('async boom');
+  });
+  const handle = serve(app, {
+    port: 0,
+    host: '127.0.0.1',
+    shutdownTimeout: 500,
+    ...websocket(app),
+  });
+  await handle.ready();
+
+  const client = new WebSocket(`ws://127.0.0.1:${String(handle.port)}/async-error`);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      client.once('open', () => {
+        resolve();
+      });
+      client.once('error', (error: Error) => {
+        reject(error);
+      });
+    });
+
+    const code = await new Promise<number>((resolve) => {
+      client.once('close', (value: number) => {
+        resolve(value);
+      });
+    });
+
+    expect(code).toBe(1011);
+  } finally {
+    client.terminate();
+    await handle.shutdown();
+  }
+});

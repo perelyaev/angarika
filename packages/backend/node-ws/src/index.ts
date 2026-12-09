@@ -137,6 +137,9 @@ function createUpgradeListener(app: App, options: WebSocketOptions): UpgradeList
       app.logger.warn('ws.subprotocol.none_selected', { path });
     }
 
+    const handler = decision.handler;
+    const handshake = decision.handshake;
+
     wss.handleUpgrade(context.incoming, context.socket, context.head, (ws) => {
       // Метка на существующем TCP-соединении: WS не становится вторым in-flight.
       context.setState('ws');
@@ -154,7 +157,21 @@ function createUpgradeListener(app: App, options: WebSocketOptions): UpgradeList
       const socket = new WsSocket(ws, { ...options, logger: app.logger });
 
       try {
-        decision.handler(socket, decision.handshake);
+        // Тип SocketHandler — void; async-функция кладёт сюда Promise.
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
+        const invoke = handler as (...args: Parameters<typeof handler>) => unknown;
+        const result = invoke(socket, handshake);
+        if (result instanceof Promise) {
+          // Async-хендлер допустим, но его промис не должен уходить
+          // в unhandled rejection: закрываем только этот сокет.
+          result.catch((error: unknown) => {
+            app.logger.error('ws.handler.async_error', {
+              path,
+              error: error instanceof Error ? error.message : String(error),
+            });
+            socket.close(1011, 'internal error');
+          });
+        }
       } catch (error) {
         // Ошибка в синхронной части WS-хендлера не должна ронять процесс:
         // закрываем только этот сокет.

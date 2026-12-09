@@ -138,8 +138,9 @@ export class WsSocket implements SocketLike {
     }
 
     // Cork-first: записи в пределах синхронного сегмента копятся в буфере
-    // сокета и уходят меньшим числом writev. Массив не нужен — данные уже
-    // в буфере ws, а bufferedAmount отражает их честно.
+    // сокета и уходят меньшим числом writev. bufferedAmount считает очередь
+    // ws, но не cork-окно net.Socket (до 32 KiB), поэтому ниже есть flush
+    // по порогу.
     this.#corkBatch();
     this.#ws.send(data);
 
@@ -292,6 +293,7 @@ export class WsSocket implements SocketLike {
       this.#drainTimer = undefined;
       this.#watchDrain();
     }, WsSocket.#DRAIN_POLL_INTERVAL_MS);
+    this.#drainTimer.unref();
   }
 
   #stopTimer(): void {
