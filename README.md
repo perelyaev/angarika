@@ -82,10 +82,11 @@ process.on('SIGTERM', () => {
 | `@angarika/storage-sqlite`   | Persistent `StoragePort` on `node:sqlite` (WAL, TTL)                                   |
 | `@angarika/rate-limit`       | `RateLimitPort` + in-memory fixed-window adapter                                       |
 | `@angarika/queue`            | `QueuePort` + in-memory queue: at-most-once, delay, graceful close                     |
+| `@angarika/queue-sqlite`     | Durable `QueuePort` on `node:sqlite`: at-least-once, visibility, retry/DLQ             |
 | `create-angarika`            | Project scaffolder (`npm create angarika`)                                             |
 | `@angarika/cli`              | `angarika` CLI: IR, `make:*`, `generate:*`, `add render`, doctor, dev/build/start      |
 
-The release pipeline has **22** packages: 21 under `@angarika/*` plus
+The release pipeline has **23** packages: 22 under `@angarika/*` plus
 `create-angarika`, which is unscoped.
 
 ## Routes and validation

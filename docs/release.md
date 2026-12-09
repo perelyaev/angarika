@@ -16,12 +16,13 @@ node scripts/release.mjs minor --publish   # реально: bump + changelog + 
 --tags`); группы `feat/fix/perf/docs/test/bench/...`, хеши и scope.
 - **Порядок публикации** — ядро → надстройщики:
   `core → cors → metrics → testing → mail → storage → storage-sqlite →
-migrations → rate-limit → queue → node → auth → openapi → mcp → hub →
-file-server → websocket → client-generator → react → vue → create-angarika → cli`
-  (22 пакета). Адаптеры React/Vue едут сразу после генератора: они зависят от
-  его контракта (`AbortSignal` в `init`). `@angarika/migrations` едет сразу
-  после `storage-sqlite`: SQLite-драйвер миграций живёт в адаптере, а сам
-  пакет миграций не тянет ни одной runtime-зависимости.
+migrations → rate-limit → queue → queue-sqlite → node → auth → openapi → mcp →
+hub → file-server → websocket → client-generator → react → vue → create-angarika
+→ cli` (23 пакета). Адаптеры React/Vue едут сразу после генератора: они
+  зависят от его контракта (`AbortSignal` в `init`). `@angarika/migrations` едет
+  сразу после `storage-sqlite`: SQLite-драйвер миграций живёт в адаптере, а сам
+  пакет миграций не тянет ни одной runtime-зависимости. `queue-sqlite` едет
+  после `queue` и использует тот же SQLite-драйвер миграций.
 - **По умолчанию dry-run**: без `--publish` ничего не пишется и не
   публикуется.
 - **Bump, сборка и коммит — до публикации; тег — после**. Перед коммитом
@@ -29,7 +30,7 @@ file-server → websocket → client-generator → react → vue → create-anga
   OpenAPI-артефакты не отстали от манифестов.
 - `--skip-tests` — осознанный выход (тесты уже прогнаны вручную); **в CI не
   использовать**: это последнее место, где тесты можно случайно обойти.
-- **2FA**: серия из 22 пакетов может не влезть в TTL одного OTP. Передайте
+- **2FA**: серия из 23 пакетов может не влезть в TTL одного OTP. Передайте
   код через `NPM_OTP=123456 node scripts/release.mjs 0.1.0 --publish` —
   скрипт добавит `--otp` к каждой публикации. Повторный запуск безопасен:
   уже опубликованная версия пропускается.
@@ -46,7 +47,7 @@ file-server → websocket → client-generator → react → vue → create-anga
    подождите ещё; staged-запись финализируется не мгновенно. Повторный
    `pnpm --filter <package> publish --access public --no-git-checks` после
    репликации либо пропустит версию, либо опубликует остаток.
-5. Тег создавайте только после того, как все 22 `latest` показывают нужную
+5. Тег создавайте только после того, как все 23 `latest` показывают нужную
    версию; иначе тег будет указывать на неполный релиз.
 
 Публикация требует npm-логина; скрипт не хранит и не запрашивает токены.

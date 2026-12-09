@@ -83,6 +83,7 @@ Heartbeat — кандидат 1.9 для LLM/долгих задач; в 1.8.2 
 ## Shutdown
 
 `close()`:
+
 1. останавливает claim (poller);
 2. ждёт in-flight не дольше `drainTimeoutMs`;
 3. если не успели — возвращает свои `reserved` в `queued` (attempts уже
@@ -132,4 +133,3 @@ pollIntervalMs?, batchSize?, drainTimeoutMs?, failedTtlMs?, busyTimeoutMs? })`
 - Shutdown-release гонка: если handler завершится после drainTimeout,
   задача уже в queued и может выполниться повторно; ack после close — no-op.
   Это осознанный at-least-once, тест обязателен.
-

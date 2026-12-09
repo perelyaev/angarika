@@ -1,0 +1,48 @@
+{
+  "name": "@angarika/queue-sqlite",
+  "version": "1.7.1",
+  "private": false,
+  "description": "SQLite QueuePort для Angarika: durable at-least-once очередь на node:sqlite",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@angarika/core": "workspace:^",
+    "@angarika/migrations": "workspace:^",
+    "@angarika/storage-sqlite": "workspace:^"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/perelyaev/angarika.git",
+    "directory": "packages/backend/queue-sqlite"
+  },
+  "homepage": "https://angarika.ru",
+  "bugs": {
+    "url": "https://github.com/perelyaev/angarika/issues"
+  },
+  "keywords": [
+    "angarika",
+    "queue",
+    "sqlite",
+    "jobs",
+    "at-least-once",
+    "dead-letter"
+  ]
+}

@@ -1,6 +1,6 @@
 # Angarika 1.8 — план и тикеты
 
- База: 1.7.1, 22 пакета, ревью 1.6–1.7 закрыто.
+База: 1.7.1, 22 пакета, ревью 1.6–1.7 закрыто.
 Цель 1.8: закрыть оставшиеся production-разрывы и начать DX-слой
 «как в Next», не ломая single-node-контракт.
 
@@ -13,16 +13,16 @@
 
 ## Порядок
 
-| # | Тикет | Приоритет | Зависит от |
-|---|---|---|---|
-| 1.8.1 | Деплой 1.7.1 на сервер и production-smoke | P0 | — |
-| 1.8.2 | Durable queue: SQLite-адаптер, at-least-once | P0 | — |
-| 1.8.3 | `angarika queue:work` + graceful shutdown | P0 | 1.8.2 |
-| 1.8.4 | Render `page.tsx` (React SSR) | P1 | 1.8.1 |
-| 1.8.5 | route-scan edge: regex-литералы, optional catch-all | P1 | — |
-| 1.8.6 | `@angarika/storage-postgres` | P2 | 1.8.1 |
-| 1.8.7 | CLI v1.x: completion, `config:show`, `make:command` | P2 | — |
-| 1.8.8 | Сайт/docs: конвенции, migration guide, примеры | P2 | 1.8.4 |
+| #     | Тикет                                               | Приоритет | Зависит от |
+| ----- | --------------------------------------------------- | --------- | ---------- |
+| 1.8.1 | Деплой 1.7.1 на сервер и production-smoke           | P0        | —          |
+| 1.8.2 | Durable queue: SQLite-адаптер, at-least-once        | P0        | —          |
+| 1.8.3 | `angarika queue:work` + graceful shutdown           | P0        | 1.8.2      |
+| 1.8.4 | Render `page.tsx` (React SSR)                       | P1        | 1.8.1      |
+| 1.8.5 | route-scan edge: regex-литералы, optional catch-all | P1        | —          |
+| 1.8.6 | `@angarika/storage-postgres`                        | P2        | 1.8.1      |
+| 1.8.7 | CLI v1.x: completion, `config:show`, `make:command` | P2        | —          |
+| 1.8.8 | Сайт/docs: конвенции, migration guide, примеры      | P2        | 1.8.4      |
 
 ---
 
@@ -32,12 +32,14 @@
 разошлись.
 
 **Работы:**
+
 - собрать site/demo из `main` (1.7.1);
 - обновить зависимости на новые имена, dist, systemd unit;
 - прогнать `/livez`, `/readyz`, контактную форму, метрики, алерты;
 - зафиксировать версии в отчёте.
 
 **Акцепт:**
+
 - `node scripts/smoke.mjs` — 4×200;
 - Prometheus видит build_info 1.7.1;
 - письмо из контактной формы доставлено;
@@ -48,6 +50,7 @@
 **Зачем:** `@angarika/queue` in-memory, at-most-once; задачи теряются.
 
 **Работы:**
+
 - `@angarika/queue-sqlite`: таблица jobs (id, payload, attempts, available_at,
   locked_until, status), WAL;
 - `enqueue`, `reserve` (visibility timeout), `ack`, `nack`/retry с backoff;
@@ -55,6 +58,7 @@
 - миграция таблицы через `@angarika/migrations`.
 
 **Акцепт:**
+
 - падение воркера после reserve → задача возвращается после timeout;
 - повторный `ack` идемпотентен;
 - два воркера не берут одну задачу;
@@ -65,12 +69,14 @@
 **Зачем:** без CLI-воркера очередь не эксплуатабельна.
 
 **Работы:**
+
 - `angarika queue:work --queue default --concurrency N --once`;
 - discovery конфига, graceful SIGINT/SIGTERM: доработать текущую, не брать новые;
 - `--json` статус, exit codes 0/1/3/130;
 - docs/runbook: systemd unit.
 
 **Акцепт:**
+
 - воркер переживает SIGTERM без потери reserved-задач;
 - `--once` обрабатывает пачку и выходит;
 - e2e с SQLite-адаптером.
@@ -81,6 +87,7 @@
 закрыт.
 
 **Работы:**
+
 - `@angarika/render-react` (peer react): загрузка `page.tsx`, вызов
   `data`/`validate`, `renderToString`;
 - HTML-ответ с `Content-Type`, streaming — P2;
@@ -88,6 +95,7 @@
 - CLI `render`/dev-интеграция — после пакета.
 
 **Акцепт:**
+
 - `app/products/[id]/page.tsx` рендерится в HTML;
 - ошибки data/validate → 500/400 с логом, без утечки стека;
 - SSR-тест без `window`;
@@ -98,12 +106,14 @@
 **Зачем:** оставшиеся nit из ревью.
 
 **Работы:**
+
 - regex-литералы в `maskSource` (не считать `/.../` комментарием);
 - `[...x]` vs `[[...x]]`: различить обязательный/optional catch-all;
 - тест на кавычку/слэш в path и на regex до export;
 - при необходимости — `routeValue` только литералы (уже задокументировано).
 
 **Акцепт:**
+
 - ложных override из regex нет;
 - optional catch-all отличим в IR;
 - без регрессий 1.7.x.
@@ -113,11 +123,13 @@
 **Зачем:** single-node SQLite — не единственный сценарий.
 
 **Работы:**
+
 - `@angarika/storage-postgres` по правилу `storage-<engine>`;
 - `pg`, пул, параметризованные запросы, TTL;
 - миграции через тот же runner.
 
 **Акцепт:**
+
 - контракт-сьют storage проходит на Postgres;
 - утечек соединений нет;
 - отдельный пакет, тяжёлые deps только в нём.

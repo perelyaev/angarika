@@ -2,6 +2,8 @@
 
 `QueuePort` — асинхронная очередь в ядре. Первая реализация —
 `@angarika/queue` (`MemoryQueue`) — живёт в процессе, без брокера.
+Durable-вариант для single-node — [`@angarika/queue-sqlite`](queue-sqlite.md)
+на SQLite (at-least-once, visibility timeout, retry/DLQ).
 
 ## API
 
@@ -67,6 +69,25 @@ await done;
   которую никто не гарантирует, — хуже, чем её потерять. Не вызывайте
   `close()` из хендлера: он ждёт завершения этого же хендлера.
 - **Один потребитель.** Вторая `consume` на той же очереди — ошибка.
+
+## Durable-адаптер
+
+`@angarika/queue-sqlite` реализует тот же `QueuePort` поверх SQLite и меняет
+гарантии: at-least-once, окно `visibilityTimeoutMs`, retry с backoff и DLQ
+после `maxAttempts`. `consume` сам делает reserve → handler → ack/nack;
+`onError` получает ошибку после решения о retry/DLQ. `enqueue` поддерживает
+`delayMs`, `stats()` отдаёт `{ queued, reserved, dead }`.
+
+```ts
+import { createSqliteQueue } from '@angarika/queue-sqlite';
+
+const queue = createSqliteQueue({ filename: './data/queue.sqlite' });
+await queue.enqueue('send-mail', { to: 'user@example.com' });
+```
+
+Детали схемы, claim-транзакции, shutdown и ограничений —
+в [`queue-sqlite.md`](queue-sqlite.md). In-memory адаптер остаётся для тестов
+и для случаев, где потеря задачи допустима.
 
 ## Границы
 

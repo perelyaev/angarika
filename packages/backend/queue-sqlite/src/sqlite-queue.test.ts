@@ -1,0 +1,607 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import type { QueueTask } from '@angarika/core';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createSqliteQueue, type SqliteQueue, type SqliteQueueOptions } from './sqlite-queue.js';
+
+let directory: string;
+let counter = 0;
+
+beforeAll(async () => {
+  directory = await mkdtemp(join(tmpdir(), 'angarika-queue-sqlite-'));
+});
+
+afterAll(async () => {
+  await rm(directory, { recursive: true, force: true });
+});
+
+function databasePath(): string {
+  counter += 1;
+  return join(directory, `queue-${String(counter)}.db`);
+}
+
+interface Clock {
+  readonly now: () => number;
+  readonly current: () => number;
+  readonly advance: (ms: number) => void;
+}
+
+function createClock(start = 1_700_000_000_000): Clock {
+  let value = start;
+
+  return {
+    now: () => value,
+    current: () => value,
+    advance: (ms: number) => {
+      value += ms;
+    },
+  };
+}
+
+interface Deferred<T> {
+  readonly promise: Promise<T>;
+  readonly resolve: (value: T) => void;
+}
+
+function deferred<T = void>(): Deferred<T> {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((resolvePromise) => {
+    resolve = resolvePromise;
+  });
+
+  return { promise, resolve };
+}
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolvePromise) => {
+    setTimeout(resolvePromise, ms);
+  });
+}
+
+async function waitFor(
+  check: () => boolean | Promise<boolean>,
+  label: string,
+  timeoutMs = 2_000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+
+  for (;;) {
+    if (await check()) return;
+    if (Date.now() > deadline) {
+      throw new Error(`waitFor: ${label} не выполнено за ${String(timeoutMs)} мс`);
+    }
+    await pause(5);
+  }
+}
+
+const opened: SqliteQueue[] = [];
+
+function open(options: SqliteQueueOptions): SqliteQueue {
+  const queue = createSqliteQueue({
+    // Тесты не должны ждать реальные 100 мс/10 с из дефолтов.
+    pollIntervalMs: 5,
+    drainTimeoutMs: 100,
+    ...options,
+  });
+
+  opened.push(queue);
+  return queue;
+}
+
+afterEach(async () => {
+  const queues = opened.splice(0);
+
+  for (const queue of queues) {
+    try {
+      await queue.close();
+    } catch {
+      // Ошибку инициализации/закрытия уже показал сам тест.
+    }
+  }
+});
+
+function query<T>(filename: string, work: (db: DatabaseSync) => T): T {
+  const db = new DatabaseSync(filename);
+
+  try {
+    return work(db);
+  } finally {
+    db.close();
+  }
+}
+
+interface JobRow {
+  readonly id: string;
+  readonly queue: string;
+  readonly name: string;
+  readonly payload: string;
+  readonly status: 'queued' | 'reserved';
+  readonly attempts: number;
+  readonly max_attempts: number;
+  readonly available_at: number;
+  readonly reserved_until: number | null;
+  readonly reserved_by: string | null;
+  readonly last_error: string | null;
+}
+
+function readJob(filename: string, id: string): JobRow | undefined {
+  return query(filename, (db) => {
+    return db.prepare('SELECT * FROM queue_jobs WHERE id = ?').get(id) as JobRow | undefined;
+  });
+}
+
+interface DeadLetterRow {
+  readonly id: string;
+  readonly queue: string;
+  readonly name: string;
+  readonly attempts: number;
+  readonly error: string | null;
+  readonly failed_at: number;
+}
+
+function readDeadLetters(filename: string): readonly DeadLetterRow[] {
+  return query(filename, (db) => {
+    return db
+      .prepare('SELECT * FROM queue_dead_letters ORDER BY failed_at, id')
+      .all() as unknown as readonly DeadLetterRow[];
+  });
+}
+
+describe('SqliteQueue: схема и миграция', () => {
+  it('создаёт jobs/DLQ внутренней миграцией, включает WAL', async () => {
+    const filename = databasePath();
+    const queue = open({ filename });
+
+    await queue.enqueue('payload', { nested: [1, 'two'] });
+    expect(await queue.stats()).toEqual({ queued: 1, reserved: 0, dead: 0 });
+
+    const schema = query(filename, (db) => {
+      const tables = (
+        db
+          .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+          .all() as unknown as readonly { name: string }[]
+      ).map((row) => row.name);
+      const indexes = (
+        db
+          .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'queue_%'")
+          .all() as unknown as readonly { name: string }[]
+      ).map((row) => row.name);
+      const columns = (
+        db.prepare('PRAGMA table_info(queue_jobs)').all() as unknown as readonly {
+          name: string;
+        }[]
+      ).map((row) => row.name);
+      const journal = db.prepare('PRAGMA journal_mode').get() as { journal_mode: string };
+      const migrations = (
+        db
+          .prepare('SELECT id FROM _angarika_migrations ORDER BY rowid')
+          .all() as unknown as readonly { id: string }[]
+      ).map((row) => row.id);
+
+      return { tables, indexes, columns, journal: journal.journal_mode, migrations };
+    });
+
+    expect(schema.tables).toEqual(
+      expect.arrayContaining(['_angarika_migrations', 'queue_dead_letters', 'queue_jobs']),
+    );
+    expect(schema.indexes).toEqual(
+      expect.arrayContaining([
+        'queue_jobs_claim',
+        'queue_jobs_visibility',
+        'queue_dead_letters_failed_at',
+      ]),
+    );
+    expect(schema.columns).toEqual([
+      'id',
+      'queue',
+      'name',
+      'payload',
+      'status',
+      'attempts',
+      'max_attempts',
+      'available_at',
+      'reserved_until',
+      'reserved_by',
+      'last_error',
+      'created_at',
+      'updated_at',
+    ]);
+    expect(schema.journal).toBe('wal');
+    expect(schema.migrations).toEqual(['001_queue_schema']);
+  });
+});
+
+describe('SqliteQueue: claim и воркеры', () => {
+  it('два воркера на одном файле не берут одну задачу', async () => {
+    const filename = databasePath();
+    const clock = createClock();
+    const first = open({ filename, now: clock.now, batchSize: 5 });
+    const second = open({ filename, now: clock.now, batchSize: 5 });
+    const seen: string[] = [];
+
+    const handler = async (task: QueueTask): Promise<void> => {
+      seen.push(task.id);
+      // Уступаем event loop, чтобы второй воркер успел вклиниться.
+      await pause(1);
+    };
+
+    const firstDone = first.consume(handler);
+    const secondDone = second.consume(handler);
+    const ids: string[] = [];
+
+    for (let index = 0; index < 20; index += 1) {
+      ids.push(await first.enqueue(`job-${String(index)}`, { index }));
+    }
+
+    await waitFor(() => seen.length === ids.length, 'все задачи обработаны');
+
+    expect(seen).toHaveLength(ids.length);
+    expect(new Set(seen).size).toBe(ids.length);
+    expect([...seen].sort()).toEqual([...ids].sort());
+    await waitFor(async () => {
+      const stats = await first.stats();
+      return stats.queued === 0 && stats.reserved === 0 && stats.dead === 0;
+    }, 'очередь пуста');
+
+    await first.close();
+    await second.close();
+    await firstDone;
+    await secondDone;
+  });
+
+  it('kill после reserve: задача возвращается после visibility timeout', async () => {
+    const filename = databasePath();
+    const clock = createClock();
+    const gate = deferred();
+    const started = deferred();
+    const first = open({
+      filename,
+      now: clock.now,
+      visibilityTimeoutMs: 1_000,
+      drainTimeoutMs: 10,
+    });
+    const firstDone = first.consume(async () => {
+      started.resolve(undefined);
+      await gate.promise;
+    });
+
+    const id = await first.enqueue('slow', { n: 1 });
+    await started.promise;
+    expect(await first.stats()).toEqual({ queued: 0, reserved: 1, dead: 0 });
+
+    const seen: string[] = [];
+    const second = open({
+      filename,
+      now: clock.now,
+      visibilityTimeoutMs: 1_000,
+      drainTimeoutMs: 1_000,
+    });
+    const secondDone = second.consume((task) => {
+      seen.push(task.id);
+    });
+
+    await pause(40);
+    expect(seen).toEqual([]);
+
+    clock.advance(1_001);
+    await waitFor(() => seen.length === 1, 'вторая очередь забрала просроченную задачу');
+    expect(seen).toEqual([id]);
+    await waitFor(async () => (await second.stats()).reserved === 0, 'дубль подтверждён');
+
+    gate.resolve(undefined);
+    await first.close();
+    await second.close();
+    await firstDone;
+    await secondDone;
+  });
+
+  it('ack идемпотентен: ack после удаления строки ничего не воскрешает', async () => {
+    const filename = databasePath();
+    const clock = createClock();
+    const gate = deferred();
+    const started = deferred();
+    const first = open({
+      filename,
+      now: clock.now,
+      visibilityTimeoutMs: 1_000,
+      drainTimeoutMs: 10,
+    });
+    const firstDone = first.consume(async () => {
+      started.resolve(undefined);
+      await gate.promise;
+    });
+
+    const id = await first.enqueue('idempotent', { n: 1 });
+    await started.promise;
+
+    clock.advance(1_001);
+
+    const seen: string[] = [];
+    const second = open({ filename, now: clock.now, visibilityTimeoutMs: 1_000 });
+    const secondDone = second.consume((task) => {
+      seen.push(task.id);
+    });
+
+    await waitFor(() => seen.length === 1, 'задача доставлена повторно');
+    expect(await second.stats()).toEqual({ queued: 0, reserved: 0, dead: 0 });
+
+    gate.resolve(undefined);
+    await first.close();
+    await firstDone;
+
+    // Первый воркер сделал ack уже после delete: ошибки нет, задача не вернулась.
+    expect(readJob(filename, id)).toBeUndefined();
+    expect(await second.stats()).toEqual({ queued: 0, reserved: 0, dead: 0 });
+
+    await second.close();
+    await secondDone;
+  });
+
+  it('delayMs: задача не берётся до available_at', async () => {
+    const filename = databasePath();
+    const clock = createClock();
+    const queue = open({ filename, now: clock.now });
+    const tasks: QueueTask[] = [];
+    const done = queue.consume((task) => {
+      tasks.push(task);
+    });
+
+    const id = await queue.enqueue('later', { n: 1 }, { delayMs: 5_000 });
+
+    await pause(40);
+    expect(tasks).toEqual([]);
+    expect(await queue.stats()).toEqual({ queued: 1, reserved: 0, dead: 0 });
+
+    clock.advance(5_000);
+    await waitFor(() => tasks.length === 1, 'задача созрела');
+    expect(tasks[0]).toEqual({ id, name: 'later', payload: { n: 1 } });
+    await waitFor(async () => (await queue.stats()).queued === 0, 'задача подтверждена');
+
+    await queue.close();
+    await done;
+  });
+});
+
+describe('SqliteQueue: retry, DLQ и TTL', () => {
+  it('ошибка → backoff → DLQ после maxAttempts', async () => {
+    const filename = databasePath();
+    const clock = createClock();
+    const queue = open({
+      filename,
+      now: clock.now,
+      maxAttempts: 2,
+      visibilityTimeoutMs: 60_000,
+    });
+    const errors: string[] = [];
+    let attempts = 0;
+    const done = queue.consume(
+      () => {
+        attempts += 1;
+        throw new Error('boom');
+      },
+      {
+        onError: (error, task) => {
+          errors.push(`${task.name}:${String(error)}`);
+        },
+      },
+    );
+
+    const id = await queue.enqueue('always-fails', { n: 1 });
+
+    await waitFor(() => attempts === 1, 'первая попытка');
+    await waitFor(async () => (await queue.stats()).queued === 1, 'nack вернул задачу');
+
+    const afterFirst = readJob(filename, id);
+    expect(afterFirst).toMatchObject({
+      status: 'queued',
+      attempts: 1,
+      reserved_until: null,
+      reserved_by: null,
+      last_error: 'boom',
+    });
+
+    const delay = (afterFirst?.available_at ?? 0) - clock.current();
+    expect(delay).toBeGreaterThanOrEqual(2_000);
+    expect(delay).toBeLessThan(3_000);
+
+    await pause(50);
+    expect(attempts).toBe(1);
+
+    clock.advance(3_000);
+    await waitFor(() => attempts === 2, 'вторая попытка');
+    await waitFor(async () => (await queue.stats()).dead === 1, 'задача ушла в DLQ');
+
+    expect(await queue.stats()).toEqual({ queued: 0, reserved: 0, dead: 1 });
+    expect(readJob(filename, id)).toBeUndefined();
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toContain('always-fails');
+    expect(errors[1]).toContain('always-fails');
+
+    const dead = readDeadLetters(filename);
+    expect(dead).toHaveLength(1);
+    expect(dead[0]).toMatchObject({
+      id,
+      queue: 'default',
+      name: 'always-fails',
+      attempts: 2,
+      error: 'boom',
+    });
+
+    await queue.close();
+    await done;
+  });
+
+  it('TTL чистит DLQ при старте и не трогает queued', async () => {
+    const filename = databasePath();
+    const clock = createClock();
+    const failedTtlMs = 60_000;
+    const queue = open({
+      filename,
+      now: clock.now,
+      maxAttempts: 1,
+      failedTtlMs,
+    });
+    const done = queue.consume(() => {
+      throw new Error('dead');
+    });
+
+    await queue.enqueue('dead', null);
+    await waitFor(async () => (await queue.stats()).dead === 1, 'DLQ заполнена');
+    const deadId = readDeadLetters(filename)[0]?.id;
+    expect(deadId).toBeDefined();
+    await queue.enqueue('alive', null, { delayMs: failedTtlMs * 2 });
+
+    await queue.close();
+    await done;
+
+    clock.advance(failedTtlMs + 1);
+
+    const restarted = open({ filename, now: clock.now, failedTtlMs });
+    expect(await restarted.stats()).toEqual({ queued: 1, reserved: 0, dead: 0 });
+    expect(readDeadLetters(filename)).toEqual([]);
+    expect(readJob(filename, deadId ?? '')).toBeUndefined();
+
+    await restarted.close();
+  });
+
+  it('stats считает queued/reserved/dead по своей очереди', async () => {
+    const filename = databasePath();
+    const clock = createClock();
+    const gate = deferred();
+    const started = deferred();
+    const emails = open({ filename, now: clock.now, queue: 'emails' });
+    const other = open({ filename, now: clock.now, queue: 'other' });
+    const done = emails.consume(async () => {
+      started.resolve(undefined);
+      await gate.promise;
+    });
+
+    await emails.enqueue('mail', { to: 'user@example.com' });
+    await other.enqueue('elsewhere', null);
+    await started.promise;
+
+    expect(await emails.stats()).toEqual({ queued: 0, reserved: 1, dead: 0 });
+    expect(await other.stats()).toEqual({ queued: 1, reserved: 0, dead: 0 });
+
+    gate.resolve(undefined);
+    await waitFor(async () => (await emails.stats()).reserved === 0, 'emails обработана');
+
+    await emails.close();
+    await other.close();
+    await done;
+  });
+});
+
+describe('SqliteQueue: shutdown', () => {
+  it('close ждёт in-flight, закрывает БД и идемпотентен', async () => {
+    const filename = databasePath();
+    const queue = open({ filename, drainTimeoutMs: 1_000 });
+    const started = deferred();
+    let finished = false;
+    const done = queue.consume(async () => {
+      started.resolve(undefined);
+      await pause(20);
+      finished = true;
+    });
+
+    const id = await queue.enqueue('ok', null);
+    await started.promise;
+    const closePromise = queue.close();
+
+    expect(queue.close()).toBe(closePromise);
+    await closePromise;
+
+    expect(finished).toBe(true);
+    expect(readJob(filename, id)).toBeUndefined();
+    await done;
+
+    await expect(queue.enqueue('x', null)).rejects.toThrow(/закрыта/u);
+    await expect(queue.stats()).rejects.toThrow(/закрыта/u);
+    await expect(queue.close()).resolves.toBeUndefined();
+  });
+
+  it('close после drainTimeout возвращает reserved с backoff; рестарт даёт дубль', async () => {
+    const filename = databasePath();
+    const clock = createClock();
+    const gate = deferred();
+    const started = deferred();
+    const queue = open({ filename, now: clock.now, drainTimeoutMs: 10 });
+    const executed: string[] = [];
+    const done = queue.consume(async (task) => {
+      executed.push(task.id);
+      started.resolve(undefined);
+      await gate.promise;
+    });
+
+    const id = await queue.enqueue('slow', { n: 1 });
+    await started.promise;
+
+    await queue.close();
+
+    const released = readJob(filename, id);
+    expect(released).toMatchObject({
+      status: 'queued',
+      attempts: 1,
+      reserved_until: null,
+      reserved_by: null,
+    });
+
+    const delay = (released?.available_at ?? 0) - clock.current();
+    expect(delay).toBeGreaterThanOrEqual(2_000);
+    expect(delay).toBeLessThan(3_000);
+
+    // Handler завершается уже после close: ack — no-op, строка остаётся queued.
+    gate.resolve(undefined);
+    await done;
+    expect(readJob(filename, id)?.status).toBe('queued');
+    expect(executed).toEqual([id]);
+
+    clock.advance(3_000);
+    const seen: string[] = [];
+    const restarted = open({ filename, now: clock.now });
+    const restartedDone = restarted.consume((task) => {
+      seen.push(task.id);
+    });
+
+    await waitFor(() => seen.length === 1, 'задача выполнена повторно после рестарта');
+    expect(seen).toEqual([id]);
+    await waitFor(async () => (await restarted.stats()).queued === 0, 'дубль подтверждён');
+
+    await restarted.close();
+    await restartedDone;
+  });
+});
+
+describe('SqliteQueue: валидация', () => {
+  it('отклоняет :memory: и невалидные числовые опции', () => {
+    expect(() => createSqliteQueue({ filename: '' })).toThrow(RangeError);
+    expect(() => createSqliteQueue({ filename: ':memory:' })).toThrow(RangeError);
+    expect(() => createSqliteQueue({ filename: databasePath(), queue: '' })).toThrow(RangeError);
+    expect(() => createSqliteQueue({ filename: databasePath(), maxAttempts: 0 })).toThrow(
+      RangeError,
+    );
+    expect(() => createSqliteQueue({ filename: databasePath(), batchSize: 1.5 })).toThrow(
+      RangeError,
+    );
+    expect(() => createSqliteQueue({ filename: databasePath(), drainTimeoutMs: -1 })).toThrow(
+      RangeError,
+    );
+    expect(() => createSqliteQueue({ filename: databasePath(), failedTtlMs: -1 })).toThrow(
+      RangeError,
+    );
+    expect(() => createSqliteQueue({ filename: databasePath(), busyTimeoutMs: 1.5 })).toThrow(
+      RangeError,
+    );
+  });
+
+  it('payload должен быть JSON-совместимым', async () => {
+    const queue = open({ filename: databasePath() });
+
+    await expect(queue.enqueue('bad', undefined)).rejects.toThrow(TypeError);
+    await expect(queue.enqueue('bad', 1n)).rejects.toThrow(TypeError);
+
+    await queue.close();
+  });
+});

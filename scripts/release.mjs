@@ -51,6 +51,9 @@ const PUBLISH_ORDER = [
   '@angarika/migrations',
   '@angarika/rate-limit',
   '@angarika/queue',
+  // Durable-адаптер поверх SQLite: зависит от migrations и storage-sqlite,
+  // поэтому едет после порт-пакета очереди.
+  '@angarika/queue-sqlite',
   '@angarika/node',
   '@angarika/auth',
   '@angarika/openapi',

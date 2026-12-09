@@ -81,10 +81,11 @@ process.on('SIGTERM', () => {
 | `@angarika/storage`          | `StoragePort` + in-memory адаптер с TTL и префиксами                               |
 | `@angarika/storage-sqlite`   | Персистентный `StoragePort` на `node:sqlite` (WAL, TTL)                            |
 | `@angarika/queue`            | `QueuePort` + in-memory очередь: at-most-once, delay, graceful close               |
+| `@angarika/queue-sqlite`     | Durable `QueuePort` на `node:sqlite`: at-least-once, visibility, retry/DLQ         |
 | `create-angarika`            | Шаблон проекта (`npm create angarika`)                                             |
 | `@angarika/cli`              | CLI `angarika`: IR, `make:*`, `generate:*`, `add render`, doctor, dev/build/start  |
 
-В релизном конвейере **22** пакета: 21 под `@angarika/*` плюс
+В релизном конвейере **23** пакета: 22 под `@angarika/*` плюс
 `create-angarika` — он вне скоупа.
 
 ## Роуты и валидация

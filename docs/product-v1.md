@@ -135,18 +135,17 @@ Nit: метод только строковым литералом (задоку
 Зафиксирован roadmap-1.8.md: P0 — деплой 1.7.1, durable queue, queue:work;
 P1 — render page.tsx и route-scan edge; P2 — storage-postgres, CLI v1.x, docs.
 
-
 ### 1.8.1 — деплой 1.7.1
 
 Сервер обновлён до 1.7.1: новые имена пакетов, Node 24,
 APP_VERSION=1.7.1 для build_info. Smoke 4x200, /healthz 404,
 contact honeypot 200, метрика contact=1, build_info=1.7.1.
 
-
-### 1.8.2 — дизайн queue-sqlite
+### 1.8.2 — дизайн и реализация queue-sqlite
 
 Зафиксирован docs/design/queue-sqlite.md: схема jobs/DLQ, claim под
 BEGIN IMMEDIATE + busy_timeout, фиксированное visibility-окно, backoff,
 TTL DLQ, shutdown с release reserved, at-least-once и идемпотентность.
-Код не начат — ожидается ревью дизайна.
-
+Реализован `@angarika/queue-sqlite` (в релиз 1.8.0): внутренняя миграция,
+claim/visibility/backoff/DLQ, shutdown-release, `stats()`, 12 тестов.
+Детали — docs/queue-sqlite.md, ревью — docs/review/queue-sqlite.md.
