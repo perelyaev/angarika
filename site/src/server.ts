@@ -25,7 +25,7 @@ if (!Number.isSafeInteger(contactLimit) || contactLimit <= 0) {
   throw new Error('CONTACT_LIMIT должен быть положительным целым');
 }
 
-const metrics = new Metrics();
+const metrics = new Metrics(process.env.APP_VERSION ?? '0.0.0');
 const metricsServer = startMetricsServer(metrics, Number(process.env.METRICS_PORT ?? 9464));
 
 const app = createSiteApp({
