@@ -1,6 +1,6 @@
 {
   "name": "@angarika/queue-sqlite",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "private": false,
   "description": "SQLite QueuePort для Angarika: durable at-least-once очередь на node:sqlite",
   "license": "MIT",

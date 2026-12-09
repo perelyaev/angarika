@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.8.0] - 2026-12-09
+
+### feat
+
+- **queue**: durable sqlite queue 1.8 (cb71c88)
+- app version in metrics for deploy (10dd66e)
+
+### docs
+
+- queue design review notes (bf982a7)
+- queue-sqlite design review (052d89e)
+- 1.8 roadmap and tickets (1775d1b)
+- object route method literal and lowercase (3053b8f)
+- 1.7.1 behavior notes (8dd7af9)
+
 ## [1.7.1] - 2026-12-09
 
 ### fix

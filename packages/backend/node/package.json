@@ -1,6 +1,6 @@
 {
   "name": "@angarika/node",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "private": false,
   "description": "Node-транспорт для Angarika: адаптер node:http поверх стандартных Request/Response",
   "license": "MIT",

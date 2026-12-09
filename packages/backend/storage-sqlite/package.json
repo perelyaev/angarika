@@ -1,6 +1,6 @@
 {
   "name": "@angarika/storage-sqlite",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "private": false,
   "description": "SQLite StoragePort для Angarika: персистентность между рестартами",
   "license": "MIT",
