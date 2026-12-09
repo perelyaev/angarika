@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.7.1] - 2026-12-09
+
+### fix
+
+- **cli**: object route method and index page (04ed016)
+
+### test
+
+- **cli**: route-scan conflict coverage and conventions docs (5cb2912)
+
 ## [1.7.0] - 2026-12-09
 
 ### feat
