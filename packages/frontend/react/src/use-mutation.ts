@@ -32,15 +32,19 @@ export function useMutation<TData, TVars>(
   const mutatorRef = useLatestRef(mutator);
   const controllerRef = useRef<AbortController | null>(null);
   const sequence = useRef(0);
+  const disposed = useRef(false);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    disposed.current = false;
+    return () => {
+      disposed.current = true;
       controllerRef.current?.abort();
-    },
-    [],
-  );
+    };
+  }, []);
 
   const mutate = useCallback(async (vars: TVars): Promise<TData | undefined> => {
+    if (disposed.current) return undefined;
+
     controllerRef.current?.abort();
 
     const controller = new AbortController();

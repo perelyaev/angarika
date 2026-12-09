@@ -108,3 +108,11 @@ Changes requested: async WS-хендлер ронял процесс через 
 shutdown, unref drain-таймера и комментарий про cork исправлены;
 shutdown-хуков в core нет by design (закрытие через listenHandle.shutdown).
 Порядок остановки, race upgrade, slow-client/broadcast и утечки — закрыты.
+
+### Ревью 1.6.0 завершено: approve
+
+Хуки React/Vue — approve (StrictMode/SSR/утечки закрыты). Semver core:
+задокументированный API 1.5.0 присутствует; добавлен golden-снапшот экспортов
+(core/src/public-api.test.ts). Исправлен React mutate после unmount.
+Бэклог: захват колбэков Vue (задокументирован), refetch-паритет,
+exports core (v2), TOCTOU-подсказка, seed-checksum. Релиз 1.6.1.

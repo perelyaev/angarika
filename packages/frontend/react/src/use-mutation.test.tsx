@@ -1,4 +1,12 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useMutation, type MutationMutator } from './index.js';
 
@@ -124,5 +132,16 @@ describe('useMutation', () => {
     unmount();
 
     expect(signals[0]?.aborted).toBe(true);
+  });
+});
+
+describe('useMutation после unmount', () => {
+  it('mutate не запускает запрос после размонтирования', async () => {
+    const mutator = vi.fn(() => Promise.resolve('ok'));
+    const { result, unmount } = renderHook(() => useMutation(mutator));
+    unmount();
+
+    await expect(result.current.mutate(7)).resolves.toBeUndefined();
+    expect(mutator).not.toHaveBeenCalled();
   });
 });
