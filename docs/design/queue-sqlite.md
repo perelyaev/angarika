@@ -118,3 +118,18 @@ pollIntervalMs?, batchSize?, drainTimeoutMs?, failedTtlMs?, busyTimeoutMs? })`
 - shutdown с in-flight: release + рестарт → выполнение;
 - TTL чистит DLQ, не трогает queued;
 - пустая очередь не создаёт файл в read-only режиме (если применимо).
+
+## Уточнения после design-review
+
+- isibilityTimeoutMs — опция с дефолтом 300000, не хардкод.
+- nqueue(name, payload, { delayMs }) поддержан: vailable_at = now + delayMs;
+  задержка и backoff — одна колонка vailable_at.
+- Порядок доставки не гарантирован: retry/backoff и конкурентные воркеры
+  ломают FIFO.
+- Таблицы создаются через @angarika/migrations (внутренняя миграция),
+  не ad-hoc CREATE TABLE IF NOT EXISTS.
+- stats() — точка наблюдаемости: pending/reserved/dead counts.
+- Shutdown-release гонка: если handler завершится после drainTimeout,
+  задача уже в queued и может выполниться повторно; ack после close — no-op.
+  Это осознанный at-least-once, тест обязателен.
+
