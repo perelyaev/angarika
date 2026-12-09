@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.7.0] - 2026-12-09
+
+### feat
+
+- **cli**: route-scan backlog extensions (3c0b441)
+
 ## [1.6.1] - 2026-12-09
 
 ### fix
