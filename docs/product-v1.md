@@ -129,3 +129,9 @@ oute теряла метод (маскирование);
 Регрессия объектной формы закрыта; index.page.tsx и --verbose — ок.
 Nit: метод только строковым литералом (задокументировано); lowercase
 нормализуется (тест добавлен).
+
+## План 1.8
+
+Зафиксирован roadmap-1.8.md: P0 — деплой 1.7.1, durable queue, queue:work;
+P1 — render page.tsx и route-scan edge; P2 — storage-postgres, CLI v1.x, docs.
+
