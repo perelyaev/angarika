@@ -517,3 +517,9 @@ channel, method)` + optional `recordContact`;
 ### other
 
 - **core**: контракт WebSocket без реализации (a868aff)
+
+### behavior
+
+- объектная форма oute сохраняет method; невалидный метод → GET;
+- index.page.tsx трактуется как страница каталога (/dir, не /dir/index).
+
