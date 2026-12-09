@@ -42,6 +42,20 @@ describe('discoverMigrations', () => {
     expect(migrations[1]?.sourcePath?.endsWith('002_posts.up.sql')).toBe(true);
   });
 
+  it('пустой up — MigrationFileError', async () => {
+    const root = join(directory, 'discover-empty-up');
+    await writeIn(root, '001_empty.up.sql', '  \n\t');
+
+    await expect(discoverMigrations(root)).rejects.toBeInstanceOf(MigrationFileError);
+  });
+
+  it('пустой seed — MigrationFileError', async () => {
+    const root = join(directory, 'discover-empty-seed');
+    await writeIn(root, '001_empty.sql', '\n');
+
+    await expect(discoverSeeds(root)).rejects.toBeInstanceOf(MigrationFileError);
+  });
+
   it('down необязателен', async () => {
     const root = join(directory, 'discover-no-down');
     await writeIn(root, '001_users.up.sql', 'SELECT 1;\n');

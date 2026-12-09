@@ -127,6 +127,10 @@ export async function discoverMigrations(directory: string): Promise<readonly Mi
     if (upFileName === undefined) continue;
 
     const upSql = await readSqlFile(root, directory, upFileName);
+    if (upSql.trim() === '') {
+      throw new MigrationFileError(`up-файл ${upFileName} пуст: миграция должна содержать SQL`);
+    }
+
     const downFileName = down.get(id);
     const downSql =
       downFileName === undefined ? null : await readSqlFile(root, directory, downFileName);
@@ -168,6 +172,10 @@ export async function discoverSeeds(directory: string): Promise<readonly Seed[]>
     assertSafeName(name, fileName);
 
     const sql = await readSqlFile(root, directory, fileName);
+    if (sql.trim() === '') {
+      throw new MigrationFileError(`seed-файл ${fileName} пуст: сид должен содержать SQL`);
+    }
+
     seeds.push({ name, sql, checksum: checksumOf(sql), sourcePath: join(directory, fileName) });
   }
 

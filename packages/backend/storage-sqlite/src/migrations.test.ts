@@ -204,7 +204,8 @@ describe('MigrationRunner на SQLite', () => {
   });
 
   it('падение SQL откатывает DDL и запись', async () => {
-    const store = createSqliteMigrationStore({ path: databasePath() });
+    const path = databasePath();
+    const store = createSqliteMigrationStore({ path });
     const broken: readonly Migration[] = [
       USERS,
       { id: '002_broken', up: 'CREATE TABLE broken (id INTEGER); SELECT * FROM missing_table;' },
@@ -214,6 +215,7 @@ describe('MigrationRunner на SQLite', () => {
     await expect(runner.migrate()).rejects.toMatchObject({ code: 'migration_execution' });
     const status = await runner.status();
     expect(status.applied.map(({ id }) => id)).toEqual(['001_users']);
+    expect(tables(path)).not.toContain('broken');
     store.close();
   });
 

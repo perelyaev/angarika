@@ -93,3 +93,10 @@ review-архив.
 - JWT nit: длина ключа теперь enforced (>=32 байта) + тест.
 - Mail nit: добавлены регрессионные тесты CRLF-инъекций в to/from/subject/replyTo.
 - Осталось: миграции, graceful shutdown/WS, React/Vue-хуки, semver-аудит core.
+
+### Ревью 1.6.0: миграции — approve
+
+Checksum/order/traversal/DDL-rollback/идемпотентность закрыты кодом и тестами.
+Исправлены nit: тест DDL-rollback проверяет отсутствие таблицы; пустые
+up.sql/seed.sql отклоняются. Остались: TOCTOU-сообщение при конкурентном
+migrate, seed-checksum как задел. Приоритет 1 закрыт полностью.
