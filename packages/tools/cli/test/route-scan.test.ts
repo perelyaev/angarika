@@ -2,6 +2,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { operationIdOf } from '@angarika/core';
 import { operationIdFor, RouteConflictError, scanRoutes } from '../src/route-scan.js';
 
 const dirs: string[] = [];
@@ -76,6 +77,28 @@ describe('сканер app/**/page.tsx', () => {
     await expect(scanRoutes(root)).rejects.toThrow(RouteConflictError);
     await expect(scanRoutes(root)).rejects.toThrow(/a\/page\.tsx \(override\)/);
     await expect(scanRoutes(root)).rejects.toThrow(/b\/page\.tsx \(override\)/);
+  });
+
+  it('operationId совпадает с core и валиден для дефисов', async () => {
+    const root = await project({ 'app/my-items/page.tsx': 'export const data = 1;' });
+    const [route] = (await scanRoutes(root)).routes;
+    expect(route?.operationId).toBe(operationIdOf('GET', '/my-items'));
+    expect(route?.operationId).toBe('get_my_items');
+  });
+
+  it('комментарии и строки не активируют route/cache/tags', async () => {
+    const root = await project({
+      'app/x/page.tsx':
+        '// export const route = "PATCH /hijacked";\n' +
+        'const text = "export const route = \\"DELETE /hijacked\\"";\n' +
+        '/* export const cache = "no-store"; export const tags = ["x"]; */\n' +
+        'export const data = 1;',
+    });
+
+    const [route] = (await scanRoutes(root)).routes;
+    expect(route).toMatchObject({ route: '/x', source: 'convention' });
+    expect(route?.cache).toBeUndefined();
+    expect(route?.tags).toBeUndefined();
   });
 
   it('не исполняет page.tsx', async () => {

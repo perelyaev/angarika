@@ -1,5 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
+import { operationIdOf } from '@angarika/core';
 
 export type RouteSource = 'convention' | 'override' | 'legacy';
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
@@ -80,99 +81,96 @@ async function walk(directory: string): Promise<string[]> {
   return files;
 }
 
-/** Убирает комментарии и содержимое строк, сохраняя переводы строк. */
-function stripCommentsAndStrings(source: string): string {
-  let result = '';
+interface MaskedSource {
+  readonly code: string;
+  readonly strings: readonly string[];
+}
+
+/**
+ * Маскирует комментарии и строковые литералы. Строки заменяются
+ * плейсхолдерами, значения сохраняются отдельно: парсер видит только код,
+ * но может достать литерал route/cache/tags, не исполняя файл.
+ */
+function maskSource(source: string): MaskedSource {
+  let code = '';
+  const strings: string[] = [];
   let index = 0;
-  let state: 'code' | 'line' | 'block' | 'single' | 'double' | 'template' = 'code';
 
   while (index < source.length) {
     const char = source[index] ?? '';
     const next = source[index + 1] ?? '';
 
-    if (state === 'code') {
-      if (char === '/' && next === '/') {
-        state = 'line';
-        result += '  ';
-        index += 2;
-      } else if (char === '/' && next === '*') {
-        state = 'block';
-        result += '  ';
-        index += 2;
-      } else if (char === "'") {
-        state = 'single';
-        result += ' ';
-        index += 1;
-      } else if (char === '"') {
-        state = 'double';
-        result += ' ';
-        index += 1;
-      } else if (char === '`') {
-        state = 'template';
-        result += ' ';
-        index += 1;
-      } else {
-        result += char;
+    if (char === '/' && next === '/') {
+      while (index < source.length && source[index] !== '\n') {
+        code += ' ';
         index += 1;
       }
       continue;
     }
 
-    if (state === 'line') {
-      if (char === '\n') {
-        state = 'code';
-        result += '\n';
-      } else {
-        result += ' ';
-      }
-      index += 1;
-      continue;
-    }
-
-    if (state === 'block') {
-      if (char === '*' && next === '/') {
-        state = 'code';
-        result += '  ';
-        index += 2;
-      } else {
-        result += char === '\n' ? '\n' : ' ';
-        index += 1;
-      }
-      continue;
-    }
-
-    // Внутри строки: экранирование и закрывающая кавычка.
-    if (char === '\\') {
-      result += '  ';
+    if (char === '/' && next === '*') {
+      code += '  ';
       index += 2;
+      while (index < source.length) {
+        if (source[index] === '*' && source[index + 1] === '/') {
+          code += '  ';
+          index += 2;
+          break;
+        }
+        code += source[index] === '\n' ? '\n' : ' ';
+        index += 1;
+      }
       continue;
     }
-    if (
-      (state === 'single' && char === "'") ||
-      (state === 'double' && char === '"') ||
-      (state === 'template' && char === '`')
-    ) {
-      state = 'code';
+
+    if (char === "'" || char === '"' || char === '`') {
+      const quote = char;
+      let value = '';
+      index += 1;
+      while (index < source.length) {
+        const current = source[index] ?? '';
+        if (current === '\\') {
+          value += current + (source[index + 1] ?? '');
+          index += 2;
+          continue;
+        }
+        if (current === quote) {
+          index += 1;
+          break;
+        }
+        value += current;
+        index += 1;
+      }
+      const placeholder = `__ANG_STR_${String(strings.length)}__`;
+      strings.push(value);
+      code += `"${placeholder}"`;
+      continue;
     }
-    result += char === '\n' ? '\n' : ' ';
+
+    code += char;
     index += 1;
   }
 
-  return result;
+  return { code, strings };
 }
 
-export function exportedNames(source: string): Set<string> {
-  const clean = stripCommentsAndStrings(source);
+function resolveString(value: string, strings: readonly string[]): string {
+  const match = /^__ANG_STR_(\d+)__$/.exec(value);
+  if (match?.[1] === undefined) return value;
+  return strings[Number(match[1])] ?? '';
+}
+
+function exportedNamesFromCode(code: string): Set<string> {
   const names = new Set<string>();
 
   const declaration =
     /\bexport\s+(?:async\s+)?(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/g;
-  for (const match of clean.matchAll(declaration)) {
+  for (const match of code.matchAll(declaration)) {
     if (match[1] !== undefined) names.add(match[1]);
   }
 
   const list = /\bexport\s*\{([^}]*)\}/g;
-  for (const match of clean.matchAll(list)) {
+  for (const match of code.matchAll(list)) {
     for (const part of (match[1] ?? '').split(',')) {
       const trimmed = part.trim();
       if (trimmed === '') continue;
@@ -185,23 +183,28 @@ export function exportedNames(source: string): Set<string> {
   return names;
 }
 
-function stringExport(source: string, name: string): string | undefined {
-  const pattern = new RegExp(`\\bexport\\s+(?:const|let|var)\\s+${name}\\s*=\\s*(['"])([^'"]*)\\1`);
-  return pattern.exec(source)?.[2];
+export function exportedNames(source: string): Set<string> {
+  return exportedNamesFromCode(maskSource(source).code);
 }
 
-function arrayExport(source: string, name: string): string[] | undefined {
+function stringExport(masked: MaskedSource, name: string): string | undefined {
+  const pattern = new RegExp(`\\bexport\\s+(?:const|let|var)\\s+${name}\\s*=\\s*(['"])([^'"]*)\\1`);
+  const value = pattern.exec(masked.code)?.[2];
+  return value === undefined ? undefined : resolveString(value, masked.strings);
+}
+
+function arrayExport(masked: MaskedSource, name: string): string[] | undefined {
   const pattern = new RegExp(`\\bexport\\s+(?:const|let|var)\\s+${name}\\s*=\\s*\\[([^\\]]*)\\]`);
-  const body = pattern.exec(source)?.[1];
+  const body = pattern.exec(masked.code)?.[1];
   if (body === undefined) return undefined;
 
   return [...body.matchAll(/(['"])([^'"]*)\1/g)]
-    .map((match) => match[2])
-    .filter((value): value is string => value !== undefined);
+    .map((match) => resolveString(match[2] ?? '', masked.strings))
+    .filter((value) => value !== '');
 }
 
-function routeValue(source: string): { method: HttpMethod; path: string } | undefined {
-  const literal = stringExport(source, 'route');
+function routeValue(masked: MaskedSource): { method: HttpMethod; path: string } | undefined {
+  const literal = stringExport(masked, 'route');
   if (literal !== undefined) {
     const match = /^(GET|POST|PATCH|DELETE|PUT|HEAD|OPTIONS)\s+(\/\S*)$/.exec(literal.trim());
     if (match) {
@@ -216,13 +219,16 @@ function routeValue(source: string): { method: HttpMethod; path: string } | unde
     return { method: 'GET', path: literal.startsWith('/') ? literal : `/${literal}` };
   }
 
-  const object = /\bexport\s+(?:const|let|var)\s+route\s*=\s*\{([\s\S]*?)\}/.exec(source)?.[1];
+  const object = /\bexport\s+(?:const|let|var)\s+route\s*=\s*\{([\s\S]*?)\}/.exec(masked.code)?.[1];
   if (object === undefined) return undefined;
-  const method = /method\s*:\s*(['"])(GET|POST|PATCH|DELETE|PUT|HEAD|OPTIONS)\1/.exec(object)?.[2];
-  const path = /path\s*:\s*(['"])([^'"]*)\1/.exec(object)?.[2];
-  if (path === undefined) return undefined;
+  const methodRaw = /method\s*:\s*(['"])(GET|POST|PATCH|DELETE|PUT|HEAD|OPTIONS)\1/.exec(
+    object,
+  )?.[2];
+  const pathRaw = /path\s*:\s*(['"])([^'"]*)\1/.exec(object)?.[2];
+  if (pathRaw === undefined) return undefined;
 
-  return { method: (method === 'PUT' ? 'PATCH' : (method ?? 'GET')) as HttpMethod, path };
+  const path = resolveString(pathRaw, masked.strings);
+  return { method: (methodRaw === 'PUT' ? 'PATCH' : (methodRaw ?? 'GET')) as HttpMethod, path };
 }
 
 function toSegments(relativePath: string): string[] {
@@ -243,22 +249,7 @@ function deriveRoute(segments: readonly string[]): string {
 
 /** operationId зависит только от метода и пути, не от имени файла/папки. */
 export function operationIdFor(method: string, route: string): string {
-  const parts = route
-    .split('/')
-    .filter((part) => part !== '')
-    .map((part) => {
-      if (part === '*') return 'Path';
-      if (part.startsWith(':')) return `By${capitalize(part.slice(1))}`;
-      if (part.startsWith('*')) return `By${capitalize(part.slice(1))}Path`;
-      return capitalize(part.replace(/[^A-Za-z0-9]+/g, ' '));
-    });
-  const suffix = parts.join('');
-  return `${method.toLowerCase()}${suffix === '' ? 'Root' : suffix}`;
-}
-
-function capitalize(value: string): string {
-  if (value === '') return '';
-  return value.charAt(0).toUpperCase() + value.slice(1);
+  return operationIdOf(method, route);
 }
 
 function pageFileInfo(
@@ -304,14 +295,15 @@ async function scanFile(
   projectRoot: string,
 ): Promise<ScannedRoute> {
   const source = await readFile(file, 'utf8');
-  const exports = [...exportedNames(source)].sort();
-  const override = allowOverride ? routeValue(source) : undefined;
+  const masked = maskSource(source);
+  const exports = [...exportedNamesFromCode(masked.code)].sort();
+  const override = allowOverride ? routeValue(masked) : undefined;
 
   const route = override?.path ?? fallbackRoute;
   const routeMethod = override?.method ?? method;
   const sourceType: RouteSource = override === undefined ? fallbackSource : 'override';
-  const cache = stringExport(source, 'cache');
-  const tags = arrayExport(source, 'tags');
+  const cache = stringExport(masked, 'cache');
+  const tags = arrayExport(masked, 'tags');
 
   return {
     file: relative(projectRoot, file).replaceAll(sep, '/'),

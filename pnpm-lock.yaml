@@ -506,6 +506,9 @@ importers:
 
   packages/tools/cli:
     dependencies:
+      '@angarika/core':
+        specifier: workspace:^
+        version: link:../../backend/core
       create-angarika:
         specifier: workspace:*
         version: link:../create-angarika-backend

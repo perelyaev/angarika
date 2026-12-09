@@ -31,6 +31,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@angarika/core": "workspace:^",
     "create-angarika": "workspace:*"
   },
   "devDependencies": {
