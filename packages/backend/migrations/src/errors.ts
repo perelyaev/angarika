@@ -94,10 +94,7 @@ export class MigrationExecutionError extends MigrationError {
 
   constructor(id: string, cause: unknown) {
     const detail = cause instanceof Error ? cause.message : String(cause);
-    super(
-      'migration_execution',
-      `миграция ${id} не применилась, транзакция откатана: ${detail}`,
-    );
+    super('migration_execution', `миграция ${id} не применилась, транзакция откатана: ${detail}`);
     this.id = id;
   }
 }

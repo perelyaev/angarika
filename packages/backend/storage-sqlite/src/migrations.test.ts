@@ -49,9 +49,11 @@ function tables(path: string): readonly string[] {
   const db = new DatabaseSync(path);
 
   try {
-    return (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as unknown as readonly { name: string }[]).map(
-      ({ name }) => name,
-    );
+    return (
+      db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+        .all() as unknown as readonly { name: string }[]
+    ).map(({ name }) => name);
   } finally {
     db.close();
   }
@@ -224,9 +226,9 @@ describe('MigrationRunner на SQLite', () => {
       POSTS,
     ];
 
-    await expect(new MigrationRunner({ store, migrations: changed }).migrate()).rejects.toBeInstanceOf(
-      ChecksumMismatchError,
-    );
+    await expect(
+      new MigrationRunner({ store, migrations: changed }).migrate(),
+    ).rejects.toBeInstanceOf(ChecksumMismatchError);
     store.close();
   });
 

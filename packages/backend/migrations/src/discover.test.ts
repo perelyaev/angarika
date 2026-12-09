@@ -66,7 +66,10 @@ describe('discoverMigrations', () => {
 
   it('недопустимые имена файлов — MigrationNameError', async () => {
     for (const fileName of ['.hidden.up.sql', '001 users.up.sql', 'a..b.up.sql']) {
-      const root = join(directory, `discover-name-${String(fileName.length)}-${String(Date.now())}`);
+      const root = join(
+        directory,
+        `discover-name-${String(fileName.length)}-${String(Date.now())}`,
+      );
       await writeIn(root, fileName, 'SELECT 1;\n');
 
       await expect(discoverMigrations(root)).rejects.toBeInstanceOf(MigrationNameError);

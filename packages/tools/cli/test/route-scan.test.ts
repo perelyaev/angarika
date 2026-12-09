@@ -1,0 +1,95 @@
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { operationIdFor, RouteConflictError, scanRoutes } from '../src/route-scan.js';
+
+const dirs: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+});
+
+async function project(files: Record<string, string>): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), 'angarika-routes-'));
+  dirs.push(root);
+  for (const [path, contents] of Object.entries(files)) {
+    const full = join(root, path);
+    await mkdir(join(full, '..'), { recursive: true });
+    await writeFile(full, contents);
+  }
+  return root;
+}
+
+describe('сканер app/**/page.tsx', () => {
+  it('деривирует вложенность, [id] и мутации', async () => {
+    const root = await project({
+      'app/page.tsx': 'export const data = 1;',
+      'app/products/page.tsx': 'export default function Page() {}',
+      'app/products/[id]/page.tsx': 'export const cache = "no-store";',
+      'app/products/[id]/update.ts': 'export const update = true;',
+      'app/products/[id]/remove.ts': 'export const remove = true;',
+    });
+
+    const result = await scanRoutes(root);
+    expect(result.routes.map((r) => `${r.method} ${r.route} ${r.source}`)).toEqual([
+      'GET / convention',
+      'GET /products convention',
+      'DELETE /products/:id convention',
+      'GET /products/:id convention',
+      'PATCH /products/:id convention',
+    ]);
+    expect(
+      result.routes.find((r) => r.method === 'GET' && r.route === '/products/:id')?.operationId,
+    ).toBe(operationIdFor('GET', '/products/:id'));
+  });
+
+  it('route-экспорт перебивает конвенцию', async () => {
+    const root = await project({
+      'app/old/page.tsx': "export const route = 'PATCH /new/:id';",
+    });
+
+    const [route] = (await scanRoutes(root)).routes;
+    expect(route).toMatchObject({ method: 'PATCH', route: '/new/:id', source: 'override' });
+  });
+
+  it('плоский legacy-файл с [id] разбирается', async () => {
+    const root = await project({ 'app/products/[id].page.tsx': 'export const data = 1;' });
+    const [route] = (await scanRoutes(root)).routes;
+    expect(route).toMatchObject({ route: '/products/:id', source: 'legacy' });
+  });
+
+  it('operationId не зависит от файла: nested и flat дают одно значение', async () => {
+    const nested = await project({ 'app/products/[id]/page.tsx': 'export const data = 1;' });
+    const flat = await project({ 'app/products/[id].page.tsx': 'export const data = 1;' });
+    const a = (await scanRoutes(nested)).routes[0];
+    const b = (await scanRoutes(flat)).routes[0];
+    expect(a?.operationId).toBe(b?.operationId);
+  });
+
+  it('конфликт путь+метод падает с обоими файлами и SOURCE', async () => {
+    const root = await project({
+      'app/a/page.tsx': 'export const route = "GET /products/:id";',
+      'app/b/page.tsx': 'export const route = "GET /products/:id";',
+    });
+
+    await expect(scanRoutes(root)).rejects.toThrow(RouteConflictError);
+    await expect(scanRoutes(root)).rejects.toThrow(/a\/page\.tsx \(override\)/);
+    await expect(scanRoutes(root)).rejects.toThrow(/b\/page\.tsx \(override\)/);
+  });
+
+  it('не исполняет page.tsx', async () => {
+    const root = await project({
+      'app/evil/page.tsx': 'throw new Error("executed"); export const data = 1;',
+    });
+    await expect(scanRoutes(root)).resolves.toMatchObject({ routes: [{ route: '/evil' }] });
+  });
+
+  it('verbose-метаданные cache/tags читаются', async () => {
+    const root = await project({
+      'app/x/page.tsx': 'export const cache = "force-cache"; export const tags = ["a", "b"];',
+    });
+    const [route] = (await scanRoutes(root)).routes;
+    expect(route).toMatchObject({ cache: 'force-cache', tags: ['a', 'b'] });
+  });
+});

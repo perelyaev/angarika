@@ -16,10 +16,9 @@ afterAll(removeTempDirs);
 function tableNames(path: string): readonly string[] {
   return readSqlite(path, (db) =>
     (
-      db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as unknown as readonly Record<
-        string,
-        unknown
-      >[]
+      db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+        .all() as unknown as readonly Record<string, unknown>[]
     ).map((row) => String(row.name)),
   );
 }
@@ -27,10 +26,9 @@ function tableNames(path: string): readonly string[] {
 function migrationIds(path: string): readonly string[] {
   return readSqlite(path, (db) =>
     (
-      db.prepare('SELECT id FROM _angarika_migrations ORDER BY rowid').all() as unknown as readonly Record<
-        string,
-        unknown
-      >[]
+      db
+        .prepare('SELECT id FROM _angarika_migrations ORDER BY rowid')
+        .all() as unknown as readonly Record<string, unknown>[]
     ).map((row) => String(row.id)),
   );
 }
@@ -38,8 +36,7 @@ function migrationIds(path: string): readonly string[] {
 function rowCount(path: string, table: string): number {
   return readSqlite(path, (db) => {
     const row = db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get() as unknown as
-      | Record<string, unknown>
-      | undefined;
+      Record<string, unknown> | undefined;
     return Number(row?.count ?? -1);
   });
 }

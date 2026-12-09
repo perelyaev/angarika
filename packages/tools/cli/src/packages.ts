@@ -17,10 +17,7 @@ function requireFrom(root: string): RequireFn {
 }
 
 /** Кандидаты входа из манифеста: exports → main → bin → index.js. */
-export function entryCandidates(
-  manifestPath: string,
-  manifest: Record<string, unknown>,
-): string[] {
+export function entryCandidates(manifestPath: string, manifest: Record<string, unknown>): string[] {
   const packageDir = dirname(manifestPath);
   const candidates: string[] = [];
 

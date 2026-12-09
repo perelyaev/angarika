@@ -117,7 +117,8 @@ export function resolveDatabaseSettings(
     );
   }
 
-  const filename = trimToUndefined(database?.filename) ?? trimToUndefined(env[DATABASE_ENV.filename]);
+  const filename =
+    trimToUndefined(database?.filename) ?? trimToUndefined(env[DATABASE_ENV.filename]);
 
   if (filename === undefined) {
     throw settingsError(

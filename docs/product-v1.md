@@ -65,3 +65,11 @@ history, durable queue across processes) — v1.x.
 - 1.0.0 — freeze публичного API; перед ним минимум один релиз с deprecation;
 - breaking = изменение дефолта поведения (как `requireTls`), удаление/переименование
   публичного API; новая опция — minor, фикс — patch.
+
+## cli.scan-routes
+
+Заведён тикет cli.scan-routes (P0): сканер app/**/page.tsx с AST-парсингом
+экспортов без исполнения кода, деривация [seg]→:param, конфликт-детект с SOURCE,
+route:list (--json/--filter/--verbose), operationId от пути. Акцепт: таблица на
+тестовом проекте, тест-гвоздь на неизменность IR при переименованиях, зелёные
+build/typecheck/test. Вне скоупа: рендер, revalidate, --diff.

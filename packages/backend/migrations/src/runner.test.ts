@@ -9,13 +9,7 @@ import {
   SeedExecutionError,
 } from './errors.js';
 import { MigrationRunner } from './runner.js';
-import type {
-  Migration,
-  MigrationDriver,
-  MigrationRecord,
-  MigrationStore,
-  Seed,
-} from './types.js';
+import type { Migration, MigrationDriver, MigrationRecord, MigrationStore, Seed } from './types.js';
 
 /**
  * In-memory порт с честной транзакцией: снимок откатывается при ошибке.
@@ -238,7 +232,11 @@ describe('MigrationRunner.status', () => {
       ['002_posts', 'pending'],
       ['003_tags', 'pending'],
     ]);
-    expect(status.pending[0]).toMatchObject({ id: '002_posts', appliedAt: null, executionMs: null });
+    expect(status.pending[0]).toMatchObject({
+      id: '002_posts',
+      appliedAt: null,
+      executionMs: null,
+    });
   });
 });
 
@@ -332,7 +330,10 @@ describe('MigrationRunner.seed', () => {
     const result = await runner.seed();
 
     expect(result).toEqual({ dryRun: false, seeds: ['001_users', '002_posts'], executed: 2 });
-    expect(store.executed).toEqual(['INSERT INTO users (id) VALUES (1);', 'INSERT INTO posts (id) VALUES (1);']);
+    expect(store.executed).toEqual([
+      'INSERT INTO users (id) VALUES (1);',
+      'INSERT INTO posts (id) VALUES (1);',
+    ]);
   });
 
   it('dry-run не выполняет SQL', async () => {

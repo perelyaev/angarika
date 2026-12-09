@@ -135,3 +135,49 @@ describe('route:list', () => {
     expect(result.stdout).toContain('/health');
   });
 });
+
+describe('route:list — сканер app/', () => {
+  async function pageProject(): Promise<string> {
+    const directory = await createTempDir();
+    await writeMjsConfig(directory);
+    await writeFakeApp(directory);
+    await writeFileIn(directory, 'app/page.tsx', 'export const data = 1;');
+    await writeFileIn(directory, 'app/products/page.tsx', 'export default function Page() {}');
+    await writeFileIn(directory, 'app/products/[id]/page.tsx', 'export const cache = "no-store";');
+    await writeFileIn(directory, 'app/products/[id]/update.ts', 'export const update = true;');
+    return directory;
+  }
+
+  it('печатает FILE/METHOD/ROUTE/SOURCE', async () => {
+    const directory = await pageProject();
+    const result = await runIn(directory, ['route:list']);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('FILE');
+    expect(result.stdout).toContain('SOURCE');
+    expect(result.stdout).toContain('app/products/[id]/page.tsx');
+    expect(result.stdout).toContain('/products/:id');
+    expect(result.stdout).toContain('PATCH');
+  });
+
+  it('--json и --filter', async () => {
+    const directory = await pageProject();
+    const result = await runIn(directory, ['route:list', '--json', '--filter', 'products']);
+    const payload = JSON.parse(result.stdout) as {
+      count: number;
+      routes: { file: string; method: string; route: string; source: string }[];
+    };
+    expect(result.code).toBe(0);
+    expect(payload.count).toBe(3);
+    expect(payload.routes.every((row) => row.route.startsWith('/products'))).toBe(true);
+  });
+
+  it('конфликт валит build', async () => {
+    const directory = await pageProject();
+    await writeFileIn(directory, 'package.json', JSON.stringify({ name: 'x', private: true }));
+    await writeFileIn(directory, 'app/a/page.tsx', 'export const route = "GET /products";');
+    const result = await runIn(directory, ['build', '--dry-run']);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('конфликт маршрутов');
+    expect(result.stderr).toContain('app/a/page.tsx');
+  });
+});

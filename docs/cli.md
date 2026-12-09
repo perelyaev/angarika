@@ -136,28 +136,44 @@ await handle.ready();
 
 ### Коды выхода
 
-| Код   | Значение                                                           |
-| ----- | ------------------------------------------------------------------ |
-| `0`   | Успех                                                              |
-| `1`   | Ошибка выполнения (битый конфиг/app, запись файла)                 |
-| `2`   | Ошибка использования: флаги, аргументы, команда                    |
+| Код   | Значение                                                                                                                                       |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`   | Успех                                                                                                                                          |
+| `1`   | Ошибка выполнения (битый конфиг/app, запись файла)                                                                                             |
+| `2`   | Ошибка использования: флаги, аргументы, команда                                                                                                |
 | `3`   | Конфиг не найден, либо нет зависимости/конвертера/пакет-генератора; для `db:*` — нет настроек БД, драйвера, пакета или каталога миграций/сидов |
-| `130` | Прерывание SIGINT                                                  |
+| `130` | Прерывание SIGINT                                                                                                                              |
 
 ## `route:list`
 
-Источник данных — `app.routes()` (IR ядра): путь, метод, guards, описание, без
-рантайма и без `listen`. Для app-объекта CLI сначала сканирует исходник и
-отказывается импортировать модуль, если видит `listen(`/`serve(` на верхнем
-уровне: инспекция не должна поднимать сервер.
+Если в проекте есть каталог `app/`, источник — **сканер страниц**:
+`app/**/page.tsx`, `page.ts`, мутации `create.ts`/`update.ts`/`remove.ts`
+рядом со страницей. Файлы только читаются, пользовательский код не
+исполняется. Таблица: `FILE / METHOD / ROUTE / SOURCE`.
 
 ```bash
 angarika route:list
 angarika route:list --json
+angarika route:list --filter products
+angarika route:list --verbose        # operationId, cache, tags
 ```
 
-JSON: `{ "contractVersion": 1, "count": N, "routes": [{ "method", "path",
-"guards", "description" }] }`.
+- `[id]` → `:id`, вложенные папки → сегменты пути;
+- плоский `*.page.tsx` — `legacy`;
+- `route`-экспорт перебивает конвенцию — `override`;
+- операция (`operationId`) выводится из метода+пути, не из имени файла;
+- дубль «путь + метод» валит `route:list` и `angarika build` с обоими файлами.
+
+Без `app/` источник — `app.routes()` (IR ядра), как раньше: путь, метод,
+guards, описание, без `listen`.
+
+```bash
+angarika route:list --json
+```
+
+JSON для IR: `{ "contractVersion": 1, "count": N, "routes": [{ "method",
+"path", "guards", "description" }] }`. Для `app/` — `file`, `method`,
+`route`, `source`, `operationId`, опционально `cache`/`tags`.
 
 ## `make:route` / `make:middleware`
 
@@ -397,12 +413,12 @@ export default defineConfig({
 
 Env-фолбэк (конфиг важнее; относительные пути env — от cwd):
 
-| Переменная                  | Что задаёт                    |
-| --------------------------- | ----------------------------- |
-| `ANGARIKA_DATABASE_DRIVER`  | `database.driver`             |
-| `ANGARIKA_DATABASE_FILENAME`| `database.filename`           |
-| `ANGARIKA_MIGRATIONS_DIR`   | каталог миграций              |
-| `ANGARIKA_SEEDS_DIR`        | каталог сидов                 |
+| Переменная                   | Что задаёт          |
+| ---------------------------- | ------------------- |
+| `ANGARIKA_DATABASE_DRIVER`   | `database.driver`   |
+| `ANGARIKA_DATABASE_FILENAME` | `database.filename` |
+| `ANGARIKA_MIGRATIONS_DIR`    | каталог миграций    |
+| `ANGARIKA_SEEDS_DIR`         | каталог сидов       |
 
 Поведение:
 

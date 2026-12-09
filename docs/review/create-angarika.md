@@ -37,7 +37,6 @@ createProject: backend-шаблон, npm create angarika; paths/package manager/
 
 Исходники (0):
 
-
 Тесты (1):
 
 - `test/create.test.ts`

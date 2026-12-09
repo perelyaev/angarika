@@ -1,7 +1,10 @@
+import { access } from 'node:fs/promises';
+import { join } from 'node:path';
 import { contractVersion } from '../contract.js';
 import { renderTable } from '../io.js';
-import { defineCommand, type Command } from '../types.js';
+import { defineCommand, type Command, type CommandContext } from '../types.js';
 import { requireConfig } from './shared.js';
+import { scanRoutes, type ScannedRoute } from '../route-scan.js';
 
 interface RouteRow {
   readonly method: string;
@@ -28,13 +31,105 @@ function routeRows(
   }));
 }
 
+async function hasAppDirectory(root: string): Promise<boolean> {
+  try {
+    await access(join(root, 'app'));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function filterRows(rows: readonly ScannedRoute[], filter: string | undefined): ScannedRoute[] {
+  if (filter === undefined || filter.trim() === '') return [...rows];
+  const needle = filter.toLowerCase();
+
+  return rows.filter((row) =>
+    [row.file, row.method, row.route, row.source, row.operationId]
+      .join(' ')
+      .toLowerCase()
+      .includes(needle),
+  );
+}
+
+function scannedJson(rows: readonly ScannedRoute[]): unknown {
+  return {
+    contractVersion,
+    count: rows.length,
+    routes: rows.map((row) => ({
+      file: row.file,
+      method: row.method,
+      route: row.route,
+      source: row.source,
+      operationId: row.operationId,
+      ...(row.cache === undefined ? {} : { cache: row.cache }),
+      ...(row.tags === undefined ? {} : { tags: row.tags }),
+      exports: row.exports,
+    })),
+  };
+}
+
+function renderScanned(
+  context: CommandContext,
+  rows: readonly ScannedRoute[],
+  verbose: boolean,
+): void {
+  if (rows.length === 0) {
+    context.io.out('маршруты не найдены');
+    return;
+  }
+
+  const headers = ['FILE', 'METHOD', 'ROUTE', 'SOURCE'];
+  if (verbose) headers.push('OPERATION', 'CACHE', 'TAGS');
+
+  const tableRows = rows.map((row) => [
+    row.file,
+    row.method,
+    row.route,
+    row.source,
+    ...(verbose ? [row.operationId, row.cache ?? '', row.tags?.join(', ') ?? ''] : []),
+  ]);
+
+  context.io.out(renderTable(headers, tableRows));
+}
+
 export function createRouteListCommand(): Command {
   return defineCommand({
     name: 'route:list',
-    description: 'Показать IR-маршруты приложения без запуска сервера',
+    description: 'Показать IR-маршруты или страницы app/ без запуска сервера',
     requiresConfig: true,
+    options: [
+      {
+        name: 'filter',
+        flags: ['--filter'],
+        type: 'string',
+        description: 'Фильтр по FILE/METHOD/ROUTE/SOURCE/operationId',
+      },
+      {
+        name: 'verbose',
+        flags: ['--verbose'],
+        type: 'boolean',
+        description: 'Показать operationId, cache и tags',
+      },
+    ],
     run: async (context) => {
-      requireConfig(context);
+      const config = requireConfig(context);
+      const projectRoot = config.dir;
+      const filter =
+        typeof context.options.filter === 'string' ? context.options.filter : undefined;
+      const verbose = context.options.verbose === true;
+
+      if (await hasAppDirectory(projectRoot)) {
+        const scanned = filterRows((await scanRoutes(projectRoot)).routes, filter);
+
+        if (context.io.json) {
+          context.io.outJson(scannedJson(scanned));
+          return 0;
+        }
+
+        renderScanned(context, scanned, verbose);
+        return 0;
+      }
 
       const loaded = await context.loadApp();
       const rows = routeRows(loaded.app.routes());

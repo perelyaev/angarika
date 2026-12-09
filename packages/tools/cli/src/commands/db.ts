@@ -280,9 +280,7 @@ function createRollbackCommand(): Command {
             dryRun
               ? `would roll back ${migration.id}`
               : `rolled back ${migration.id}` +
-                  (migration.executionMs === null
-                    ? ''
-                    : ` (${String(migration.executionMs)} ms)`),
+                  (migration.executionMs === null ? '' : ` (${String(migration.executionMs)} ms)`),
           );
         }
 
@@ -345,5 +343,10 @@ function createSeedCommand(): Command {
 
 /** Четыре команды `db:*`: help собирает список из реестра. */
 export function createDbCommands(): readonly Command[] {
-  return [createMigrateCommand(), createStatusCommand(), createRollbackCommand(), createSeedCommand()];
+  return [
+    createMigrateCommand(),
+    createStatusCommand(),
+    createRollbackCommand(),
+    createSeedCommand(),
+  ];
 }

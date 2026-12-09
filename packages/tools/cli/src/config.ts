@@ -174,9 +174,7 @@ function normalizeDatabase(raw: Record<string, unknown>): AngarikaDatabaseConfig
   const seeds = normalizePathList(raw.seeds);
 
   return {
-    ...(typeof raw.driver === 'string' && raw.driver.trim() !== ''
-      ? { driver: raw.driver }
-      : {}),
+    ...(typeof raw.driver === 'string' && raw.driver.trim() !== '' ? { driver: raw.driver } : {}),
     ...(typeof raw.filename === 'string' && raw.filename.trim() !== ''
       ? { filename: raw.filename }
       : {}),
