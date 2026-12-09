@@ -116,3 +116,29 @@ describe('сканер app/**/page.tsx', () => {
     expect(route).toMatchObject({ cache: 'force-cache', tags: ['a', 'b'] });
   });
 });
+
+describe('route-scan: расширенные случаи', () => {
+  it('override сохраняет PUT/HEAD, не коэрцит в PATCH/GET', async () => {
+    const root = await project({
+      'app/put/page.tsx': 'export const route = "PUT /items/:id";',
+      'app/head/page.tsx': 'export const route = "HEAD /items/:id";',
+    });
+    const routes = (await scanRoutes(root)).routes;
+    expect(routes.map((r) => r.method)).toEqual(['HEAD', 'PUT']);
+  });
+
+  it('мутация без page.tsx создаёт API-only роут', async () => {
+    const root = await project({ 'app/webhooks/create.ts': 'export const create = 1;' });
+    const [route] = (await scanRoutes(root)).routes;
+    expect(route).toMatchObject({ method: 'POST', route: '/webhooks' });
+  });
+
+  it('override страницы задаёт путь колоцированной мутации', async () => {
+    const root = await project({
+      'app/old/page.tsx': 'export const route = "GET /new/:id";',
+      'app/old/update.ts': 'export const update = 1;',
+    });
+    const routes = (await scanRoutes(root)).routes;
+    expect(routes.map((r) => `${r.method} ${r.route}`)).toEqual(['GET /new/:id', 'PATCH /new/:id']);
+  });
+});

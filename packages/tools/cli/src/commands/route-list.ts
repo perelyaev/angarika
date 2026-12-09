@@ -132,7 +132,16 @@ export function createRouteListCommand(): Command {
       }
 
       const loaded = await context.loadApp();
-      const rows = routeRows(loaded.app.routes());
+      const allRows = routeRows(loaded.app.routes());
+      const rows =
+        filter === undefined || filter.trim() === ''
+          ? allRows
+          : allRows.filter((row) =>
+              [row.method, row.path, ...(row.guards ?? []), row.description ?? '']
+                .join(' ')
+                .toLowerCase()
+                .includes(filter.toLowerCase()),
+            );
       const withGuards = rows.some((row) => row.guards !== undefined);
       const withDescription = rows.some((row) => row.description !== undefined);
 

@@ -3,7 +3,7 @@ import { join, relative, sep } from 'node:path';
 import { operationIdOf } from '@angarika/core';
 
 export type RouteSource = 'convention' | 'override' | 'legacy';
-export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
 
 export interface ScannedRoute {
   readonly file: string;
@@ -208,13 +208,7 @@ function routeValue(masked: MaskedSource): { method: HttpMethod; path: string } 
   if (literal !== undefined) {
     const match = /^(GET|POST|PATCH|DELETE|PUT|HEAD|OPTIONS)\s+(\/\S*)$/.exec(literal.trim());
     if (match) {
-      const method =
-        match[1] === 'PUT'
-          ? 'PATCH'
-          : match[1] === 'HEAD' || match[1] === 'OPTIONS'
-            ? 'GET'
-            : match[1];
-      return { method: method as HttpMethod, path: match[2] ?? '/' };
+      return { method: match[1] as HttpMethod, path: match[2] ?? '/' };
     }
     return { method: 'GET', path: literal.startsWith('/') ? literal : `/${literal}` };
   }
@@ -228,7 +222,7 @@ function routeValue(masked: MaskedSource): { method: HttpMethod; path: string } 
   if (pathRaw === undefined) return undefined;
 
   const path = resolveString(pathRaw, masked.strings);
-  return { method: (methodRaw === 'PUT' ? 'PATCH' : (methodRaw ?? 'GET')) as HttpMethod, path };
+  return { method: (methodRaw ?? 'GET') as HttpMethod, path };
 }
 
 function toSegments(relativePath: string): string[] {
@@ -277,9 +271,6 @@ function pageFileInfo(
   if (basename.endsWith('.page.tsx') || basename.endsWith('.page.ts')) {
     const withoutExt = basename.replace(/\.page\.(tsx|ts)$/, '');
     const flatSegments = [...segments.slice(0, -1), withoutExt];
-    if (withoutExt.includes(']') || withoutExt.includes('[')) {
-      return { route: deriveRoute(flatSegments), source: 'legacy', segments: flatSegments };
-    }
     return { route: deriveRoute(flatSegments), source: 'legacy', segments: flatSegments };
   }
 
@@ -345,8 +336,29 @@ export async function scanRoutes(projectRoot: string): Promise<ScanResult> {
       if (!files.includes(sibling)) continue;
       const method = MUTATION_METHODS[mutation.replace('.ts', '')];
       if (method === undefined) continue;
-      rows.push(await scanFile(sibling, info.route, 'convention', method, false, projectRoot));
+      // route-экспорт страницы задаёт путь и колоцированным мутациям.
+      rows.push(await scanFile(sibling, page.route, 'convention', method, false, projectRoot));
     }
+  }
+
+  // API-only мутации без page.tsx: app/webhooks/create.ts → POST /webhooks.
+  const mutationWithoutPage = files.filter((file) => {
+    const basename = file.slice(file.lastIndexOf(sep) + 1);
+    if (!MUTATION_FILES.has(basename)) return false;
+    const directory = file.slice(0, file.lastIndexOf(sep));
+    return (
+      !files.includes(join(directory, 'page.tsx')) && !files.includes(join(directory, 'page.ts'))
+    );
+  });
+
+  for (const file of mutationWithoutPage) {
+    const basename = file.slice(file.lastIndexOf(sep) + 1);
+    const method = MUTATION_METHODS[basename.replace('.ts', '')];
+    if (method === undefined) continue;
+    const directory = file.slice(0, file.lastIndexOf(sep));
+    const relativeDirectory = relative(appDir, directory);
+    const route = deriveRoute(toSegments(relativeDirectory));
+    rows.push(await scanFile(file, route, 'convention', method, false, projectRoot));
   }
 
   const conflicts: {
