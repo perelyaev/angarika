@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.9.0] - 2026-12-10
+
+### feat
+
+- **render**: react page renderer and pages:build (5b1b3be)
+
+### docs
+
+- finalize render design (581054a)
+- page render design review (c0d3406)
+
 ## [1.8.4] - 2026-12-10
 
 ### test
