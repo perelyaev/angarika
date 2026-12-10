@@ -156,3 +156,8 @@ Changes requested: #ack удалял чужую резервацию (потер
 исправлено на deleteOwned; тест переписан на takeover+сбой владельца.
 SQLITE_BUSY теперь транзиентен в claim/nack/ack; CLI ловит reject
 consumer и завершает drain с exit 1. Патч 1.8.2.
+
+### Патч 1.8.3 — BUSY-тесты
+
+Добавлены тесты claim BUSY и close/release BUSY; releaseReserved при BUSY
+делает no-op (задачи вернутся по reserved_until).

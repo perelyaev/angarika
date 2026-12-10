@@ -775,7 +775,14 @@ export class SqliteQueue implements QueuePort {
 
     const db = this.#db;
 
-    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.exec('BEGIN IMMEDIATE');
+    } catch (error) {
+      // Не успели release — задачи вернутся по reserved_until сами.
+      if (isBusyError(error)) return;
+      throw error;
+    }
+
     try {
       const rows = this.#statements.releaseSelect.all(
         this.#queue,

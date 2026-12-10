@@ -610,3 +610,49 @@ describe('SqliteQueue: валидация', () => {
     await queue.close();
   });
 });
+
+describe('SqliteQueue: SQLITE_BUSY', () => {
+  it('BUSY на claim не роняет consumer и задача обрабатывается после освобождения', async () => {
+    const filename = databasePath();
+    const queue = open({ filename, busyTimeoutMs: 10, pollIntervalMs: 5 });
+    const seen: string[] = [];
+    const done = queue.consume((task) => {
+      seen.push(task.id);
+    });
+    const id = await queue.enqueue('busy', { n: 1 });
+
+    const lock = new DatabaseSync(filename);
+    lock.exec('BEGIN IMMEDIATE');
+    await pause(50);
+    expect(seen).toEqual([]);
+    lock.exec('COMMIT');
+    lock.close();
+
+    await waitFor(() => seen.length === 1, 'задача обработана после BUSY');
+    expect(seen).toEqual([id]);
+    await queue.close();
+    await done;
+  });
+
+  it('BUSY при releaseReserved не превращает close в ошибку', async () => {
+    const filename = databasePath();
+    const queue = open({ filename, busyTimeoutMs: 10, drainTimeoutMs: 10 });
+    const started = deferred();
+    const gate = deferred();
+    const done = queue.consume(async () => {
+      started.resolve(undefined);
+      await gate.promise;
+    });
+    await queue.enqueue('busy-close', { n: 1 });
+    await started.promise;
+
+    const lock = new DatabaseSync(filename);
+    lock.exec('BEGIN IMMEDIATE');
+    await expect(queue.close()).resolves.toBeUndefined();
+    lock.exec('COMMIT');
+    lock.close();
+
+    gate.resolve(undefined);
+    await done;
+  });
+});
