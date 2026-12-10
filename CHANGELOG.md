@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.8.2] - 2026-12-10
+
+### fix
+
+- **queue**: ownership ack and transient SQLITE_BUSY (d032dc8)
+
 ## [1.8.1] - 2026-12-10
 
 ### feat
