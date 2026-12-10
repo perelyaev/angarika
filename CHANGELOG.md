@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.1] - 2026-12-10
+
+### fix
+
+- **render**: guard build dir and reject non-object props (9757eac)
+- **render**: containment guard and object props (1b9e503)
+
 ## [1.9.0] - 2026-12-10
 
 ### feat

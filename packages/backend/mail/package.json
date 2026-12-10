@@ -1,6 +1,6 @@
 {
   "name": "@angarika/mail",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "private": false,
   "description": "SMTP-отправка для Angarika: MailPort через submission-релей, без MX и очередей",
   "license": "MIT",
