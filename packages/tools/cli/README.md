@@ -50,6 +50,8 @@ config module). Without a config, commands that need one exit with code `3`.
 | `generate:client`     | Typed client from IR via `@angarika/client-generator`             |
 | `generate:openapi`    | OpenAPI 3.1 from IR via `@angarika/openapi`                       |
 | `generate:mcp`        | MCP tools from IR via `@angarika/mcp`                             |
+| `db:*`                | SQLite migrations/status/rollback/seeds from the IR contract      |
+| `queue:work`          | Worker for the durable `@angarika/queue-sqlite` queue             |
 
 Generators are resolved from the project's dependencies; routes with schemas
 need `zod >= 4` (or `generators.toJsonSchema` in the config). `--out` overrides
@@ -75,6 +77,7 @@ npx angarika make:route "User Profile" --method POST
 npx angarika generate:openapi --out openapi.json
 npx angarika generate:client --check
 npx angarika dev --web
+npx angarika queue:work --once
 npx angarika doctor
 npx angarika dev --dry-run
 ```

@@ -1,13 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { CliError, ConfigNotFoundError, errorMessage } from './errors.js';
+import { CliError, ConfigNotFoundError, ExitCode, errorMessage } from './errors.js';
 import { findTopLevelServerStart } from './scan.js';
 import type {
   AngarikaConfig,
   AngarikaDatabaseConfig,
   AngarikaDoctorConfig,
   AngarikaGeneratorsConfig,
+  AngarikaQueueConfig,
   AppLike,
   LoadedApp,
   LoadedConfig,
@@ -184,10 +185,81 @@ function normalizeDatabase(raw: Record<string, unknown>): AngarikaDatabaseConfig
   };
 }
 
+function normalizeQueueNumber(
+  raw: Record<string, unknown>,
+  field: keyof AngarikaQueueConfig,
+  allowZero = false,
+): number | undefined {
+  const value = raw[field];
+  if (value === undefined) return undefined;
+
+  const minimum = allowZero ? 0 : 1;
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < minimum) {
+    throw new CliError(
+      `angarika config: queue.${field} должен быть целым числом >= ${String(minimum)}`,
+      ExitCode.NoConfig,
+    );
+  }
+
+  return value;
+}
+
+function normalizeQueue(raw: Record<string, unknown>): AngarikaQueueConfig {
+  if (raw.driver !== 'sqlite') {
+    throw new CliError(
+      'angarika config: queue.driver — поддерживается только "sqlite"',
+      ExitCode.NoConfig,
+    );
+  }
+
+  const filename = raw.filename;
+  if (typeof filename !== 'string' || filename.trim() === '') {
+    throw new CliError(
+      'angarika config: queue.filename — непустая строка (например "./data/queue.sqlite")',
+      ExitCode.NoConfig,
+    );
+  }
+
+  const handler = raw.handler;
+  if (typeof handler !== 'string' || handler.trim() === '') {
+    throw new CliError(
+      'angarika config: queue.handler — непустая строка (например "./src/queue-worker.ts")',
+      ExitCode.NoConfig,
+    );
+  }
+
+  const queue = raw.queue;
+  if (queue !== undefined && (typeof queue !== 'string' || queue.trim() === '')) {
+    throw new CliError('angarika config: queue.queue — непустое имя очереди', ExitCode.NoConfig);
+  }
+
+  const visibilityTimeoutMs = normalizeQueueNumber(raw, 'visibilityTimeoutMs');
+  const maxAttempts = normalizeQueueNumber(raw, 'maxAttempts');
+  const pollIntervalMs = normalizeQueueNumber(raw, 'pollIntervalMs');
+  const batchSize = normalizeQueueNumber(raw, 'batchSize');
+  const drainTimeoutMs = normalizeQueueNumber(raw, 'drainTimeoutMs', true);
+
+  return {
+    driver: 'sqlite',
+    filename,
+    handler,
+    ...(queue === undefined ? {} : { queue }),
+    ...(visibilityTimeoutMs === undefined ? {} : { visibilityTimeoutMs }),
+    ...(maxAttempts === undefined ? {} : { maxAttempts }),
+    ...(pollIntervalMs === undefined ? {} : { pollIntervalMs }),
+    ...(batchSize === undefined ? {} : { batchSize }),
+    ...(drainTimeoutMs === undefined ? {} : { drainTimeoutMs }),
+  };
+}
+
 function normalizeConfig(raw: Record<string, unknown>, source: string): AngarikaConfig {
   const app = raw.app;
   if (typeof app !== 'string' || app.trim() === '') {
     throw new CliError(`angarika config (${source}): поле "app" должно быть непустой строкой`);
+  }
+
+  if (raw.queue !== undefined && !isRecord(raw.queue)) {
+    throw new CliError('angarika config: queue должен быть объектом', ExitCode.NoConfig);
   }
 
   return {
@@ -200,6 +272,7 @@ function normalizeConfig(raw: Record<string, unknown>, source: string): Angarika
     ...(isRecord(raw.doctor) ? { doctor: normalizeDoctor(raw.doctor) } : {}),
     ...(isRecord(raw.generators) ? { generators: normalizeGenerators(raw.generators) } : {}),
     ...(isRecord(raw.database) ? { database: normalizeDatabase(raw.database) } : {}),
+    ...(isRecord(raw.queue) ? { queue: normalizeQueue(raw.queue) } : {}),
   };
 }
 

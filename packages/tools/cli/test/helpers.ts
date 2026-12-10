@@ -1,4 +1,5 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -323,6 +324,7 @@ export async function writeGeneratorProject(
 const WORKSPACE_PACKAGES: Readonly<Record<string, string>> = {
   '@angarika/migrations': 'migrations',
   '@angarika/storage-sqlite': 'storage-sqlite',
+  '@angarika/queue-sqlite': 'queue-sqlite',
 };
 
 /**
@@ -413,6 +415,145 @@ export function readSqlite<T>(path: string, read: (db: DatabaseSync) => T): T {
     return read(db);
   } finally {
     db.close();
+  }
+}
+
+// --- queue:work: фикстуры проекта с SQLite-очередью -------------------------
+
+export const QUEUE_WORKER = `
+import { appendFileSync } from 'node:fs';
+
+export async function handle(task) {
+  const file = process.env.QUEUE_TASK_LOG;
+  if (file) {
+    appendFileSync(
+      file,
+      JSON.stringify({ id: task.id, name: task.name, payload: task.payload }) + '\\n',
+    );
+  }
+}
+`;
+
+export const QUEUE_ERROR_WORKER = `
+export async function handle() {
+  throw new Error('boom');
+}
+`;
+
+export const QUEUE_SLOW_WORKER = `
+import { appendFileSync } from 'node:fs';
+
+export async function handle(task) {
+  const file = process.env.QUEUE_TASK_LOG;
+  if (file) appendFileSync(file, 'started ' + task.id + '\\n');
+  await new Promise((resolve) => setTimeout(resolve, 3000));
+}
+`;
+
+const QUEUE_ENQUEUE_SCRIPT = `
+import { createSqliteQueue } from '@angarika/queue-sqlite';
+
+const [filename, queue, name, payload] = process.argv.slice(2);
+const instance = createSqliteQueue({ filename, queue, maxAttempts: 1 });
+
+await instance.enqueue(name, JSON.parse(payload));
+await instance.close();
+`;
+
+export const DEFAULT_QUEUE_CONFIG =
+  "{ driver: 'sqlite', filename: './data/queue.sqlite', handler: './src/worker.mjs', " +
+  'maxAttempts: 1, pollIntervalMs: 20, batchSize: 1, drainTimeoutMs: 2000 }';
+
+export interface QueueProjectOptions {
+  /** JS-объект queue в конфиге; null — конфиг без queue (проверка exit 3). */
+  readonly queue?: string | null;
+  readonly handlerBody?: string;
+  /** false — не создавать файл обработчика (проверка «handler не найден»). */
+  readonly handlerFile?: boolean;
+  /** false — не линковать @angarika/queue-sqlite. */
+  readonly packages?: boolean;
+}
+
+/** Проект с config.queue, обработчиком и (опционально) SQLite-пакетом. */
+export async function writeQueueProject(
+  directory: string,
+  options: QueueProjectOptions = {},
+): Promise<void> {
+  await writeFakeApp(directory);
+
+  const queue = options.queue === undefined ? DEFAULT_QUEUE_CONFIG : options.queue;
+  await writeFileIn(
+    directory,
+    'angarika.config.mjs',
+    queue === null
+      ? "export default { app: './src/app.mjs' };\n"
+      : `export default { app: './src/app.mjs', queue: ${queue} };\n`,
+  );
+
+  if (options.handlerFile !== false) {
+    await writeFileIn(directory, 'src/worker.mjs', options.handlerBody ?? QUEUE_WORKER);
+  }
+
+  await writeFileIn(directory, join('.queue', 'enqueue.mjs'), QUEUE_ENQUEUE_SCRIPT);
+
+  if (options.packages !== false) {
+    await writeWorkspacePackage(directory, '@angarika/queue-sqlite');
+  }
+}
+
+export function queueFile(directory: string): string {
+  return join(directory, 'data', 'queue.sqlite');
+}
+
+export interface EnqueueQueueOptions {
+  readonly name?: string;
+  readonly payload?: unknown;
+  readonly queue?: string;
+  readonly filename?: string;
+}
+
+/** Кладёт задачу в настоящую SQLite-очередь проекта (через его node_modules). */
+export function enqueueQueueTask(directory: string, options: EnqueueQueueOptions = {}): void {
+  const filename = options.filename ?? queueFile(directory);
+  const payload = JSON.stringify(options.payload ?? { n: 1 });
+
+  mkdirSync(dirname(filename), { recursive: true });
+
+  execFileSync(
+    process.execPath,
+    [
+      join(directory, '.queue', 'enqueue.mjs'),
+      filename,
+      options.queue ?? 'default',
+      options.name ?? 'demo',
+      payload,
+    ],
+    { cwd: directory, stdio: 'pipe' },
+  );
+}
+
+/** Временная подмена process.env для in-process runCli (handler читает env). */
+export async function withProcessEnv<T>(
+  overrides: Readonly<Record<string, string | undefined>>,
+  run: () => Promise<T>,
+): Promise<T> {
+  const keys = Object.keys(overrides);
+  const saved = new Map(keys.map((key) => [key, process.env[key]]));
+
+  for (const key of keys) {
+    const value = overrides[key];
+    if (value === undefined) Reflect.deleteProperty(process.env, key);
+    else process.env[key] = value;
+  }
+
+  try {
+    return await run();
+  } finally {
+    for (const key of keys) {
+      const value = saved.get(key);
+      if (value === undefined) Reflect.deleteProperty(process.env, key);
+      else process.env[key] = value;
+    }
   }
 }
 

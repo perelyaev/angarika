@@ -17,6 +17,7 @@ export type {
   AngarikaDatabaseConfig,
   AngarikaDoctorConfig,
   AngarikaGeneratorsConfig,
+  AngarikaQueueConfig,
   AppLike,
   ArgSpec,
   Command,

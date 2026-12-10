@@ -140,3 +140,57 @@ WHERE id IN (...) AND status='queued' RETURNING ...`;
 - **FIFO не гарантирован**: retry/backoff и конкурентные воркеры меняют
   порядок. Очередь не заменяет scheduler/cron.
 - **Один `consume` на инстанс**: второй потребитель — ошибка.
+
+## Worker через CLI
+
+Готовый воркер — `angarika queue:work` из `@angarika/cli`: CLI читает
+`queue` из `angarika.config.ts`, резолвит `@angarika/queue-sqlite` из проекта,
+создаёт очередь и вызывает `consume`. Конфиг и handler описаны в
+[`cli.md`](cli.md#queuework).
+
+```ini
+# /etc/systemd/system/angarika-queue-worker.service
+[Unit]
+Description=Angarika queue worker
+Documentation=https://github.com/angarika/angarika
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=angarika
+Group=angarika
+WorkingDirectory=/srv/angarika/backend
+ExecStart=/opt/node24/bin/node node_modules/@angarika/cli/dist/bin.js queue:work
+Environment=NODE_ENV=production
+EnvironmentFile=-/etc/angarika/queue.env
+
+# SIGTERM → CLI делает close() и ждёт in-flight до queue.drainTimeoutMs.
+# TimeoutStopSec должен быть >= drainTimeoutMs (с запасом):
+# drainTimeoutMs=10000 → TimeoutStopSec=30.
+TimeoutStopSec=30
+KillSignal=SIGTERM
+
+# Падение/рестарт — штатный путь для at-least-once: задачи вернутся по
+# reserved_until или после release в close().
+Restart=on-failure
+RestartSec=2
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/angarika/backend/data
+
+[Install]
+WantedBy=multi-user.target
+```
+
+- `WorkingDirectory` обязателен: CLI ищет `angarika.config.ts` и
+  `node_modules` от рабочего каталога проекта.
+- Первый SIGTERM/SIGINT — graceful drain и exit `0`; повторный сигнал —
+  немедленный exit `130` (не ждите его: systemd при `TimeoutStopSec` пришлёт
+  SIGKILL).
+- Не ставьте `Restart=always`: штатный `exit 0` после drain не должен
+  перезапускать воркер; `on-failure` покрывает падения.
+- `ReadWritePaths` — каталог с файлом `queue.filename` (в примере `data/`),
+  иначе `ProtectSystem=strict` не даст SQLite писать.

@@ -11,6 +11,7 @@ import {
 } from './commands/help.js';
 import { createMakeCommand } from './commands/make.js';
 import { createNewCommand } from './commands/new.js';
+import { createQueueWorkCommand } from './commands/queue.js';
 import { createRouteListCommand } from './commands/route-list.js';
 import { createDevCommand, createScriptCommand } from './commands/scripts.js';
 import { discoverConfig, loadApp, loadConfig } from './config.js';
@@ -28,7 +29,6 @@ import type {
   OptionSpec,
   ParsedOptions,
 } from './types.js';
-import { isAborted } from './util.js';
 
 export interface RunCliOptions {
   readonly cwd?: string | undefined;
@@ -60,6 +60,7 @@ export function createRegistry(manifest: CliManifest): CommandRegistry {
   registry.register(createGenerateCommand('openapi'));
   registry.register(createGenerateCommand('mcp'));
   for (const command of createDbCommands()) registry.register(command);
+  registry.register(createQueueWorkCommand());
 
   return registry;
 }
@@ -310,7 +311,9 @@ export async function runCli(
 
     const code = await command.run(context);
 
-    return isAborted(signal) ? ExitCode.Interrupted : code;
+    // Команда сама решает, что значит сигнал: `dev --web` и `queue:work`
+    // завершают работу/дренируют очередь и возвращают 0 или 130 явно.
+    return code;
   } catch (error) {
     return handleError(io, error, env);
   }

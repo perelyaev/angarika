@@ -3,8 +3,8 @@
 `@angarika/cli` — одна команда `angarika` для проекта на Angarika: посмотреть
 IR-маршруты, создать файл роута или middleware, добавить фронтенд
 (`add render`), сгенерировать артефакты из IR (`generate:*`), применить
-SQL-миграции (`db:*`), проверить проект (`doctor`) и запустить
-`dev`/`build`/`start` через скрипты проекта.
+SQL-миграции (`db:*`), обработать durable-очередь (`queue:work`), проверить
+проект (`doctor`) и запустить `dev`/`build`/`start` через скрипты проекта.
 
 - **Одна runtime-зависимость — `create-angarika`** (нужна команде `new`),
   остальное — только `node:*`. Фронтенд-адаптеры `@angarika/react|vue` CLI не
@@ -12,6 +12,7 @@ SQL-миграции (`db:*`), проверить проект (`doctor`) и з�
   схем (`generate:*`) тоже берутся из проекта, а не из зависимостей CLI.
   Так же и `db:*`: `@angarika/migrations` и драйвер
   (`@angarika/storage-sqlite`) резолвятся из `node_modules` проекта.
+  `queue:work`: `@angarika/queue-sqlite` — тоже зависимость проекта.
 - **Не запускает сервер**: `route:list` и `doctor` импортируют только
   app-модуль, а `listen`/`serve` на верхнем уровне — ошибка, а не побочный
   эффект.
@@ -114,6 +115,7 @@ await handle.ready();
 | `db:status`        | Applied/pending по каждому файлу; БД не изменяется                |
 | `db:rollback`      | Откатить последние миграции (`--steps N`, по умолчанию 1)         |
 | `db:seed`          | Выполнить `seeds/*.sql` из `database.seeds`                       |
+| `queue:work`       | Воркер durable-очереди (`@angarika/queue-sqlite`); `--once`       |
 
 ## Глобальные флаги
 
@@ -136,13 +138,13 @@ await handle.ready();
 
 ### Коды выхода
 
-| Код   | Значение                                                                                                                                       |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`   | Успех                                                                                                                                          |
-| `1`   | Ошибка выполнения (битый конфиг/app, запись файла)                                                                                             |
-| `2`   | Ошибка использования: флаги, аргументы, команда                                                                                                |
-| `3`   | Конфиг не найден, либо нет зависимости/конвертера/пакет-генератора; для `db:*` — нет настроек БД, драйвера, пакета или каталога миграций/сидов |
-| `130` | Прерывание SIGINT                                                                                                                              |
+| Код   | Значение                                                                                                                                                                                                             |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`   | Успех                                                                                                                                                                                                                |
+| `1`   | Ошибка выполнения (битый конфиг/app, запись файла)                                                                                                                                                                   |
+| `2`   | Ошибка использования: флаги, аргументы, команда                                                                                                                                                                      |
+| `3`   | Конфиг не найден, либо нет зависимости/конвертера/пакет-генератора; для `db:*` — нет настроек БД, драйвера, пакета или каталога миграций/сидов; для `queue:work` — нет `queue`, handler или `@angarika/queue-sqlite` |
+| `130` | Прерывание SIGINT; для `queue:work` — повторный сигнал во время drain                                                                                                                                                |
 
 ## `route:list`
 
@@ -449,6 +451,68 @@ Env-фолбэк (конфиг важнее; относительные пути
 
 Каталог файла БД создаётся при записи (`db:migrate`, `db:seed`,
 `db:rollback`); `status`/`--dry-run` файл не создают.
+
+## `queue:work`
+
+Durable-воркер очереди из `@angarika/queue-sqlite` (пакет — зависимость
+проекта, CLI его не тянет). Конфиг:
+
+```ts
+export default defineConfig({
+  app: './src/app.ts',
+  queue: {
+    driver: 'sqlite',
+    filename: './data/queue.sqlite',
+    handler: './src/queue-worker.ts',
+    // необязательно (дефолты адаптера):
+    // queue: 'default',
+    // visibilityTimeoutMs: 300_000,
+    // maxAttempts: 5,
+    // pollIntervalMs: 100,
+    // batchSize: 20,
+    // drainTimeoutMs: 10_000,
+  },
+});
+```
+
+```ts
+// src/queue-worker.ts — handler не должен запускать сервер
+import type { QueueTask } from '@angarika/core';
+
+export async function handle(task: QueueTask): Promise<void> {
+  // ... бизнес-логика; throw → onError, задача уходит в retry/DLQ
+}
+```
+
+Модуль-обработчик ищется в `queue.handler` от каталога конфига и может
+экспортировать `handle(task)`, `worker` или `default` (функцию либо объект с
+методом `handle`).
+
+```bash
+angarika queue:work                      # до SIGINT/SIGTERM
+angarika queue:work --once               # забрать доступные задачи и выйти
+angarika queue:work --once --queue critical --json
+angarika queue:work --dry-run            # проверить конфиг/пакеты, не открывая БД
+```
+
+- **worker id** уникален (`host-pid-random`) и попадает в события/логи.
+- Логи start/task/error/stop — в stderr; `--json` — JSON lines в stdout
+  (`event: start|task|done|error|stop`), потоки не смешиваются. В JSON-режиме
+  человеческих логов нет; ошибки конфига/зависимостей — `{ error, code }` в
+  stderr, как у остальных команд.
+- **Сигналы**: первый SIGINT/SIGTERM → `queue.close()` (drain in-flight),
+  CLI дожидается `consume` и выходит **0 только после close**; повторный
+  сигнал — немедленный **exit 130**. Ошибки handler-а уходят в `onError`
+  (error-событие), процесс не падает.
+- Ошибки конфига/зависимостей (нет `queue`, неверный driver/filename,
+  нет handler-модуля/экспорта, нет `@angarika/queue-sqlite`) — **exit 3** с
+  действием; неверный `--queue` — exit 2; ошибки открытия/закрытия БД — 1.
+- `--once` закрывает очередь, когда `queued === 0 && reserved === 0`.
+  Отложенные (`delayMs`) и retry-задачи считаются непустой очередью: воркер
+  дождётся их видимости. Для cron/расписаний используйте внешний scheduler.
+- `--queue <name>` переопределяет `queue.queue` из конфига.
+- Systemd-unit и требования к `TimeoutStopSec` — в
+  [`queue-sqlite.md`](queue-sqlite.md#worker-через-cli).
 
 ## Публичный API
 

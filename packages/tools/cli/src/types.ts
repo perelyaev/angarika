@@ -41,6 +41,33 @@ export interface AngarikaConfig {
   readonly generators?: AngarikaGeneratorsConfig;
   /** База данных для `db:*`: драйвер, файл, каталоги миграций и сидов. */
   readonly database?: AngarikaDatabaseConfig;
+  /** Durable-очередь для `queue:work`. */
+  readonly queue?: AngarikaQueueConfig;
+}
+
+/**
+ * Настройки `queue:work`: драйвер и пакет резолвятся из зависимостей проекта
+ * (`sqlite` → `@angarika/queue-sqlite`); сам CLI их не тянет.
+ */
+export interface AngarikaQueueConfig {
+  /** `sqlite` — единственный драйвер MVP. */
+  readonly driver: 'sqlite';
+  /** Файл SQLite относительно каталога конфига. */
+  readonly filename: string;
+  /** Модуль-обработчик относительно каталога конфига: handle(task), worker или default. */
+  readonly handler: string;
+  /** Имя очереди в общем файле; по умолчанию `default`. */
+  readonly queue?: string;
+  /** Окно резервирования задачи, мс (по умолчанию адаптера). */
+  readonly visibilityTimeoutMs?: number;
+  /** Сколько claim-ов выдерживает задача до DLQ. */
+  readonly maxAttempts?: number;
+  /** Пауза между пустыми claim-ами, мс. */
+  readonly pollIntervalMs?: number;
+  /** Сколько задач брать за один claim. */
+  readonly batchSize?: number;
+  /** Сколько `close()` ждёт in-flight задачи, мс. */
+  readonly drainTimeoutMs?: number;
 }
 
 /**

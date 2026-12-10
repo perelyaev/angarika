@@ -21,8 +21,17 @@ function build(directory: string): void {
 export function setup(): void {
   build(CLI_DIR);
 
-  // migrations раньше storage-sqlite: адаптер импортирует его типы.
-  for (const name of ['core', 'openapi', 'client', 'mcp', 'migrations', 'storage-sqlite']) {
+  // migrations раньше storage-sqlite: адаптер импортирует его типы;
+  // queue-sqlite — после обоих (миграции схемы очереди).
+  for (const name of [
+    'core',
+    'openapi',
+    'client',
+    'mcp',
+    'migrations',
+    'storage-sqlite',
+    'queue-sqlite',
+  ]) {
     build(join(BACKEND_DIR, name));
   }
 }
