@@ -149,3 +149,10 @@ TTL DLQ, shutdown с release reserved, at-least-once и идемпотентно
 Реализован `@angarika/queue-sqlite` (в релиз 1.8.0): внутренняя миграция,
 claim/visibility/backoff/DLQ, shutdown-release, `stats()`, 12 тестов.
 Детали — docs/queue-sqlite.md, ревью — docs/review/queue-sqlite.md.
+
+### Ре-ревью queue-sqlite (1.8.1)
+
+Changes requested: #ack удалял чужую резервацию (потеря задачи) —
+исправлено на deleteOwned; тест переписан на takeover+сбой владельца.
+SQLITE_BUSY теперь транзиентен в claim/nack/ack; CLI ловит reject
+consumer и завершает drain с exit 1. Патч 1.8.2.

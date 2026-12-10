@@ -297,7 +297,7 @@ describe('SqliteQueue: claim и воркеры', () => {
     await secondDone;
   });
 
-  it('ack идемпотентен: ack после удаления строки ничего не воскрешает', async () => {
+  it('ack просроченного воркера не отбирает задачу у нового владельца', async () => {
     const filename = databasePath();
     const clock = createClock();
     const gate = deferred();
@@ -313,7 +313,7 @@ describe('SqliteQueue: claim и воркеры', () => {
       await gate.promise;
     });
 
-    const id = await first.enqueue('idempotent', { n: 1 });
+    const id = await first.enqueue('takeover', { n: 1 });
     await started.promise;
 
     clock.advance(1_001);
@@ -322,18 +322,23 @@ describe('SqliteQueue: claim и воркеры', () => {
     const second = open({ filename, now: clock.now, visibilityTimeoutMs: 1_000 });
     const secondDone = second.consume((task) => {
       seen.push(task.id);
+      throw new Error('second owner failed');
     });
 
     await waitFor(() => seen.length === 1, 'задача доставлена повторно');
-    expect(await second.stats()).toEqual({ queued: 0, reserved: 0, dead: 0 });
+    await waitFor(
+      () => readJob(filename, id)?.status === 'queued',
+      'ошибка второго владельца вернула задачу в очередь',
+    );
 
+    // Первый воркер завершился после takeover: его ack не должен удалить
+    // задачу, которую уже вернул в очередь второй владелец.
     gate.resolve(undefined);
     await first.close();
     await firstDone;
 
-    // Первый воркер сделал ack уже после delete: ошибки нет, задача не вернулась.
-    expect(readJob(filename, id)).toBeUndefined();
-    expect(await second.stats()).toEqual({ queued: 0, reserved: 0, dead: 0 });
+    expect(readJob(filename, id)).toMatchObject({ status: 'queued' });
+    expect(await second.stats()).toEqual({ queued: 1, reserved: 0, dead: 0 });
 
     await second.close();
     await secondDone;

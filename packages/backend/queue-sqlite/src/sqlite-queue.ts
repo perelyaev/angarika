@@ -157,6 +157,16 @@ function errorMessage(error: unknown): string {
   return String(error);
 }
 
+/** SQLITE_BUSY транзиентен: второй writer живёт, задача никуда не делась. */
+function isBusyError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const code = (error as { code?: unknown }).code;
+  if (code === 'SQLITE_BUSY' || code === 'ERR_SQLITE_ERROR') {
+    return /busy|locked/i.test(errorMessage(error));
+  }
+  return /SQLITE_BUSY|database is locked/i.test(errorMessage(error));
+}
+
 function wait(ms: number): Promise<void> {
   return new Promise((resolveWait) => {
     setTimeout(resolveWait, ms);
@@ -556,7 +566,17 @@ export class SqliteQueue implements QueuePort {
 
   async #run(handler: QueueHandler, options: QueueConsumeOptions): Promise<void> {
     while (!this.#closing) {
-      const jobs = this.#claim(this.#now());
+      let jobs: readonly ClaimedJob[];
+
+      try {
+        jobs = this.#claim(this.#now());
+      } catch (error) {
+        if (isBusyError(error)) {
+          await this.#sleep(this.#pollIntervalMs);
+          continue;
+        }
+        throw error;
+      }
 
       if (jobs.length === 0) {
         await this.#sleep(this.#pollIntervalMs);
@@ -606,7 +626,13 @@ export class SqliteQueue implements QueuePort {
   #ack(id: string): void {
     if (this.#dbClosed || this.#statements === undefined) return;
 
-    this.#statements.deleteById.run(id);
+    try {
+      // Только свой резерв: после visibility takeover задача принадлежит
+      // другому воркеру, и её нельзя удалять.
+      this.#statements.deleteOwned.run(id, this.#consumerId);
+    } catch (error) {
+      if (!isBusyError(error)) throw error;
+    }
   }
 
   #nack(job: ClaimedJob, error: unknown): void {
@@ -615,7 +641,13 @@ export class SqliteQueue implements QueuePort {
     const db = this.#db;
     const now = this.#now();
 
-    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.exec('BEGIN IMMEDIATE');
+    } catch (failure) {
+      if (isBusyError(failure)) return;
+      throw failure;
+    }
+
     try {
       const row = this.#statements.selectOwned.get(job.id, this.#consumerId) as JobRow | undefined;
 
@@ -660,7 +692,13 @@ export class SqliteQueue implements QueuePort {
 
     const db = this.#db;
 
-    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.exec('BEGIN IMMEDIATE');
+    } catch (error) {
+      if (isBusyError(error)) return [];
+      throw error;
+    }
+
     try {
       this.#expireReserved(now);
       this.#maybeCleanupDeadLetters(now);

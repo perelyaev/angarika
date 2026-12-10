@@ -199,7 +199,7 @@ function runWorker(
     // и считает проверку мёртвой, хотя колбэки меняют значение.
     const isFinished = (): boolean => finished;
 
-    const drain = async (reason: 'signal' | 'drained'): Promise<void> => {
+    const drain = async (reason: 'signal' | 'drained' | 'transport-error'): Promise<void> => {
       if (drainStarted) return;
       drainStarted = true;
 
@@ -220,11 +220,11 @@ function runWorker(
       }
 
       sink.stop({
-        reason,
+        reason: reason === 'transport-error' ? 'error' : reason,
         signal: receivedSignal,
         durationMs: Date.now() - startedAt,
       });
-      finish(ExitCode.Ok);
+      finish(reason === 'transport-error' ? ExitCode.Error : ExitCode.Ok);
     };
 
     const requestStop = (signal: NodeJS.Signals | null): void => {
@@ -286,6 +286,13 @@ function runWorker(
           },
         },
       );
+
+      // Транспортная ошибка (BUSY после timeout, закрытая БД) не должна
+      // становиться unhandled rejection: гасим consumer штатным stop.
+      void consumePromise.catch((error: unknown) => {
+        sink.error(error, null);
+        void drain('transport-error');
+      });
     } catch (error) {
       sink.error(error, null);
       sink.stop({

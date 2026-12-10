@@ -90,7 +90,11 @@ WHERE id IN (...) AND status='queued' RETURNING ...`;
 ## Retry, DLQ и ack
 
 - `attempts` инкрементируется **на claim**, а не на завершении.
-- Успех — `DELETE` по id, повторный `ack` идемпотентен.
+- Успех — `DELETE` только своей резервации (`id + reserved_by`). Если после
+  visibility takeover задачу взял другой воркер, поздний `ack` — no-op:
+  задача остаётся у нового владельца. Повторный `ack` идемпотентен.
+- `SQLITE_BUSY` на claim/nack/ack — транзиентный: claim повторяется на
+  следующем тике, nack/ack оставляют задачу до visibility timeout.
 - Ошибка — `available_at = now + min(1000 * 2^attempts + jitter, 60_000)`.
   База и потолок зафиксированы в адаптере; `jitter` — до 1 с. `onError`
   вызывается после решения о retry/DLQ и получает исходную ошибку и задачу.
