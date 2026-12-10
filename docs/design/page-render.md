@@ -99,3 +99,24 @@ app.get('/*', handler);            // после API-роутов
 3. `validate` на уровне страницы — Standard Schema params/query, без body.
 4. Кэш только `no-store`/`force-cache` в MVP?
 5. Один пакет `render-react` или сразу `render-vue` (Vue — позже)?
+
+## Решения после design-review
+
+- Сборка: CLI-шаг через esbuild, jsx: automatic форсируется; структура
+  pp/** → .angarika/pages/** зеркальная, [id] сохраняются.
+- data возвращает **props**, не ReactNode; default получает их.
+- alidate: params Record<string,string>, query Record<string,string|string[]>,
+  сырые значения до дефолтов; body нет; 400 без internals.
+- HttpError берётся из @angarika/core (zero-dep, runtime-neutral);
+  зависимость renderer — core, не node.
+- orce-cache — только Cache-Control, серверного кэша нет; public не
+  выдаётся при Cookie/Authorization; max-age по умолчанию 60 с.
+- dataTimeoutMs (не renderTimeout): прерывает только data; sync SSR
+  непрерываем, CPU-bound цикл блокирует процесс — ограничение MVP.
+- Страница есть в IR, но файла сборки нет → 500 с подсказкой о сборке;
+  404 только если страницы нет в IR.
+- Страницы участвуют в конфликт-детекте, но **не** включаются в OpenAPI.
+- Тест коллизии: pp/products/page.tsx + pp/products/get.ts —
+  API-роут регистрируется раньше /*.
+- Manifest с версией сборки; renderer не кэширует импорты жёстче CLI.
+
