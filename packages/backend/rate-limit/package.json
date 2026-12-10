@@ -1,6 +1,6 @@
 {
   "name": "@angarika/rate-limit",
-  "version": "1.8.3",
+  "version": "1.8.4",
   "private": false,
   "description": "RateLimitPort и in-memory rate limiting для Angarika",
   "license": "MIT",

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.8.4] - 2026-12-10
+
+### test
+
+- **cli**: transport error drains with exit 1 (03d2116)
+
 ## [1.8.3] - 2026-12-10
 
 ### test
