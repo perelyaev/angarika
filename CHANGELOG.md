@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.8.1] - 2026-12-10
+
+### feat
+
+- **cli**: queue:work with graceful drain (4b0fac1)
+
 ## [1.8.0] - 2026-12-09
 
 ### feat
