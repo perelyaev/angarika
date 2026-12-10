@@ -103,7 +103,12 @@ describe('shutdown()', () => {
   });
 
   it('in-flight дольше таймаута — timeout, а не вечное ожидание', async () => {
+    let requestStarted: (() => void) | undefined;
+    const started = new Promise<void>((resolve) => {
+      requestStarted = resolve;
+    });
     const app = createApp().get('/slow', async () => {
+      requestStarted?.();
       await new Promise((resolve) => setTimeout(resolve, 2000));
       return { ok: true };
     });
@@ -114,11 +119,11 @@ describe('shutdown()', () => {
 
     const client = await RawClient.connect(handle.port);
     client.request('GET', '/slow');
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await started;
 
-    const started = Date.now();
+    const began = Date.now();
     await expect(handle.shutdown()).resolves.toBe('timeout');
-    expect(Date.now() - started).toBeLessThan(1000);
+    expect(Date.now() - began).toBeLessThan(1000);
 
     client.destroy();
   });
