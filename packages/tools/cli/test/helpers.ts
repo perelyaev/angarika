@@ -472,6 +472,8 @@ export interface QueueProjectOptions {
   readonly handlerFile?: boolean;
   /** false — не линковать @angarika/queue-sqlite. */
   readonly packages?: boolean;
+  /** true — подменить пакет очередью, чей consume сразу rejects. */
+  readonly rejectConsume?: boolean;
 }
 
 /** Проект с config.queue, обработчиком и (опционально) SQLite-пакетом. */
@@ -497,7 +499,16 @@ export async function writeQueueProject(
   await writeFileIn(directory, join('.queue', 'enqueue.mjs'), QUEUE_ENQUEUE_SCRIPT);
 
   if (options.packages !== false) {
-    await writeWorkspacePackage(directory, '@angarika/queue-sqlite');
+    if (options.rejectConsume === true) {
+      await writeFixturePackage(directory, '@angarika/queue-sqlite', {
+        'index.mjs':
+          'export function createSqliteQueue() {\n' +
+          "  return { enqueue: async () => 'id', stats: async () => ({ queued: 0, reserved: 0, dead: 0 }), consume: async () => { throw new Error('transport closed'); }, close: async () => {} };\n" +
+          '}\n',
+      });
+    } else {
+      await writeWorkspacePackage(directory, '@angarika/queue-sqlite');
+    }
   }
 }
 

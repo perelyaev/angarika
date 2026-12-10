@@ -227,3 +227,18 @@ describe('queue:work: обработка задач (in-process)', () => {
     expect(events.at(-1)?.reason).toBe('signal');
   });
 });
+
+describe('queue:work: transport error', () => {
+  it('reject consume → error/stop и exit 1', async () => {
+    const directory = await project({ rejectConsume: true });
+
+    const result = await runIn(directory, ['queue:work', '--once', '--json']);
+
+    expect(result.code).toBe(1);
+    const events = parseEvents(result.stdout);
+    expect(events.some((event) => event.event === 'error')).toBe(true);
+    expect(events.at(-1)?.event).toBe('stop');
+    expect(events.at(-1)?.reason).toBe('error');
+    expect(result.stderr).not.toContain('UnhandledPromiseRejection');
+  });
+});

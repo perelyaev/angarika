@@ -161,3 +161,8 @@ consumer и завершает drain с exit 1. Патч 1.8.2.
 
 Добавлены тесты claim BUSY и close/release BUSY; releaseReserved при BUSY
 делает no-op (задачи вернутся по reserved_until).
+
+### Патч 1.8.4 — transport-error test
+
+Unit-тест с фейковой очередью: consume reject → error/stop, exit 1,
+без unhandled rejection.
