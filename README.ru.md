@@ -75,6 +75,7 @@ process.on('SIGTERM', () => {
 | `@angarika/file-server`      | Статика, ETag/304, Range, защита от traversal                                      |
 | `@angarika/client-generator` | Генератор типизированного клиента из IR                                            |
 | `@angarika/react`            | React-хуки: провайдер, `useQuery`, `useMutation`, `useSubscription` с AbortSignal  |
+| `@angarika/render-react`     | SSR страниц: `createPageHandler`, `data`/`validate`, сборка через esbuild          |
 | `@angarika/vue`              | Vue-композаблы: плагин, `useQuery`, `useMutation`, `useSubscription` с AbortSignal |
 | `@angarika/testing`          | `MemoryTransport` и общий контракт-сьют `StoragePort`                              |
 | `@angarika/mail`             | `MailPort` и SMTP-клиент через submission-релей                                    |
@@ -85,7 +86,7 @@ process.on('SIGTERM', () => {
 | `create-angarika`            | Шаблон проекта (`npm create angarika`)                                             |
 | `@angarika/cli`              | CLI `angarika`: IR, `make:*`, `generate:*`, `add render`, doctor, dev/build/start  |
 
-В релизном конвейере **23** пакета: 22 под `@angarika/*` плюс
+В релизном конвейере **24** пакета: 23 под `@angarika/*` плюс
 `create-angarika` — он вне скоупа.
 
 ## Роуты и валидация
@@ -182,6 +183,24 @@ function Users() {
 `angarika add render react|vue` создаёт отдельный пакет `web/` (Vite с
 dev-прокси на бэкенд), не трогая `package.json` бэкенда. Детали и SSR:
 [`docs/frontend.md`](docs/frontend.md).
+
+### Серверный рендер страниц
+
+`@angarika/render-react` рендерит `app/**/page.tsx` в HTML на сервере:
+`data(ctx)` возвращает props, `validate` проверяет params/query, React
+остаётся peer-зависимостью. CLI собирает TSX в `.angarika/pages` через
+esbuild, рантайм импортирует только готовый ESM. Кэш, таймауты, коды ответов
+и правило `app.get('/*', handler)` — в
+[`docs/page-render.md`](docs/page-render.md).
+
+```tsx
+// app/products/[id]/page.tsx
+export default function Page({ name }: { name: string }) {
+  return <h1>{name}</h1>;
+}
+
+export const data = async (ctx) => ({ name: await loadName(ctx.params.id) });
+```
 
 ## Хранилище
 

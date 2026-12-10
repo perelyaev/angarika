@@ -1,0 +1,55 @@
+import { defineCommand, type Command } from '../types.js';
+import { requireConfig } from './shared.js';
+import { buildProjectPages, DEFAULT_PAGES_BUILD_DIR, DEFAULT_PAGES_ROOT } from '../pages.js';
+
+export function createPagesBuildCommand(): Command {
+  return defineCommand({
+    name: 'pages:build',
+    description: 'Собрать app/**/*.tsx в .angarika/pages через @angarika/render-react',
+    requiresConfig: true,
+    options: [
+      {
+        name: 'root',
+        flags: ['--root'],
+        type: 'string',
+        description: 'Каталог приложения (по умолчанию app)',
+        default: DEFAULT_PAGES_ROOT,
+      },
+      {
+        name: 'build-dir',
+        flags: ['--build-dir'],
+        type: 'string',
+        description: 'Каталог сборки (по умолчанию .angarika/pages)',
+        default: DEFAULT_PAGES_BUILD_DIR,
+      },
+    ],
+    run: async (context) => {
+      const config = requireConfig(context);
+      const root =
+        typeof context.options.root === 'string' ? context.options.root : DEFAULT_PAGES_ROOT;
+      const buildDir =
+        typeof context.options['build-dir'] === 'string'
+          ? context.options['build-dir']
+          : DEFAULT_PAGES_BUILD_DIR;
+      const manifest = await buildProjectPages(config.dir, { root, buildDir });
+      const pages = manifest.pages ?? [];
+
+      if (context.io.json) {
+        context.io.outJson({
+          command: 'pages:build',
+          root,
+          buildDir,
+          ...manifest,
+        });
+        return 0;
+      }
+
+      context.io.out(`собрано страниц: ${String(pages.length)}`);
+      context.io.out(`build: ${buildDir}`);
+
+      if (manifest.hash !== undefined) context.io.out(`hash: ${manifest.hash}`);
+
+      return 0;
+    },
+  });
+}

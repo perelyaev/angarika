@@ -1,0 +1,91 @@
+import type { RawResponse, RequestLike, StandardSchemaV1 } from '@angarika/core';
+import type { ReactElement, ReactNode } from 'react';
+
+/**
+ * Запись страницы из IR `route-scan`.
+ *
+ * `route` — шаблон пути (`/products/:id`), `file` — исходник (`app/.../page.tsx`)
+ * либо уже собранный `.js` относительно `buildDir` (удобно в тестах и для
+ * ручной сборки). Renderer не исполняет сканер: список страниц передаёт CLI.
+ */
+export interface PageRoute {
+  readonly route: string;
+  readonly file: string;
+}
+
+/** Кэш страницы: только два значения, серверного кэша в MVP нет. */
+export type PageCacheMode = 'no-store' | 'force-cache';
+
+/** Контекст `data()`: только серверные значения, без `window`/`document`. */
+export interface PageDataContext {
+  /** Параметры маршрута после validate (по умолчанию строки из URL). */
+  readonly params: Record<string, string>;
+  /** Query после validate: одиночное значение строкой, повтор — массивом. */
+  readonly query: Record<string, string | string[]>;
+  readonly headers: Headers;
+  readonly request: Request;
+  /** Абортится по таймауту `dataTimeoutMs` или при отмене запроса. */
+  readonly signal: AbortSignal;
+}
+
+/**
+ * Схемы страницы. Валидируются сырые `params`/`query` до `data`; body у
+ * страницы нет. Output схемы попадает в `PageDataContext`.
+ */
+export interface PageValidation {
+  readonly params?: StandardSchemaV1;
+  readonly query?: StandardSchemaV1;
+}
+
+/** Минимальная форма собранного модуля страницы. */
+export interface PageModule {
+  /** React-компонент страницы: получает props из `data()`. */
+  readonly default: (props: Record<string, unknown>) => ReactNode;
+  /** Серверная загрузка props; вызывается до рендера. */
+  readonly data?: (context: PageDataContext) => unknown;
+  /** Standard Schema для params/query. */
+  readonly validate?: PageValidation;
+  /** `force-cache` включает публичный Cache-Control, `no-store` — дефолт. */
+  readonly cache?: PageCacheMode;
+}
+
+/** Инъекция рендера: в проде — `renderToString`, в тестах — свой. */
+export type PageRender = (element: ReactElement) => string | Promise<string>;
+
+/** Контекст, который handler получает от `app.get('/*', handler)`. */
+export interface PageHandlerContext {
+  readonly request: RequestLike;
+  readonly params?: Record<string, string>;
+}
+
+/**
+ * Handler принимает либо настоящий `Request` (тесты, прямой вызов), либо
+ * ctx-подобный объект с полем `request` (как `Context` из ядра).
+ */
+export type PageHandlerInput = Request | PageHandlerContext;
+
+/**
+ * Текущая реализация всегда возвращает `Response`: его понимает и fetch-путь,
+ * и `app.handle`. RawResponse оставлен в типе результата как контракт для
+ * будущего raw-режима транспорта, но не выдаётся handler'ом.
+ */
+export type PageHandlerResult = Response | RawResponse;
+
+export type PageHandler = (input: PageHandlerInput) => Promise<Response>;
+
+export interface CreatePageHandlerOptions {
+  /** Каталог `app/` относительно cwd проекта. */
+  readonly root: string;
+  /** Каталог собранных страниц (`.angarika/pages`). */
+  readonly buildDir: string;
+  /** Страницы из route-scan: route + исходный/собранный файл. */
+  readonly pages: readonly PageRoute[];
+  /** Рендер; по умолчанию `react-dom/server.renderToString`. */
+  readonly render?: PageRender;
+  /** Диагностика: стек и причина не уходят в HTML, только сюда. */
+  readonly onError?: (error: unknown, page: PageRoute) => void;
+  /** Таймаут только `data()`, мс. `Infinity` отключает. */
+  readonly dataTimeoutMs?: number;
+  /** max-age для `force-cache`, секунды. */
+  readonly cacheMaxAge?: number;
+}

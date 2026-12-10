@@ -13,6 +13,7 @@ import {
 } from '../project.js';
 import { isRecord } from '../util.js';
 import { assertNoRouteConflicts } from '../route-scan.js';
+import { buildProjectPagesIfDeclared } from '../pages.js';
 
 export type ScriptName = 'dev' | 'build' | 'start';
 
@@ -550,7 +551,12 @@ export function createScriptCommand(script: ScriptName): Command {
         throw new CliError(`${script}: package.json не найден в ${context.cwd} и выше`);
       }
 
-      if (script === 'build') await assertNoRouteConflicts(project.dir);
+      if (script === 'build') {
+        await assertNoRouteConflicts(project.dir);
+        // Страницы собираются до основного build-скрипта: он может ожидать
+        // готовые .angarika/pages. Пакет не установлен — шаг просто пропускается.
+        await buildProjectPagesIfDeclared(project);
+      }
 
       const plan = await resolveScriptPlan(script, project);
       return executePlan(script, plan, context);

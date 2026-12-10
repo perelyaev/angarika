@@ -1,0 +1,126 @@
+// @vitest-environment node
+
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { buildPages, PAGE_MANIFEST_FILE } from './build-pages.js';
+import { PageBuildError } from './errors.js';
+import { createPageHandler } from './index.js';
+import { cleanupTempProject, createTempProject, writeFileTree } from './test-support.fixture.js';
+
+const PAGE = `
+type Props = { name: string };
+
+export default function Page({ name }: Props) {
+  return <h1>{\`Привет, \${name}\`}</h1>;
+}
+
+export function data(): Props {
+  return { name: 'мир' };
+}
+`;
+
+const PRODUCT_PAGE = `
+export default function Page({ id }: { id: string }) {
+  return <p>{id}</p>;
+}
+
+export function data(ctx: { params: Record<string, string> }) {
+  return { id: ctx.params.id };
+}
+`;
+
+describe('buildPages', () => {
+  let tempRoot: string | undefined;
+
+  afterEach(async () => {
+    if (tempRoot !== undefined) await cleanupTempProject(tempRoot);
+    tempRoot = undefined;
+  });
+
+  it('собирает TSX в JS, пишет manifest с hash и рендерит страницу', async () => {
+    tempRoot = await createTempProject('render-react-build-');
+    const root = join(tempRoot, 'app');
+    const buildDir = join(tempRoot, '.angarika', 'pages');
+
+    await writeFileTree(root, { 'page.tsx': PAGE });
+
+    const manifest = await buildPages({
+      root,
+      buildDir,
+      pages: [{ route: '/', file: 'app/page.tsx' }],
+    });
+
+    expect(manifest.version).toBe(1);
+    expect(manifest.generator).toBe('@angarika/render-react');
+    expect(manifest.generatorVersion).toMatch(/^\d+\.\d+\.\d+$/u);
+    expect(manifest.hash).toMatch(/^[0-9a-f]{64}$/u);
+
+    const entry = manifest.pages[0];
+    expect(entry?.source).toBe('app/page.tsx');
+    expect(entry?.output).toBe('page.js');
+    expect(entry?.route).toBe('/');
+    expect(entry?.hash).toMatch(/^[0-9a-f]{64}$/u);
+
+    const compiled = await readFile(join(buildDir, 'page.js'), 'utf8');
+    // jsx: automatic — React в файле не импортируется, рантайм подставляется.
+    expect(compiled).toContain('react/jsx-runtime');
+
+    const manifestFile = JSON.parse(await readFile(join(buildDir, PAGE_MANIFEST_FILE), 'utf8')) as {
+      readonly hash: string;
+    };
+    expect(manifestFile.hash).toBe(manifest.hash);
+
+    const handler = createPageHandler({
+      root,
+      buildDir,
+      pages: [{ route: '/', file: 'app/page.tsx' }],
+    });
+    const response = await handler(new Request('http://localhost/'));
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('<h1>Привет, мир</h1>');
+  });
+
+  it('сохраняет [id] в зеркальном пути и даёт route в manifest', async () => {
+    tempRoot = await createTempProject('render-react-build-dyn-');
+    const root = join(tempRoot, 'app');
+    const buildDir = join(tempRoot, '.angarika', 'pages');
+
+    await writeFileTree(root, { 'products/[id]/page.tsx': PRODUCT_PAGE });
+
+    const manifest = await buildPages({
+      root,
+      buildDir,
+      pages: [{ route: '/products/:id', file: 'app/products/[id]/page.tsx' }],
+    });
+
+    expect(manifest.pages[0]?.output).toBe('products/[id]/page.js');
+    expect(manifest.pages[0]?.route).toBe('/products/:id');
+
+    const handler = createPageHandler({
+      root,
+      buildDir,
+      pages: [{ route: '/products/:id', file: 'app/products/[id]/page.tsx' }],
+    });
+    const response = await handler(new Request('http://localhost/products/777'));
+
+    expect(await response.text()).toContain('<p>777</p>');
+  });
+
+  it('объясняет, что esbuild недоступен', async () => {
+    tempRoot = await createTempProject('render-react-build-no-esbuild-');
+    const root = join(tempRoot, 'app');
+    const buildDir = join(tempRoot, '.angarika', 'pages');
+    await writeFileTree(root, { 'page.tsx': PAGE });
+
+    const promise = buildPages({
+      root,
+      buildDir,
+      loadEsbuild: () => Promise.reject(new Error('Cannot find module esbuild')),
+    });
+
+    await expect(promise).rejects.toBeInstanceOf(PageBuildError);
+    await expect(promise).rejects.toThrow(/esbuild недоступен/u);
+  });
+});

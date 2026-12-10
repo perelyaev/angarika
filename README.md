@@ -75,6 +75,7 @@ process.on('SIGTERM', () => {
 | `@angarika/file-server`      | Streaming static files, ETag/304, Range, traversal protection                          |
 | `@angarika/client-generator` | Typed client generator from IR                                                         |
 | `@angarika/react`            | React hooks: provider, `useQuery`, `useMutation`, `useSubscription` with AbortSignal   |
+| `@angarika/render-react`     | SSR pages: `createPageHandler`, `data`/`validate`, esbuild page build                  |
 | `@angarika/vue`              | Vue composables: plugin, `useQuery`, `useMutation`, `useSubscription` with AbortSignal |
 | `@angarika/testing`          | `MemoryTransport` and shared `StoragePort` contract suite                              |
 | `@angarika/mail`             | `MailPort` and SMTP submission client                                                  |
@@ -86,7 +87,7 @@ process.on('SIGTERM', () => {
 | `create-angarika`            | Project scaffolder (`npm create angarika`)                                             |
 | `@angarika/cli`              | `angarika` CLI: IR, `make:*`, `generate:*`, `add render`, doctor, dev/build/start      |
 
-The release pipeline has **23** packages: 22 under `@angarika/*` plus
+The release pipeline has **24** packages: 23 under `@angarika/*` plus
 `create-angarika`, which is unscoped.
 
 ## Routes and validation
@@ -183,6 +184,24 @@ function Users() {
 `angarika add render react|vue` scaffolds a separate `web/` package (Vite dev
 proxy to the backend) without touching the backend `package.json`.
 Details and SSR notes: [`docs/frontend.md`](docs/frontend.md).
+
+### Server-rendered pages
+
+`@angarika/render-react` renders `app/**/page.tsx` to HTML on the server:
+`data(ctx)` returns props, `validate` checks params/query, and React stays a
+peer dependency. The CLI compiles TSX to `.angarika/pages` with esbuild; the
+runtime only imports compiled ESM. Cache, timeouts, response codes and the
+`app.get('/*', handler)` mounting rule are in
+[`docs/page-render.md`](docs/page-render.md).
+
+```tsx
+// app/products/[id]/page.tsx
+export default function Page({ name }: { name: string }) {
+  return <h1>{name}</h1>;
+}
+
+export const data = async (ctx) => ({ name: await loadName(ctx.params.id) });
+```
 
 ## Storage
 

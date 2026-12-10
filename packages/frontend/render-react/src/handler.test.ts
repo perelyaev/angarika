@@ -1,0 +1,328 @@
+import { join } from 'node:path';
+import { createApp } from '@angarika/core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createPageHandler } from './index.js';
+import type { PageRoute } from './types.js';
+import { cleanupTempProject, createTempProject, writeFileTree } from './test-support.fixture.js';
+
+const PAGES: readonly PageRoute[] = [
+  { route: '/products/:id', file: 'app/products/[id]/page.tsx' },
+  { route: '/validated/:id', file: 'app/validated/[id]/page.tsx' },
+  { route: '/query', file: 'app/query/page.tsx' },
+  { route: '/cached', file: 'app/cached/page.tsx' },
+  { route: '/xss', file: 'app/xss/page.tsx' },
+  { route: '/error', file: 'app/error/page.tsx' },
+  { route: '/timeout', file: 'app/timeout/page.tsx' },
+  { route: '/plain', file: 'app/plain/page.tsx' },
+  { route: '/missing', file: 'app/missing/page.tsx' },
+];
+
+const PRODUCT_PAGE = `
+import { createElement } from 'react';
+
+export default function Page(props) {
+  return createElement('div', null, [props.id, props.tag, props.q, props.header].join('|'));
+}
+
+export async function data(ctx) {
+  return {
+    id: ctx.params.id,
+    tag: Array.isArray(ctx.query.tag) ? ctx.query.tag.join(',') : String(ctx.query.tag ?? ''),
+    q: String(ctx.query.q ?? ''),
+    header: ctx.headers.get('x-test') ?? '',
+  };
+}
+`;
+
+const VALIDATED_PAGE = `
+const params = {
+  '~standard': {
+    version: 1,
+    vendor: 'test',
+    validate(value) {
+      if (typeof value === 'object' && value !== null && /^[0-9]+$/.test(String(value.id))) {
+        return { value };
+      }
+      return { issues: [{ message: 'id должен быть числом', path: ['id'] }] };
+    },
+  },
+};
+
+export const validate = { params };
+
+export async function data() {
+  globalThis.__renderReactValidatedDataCalled = true;
+  return {};
+}
+
+export default function Page() {
+  return null;
+}
+`;
+
+const QUERY_PAGE = `
+const query = {
+  '~standard': {
+    version: 1,
+    vendor: 'test',
+    validate(value) {
+      if (typeof value === 'object' && value !== null && Array.isArray(value.tag) && value.tag.length > 0) {
+        return { value };
+      }
+      return { issues: [{ message: 'tag обязателен', path: ['tag'] }] };
+    },
+  },
+};
+
+export const validate = { query };
+
+export default function Page() {
+  return null;
+}
+`;
+
+const CACHED_PAGE = `
+export default function Page() {
+  return null;
+}
+
+export const cache = 'force-cache';
+`;
+
+const XSS_PAGE = `
+import { createElement } from 'react';
+
+export default function Page(props) {
+  return createElement('p', null, props.name);
+}
+
+export async function data(ctx) {
+  return { name: String(ctx.query.name ?? '') };
+}
+`;
+
+const ERROR_PAGE = `
+import { HttpError } from '@angarika/core';
+
+export default function Page() {
+  return null;
+}
+
+export async function data() {
+  throw new HttpError(403, 'Нет доступа');
+}
+`;
+
+const TIMEOUT_PAGE = `
+export default function Page() {
+  return null;
+}
+
+export async function data(ctx) {
+  globalThis.__renderReactTimeoutAborted = false;
+
+  await new Promise((resolve) => {
+    if (ctx.signal.aborted) {
+      globalThis.__renderReactTimeoutAborted = true;
+      resolve();
+      return;
+    }
+
+    ctx.signal.addEventListener(
+      'abort',
+      () => {
+        globalThis.__renderReactTimeoutAborted = true;
+        resolve();
+      },
+      { once: true },
+    );
+  });
+
+  return {};
+}
+`;
+
+const PLAIN_PAGE = `
+import { createElement } from 'react';
+
+export default function Page() {
+  return createElement('h1', null, 'ok');
+}
+`;
+
+const globals = globalThis as unknown as Record<string, unknown>;
+
+describe('createPageHandler', () => {
+  let tempRoot = '';
+  let buildDir = '';
+  let handler: ReturnType<typeof createPageHandler>;
+
+  beforeAll(async () => {
+    tempRoot = await createTempProject();
+    buildDir = join(tempRoot, 'pages');
+
+    await writeFileTree(buildDir, {
+      'products/[id]/page.js': PRODUCT_PAGE,
+      'validated/[id]/page.js': VALIDATED_PAGE,
+      'query/page.js': QUERY_PAGE,
+      'cached/page.js': CACHED_PAGE,
+      'xss/page.js': XSS_PAGE,
+      'error/page.js': ERROR_PAGE,
+      'timeout/page.js': TIMEOUT_PAGE,
+      'plain/page.js': PLAIN_PAGE,
+    });
+
+    handler = createPageHandler({
+      root: join(tempRoot, 'app'),
+      buildDir,
+      pages: PAGES,
+      cacheMaxAge: 120,
+    });
+  });
+
+  afterAll(async () => {
+    await cleanupTempProject(tempRoot);
+  });
+
+  it('вызывает data с params/query/headers и рендерит props', async () => {
+    const response = await handler(
+      new Request('http://localhost/products/42?tag=a&tag=b&q=x', {
+        headers: { 'x-test': 'yes' },
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('text/html');
+    expect(await response.text()).toContain('42|a,b|x|yes');
+  });
+
+  it('принимает ctx-подобный объект с request', async () => {
+    const response = await handler({
+      request: new Request('http://localhost/products/7?q=y'),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('7||y|');
+  });
+
+  it('отдаёт 404, если страницы нет в IR', async () => {
+    const response = await handler(new Request('http://localhost/unknown'));
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.text()).toContain('Страница не найдена');
+  });
+
+  it('отдаёт 400 без внутренностей при ошибке validate', async () => {
+    const response = await handler(new Request('http://localhost/validated/abc'));
+
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as {
+      readonly code: string;
+      readonly issues: readonly { readonly message: string }[];
+    };
+
+    expect(body.code).toBe('validation_error');
+    expect(body.issues[0]?.message).toContain('id');
+    expect(JSON.stringify(body)).not.toContain('at ');
+    expect(globals.__renderReactValidatedDataCalled).toBeUndefined();
+  });
+
+  it('пропускает валидные params дальше в data', async () => {
+    const response = await handler(new Request('http://localhost/validated/42'));
+
+    expect(response.status).toBe(200);
+    expect(globals.__renderReactValidatedDataCalled).toBe(true);
+  });
+
+  it('валидирует query с повторяющимися параметрами как массив', async () => {
+    const valid = await handler(new Request('http://localhost/query?tag=a&tag=b'));
+    const invalid = await handler(new Request('http://localhost/query?tag=a'));
+
+    expect(valid.status).toBe(200);
+    expect(invalid.status).toBe(400);
+  });
+
+  it('отдаёт 500 с подсказкой о сборке, если файла сборки нет', async () => {
+    const response = await handler(new Request('http://localhost/missing'));
+    const body = await response.text();
+
+    expect(response.status).toBe(500);
+    expect(body).toContain('запустите сборку страниц');
+    expect(body).not.toContain('ENOENT');
+  });
+
+  it('пробрасывает статус HttpError из data без стека в теле', async () => {
+    const response = await handler(new Request('http://localhost/error'));
+    const body = await response.text();
+
+    expect(response.status).toBe(403);
+    expect(body).toContain('Нет доступа');
+    expect(body).not.toContain('ERROR_PAGE');
+    expect(body).not.toContain('at ');
+  });
+
+  it('экранирует XSS-текст из data', async () => {
+    const name = encodeURIComponent('<script>alert(1)</script>');
+    const response = await handler(new Request(`http://localhost/xss?name=${name}`));
+    const body = await response.text();
+
+    expect(body).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(body).not.toContain('<script>');
+  });
+
+  it('ставит no-store по умолчанию и public для force-cache', async () => {
+    const plain = await handler(new Request('http://localhost/plain'));
+    const cached = await handler(new Request('http://localhost/cached'));
+
+    expect(plain.headers.get('cache-control')).toBe('no-store');
+    expect(cached.headers.get('cache-control')).toBe('public, max-age=120');
+  });
+
+  it('не отдаёт public при Cookie/Authorization', async () => {
+    const cookie = await handler(
+      new Request('http://localhost/cached', { headers: { cookie: 'sid=1' } }),
+    );
+    const authorization = await handler(
+      new Request('http://localhost/cached', {
+        headers: { authorization: 'Bearer token' },
+      }),
+    );
+
+    for (const response of [cookie, authorization]) {
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      expect(response.headers.get('cache-control')).not.toContain('public');
+    }
+  });
+
+  it('прерывает data по таймауту и отдаёт 500', async () => {
+    const errors: unknown[] = [];
+    const timeoutHandler = createPageHandler({
+      root: join(tempRoot, 'app'),
+      buildDir,
+      pages: PAGES,
+      dataTimeoutMs: 30,
+      onError: (error) => errors.push(error),
+    });
+
+    const response = await timeoutHandler(new Request('http://localhost/timeout'));
+
+    expect(response.status).toBe(500);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(globals.__renderReactTimeoutAborted).toBe(true);
+    expect(errors).toHaveLength(1);
+  });
+
+  it('не перехватывает API-роут при подключении страниц через /*', async () => {
+    const app = createApp();
+    app.get('/products', () => ({ api: true }));
+    app.get('/*', handler);
+
+    const apiResponse = await app.fetch(new Request('http://localhost/products'));
+    const pageResponse = await app.fetch(new Request('http://localhost/products/9'));
+
+    expect(await apiResponse.json()).toEqual({ api: true });
+    expect(pageResponse.headers.get('content-type')).toContain('text/html');
+    expect(await pageResponse.text()).toContain('9|||');
+  });
+});

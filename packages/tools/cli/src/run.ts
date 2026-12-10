@@ -11,6 +11,7 @@ import {
 } from './commands/help.js';
 import { createMakeCommand } from './commands/make.js';
 import { createNewCommand } from './commands/new.js';
+import { createPagesBuildCommand } from './commands/pages.js';
 import { createQueueWorkCommand } from './commands/queue.js';
 import { createRouteListCommand } from './commands/route-list.js';
 import { createDevCommand, createScriptCommand } from './commands/scripts.js';
@@ -56,6 +57,7 @@ export function createRegistry(manifest: CliManifest): CommandRegistry {
   registry.register(createDevCommand());
   registry.register(createScriptCommand('build'));
   registry.register(createScriptCommand('start'));
+  registry.register(createPagesBuildCommand());
   registry.register(createGenerateCommand('client'));
   registry.register(createGenerateCommand('openapi'));
   registry.register(createGenerateCommand('mcp'));

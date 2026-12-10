@@ -107,6 +107,7 @@ await handle.ready();
 | `new`              | Создать проект через `create-angarika` (runtime-зависимость)      |
 | `dev`              | `script "dev"` или `node --watch`; `--web` — ещё и Vite из `web/` |
 | `build`            | `script "build"` проекта или fallback `tsc -p tsconfig.json`      |
+| `pages:build`      | `app/**/*.tsx` → `.angarika/pages` через `@angarika/render-react` |
 | `start`            | `script "start"` проекта или fallback `node dist/server.js`       |
 | `generate:client`  | Клиент из IR → `src/generated/client/` (`--out`, `--check`)       |
 | `generate:openapi` | OpenAPI 3.1 из IR → `openapi.json` (`--out`, `--check`)           |
@@ -513,6 +514,20 @@ angarika queue:work --dry-run            # проверить конфиг/па�
 - `--queue <name>` переопределяет `queue.queue` из конфига.
 - Systemd-unit и требования к `TimeoutStopSec` — в
   [`queue-sqlite.md`](queue-sqlite.md#worker-через-cli).
+
+## `pages:build`
+
+```bash
+angarika pages:build
+angarika pages:build --root app --build-dir .angarika/pages
+```
+
+Собирает все `.ts`/`.tsx` из `app/` в зеркальные `.js` и `manifest.json`
+(версия, SHA-256 файлов, общий hash). Модуль сборки берётся из
+`@angarika/render-react/build-pages` в `node_modules` проекта — CLI не тянет
+React и esbuild. Если esbuild не установлен, команда завершается ошибкой с
+инструкцией `npm i -D esbuild`. `angarika build` выполняет этот шаг
+автоматически, когда `@angarika/render-react` объявлен в проекте.
 
 ## Публичный API
 

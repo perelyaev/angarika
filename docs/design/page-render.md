@@ -1,7 +1,10 @@
-# 1.8.4 — дизайн render `page.tsx`
+# 1.9.0 — дизайн render `page.tsx`
 
-Цель: серверный рендер страниц из `app/` в HTML. Не реализовано — сначала
-ревью дизайна. DX-слой «как в Next», single-node.
+Реализовано в 1.9.0 (`@angarika/render-react`); актуальный контракт и
+эксплуатация — в [`docs/page-render.md`](../page-render.md).
+
+Цель: серверный рендер страниц из `app/` в HTML. DX-слой «как в Next»,
+single-node.
 
 ## Пакет
 
@@ -50,11 +53,11 @@ MVP не тащит собственный транспилятор. В dev до
 const handler = createPageHandler({
   root: './app',
   buildDir: './.angarika/pages',
-  render: renderToString,          // инъекция для тестов
+  render: renderToString, // инъекция для тестов
   onError: (error, page) => log(error),
 });
 
-app.get('/*', handler);            // после API-роутов
+app.get('/*', handler); // после API-роутов
 ```
 
 - handler ищет страницу по `route-scan` (path → file), проверяет `validate`,
@@ -109,7 +112,7 @@ app.get('/*', handler);            // после API-роутов
   сырые значения до дефолтов; body нет; 400 без internals.
 - HttpError берётся из @angarika/core (zero-dep, runtime-neutral);
   зависимость renderer — core, не node.
-- orce-cache — только Cache-Control, серверного кэша нет; public не
+- orce-cache — только Cache-Control, серверного кэша нет; public не
   выдаётся при Cookie/Authorization; max-age по умолчанию 60 с.
 - dataTimeoutMs (не renderTimeout): прерывает только data; sync SSR
   непрерываем, CPU-bound цикл блокирует процесс — ограничение MVP.
@@ -119,4 +122,3 @@ app.get('/*', handler);            // после API-роутов
 - Тест коллизии: pp/products/page.tsx + pp/products/get.ts —
   API-роут регистрируется раньше /*.
 - Manifest с версией сборки; renderer не кэширует импорты жёстче CLI.
-
