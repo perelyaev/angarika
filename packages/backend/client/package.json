@@ -1,6 +1,6 @@
 {
   "name": "@angarika/client-generator",
-  "version": "1.8.2",
+  "version": "1.8.3",
   "private": false,
   "description": "Генератор клиента из IR: client.ts, types.ts, errors.ts, ws.ts",
   "license": "MIT",

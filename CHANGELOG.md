@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.8.3] - 2026-12-10
+
+### test
+
+- **queue**: BUSY branches and release guard (4a368b1)
+
 ## [1.8.2] - 2026-12-10
 
 ### fix
