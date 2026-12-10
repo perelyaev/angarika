@@ -166,3 +166,11 @@ consumer и завершает drain с exit 1. Патч 1.8.2.
 
 Unit-тест с фейковой очередью: consume reject → error/stop, exit 1,
 без unhandled rejection.
+
+### 1.8.4 — дизайн render page.tsx
+
+Зафиксирован docs/design/page-render.md: @angarika/render-react,
+сборка TSX в .angarika/pages, data/validate/route/cache, SSR HTML,
+ошибки/404/500, кэш no-store/force-cache, вне скоупа hydration/streaming/RSC.
+Код не начат — ожидается ревью дизайна.
+
