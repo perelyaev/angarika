@@ -61,8 +61,11 @@ export async function buildPages(options: BuildPagesOptions): Promise<PageBuildM
   const buildDir = resolve(options.buildDir);
   const projectBase = dirname(root);
 
-  if (root === buildDir) {
-    throw new PageBuildError('buildPages: root и buildDir не должны совпадать');
+  if (isWithin(root, buildDir) || isWithin(buildDir, root)) {
+    throw new PageBuildError(
+      `buildPages: buildDir (${buildDir}) не должен совпадать с root, ` +
+        'находиться внутри него или содержать его — это удалит исходники',
+    );
   }
 
   const sources = await listSources(root);
@@ -187,6 +190,11 @@ async function listSources(directory: string): Promise<string[]> {
   }
 
   return files;
+}
+
+function isWithin(parent: string, child: string): boolean {
+  const rel = relative(parent, child);
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 }
 
 function routeIndex(pages: readonly PageRoute[], projectBase: string): ReadonlyMap<string, string> {

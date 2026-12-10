@@ -349,7 +349,13 @@ async function loadProps(
   if (module.data === undefined) return {};
 
   const result = await runData(module.data, context, timeoutMs, requestSignal);
-  return isRecord(result) ? result : {};
+  if (result === undefined) return {};
+  if (!isRecord(result)) {
+    const kind = Array.isArray(result) ? 'array' : result === null ? 'null' : typeof result;
+    throw new TypeError(`page data() должна вернуть объект props, получено: ${kind}`);
+  }
+
+  return result;
 }
 
 function runData(

@@ -124,3 +124,19 @@ describe('buildPages', () => {
     await expect(promise).rejects.toThrow(/esbuild недоступен/u);
   });
 });
+
+it('отклоняет buildDir, содержащий root или вложенный в него', async () => {
+  const temp = await createTempProject('render-react-guard-');
+  try {
+    const root = join(temp, 'app');
+    await writeFileTree(root, { 'page.tsx': PAGE });
+
+    await expect(buildPages({ root, buildDir: temp })).rejects.toBeInstanceOf(PageBuildError);
+    await expect(buildPages({ root, buildDir: join(root, 'out') })).rejects.toBeInstanceOf(
+      PageBuildError,
+    );
+    await expect(readFile(join(root, 'page.tsx'), 'utf8')).resolves.toContain('Page');
+  } finally {
+    await cleanupTempProject(temp);
+  }
+});

@@ -174,3 +174,7 @@ Unit-тест с фейковой очередью: consume reject → error/sto
 ошибки/404/500, кэш no-store/force-cache, вне скоупа hydration/streaming/RSC.
 Код не начат — ожидается ревью дизайна.
 
+### Патч 1.9.1 — render safeguards
+
+Containment-чек buildDir до rm (root/внутри/предок) + тест;
+data() не-объект → 500 вместо пустых props; 19 тестов render.

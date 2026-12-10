@@ -15,6 +15,7 @@ const PAGES: readonly PageRoute[] = [
   { route: '/timeout', file: 'app/timeout/page.tsx' },
   { route: '/plain', file: 'app/plain/page.tsx' },
   { route: '/missing', file: 'app/missing/page.tsx' },
+  { route: '/bad-props', file: 'app/bad-props/page.tsx' },
 ];
 
 const PRODUCT_PAGE = `
@@ -170,6 +171,7 @@ describe('createPageHandler', () => {
       'error/page.js': ERROR_PAGE,
       'timeout/page.js': TIMEOUT_PAGE,
       'plain/page.js': PLAIN_PAGE,
+      'bad-props/page.js': BAD_PROPS_PAGE,
     });
 
     handler = createPageHandler({
@@ -325,4 +327,32 @@ describe('createPageHandler', () => {
     expect(pageResponse.headers.get('content-type')).toContain('text/html');
     expect(await pageResponse.text()).toContain('9|||');
   });
+});
+
+const BAD_PROPS_PAGE = `
+export default function Page() {
+  return null;
+}
+
+export function data() {
+  return ['not', 'props'];
+}
+`;
+it('data вернула не объект — 500 без пустой страницы', async () => {
+  const temp = await createTempProject('render-react-bad-props-');
+  try {
+    const buildDir = join(temp, 'pages');
+    await writeFileTree(buildDir, { 'bad-props/page.js': BAD_PROPS_PAGE });
+    const badHandler = createPageHandler({
+      root: join(temp, 'app'),
+      buildDir,
+      pages: [{ route: '/bad-props', file: 'app/bad-props/page.tsx' }],
+    });
+
+    const response = await badHandler(new Request('http://localhost/bad-props'));
+    expect(response.status).toBe(500);
+    await expect(response.text()).resolves.not.toContain('notprops');
+  } finally {
+    await cleanupTempProject(temp);
+  }
 });
