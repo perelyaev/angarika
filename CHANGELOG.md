@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.9.3] - 2026-12-12
+
+### fix
+
+- **cli**: load watchPages and test watch seam (0d21f7e)
+
 ## [1.9.2] - 2026-12-12
 
 ### feat
