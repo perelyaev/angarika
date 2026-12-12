@@ -574,3 +574,5 @@ const registry = new CommandRegistry().register(hello);
 мутация без `page.tsx` даёт API-only роут (`app/webhooks/create.ts` →
 `POST /webhooks`); `route`-экспорт страницы задаёт путь и её мутациям.
 Полные правила: [route-conventions.md](./route-conventions.md).
+`pages:build --watch` — пересборка при изменениях `app/`; JSON lines
+`{event:'build'|'error'}`; остановка по SIGINT/SIGTERM.

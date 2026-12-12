@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { readFileSync, watch } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { PageBuildError } from './errors.js';
 import type { PageRoute } from './types.js';
@@ -190,6 +190,126 @@ async function listSources(directory: string): Promise<string[]> {
   }
 
   return files;
+}
+
+export interface WatchPagesOptions extends BuildPagesOptions {
+  /** Сигнал остановки: watcher закрывается, промис resolves. */
+  readonly signal?: AbortSignal;
+  /** Debounce между изменениями, мс. */
+  readonly debounceMs?: number;
+  /** Успешная пересборка. */
+  readonly onBuild?: (manifest: PageBuildManifest) => void;
+  /** Ошибка сборки; watcher продолжает работу. */
+  readonly onError?: (error: unknown) => void;
+}
+
+/**
+ * Watch-режим `pages:build`: начальная сборка, затем пересборка на изменения
+ * `.ts`/`.tsx` в root. Сборки сериализованы, ошибки не убивают watcher.
+ */
+export async function watchPages(options: WatchPagesOptions): Promise<void> {
+  const root = resolve(options.root);
+  const debounceMs = options.debounceMs ?? 100;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let running = false;
+  let pending = false;
+
+  const build = async (): Promise<void> => {
+    if (running) {
+      pending = true;
+      return;
+    }
+
+    running = true;
+    try {
+      do {
+        pending = false;
+        try {
+          const manifest = await buildPages(options);
+          options.onBuild?.(manifest);
+        } catch (error) {
+          options.onError?.(error);
+        }
+      } while (pending);
+    } finally {
+      running = false;
+    }
+  };
+
+  const schedule = (): void => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = undefined;
+      void build();
+    }, debounceMs);
+  };
+
+  await build();
+
+  let watcher: ReturnType<typeof watch> | undefined;
+  let poller: ReturnType<typeof setInterval> | undefined;
+
+  try {
+    watcher = watch(root, { recursive: true }, (_event, file) => {
+      if (file === null) {
+        schedule();
+        return;
+      }
+
+      if (/\.(tsx?|js)$/u.test(String(file))) schedule();
+    });
+  } catch {
+    // Windows/старые ФС без recursive watch: polling по mtime/size.
+    let previous = await snapshot(root);
+    poller = setInterval(
+      () => {
+        void (async () => {
+          const next = await snapshot(root);
+          if (next !== previous) {
+            previous = next;
+            schedule();
+          }
+        })();
+      },
+      Math.max(200, debounceMs),
+    );
+  }
+
+  await new Promise<void>((resolveWatch) => {
+    const close = (): void => {
+      if (timer !== undefined) clearTimeout(timer);
+      if (poller !== undefined) clearInterval(poller);
+      watcher?.close();
+      resolveWatch();
+    };
+
+    if (options.signal?.aborted === true) {
+      close();
+      return;
+    }
+
+    options.signal?.addEventListener('abort', close, { once: true });
+    watcher?.on('close', () => {
+      options.signal?.removeEventListener('abort', close);
+    });
+  });
+}
+
+async function snapshot(root: string): Promise<string> {
+  try {
+    const entries = await readdir(root, { recursive: true, withFileTypes: true });
+    const files = entries.filter((entry) => entry.isFile() && /\.(tsx?|js)$/u.test(entry.name));
+    const stats = await Promise.all(
+      files.map(async (entry) => {
+        const path = join(entry.parentPath, entry.name);
+        const info = await stat(path);
+        return `${path}:${String(info.mtimeMs)}:${String(info.size)}`;
+      }),
+    );
+    return stats.sort().join('\n');
+  } catch {
+    return '';
+  }
 }
 
 function isWithin(parent: string, child: string): boolean {

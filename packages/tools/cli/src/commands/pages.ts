@@ -1,6 +1,11 @@
 import { defineCommand, type Command } from '../types.js';
 import { requireConfig } from './shared.js';
-import { buildProjectPages, DEFAULT_PAGES_BUILD_DIR, DEFAULT_PAGES_ROOT } from '../pages.js';
+import {
+  buildProjectPages,
+  DEFAULT_PAGES_BUILD_DIR,
+  DEFAULT_PAGES_ROOT,
+  watchProjectPages,
+} from '../pages.js';
 
 export function createPagesBuildCommand(): Command {
   return defineCommand({
@@ -22,6 +27,12 @@ export function createPagesBuildCommand(): Command {
         description: 'Каталог сборки (по умолчанию .angarika/pages)',
         default: DEFAULT_PAGES_BUILD_DIR,
       },
+      {
+        name: 'watch',
+        flags: ['--watch'],
+        type: 'boolean',
+        description: 'Пересобирать страницы при изменениях app/ до SIGINT',
+      },
     ],
     run: async (context) => {
       const config = requireConfig(context);
@@ -31,6 +42,36 @@ export function createPagesBuildCommand(): Command {
         typeof context.options['build-dir'] === 'string'
           ? context.options['build-dir']
           : DEFAULT_PAGES_BUILD_DIR;
+
+      if (context.options.watch === true) {
+        await watchProjectPages(
+          config.dir,
+          { root, buildDir },
+          {
+            signal: context.signal,
+            onBuild: (manifest) => {
+              if (context.io.json) {
+                context.io.outJson({ event: 'build', command: 'pages:build', ...manifest });
+                return;
+              }
+
+              const count = manifest.pages?.length ?? 0;
+              context.io.out(`собрано страниц: ${String(count)}`);
+              if (manifest.hash !== undefined) context.io.out(`hash: ${manifest.hash}`);
+            },
+            onError: (error) => {
+              const message = error instanceof Error ? error.message : String(error);
+              if (context.io.json) {
+                context.io.outJson({ event: 'error', command: 'pages:build', message });
+              } else {
+                context.io.err(`pages:build: ${message}`);
+              }
+            },
+          },
+        );
+        return 0;
+      }
+
       const manifest = await buildProjectPages(config.dir, { root, buildDir });
       const pages = manifest.pages ?? [];
 

@@ -38,6 +38,14 @@ interface BuildPagesModule {
     readonly buildDir: string;
     readonly pages: readonly { readonly route: string; readonly file: string }[];
   }) => Promise<unknown>;
+  readonly watchPages?: (options: {
+    readonly root: string;
+    readonly buildDir: string;
+    readonly pages: readonly { readonly route: string; readonly file: string }[];
+    readonly signal?: AbortSignal;
+    readonly onBuild?: (manifest: unknown) => void;
+    readonly onError?: (error: unknown) => void;
+  }) => Promise<void>;
 }
 
 /** Пакет объявлен в проекте (не просто найден выше по дереву). */
@@ -81,6 +89,45 @@ export async function buildProjectPages(
   }
 
   return isRecord(result) ? result : {};
+}
+
+/** Watch-режим: первая сборка + пересборка по изменениям app/. */
+export async function watchProjectPages(
+  projectDir: string,
+  options: PagesBuildOptions,
+  callbacks: {
+    readonly signal?: AbortSignal;
+    readonly onBuild?: (manifest: PageBuildManifestLike) => void;
+    readonly onError?: (error: unknown) => void;
+  } = {},
+): Promise<void> {
+  const buildPagesModule = await loadBuildPagesModule(projectDir);
+  if (buildPagesModule.watchPages === undefined) {
+    throw new CliError(
+      `pages:build: ${RENDER_REACT_PACKAGE}/build-pages не экспортирует watchPages(); ` +
+        'обновите пакет',
+    );
+  }
+
+  const root = options.root ?? DEFAULT_PAGES_ROOT;
+  const buildDir = options.buildDir ?? DEFAULT_PAGES_BUILD_DIR;
+  const scanned = await scanRoutes(projectDir);
+  const pages = scanned.routes
+    .filter((row) => PAGE_FILE.test(row.file))
+    .map((row) => ({ route: row.route, file: row.file }));
+
+  await buildPagesModule.watchPages({
+    root: resolve(projectDir, root),
+    buildDir: resolve(projectDir, buildDir),
+    pages,
+    ...(callbacks.signal === undefined ? {} : { signal: callbacks.signal }),
+    onBuild: (manifest) => {
+      callbacks.onBuild?.(isRecord(manifest) ? manifest : {});
+    },
+    onError: (error) => {
+      callbacks.onError?.(error);
+    },
+  });
 }
 
 /** Для `angarika build`: собирает страницы только если пакет заявлен в проекте. */

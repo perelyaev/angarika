@@ -1,9 +1,9 @@
 // @vitest-environment node
 
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildPages, PAGE_MANIFEST_FILE } from './build-pages.js';
+import { buildPages, PAGE_MANIFEST_FILE, watchPages } from './build-pages.js';
 import { PageBuildError } from './errors.js';
 import { createPageHandler } from './index.js';
 import { cleanupTempProject, createTempProject, writeFileTree } from './test-support.fixture.js';
@@ -139,4 +139,45 @@ it('отклоняет buildDir, содержащий root или вложенн
   } finally {
     await cleanupTempProject(temp);
   }
+});
+
+async function waitUntil(predicate: () => boolean, label: string): Promise<void> {
+  for (let index = 0; index < 100; index += 1) {
+    if (predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(`не дождались: ${label}`);
+}
+describe('watchPages', () => {
+  it('делает начальную сборку и пересобирает после изменения', async () => {
+    const temp = await createTempProject('render-react-watch-');
+    try {
+      const root = join(temp, 'app');
+      const buildDir = join(temp, 'pages');
+      await writeFileTree(root, { 'page.tsx': PAGE });
+
+      const controller = new AbortController();
+      const builds: unknown[] = [];
+      const errors: unknown[] = [];
+      const done = watchPages({
+        root,
+        buildDir,
+        signal: controller.signal,
+        debounceMs: 20,
+        onBuild: (manifest) => builds.push(manifest),
+        onError: (error) => errors.push(error),
+      });
+
+      await waitUntil(() => builds.length === 1, 'начальная сборка');
+      await writeFile(join(root, 'extra.tsx'), PAGE, 'utf8');
+      await waitUntil(() => builds.length >= 2, 'пересборка после изменения');
+
+      controller.abort();
+      await done;
+      expect(errors).toEqual([]);
+      expect(builds.length).toBeGreaterThanOrEqual(2);
+    } finally {
+      await cleanupTempProject(temp);
+    }
+  });
 });
