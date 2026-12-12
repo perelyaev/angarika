@@ -1,6 +1,6 @@
 {
   "name": "@angarika/migrations",
-  "version": "1.9.4",
+  "version": "1.9.5",
   "private": false,
   "description": "SQL-миграции и сиды Angarika: порты, строгий порядок, checksum, rollback",
   "license": "MIT",

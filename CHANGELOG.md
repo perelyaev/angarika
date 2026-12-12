@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.9.5] - 2026-12-12
+
+### feat
+
+- **render**: layouts and markdown pages (6cfb840)
+
+### docs
+
+- finalize layouts and markdown design (a32b8b4)
+- layouts and markdown design (71d02a4)
+
 ## [1.9.4] - 2026-12-12
 
 ### test
