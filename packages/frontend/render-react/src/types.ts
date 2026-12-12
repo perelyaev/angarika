@@ -49,6 +49,47 @@ export interface PageModule {
   readonly cache?: PageCacheMode;
 }
 
+/**
+ * Props layout-компонента.
+ *
+ * `children` — страница (или вложенный layout), `pathname` — фактический путь
+ * запроса: read-only инъекция для активной навигации. `data`/`validate` у
+ * layout нет — только разметка и статические props.
+ */
+export interface PageLayoutProps {
+  readonly children?: ReactNode;
+  readonly pathname: string;
+}
+
+/** Минимальная форма собранного layout-модуля. */
+export interface PageLayoutModule {
+  readonly default: (props: PageLayoutProps) => ReactNode;
+}
+
+/**
+ * Собранный markdown-модуль: готовая HTML-строка вместо JSX.
+ *
+ * `title` — plain text первого `#`; если заголовка нет, поле отсутствует.
+ */
+export interface MarkdownPageModule {
+  readonly html: string;
+  readonly title?: string;
+}
+
+/** Собранная страница: React-компонент (`page.tsx`) или HTML (`page.md`). */
+export type LoadedPageModule = PageModule | MarkdownPageModule;
+
+/** Диагностика рендера при включённом `debug`. */
+export interface PageDebugInfo {
+  readonly pathname: string;
+  /** Исходник страницы из IR (`app/docs/page.md`). */
+  readonly page: string;
+  readonly markdown: boolean;
+  readonly title?: string;
+  /** Цепочка layout-модулей относительно buildDir: root → ближайший к странице. */
+  readonly layouts: readonly string[];
+}
+
 /** Инъекция рендера: в проде — `renderToString`, в тестах — свой. */
 export type PageRender = (element: ReactElement) => string | Promise<string>;
 
@@ -84,6 +125,12 @@ export interface CreatePageHandlerOptions {
   readonly render?: PageRender;
   /** Диагностика: стек и причина не уходят в HTML, только сюда. */
   readonly onError?: (error: unknown, page: PageRoute) => void;
+  /**
+   * Debug-лог layout-цепочки: порядок и источники (`layout.js` →
+   * `docs/layout.js`) плюс markdown/title. Вызывается для каждого рендера,
+   * только если опция задана.
+   */
+  readonly debug?: (info: PageDebugInfo) => void;
   /** Таймаут только `data()`, мс. `Infinity` отключает. */
   readonly dataTimeoutMs?: number;
   /** max-age для `force-cache`, секунды. */

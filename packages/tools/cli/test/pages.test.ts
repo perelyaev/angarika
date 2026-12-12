@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CliError } from '../src/errors.js';
 import {
   buildProjectPages,
+  countBuiltPages,
   projectDeclaresRenderPackage,
   watchProjectPages,
 } from '../src/pages.js';
@@ -68,5 +69,19 @@ describe('pages:build helper', () => {
 
     await expect(buildProjectPages(directory)).rejects.toBeInstanceOf(CliError);
     await expect(buildProjectPages(directory)).rejects.toThrow(/@angarika\/render-react/u);
+  });
+
+  it('передаёт page.md в buildPages для markdown-страниц', async () => {
+    const directory = await createTempDir();
+    await writeFileIn(directory, 'app/docs/page.md', '# Docs\n');
+    await writeFixturePackage(directory, '@angarika/render-react', {
+      'build-pages.js':
+        'export function buildPages(options) { return Promise.resolve({ pages: options.pages }); }\n',
+    });
+
+    const manifest = await buildProjectPages(directory);
+
+    expect(manifest.pages).toEqual([{ route: '/docs', file: 'app/docs/page.md' }]);
+    expect(countBuiltPages(manifest.pages ?? [])).toBe(1);
   });
 });

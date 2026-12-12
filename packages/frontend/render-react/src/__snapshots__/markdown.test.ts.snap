@@ -1,0 +1,30 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`renderMarkdown > даёт золотой HTML-снапшот (anchors, code fence, link, table) 1`] = `
+"<h1 id="документация">Документация</h1>
+<p>Вступление с <a href="./getting-started.md">ссылкой</a> и <code>inline code</code>.</p>
+<h2 id="установка">Установка</h2>
+<pre><code class="language-ts">const answer = 1 &lt; 2;
+</code></pre>
+<ul>
+<li>пункт один</li>
+<li>пункт два</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Поле</th>
+<th>Тип</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>html</td>
+<td>string</td>
+</tr>
+</tbody></table>
+<blockquote>
+<p>Цитата</p>
+</blockquote>
+<p>Сырой HTML: <span data-raw="1">ok</span>.</p>
+"
+`;

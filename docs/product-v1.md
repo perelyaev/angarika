@@ -186,8 +186,12 @@ watcher ставится до начальной сборки; abort ждёт in
 тесты: CLI→loader seam, ошибка→продолжение, fallback polling,
 abort during build.
 
-### 1.9.5 — дизайн layouts + markdown
+### 1.9.5 — layouts + markdown
 
 docs/design/layouts-markdown.md: layout.tsx цепочкой, page.md как страница,
 build kinds, markdown → HTML в layout, без MDX/frontmatter в MVP.
-Код не начат — ожидается ревью дизайна.
+Реализовано в 1.9.5 (`@angarika/render-react`): `marked` в build-части, якоря
+заголовков, `kind`/`file` в manifest, конфликт `page.md`+`page.tsx` с обоими
+путями, default shell с escaped `<title>`, ошибка вложенного `<html>`,
+debug-лог цепочки layout и watch `.md`. Тесты: 43 в render-react (включая
+golden-снапшот markdown), route-scan/CLI видят `page.md`.

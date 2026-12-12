@@ -4,6 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildPages, PAGE_MANIFEST_FILE, watchPages } from './build-pages.js';
+import type { PageBuildManifest } from './build-pages.js';
 import { PageBuildError } from './errors.js';
 import { createPageHandler } from './index.js';
 import { cleanupTempProject, createTempProject, writeFileTree } from './test-support.fixture.js';
@@ -28,6 +29,29 @@ export default function Page({ id }: { id: string }) {
 export function data(ctx: { params: Record<string, string> }) {
   return { id: ctx.params.id };
 }
+`;
+
+const ROOT_LAYOUT = `
+export default function RootLayout({ children, pathname }: { children: unknown; pathname: string }) {
+  return <html lang="ru"><body data-layout="root" data-pathname={pathname}>{children}</body></html>;
+}
+`;
+
+const DOCS_LAYOUT = `
+export default function DocsLayout({ children }: { children: unknown }) {
+  return <section id="docs">{children}</section>;
+}
+`;
+
+const MARKDOWN_PAGE = `# Документация
+
+Текст с [ссылкой](./install.md).
+
+## Раздел
+
+\`\`\`ts
+const ok = true;
+\`\`\`
 `;
 
 describe('buildPages', () => {
@@ -58,7 +82,9 @@ describe('buildPages', () => {
 
     const entry = manifest.pages[0];
     expect(entry?.source).toBe('app/page.tsx');
+    expect(entry?.file).toBe('page.tsx');
     expect(entry?.output).toBe('page.js');
+    expect(entry?.kind).toBe('page');
     expect(entry?.route).toBe('/');
     expect(entry?.hash).toMatch(/^[0-9a-f]{64}$/u);
 
@@ -106,6 +132,91 @@ describe('buildPages', () => {
     const response = await handler(new Request('http://localhost/products/777'));
 
     expect(await response.text()).toContain('<p>777</p>');
+  });
+
+  it('собирает layout и page.md: manifest kind/file, markdown-модуль без JSX', async () => {
+    tempRoot = await createTempProject('render-react-build-md-');
+    const root = join(tempRoot, 'app');
+    const buildDir = join(tempRoot, '.angarika', 'pages');
+
+    await writeFileTree(root, {
+      'layout.tsx': ROOT_LAYOUT,
+      'docs/layout.tsx': DOCS_LAYOUT,
+      'docs/page.md': MARKDOWN_PAGE,
+    });
+
+    const manifest = await buildPages({
+      root,
+      buildDir,
+      pages: [{ route: '/docs', file: 'app/docs/page.md' }],
+    });
+
+    expect(manifest.pages.map((entry) => [entry.file, entry.output, entry.kind])).toEqual([
+      ['docs/layout.tsx', 'docs/layout.js', 'layout'],
+      ['docs/page.md', 'docs/page.js', 'markdown'],
+      ['layout.tsx', 'layout.js', 'layout'],
+    ]);
+    expect(manifest.pages.find((entry) => entry.kind === 'markdown')?.route).toBe('/docs');
+
+    for (const entry of manifest.pages) expect(entry.hash).toMatch(/^[0-9a-f]{64}$/u);
+
+    const compiled = await readFile(join(buildDir, 'docs', 'page.js'), 'utf8');
+    expect(compiled).toContain('export { html };');
+    expect(compiled).toContain('export { title };');
+    expect(compiled).toContain('"Документация"');
+    expect(compiled).not.toContain('jsx-runtime');
+
+    const handler = createPageHandler({
+      root,
+      buildDir,
+      pages: [{ route: '/docs', file: 'app/docs/page.md' }],
+    });
+    const response = await handler(new Request('http://localhost/docs'));
+    const html = await response.text();
+
+    expect(response.status).toBe(200);
+    // Markdown внутри layout: обёртка с обеих сторон, содержимое — из page.md.
+    expect(html).toMatch(
+      /^<!doctype html>\n<html lang="ru"><body data-layout="root" data-pathname="\/docs">/u,
+    );
+    expect(html).toContain('<section id="docs"><div><h1 id="документация">Документация</h1>');
+    expect(html).toContain('<a href="./install.md">ссылкой</a>');
+    expect(html).toContain('<pre><code class="language-ts">');
+    expect(html).toContain('<h2 id="раздел">Раздел</h2>');
+  });
+
+  it('собирает markdown без esbuild и без JSX-модулей', async () => {
+    tempRoot = await createTempProject('render-react-build-md-only-');
+    const root = join(tempRoot, 'app');
+    const buildDir = join(tempRoot, '.angarika', 'pages');
+    await writeFileTree(root, { 'page.md': '# Только markdown\n' });
+
+    const manifest = await buildPages({
+      root,
+      buildDir,
+      loadEsbuild: () => Promise.reject(new Error('esbuild не нужен')),
+    });
+
+    expect(manifest.pages.map((entry) => entry.kind)).toEqual(['markdown']);
+    await expect(readFile(join(buildDir, 'page.js'), 'utf8')).resolves.toContain(
+      'export { html };',
+    );
+  });
+
+  it('page.md + page.tsx в одном каталоге — ошибка с обоими путями', async () => {
+    tempRoot = await createTempProject('render-react-build-conflict-');
+    const root = join(tempRoot, 'app');
+    const buildDir = join(tempRoot, '.angarika', 'pages');
+    await writeFileTree(root, {
+      'docs/page.md': '# Docs\n',
+      'docs/page.tsx': PAGE,
+    });
+
+    const promise = buildPages({ root, buildDir });
+
+    await expect(promise).rejects.toBeInstanceOf(PageBuildError);
+    await expect(promise).rejects.toThrow(/app\/docs\/page\.md/u);
+    await expect(promise).rejects.toThrow(/app\/docs\/page\.tsx/u);
   });
 
   it('объясняет, что esbuild недоступен', async () => {
@@ -289,4 +400,45 @@ it('abort во время пересборки ждёт текущую сбор�
   } finally {
     await cleanupTempProject(temp);
   }
+});
+
+describe('watchPages: markdown', () => {
+  it('пересобирает page.md и layout.tsx', async () => {
+    const temp = await createTempProject('render-react-watch-md-');
+    try {
+      const root = join(temp, 'app');
+      const buildDir = join(temp, 'pages');
+      await writeFileTree(root, { 'page.tsx': PAGE });
+
+      const controller = new AbortController();
+      const errors: unknown[] = [];
+      const manifests: PageBuildManifest[] = [];
+      const done = watchPages({
+        root,
+        buildDir,
+        signal: controller.signal,
+        debounceMs: 20,
+        onBuild: (manifest) => manifests.push(manifest),
+        onError: (error) => errors.push(error),
+      });
+
+      await waitUntil(() => manifests.length === 1, 'начальная сборка');
+      await writeFileTree(root, { 'docs/page.md': '# Docs\n', 'layout.tsx': ROOT_LAYOUT });
+      await waitUntil(
+        () => manifests.length >= 2 || errors.length > 0,
+        'пересборка markdown и layout',
+      );
+      expect(errors).toEqual([]);
+
+      const latest = manifests[manifests.length - 1];
+      expect(latest?.pages.some((entry) => entry.kind === 'markdown')).toBe(true);
+      expect(latest?.pages.some((entry) => entry.kind === 'layout')).toBe(true);
+
+      controller.abort();
+      await done;
+      expect(errors).toEqual([]);
+    } finally {
+      await cleanupTempProject(temp);
+    }
+  });
 });

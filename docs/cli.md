@@ -95,28 +95,28 @@ await handle.ready();
 
 ## Команды
 
-| Команда            | Что делает                                                        |
-| ------------------ | ----------------------------------------------------------------- |
-| `help [command]`   | Справка по CLI или конкретной команде                             |
-| `about`            | Имя, версия, `contractVersion`, Node/платформа, ссылки            |
-| `route:list`       | IR приложения таблицей; `--json` — машинный формат                |
-| `make:route`       | Создать `src/routes/<name>.ts` по шаблону `register<Name>Route`   |
-| `make:middleware`  | Создать `src/middleware/<name>.ts` по шаблону `<name>Middleware`  |
-| `doctor`           | Диагностика проекта: Node, strict TS, app, версии, WS, генераторы |
-| `add`              | Добавить интеграцию: `add render react/vue` (пакет `web/`)        |
-| `new`              | Создать проект через `create-angarika` (runtime-зависимость)      |
-| `dev`              | `script "dev"` или `node --watch`; `--web` — ещё и Vite из `web/` |
-| `build`            | `script "build"` проекта или fallback `tsc -p tsconfig.json`      |
-| `pages:build`      | `app/**/*.tsx` → `.angarika/pages` через `@angarika/render-react` |
-| `start`            | `script "start"` проекта или fallback `node dist/server.js`       |
-| `generate:client`  | Клиент из IR → `src/generated/client/` (`--out`, `--check`)       |
-| `generate:openapi` | OpenAPI 3.1 из IR → `openapi.json` (`--out`, `--check`)           |
-| `generate:mcp`     | MCP-инструменты из IR → `mcp-tools.json` (`--out`, `--check`)     |
-| `db:migrate`       | Применить ожидающие SQL-миграции (`database` в конфиге)           |
-| `db:status`        | Applied/pending по каждому файлу; БД не изменяется                |
-| `db:rollback`      | Откатить последние миграции (`--steps N`, по умолчанию 1)         |
-| `db:seed`          | Выполнить `seeds/*.sql` из `database.seeds`                       |
-| `queue:work`       | Воркер durable-очереди (`@angarika/queue-sqlite`); `--once`       |
+| Команда            | Что делает                                                                |
+| ------------------ | ------------------------------------------------------------------------- |
+| `help [command]`   | Справка по CLI или конкретной команде                                     |
+| `about`            | Имя, версия, `contractVersion`, Node/платформа, ссылки                    |
+| `route:list`       | IR приложения таблицей; `--json` — машинный формат                        |
+| `make:route`       | Создать `src/routes/<name>.ts` по шаблону `register<Name>Route`           |
+| `make:middleware`  | Создать `src/middleware/<name>.ts` по шаблону `<name>Middleware`          |
+| `doctor`           | Диагностика проекта: Node, strict TS, app, версии, WS, генераторы         |
+| `add`              | Добавить интеграцию: `add render react/vue` (пакет `web/`)                |
+| `new`              | Создать проект через `create-angarika` (runtime-зависимость)              |
+| `dev`              | `script "dev"` или `node --watch`; `--web` — ещё и Vite из `web/`         |
+| `build`            | `script "build"` проекта или fallback `tsc -p tsconfig.json`              |
+| `pages:build`      | `app/**/*.tsx` и `page.md` → `.angarika/pages` (`@angarika/render-react`) |
+| `start`            | `script "start"` проекта или fallback `node dist/server.js`               |
+| `generate:client`  | Клиент из IR → `src/generated/client/` (`--out`, `--check`)               |
+| `generate:openapi` | OpenAPI 3.1 из IR → `openapi.json` (`--out`, `--check`)                   |
+| `generate:mcp`     | MCP-инструменты из IR → `mcp-tools.json` (`--out`, `--check`)             |
+| `db:migrate`       | Применить ожидающие SQL-миграции (`database` в конфиге)                   |
+| `db:status`        | Applied/pending по каждому файлу; БД не изменяется                        |
+| `db:rollback`      | Откатить последние миграции (`--steps N`, по умолчанию 1)                 |
+| `db:seed`          | Выполнить `seeds/*.sql` из `database.seeds`                               |
+| `queue:work`       | Воркер durable-очереди (`@angarika/queue-sqlite`); `--once`               |
 
 ## Глобальные флаги
 
@@ -150,8 +150,8 @@ await handle.ready();
 ## `route:list`
 
 Если в проекте есть каталог `app/`, источник — **сканер страниц**:
-`app/**/page.tsx`, `page.ts`, мутации `create.ts`/`update.ts`/`remove.ts`
-рядом со страницей. Файлы только читаются, пользовательский код не
+`app/**/page.tsx`, `page.ts`, `page.md`, мутации `create.ts`/`update.ts`/
+`remove.ts` рядом со страницей. Файлы только читаются, пользовательский код не
 исполняется. Таблица: `FILE / METHOD / ROUTE / SOURCE`.
 
 ```bash
@@ -163,9 +163,12 @@ angarika route:list --verbose        # operationId, cache, tags
 
 - `[id]` → `:id`, вложенные папки → сегменты пути;
 - плоский `*.page.tsx` — `legacy`;
+- `page.md` — обычная GET-страница каталога; `route`/`cache`/`tags` из текста
+  markdown не читаются;
 - `route`-экспорт перебивает конвенцию — `override`;
 - операция (`operationId`) выводится из метода+пути, не из имени файла;
-- дубль «путь + метод» валит `route:list` и `angarika build` с обоими файлами.
+- дубль «путь + метод» валит `route:list` и `angarika build` с обоими файлами;
+  это же ловит `page.md` + `page.tsx` в одном каталоге.
 
 Без `app/` источник — `app.routes()` (IR ядра), как раньше: путь, метод,
 guards, описание, без `listen`.
@@ -522,12 +525,19 @@ angarika pages:build
 angarika pages:build --root app --build-dir .angarika/pages
 ```
 
-Собирает все `.ts`/`.tsx` из `app/` в зеркальные `.js` и `manifest.json`
-(версия, SHA-256 файлов, общий hash). Модуль сборки берётся из
-`@angarika/render-react/build-pages` в `node_modules` проекта — CLI не тянет
-React и esbuild. Если esbuild не установлен, команда завершается ошибкой с
-инструкцией `npm i -D esbuild`. `angarika build` выполняет этот шаг
-автоматически, когда `@angarika/render-react` объявлен в проекте.
+Собирает `.ts`/`.tsx` из `app/` в зеркальные `.js` (esbuild) и `page.md` в
+модули `{ html, title? }` (`marked`), плюс `manifest.json` (версия, `kind`,
+`file`, SHA-256 файлов, общий hash). `kind` — `page`/`layout`/`markdown`/
+`module`; `file` — исходник относительно `app/`, `output` — собранный файл
+относительно buildDir. `layout.tsx` компилируется рядом с `page.js`, а
+конфликт `page.md` + `page.tsx` в одном каталоге валит сборку с обоими путями.
+
+Модуль сборки берётся из `@angarika/render-react/build-pages` в `node_modules`
+проекта — CLI не тянет React, esbuild или marked. Если esbuild не установлен, а
+TSX-страницы есть, команда завершается ошибкой с инструкцией
+`npm i -D esbuild`; markdown-only проект собирается без esbuild. `angarika
+build` выполняет этот шаг автоматически, когда `@angarika/render-react`
+объявлен в проекте.
 
 ## Публичный API
 
@@ -574,5 +584,5 @@ const registry = new CommandRegistry().register(hello);
 мутация без `page.tsx` даёт API-only роут (`app/webhooks/create.ts` →
 `POST /webhooks`); `route`-экспорт страницы задаёт путь и её мутациям.
 Полные правила: [route-conventions.md](./route-conventions.md).
-`pages:build --watch` — пересборка при изменениях `app/`; JSON lines
-`{event:'build'|'error'}`; остановка по SIGINT/SIGTERM.
+`pages:build --watch` — пересборка при изменениях `.ts`/`.tsx`/`.md` в `app/`;
+JSON lines `{event:'build'|'error'}`; остановка по SIGINT/SIGTERM.

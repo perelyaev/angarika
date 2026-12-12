@@ -75,7 +75,7 @@ process.on('SIGTERM', () => {
 | `@angarika/file-server`      | Streaming static files, ETag/304, Range, traversal protection                          |
 | `@angarika/client-generator` | Typed client generator from IR                                                         |
 | `@angarika/react`            | React hooks: provider, `useQuery`, `useMutation`, `useSubscription` with AbortSignal   |
-| `@angarika/render-react`     | SSR pages: `createPageHandler`, `data`/`validate`, esbuild page build                  |
+| `@angarika/render-react`     | SSR pages: `createPageHandler`, layouts, markdown, esbuild build                       |
 | `@angarika/vue`              | Vue composables: plugin, `useQuery`, `useMutation`, `useSubscription` with AbortSignal |
 | `@angarika/testing`          | `MemoryTransport` and shared `StoragePort` contract suite                              |
 | `@angarika/mail`             | `MailPort` and SMTP submission client                                                  |
@@ -187,12 +187,13 @@ Details and SSR notes: [`docs/frontend.md`](docs/frontend.md).
 
 ### Server-rendered pages
 
-`@angarika/render-react` renders `app/**/page.tsx` to HTML on the server:
-`data(ctx)` returns props, `validate` checks params/query, and React stays a
-peer dependency. The CLI compiles TSX to `.angarika/pages` with esbuild; the
-runtime only imports compiled ESM. Cache, timeouts, response codes and the
-`app.get('/*', handler)` mounting rule are in
-[`docs/page-render.md`](docs/page-render.md).
+`@angarika/render-react` renders `app/**/page.tsx` and `app/**/page.md` to HTML
+on the server: `data(ctx)` returns props, `validate` checks params/query, an
+optional `layout.tsx` chain wraps the page, and React stays a peer dependency.
+The CLI compiles TSX with esbuild and markdown with `marked` into
+`.angarika/pages`; the runtime only imports compiled ESM. Cache, layouts,
+markdown rules, timeouts, response codes and the `app.get('/*', handler)`
+mounting rule are in [`docs/page-render.md`](docs/page-render.md).
 
 ```tsx
 // app/products/[id]/page.tsx

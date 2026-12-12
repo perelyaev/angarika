@@ -288,10 +288,12 @@ const html = await renderToString(app);
 
 ## Серверный рендер страниц
 
-Отдельный слой `@angarika/render-react` рендерит `app/**/page.tsx` в HTML на
-запрос: `data()` загружает props, `renderToString` отдаёт разметку, `app.get('/*')`
-подключается после API-роутов. Клиентский бандл и гидратация не создаются.
-Контракт, кэш и сборка — в [`docs/page-render.md`](page-render.md).
+Отдельный слой `@angarika/render-react` рендерит `app/**/page.tsx` и
+markdown-страницы `page.md` в HTML на запрос: `data()` загружает props,
+`renderToString` отдаёт разметку, `layout.tsx` (root → вложенные) добавляет
+навигацию и документ, `app.get('/*')` подключается после API-роутов.
+Клиентский бандл и гидратация не создаются. Контракт, кэш, layout-цепочка и
+сборка — в [`docs/page-render.md`](page-render.md).
 
 ## Ограничения MVP
 

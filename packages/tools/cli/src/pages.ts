@@ -9,7 +9,7 @@ export const RENDER_REACT_PACKAGE = '@angarika/render-react';
 export const DEFAULT_PAGES_ROOT = 'app';
 export const DEFAULT_PAGES_BUILD_DIR = '.angarika/pages';
 
-const PAGE_FILE = /(?:^|\/)(?:page\.(?:tsx|ts)|[^/]+\.page\.(?:tsx|ts))$/u;
+const PAGE_FILE = /(?:^|\/)(?:page\.(?:tsx|ts|md)|[^/]+\.page\.(?:tsx|ts))$/u;
 
 export interface PagesBuildOptions {
   /** Каталог приложения относительно проекта; по умолчанию `app`. */
@@ -21,6 +21,8 @@ export interface PagesBuildOptions {
 export interface PageBuildEntryLike {
   readonly source: string;
   readonly output: string;
+  readonly file?: string;
+  readonly kind?: string;
   readonly hash: string;
   readonly route?: string;
 }
@@ -138,6 +140,17 @@ export async function buildProjectPagesIfDeclared(
   if (!(await directoryExists(join(project.dir, DEFAULT_PAGES_ROOT)))) return null;
 
   return buildProjectPages(project.dir);
+}
+
+/**
+ * Число собранных страниц: manifest содержит и layout/вспомогательные модули,
+ * поэтому считаем только `page`/`markdown`. Старый manifest без `kind`
+ * считается страничным (обратная совместимость с renderer до 1.9.5).
+ */
+export function countBuiltPages(entries: readonly PageBuildEntryLike[]): number {
+  return entries.filter(
+    (entry) => entry.kind === undefined || entry.kind === 'page' || entry.kind === 'markdown',
+  ).length;
 }
 
 async function loadBuildPagesModule(projectDir: string): Promise<BuildPagesModule> {

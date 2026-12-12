@@ -44,7 +44,7 @@ export class RouteConflictError extends Error {
   }
 }
 
-const PAGE_FILES = new Set(['page.tsx', 'page.ts']);
+const PAGE_FILES = new Set(['page.tsx', 'page.ts', 'page.md']);
 const MUTATION_METHODS: Readonly<Record<string, HttpMethod>> = {
   create: 'POST',
   update: 'PATCH',
@@ -296,6 +296,20 @@ async function scanFile(
   projectRoot: string,
 ): Promise<ScannedRoute> {
   const source = await readFile(file, 'utf8');
+
+  // Markdown-страница: контент, а не код. Экспортов/override/cache/tags нет,
+  // маршрут задаёт только каталог.
+  if (file.endsWith('.md')) {
+    return {
+      file: relative(projectRoot, file).replaceAll(sep, '/'),
+      method,
+      route: fallbackRoute,
+      source: fallbackSource,
+      operationId: operationIdFor(method, fallbackRoute),
+      exports: [],
+    };
+  }
+
   const masked = maskSource(source);
   const exports = [...exportedNamesFromCode(masked.code)].sort();
   const override = allowOverride ? routeValue(masked) : undefined;
@@ -357,7 +371,9 @@ export async function scanRoutes(projectRoot: string): Promise<ScanResult> {
     if (!MUTATION_FILES.has(basename)) return false;
     const directory = file.slice(0, file.lastIndexOf(sep));
     return (
-      !files.includes(join(directory, 'page.tsx')) && !files.includes(join(directory, 'page.ts'))
+      !files.includes(join(directory, 'page.tsx')) &&
+      !files.includes(join(directory, 'page.ts')) &&
+      !files.includes(join(directory, 'page.md'))
     );
   });
 

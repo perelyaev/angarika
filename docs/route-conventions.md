@@ -11,10 +11,17 @@ app/page.tsx                 GET /
 app/products/page.tsx        GET /products
 app/products/[id]/page.tsx   GET /products/:id
 app/products/[id].page.tsx   GET /products/:id   (legacy)
+app/docs/page.md             GET /docs
 ```
 
 `[seg]` → `:seg`, `[...seg]`/`[[...seg]]` → `*seg` (различие optional пока не
 кодируется). Плоские `*.page.tsx` помечаются SOURCE=`legacy`.
+
+`page.md` — markdown-страница каталога. Это контент, а не код: `route`-экспорт,
+`cache` и `tags` из текста не читаются, маршрут задаёт только каталог. Для
+конфликт-детекта `page.md` виден как обычная GET-страница, поэтому
+`page.md` + `page.tsx` в одном каталоге — конфликт с обоими путями (сборка
+`pages:build` дополнительно проверяет это до очистки buildDir).
 
 ## Мутации
 

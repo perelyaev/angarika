@@ -1,15 +1,17 @@
 # @angarika/render-react
 
-Server-side React rendering for Angarika pages: `app/**/page.tsx` → HTML on
-every request. No hydration, no client bundle, no streaming — the MVP is a
-single `renderToString` per request.
+Server-side React rendering for Angarika pages: `app/**/page.tsx` and
+`app/**/page.md` → HTML on every request, wrapped in optional `layout.tsx`
+chains. No hydration, no client bundle, no streaming — the MVP is a single
+`renderToString` per request.
 
 - **Peer-only React**: `react` and `react-dom` (`>=18.2 <20`) are peers; the
   backend never depends on them.
-- **Only `@angarika/core` in `dependencies`**: `HttpError` and request types are
-  shared, `@angarika/node` is not involved.
+- **Only `@angarika/core` and `marked` in `dependencies`**: `HttpError` and
+  request types are shared, `marked` renders markdown at build time only.
 - **Build is separate**: the runtime imports compiled ESM from
-  `.angarika/pages`, never TSX. `build-pages` uses esbuild as an optional peer.
+  `.angarika/pages`, never TSX or markdown. `build-pages` uses esbuild as an
+  optional peer.
 
 ## Install
 
@@ -44,6 +46,76 @@ export const cache = 'force-cache';
 `query` is `Record<string, string | string[]>`: repeated keys become arrays,
 single keys stay strings. `validate` sees these raw values before transforms.
 
+## Layouts
+
+```tsx
+// app/layout.tsx — root: owns the document
+export default function RootLayout({ children, pathname }) {
+  return (
+    <html lang="ru">
+      <head>
+        <title>Docs</title>
+      </head>
+      <body>
+        <nav data-current={pathname} />
+        {children}
+      </body>
+    </html>
+  );
+}
+
+// app/docs/layout.tsx — nested: a fragment inside the root
+export default function DocsLayout({ children }) {
+  return <section className="docs">{children}</section>;
+}
+```
+
+- `layout.tsx` applies to its directory and everything below it;
+- the chain is root → … → closest to the page, wrapped with `createElement`;
+- props are `{ children, pathname }`; `pathname` is the actual request path for
+  active navigation, and layouts have no `data`/`validate`;
+- a `page.tsx`/`page.md` renders a fragment: the **root** layout owns
+  `<!doctype html>`, `<html>`, `<head>` and `<body>` (the handler prepends
+  `<!doctype html>` when React output starts with `<html>`);
+- no root layout → the handler wraps the output in a minimal default shell with
+  `<title>` from the markdown title or the page name (HTML-escaped);
+- a layout that emits `<html>` inside the wrapper is a 500 with an actionable
+  message instead of a broken document.
+
+```ts
+createPageHandler({
+  // ...
+  debug: (info) => log.debug(info.layouts, info.page), // root → leaf order
+});
+```
+
+`debug` receives `{ pathname, page, markdown, title?, layouts }`; `layouts` are
+module paths relative to `buildDir` (`['layout.js', 'docs/layout.js']`).
+
+## Markdown pages
+
+```md
+<!-- app/docs/getting-started/page.md -->
+
+# Getting started
+
+Content with [links](./index.md), lists, tables and fenced code.
+```
+
+- `page.md` is a page on par with `page.tsx`; the build turns it into a
+  `page.js` module exporting `{ html, title? }`;
+- `html` is rendered through `dangerouslySetInnerHTML` **inside the layout
+  chain**; React escaping does not apply to markdown content;
+- headings get slugified `id` attributes at build time (`# Getting started` →
+  `<h1 id="getting-started">`); duplicates get `-1`, `-2`;
+- `title` is the plain text of the first `#`; when absent, the default shell
+  falls back to the page name;
+- markdown is trusted repository content: raw HTML passes through. A sanitizer
+  for user-generated content is a separate ticket;
+- `page.md` and `page.tsx` in the same directory is a build error with both
+  paths — not “last one wins”;
+- no MDX, no frontmatter schema; code highlighting is plain `<pre><code>`.
+
 ## Handler
 
 ```ts
@@ -53,6 +125,7 @@ import type { PageRoute } from '@angarika/render-react';
 
 const pages: PageRoute[] = [
   { route: '/', file: 'app/page.tsx' },
+  { route: '/docs', file: 'app/docs/page.md' },
   { route: '/products/:id', file: 'app/products/[id]/page.tsx' },
 ];
 
@@ -62,6 +135,7 @@ const pageHandler = createPageHandler({
   pages,
   render: renderToString, // optional; useful in tests
   onError: (error, page) => log.error(error, page.file),
+  debug: (info) => log.debug(info.layouts),
   dataTimeoutMs: 10_000,
   cacheMaxAge: 60,
 });
@@ -74,14 +148,15 @@ field, so it works both standalone and as a core route handler.
 
 Responses:
 
-| Case                      | Status     | Body / headers                        |
-| ------------------------- | ---------- | ------------------------------------- |
-| Page in IR, build present | `200`      | `text/html; charset=utf-8`            |
-| No page in IR             | `404`      | text                                  |
-| Build file/import missing | `500`      | hint «запустите сборку страниц»       |
-| `HttpError` from `data`   | its status | message, no stack                     |
-| `validate` rejects        | `400`      | JSON `validation_error`, no internals |
-| `data` timeout            | `500`      | generic text; signal aborted          |
+| Case                               | Status     | Body / headers                        |
+| ---------------------------------- | ---------- | ------------------------------------- |
+| Page in IR, build present          | `200`      | `text/html; charset=utf-8`            |
+| No page in IR                      | `404`      | text                                  |
+| Build file/import missing          | `500`      | hint «запустите сборку страниц»       |
+| `layout` emits `<html>` in wrapper | `500`      | actionable message, no stack          |
+| `HttpError` from `data`            | its status | message, no stack                     |
+| `validate` rejects                 | `400`      | JSON `validation_error`, no internals |
+| `data` timeout                     | `500`      | generic text; signal aborted          |
 
 `cache: 'force-cache'` sets `Cache-Control: public, max-age=<cacheMaxAge>`, but
 never for requests with `Cookie` or `Authorization` (then
@@ -114,16 +189,22 @@ Build rules:
 
 - all `.ts`/`.tsx` under `app/` compile to mirrored `.js`; `[id]` stays in the
   path (`app/products/[id]/page.tsx` → `.angarika/pages/products/[id]/page.js`);
+- `page.md` is rendered by `marked` into a mirrored `.js` exporting
+  `{ html, title? }` — no JSX and no React import in that module;
 - `jsx: automatic` is forced, so `import React` is not required;
-- `manifest.json` contains the format version, generator version, a SHA-256
-  per file and a combined build hash;
-- esbuild is loaded lazily. If it is not installed, the error explicitly says
-  to install esbuild — the runtime entry never imports it.
+- `manifest.json` contains the format version, generator version, a SHA-256 per
+  compiled file and a combined build hash; entries carry `kind`
+  (`page`/`layout`/`markdown`/`module`), `file` (source relative to `root`) and
+  mirrored `output`;
+- `page.md` + `page.tsx` in one directory fails the build with both paths;
+- esbuild is loaded lazily and only for TS/TSX. A markdown-only `app/` builds
+  without esbuild — the runtime entry never imports either build dependency.
 
 ## Boundaries
 
 No hydration/client bundle, no streaming/Suspense, no `generateStaticParams`,
-ISR/revalidate, nested layouts, RSC or Server Actions. One React render per
-request; data caching is `data()`'s responsibility.
+ISR/revalidate, `loading.tsx`/`error.tsx`, layout data, RSC or Server Actions.
+Layouts are markup-only chains. One React render per request; data caching is
+`data()`'s responsibility.
 
 Security headers remain the transport's job (`@angarika/cors` / Node adapter).

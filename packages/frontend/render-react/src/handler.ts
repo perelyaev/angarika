@@ -1,16 +1,21 @@
 import { stat } from 'node:fs/promises';
-import { basename, isAbsolute, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { HttpError, type RequestLike, type SchemaIssues } from '@angarika/core';
-import { createElement, type ComponentType } from 'react';
+import { createElement, type ComponentType, type ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { PageBuildError } from './errors.js';
 import type {
   CreatePageHandlerOptions,
+  LoadedPageModule,
+  MarkdownPageModule,
   PageCacheMode,
   PageDataContext,
+  PageDebugInfo,
   PageHandler,
   PageHandlerInput,
+  PageLayoutModule,
+  PageLayoutProps,
   PageModule,
   PageRender,
   PageRoute,
@@ -20,6 +25,17 @@ import type {
 const DEFAULT_DATA_TIMEOUT_MS = 10_000;
 const DEFAULT_CACHE_MAX_AGE = 60;
 const BUILD_HINT = 'запустите сборку страниц: angarika pages:build';
+const ROOT_LAYOUT = 'layout.js';
+
+const DUPLICATE_HTML =
+  'layout вернул <html> внутри обёртки: документ уже содержит <html>. ' +
+  'Корневой app/layout.tsx владеет <!doctype html>/<html>/<head>/<body>, ' +
+  'вложенные layout и page рендерят только фрагмент.';
+
+const NESTED_HTML_WITHOUT_ROOT =
+  'layout вернул <html> внутри обёртки: корневого app/layout.tsx нет, ' +
+  'поэтому handler добавляет default shell, а вложенный layout уже отдал <html>. ' +
+  'Уберите <html> из вложенного layout или добавьте корневой app/layout.tsx.';
 
 interface StaticSegment {
   readonly kind: 'static';
@@ -57,7 +73,7 @@ interface NormalizedInput {
 interface CachedModule {
   readonly mtimeMs: number;
   readonly size: number;
-  readonly module: PageModule;
+  readonly module: Record<string, unknown>;
 }
 
 interface ValidatedContext {
@@ -65,6 +81,19 @@ interface ValidatedContext {
   readonly query: Record<string, string | string[]>;
   readonly request: Request;
   readonly headers: Headers;
+}
+
+interface PageLocation {
+  /** Абсолютный путь собранного модуля. */
+  readonly outputPath: string;
+  /** Путь модуля относительно buildDir (`docs/getting-started/page.js`). */
+  readonly relativeOutput: string;
+}
+
+interface ResolvedLayout {
+  /** Путь layout.js относительно buildDir (`docs/layout.js`). */
+  readonly relative: string;
+  readonly outputPath: string;
 }
 
 /** Ожидаемый 400: issues — про вход, не про внутренности сервера. */
@@ -90,6 +119,10 @@ class PageDataTimeoutError extends Error {
  *
  * Контракт: страница должна быть в IR (`pages`), а её JS-модуль — в `buildDir`.
  * Renderer не сканирует `app/` и не транспилирует TSX: это делает CLI.
+ *
+ * Layout-цепочка ищется по каталогам собранной страницы (root → ближайший к
+ * странице) и оборачивает страницу через `createElement`. Markdown-страница
+ * приходит готовым HTML и рендерится в layout через `dangerouslySetInnerHTML`.
  */
 export function createPageHandler(options: CreatePageHandlerOptions): PageHandler {
   const buildDir = resolve(options.buildDir);
@@ -124,17 +157,44 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
       if (match === null) return textResponse(404, 'Страница не найдена');
 
       page = match.page;
-      const outputPath = pageOutputPath(match.page, root, buildDir);
-      const module = await loadPageModule(outputPath, match.page, moduleCache);
-      const context = await buildContext(normalized.request, match.params, module.validate);
-      const props = await loadProps(module, context, dataTimeoutMs, normalized.request.signal);
-      const element = createElement(
-        module.default as ComponentType<Record<string, unknown>>,
-        props,
-      );
-      const html = await render(element);
+      const location = pageLocation(match.page, root, buildDir);
+      const module = await loadPageModule(location.outputPath, match.page.file, moduleCache);
+      const layouts = await resolveLayouts(location.relativeOutput, buildDir);
+      const markdown = isMarkdownModule(module);
+      const title = markdown ? markdownTitle(module) : undefined;
 
-      return htmlResponse(html, cacheControl(module.cache, normalized.request, cacheMaxAge));
+      safeDebug(options.debug, {
+        pathname: normalized.pathname,
+        page: match.page.file,
+        markdown,
+        ...(title === undefined ? {} : { title }),
+        layouts: layouts.map((layout) => layout.relative),
+      });
+
+      // Markdown — доверенный HTML из репозитория: sanitizer для
+      // пользовательского контента остаётся отдельным тикетом.
+      let element = markdown
+        ? createElement('div', { dangerouslySetInnerHTML: { __html: module.html } })
+        : await reactPageElement(module, normalized.request, match.params, dataTimeoutMs);
+
+      element = await wrapInLayouts(element, layouts, normalized.pathname, moduleCache);
+
+      let html = await render(element);
+      const htmlTags = countHtmlTags(html);
+
+      if (layouts[0]?.relative === ROOT_LAYOUT) {
+        if (htmlTags > 1) throw new PageBuildError(DUPLICATE_HTML);
+        // React не умеет рендерить <!doctype>: корневой layout отдаёт
+        // <html>/<head>/<body>, а doctype добавляет handler.
+        html = withDoctype(html, htmlTags);
+      } else {
+        if (htmlTags > 0) throw new PageBuildError(NESTED_HTML_WITHOUT_ROOT);
+        html = defaultShell(html, title ?? pageName(normalized.pathname));
+      }
+
+      const cache = markdown ? undefined : module.cache;
+
+      return htmlResponse(html, cacheControl(cache, normalized.request, cacheMaxAge));
     } catch (error) {
       if (error instanceof PageValidationError) {
         return validationResponse(error.issues);
@@ -154,6 +214,120 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
       return textResponse(500, 'Внутренняя ошибка сервера');
     }
   };
+}
+
+async function reactPageElement(
+  module: LoadedPageModule,
+  request: Request,
+  params: Record<string, string>,
+  dataTimeoutMs: number,
+): Promise<ReactElement> {
+  const pageModule = module as PageModule;
+  const context = await buildContext(request, params, pageModule.validate);
+  const props = await loadProps(pageModule, context, dataTimeoutMs, request.signal);
+
+  return createElement(pageModule.default as ComponentType<Record<string, unknown>>, props);
+}
+
+/**
+ * Оборачивает страницу от ближайшего layout к корневому: последний вызов
+ * `createElement` даёт самый внешний элемент, то есть root layout.
+ */
+async function wrapInLayouts(
+  page: ReactElement,
+  layouts: readonly ResolvedLayout[],
+  pathname: string,
+  cache: Map<string, CachedModule>,
+): Promise<ReactElement> {
+  let element = page;
+
+  for (let index = layouts.length - 1; index >= 0; index -= 1) {
+    const layout = layouts[index];
+    if (layout === undefined) continue;
+
+    const module = await loadLayoutModule(layout, cache);
+    const props: PageLayoutProps = { children: element, pathname };
+    element = createElement(module.default as ComponentType<PageLayoutProps>, props);
+  }
+
+  return element;
+}
+
+/** Корневой layout — `layout.js` в buildDir; остальные ищем по префиксам. */
+async function resolveLayouts(
+  relativeOutput: string,
+  buildDir: string,
+): Promise<readonly ResolvedLayout[]> {
+  const directory = dirname(relativeOutput).replaceAll(sep, '/');
+  const segments = directory === '.' || directory === '' ? [] : directory.split('/');
+  const layouts: ResolvedLayout[] = [];
+
+  for (let depth = 0; depth <= segments.length; depth += 1) {
+    const relative = [...segments.slice(0, depth), ROOT_LAYOUT].join('/');
+    const outputPath = resolve(buildDir, relative);
+    if (await fileExists(outputPath)) layouts.push({ relative, outputPath });
+  }
+
+  return layouts;
+}
+
+async function fileExists(path: string): Promise<boolean> {
+  try {
+    await stat(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isMarkdownModule(module: LoadedPageModule): module is MarkdownPageModule {
+  return typeof (module as MarkdownPageModule).html === 'string';
+}
+
+function markdownTitle(module: MarkdownPageModule): string | undefined {
+  return typeof module.title === 'string' && module.title.trim() !== '' ? module.title : undefined;
+}
+
+function countHtmlTags(html: string): number {
+  return (html.match(/<html(?=[\s>])/giu) ?? []).length;
+}
+
+/** Документ корневого layout: doctype добавляется, если автор его не задал. */
+function withDoctype(html: string, htmlTags: number): string {
+  if (htmlTags === 0) return html;
+  if (/^\s*<!doctype\s+html/iu.test(html)) return html;
+
+  return `<!doctype html>\n${html}`;
+}
+
+/** Минимальная оболочка, если корневого layout нет: doctype + escaped title. */
+function defaultShell(body: string, title: string): string {
+  return (
+    '<!doctype html>\n<html><head><meta charset="utf-8">' +
+    `<title>${escapeHtml(title)}</title></head><body>${body}</body></html>`
+  );
+}
+
+function pageName(pathname: string): string {
+  const segments = pathname.split('/').filter((segment) => segment !== '');
+  const last = segments[segments.length - 1];
+
+  if (last === undefined) return 'Главная';
+
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 }
 
 function preparePages(pages: readonly PageRoute[]): readonly PreparedPage[] {
@@ -421,11 +595,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function pageOutputPath(page: PageRoute, root: string, buildDir: string): string {
+/**
+ * Куда handler'у смотреть за собранным модулем.
+ *
+ * `page.file` из route-scan — исходник (`app/docs/page.md`); он переводится в
+ * зеркальный `.js` внутри buildDir. Уже собранный `.js` можно передать
+ * относительно buildDir (тесты, ручная сборка).
+ */
+function pageLocation(page: PageRoute, root: string, buildDir: string): PageLocation {
   const file = page.file.replaceAll('\\', '/');
 
-  // Уже собранный JS можно передать относительно buildDir (тесты, ручная сборка).
-  if (!isAbsolute(file) && /\.(?:mjs|js)$/u.test(file)) return resolve(buildDir, file);
+  if (!isAbsolute(file) && /\.(?:mjs|js)$/u.test(file)) {
+    const relativeOutput = file.replace(/^\.\//u, '');
+    return { outputPath: resolve(buildDir, relativeOutput), relativeOutput };
+  }
 
   const absoluteSource = isAbsolute(file) ? file : resolve(process.cwd(), file);
   let sourceRelative = relative(root, absoluteSource);
@@ -442,8 +625,11 @@ function pageOutputPath(page: PageRoute, root: string, buildDir: string): string
     } else sourceRelative = file;
   }
 
-  const compiled = sourceRelative.replace(/\.(?:tsx|ts|jsx)$/u, '.js');
-  return resolve(buildDir, compiled);
+  const relativeOutput = sourceRelative
+    .replaceAll('\\', '/')
+    .replace(/\.(?:tsx|ts|jsx|md)$/u, '.js');
+
+  return { outputPath: resolve(buildDir, relativeOutput), relativeOutput };
 }
 
 function isNotFound(error: unknown): boolean {
@@ -457,24 +643,55 @@ function isNotFound(error: unknown): boolean {
 
 async function loadPageModule(
   outputPath: string,
-  page: PageRoute,
+  file: string,
   cache: Map<string, CachedModule>,
-): Promise<PageModule> {
+): Promise<LoadedPageModule> {
+  const imported = await importModule(outputPath, file, 'страница', cache);
+
+  if (typeof imported.default === 'function') return imported as unknown as PageModule;
+  if (typeof imported.html === 'string') return imported as unknown as MarkdownPageModule;
+
+  throw new PageBuildError(
+    `Собранная страница (${file}) не экспортирует ни default-компонент, ни html. ${BUILD_HINT}`,
+  );
+}
+
+async function loadLayoutModule(
+  layout: ResolvedLayout,
+  cache: Map<string, CachedModule>,
+): Promise<PageLayoutModule> {
+  const imported = await importModule(layout.outputPath, layout.relative, 'layout', cache);
+
+  if (typeof imported.default !== 'function') {
+    throw new PageBuildError(
+      `Собранный layout (${layout.relative}) не экспортирует default-компонент. ${BUILD_HINT}`,
+    );
+  }
+
+  return imported as unknown as PageLayoutModule;
+}
+
+async function importModule(
+  outputPath: string,
+  label: string,
+  what: 'страница' | 'layout',
+  cache: Map<string, CachedModule>,
+): Promise<Record<string, unknown>> {
+  const noun = what === 'layout' ? 'layout' : 'страница';
   let stats;
 
   try {
     stats = await stat(outputPath);
   } catch (error) {
     if (isNotFound(error)) {
-      throw new PageBuildError(`Собранная страница не найдена (${page.file}). ${BUILD_HINT}`, {
+      throw new PageBuildError(`Собранная ${noun} не найдена (${label}). ${BUILD_HINT}`, {
         cause: error,
       });
     }
 
-    throw new PageBuildError(
-      `Не удалось прочитать собранную страницу (${page.file}). ${BUILD_HINT}`,
-      { cause: error },
-    );
+    throw new PageBuildError(`Не удалось прочитать собранную ${noun} (${label}). ${BUILD_HINT}`, {
+      cause: error,
+    });
   }
 
   const cached = cache.get(outputPath);
@@ -490,22 +707,14 @@ async function loadPageModule(
     const url = `${pathToFileURL(outputPath).href}?v=${String(stats.mtimeMs)}-${String(stats.size)}`;
     imported = (await import(/* @vite-ignore */ url)) as Record<string, unknown>;
   } catch (error) {
-    throw new PageBuildError(
-      `Не удалось загрузить собранную страницу (${page.file}). ${BUILD_HINT}`,
-      { cause: error },
-    );
+    throw new PageBuildError(`Не удалось загрузить собранную ${noun} (${label}). ${BUILD_HINT}`, {
+      cause: error,
+    });
   }
 
-  if (typeof imported.default !== 'function') {
-    throw new PageBuildError(
-      `Собранная страница (${page.file}) не экспортирует default-компонент. ${BUILD_HINT}`,
-    );
-  }
+  cache.set(outputPath, { mtimeMs: stats.mtimeMs, size: stats.size, module: imported });
 
-  const module = imported as unknown as PageModule;
-  cache.set(outputPath, { mtimeMs: stats.mtimeMs, size: stats.size, module });
-
-  return module;
+  return imported;
 }
 
 function cacheControl(mode: PageCacheMode | undefined, request: Request, maxAge: number): string {
@@ -584,5 +793,15 @@ function safeOnError(
     onError(error, page);
   } catch {
     // Диагностика не должна превращать 500 в исключение из handler.
+  }
+}
+
+function safeDebug(debug: ((info: PageDebugInfo) => void) | undefined, info: PageDebugInfo): void {
+  if (debug === undefined) return;
+
+  try {
+    debug(info);
+  } catch {
+    // Debug-лог не должен ломать рендер страницы.
   }
 }

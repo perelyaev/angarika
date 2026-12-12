@@ -163,6 +163,44 @@ describe('route-scan: конфликты 1.7.0', () => {
   });
 });
 
+describe('markdown-страницы', () => {
+  it('видит page.md как GET-страницу', async () => {
+    const root = await project({ 'app/docs/page.md': '# Docs\n' });
+    const [route] = (await scanRoutes(root)).routes;
+
+    expect(route).toMatchObject({
+      method: 'GET',
+      route: '/docs',
+      source: 'convention',
+      exports: [],
+    });
+  });
+
+  it('page.md + page.tsx — конфликт с обоими путями', async () => {
+    const root = await project({
+      'app/docs/page.md': '# Docs\n',
+      'app/docs/page.tsx': 'export default function Page() {}',
+    });
+
+    await expect(scanRoutes(root)).rejects.toThrow(RouteConflictError);
+    await expect(scanRoutes(root)).rejects.toThrow(/app\/docs\/page\.md/u);
+    await expect(scanRoutes(root)).rejects.toThrow(/app\/docs\/page\.tsx/u);
+  });
+
+  it('markdown не читает route/cache/tags из текста', async () => {
+    const root = await project({
+      'app/docs/page.md':
+        'export const route = "GET /evil";\nexport const cache = "force-cache";\n' +
+        'export const tags = ["x"];\n',
+    });
+    const [route] = (await scanRoutes(root)).routes;
+
+    expect(route).toMatchObject({ route: '/docs', source: 'convention' });
+    expect(route?.cache).toBeUndefined();
+    expect(route?.tags).toBeUndefined();
+  });
+});
+
 it('объектная форма route сохраняет метод', async () => {
   const root = await project({
     'app/object/page.tsx': "export const route = { method: 'PUT', path: '/custom/:id' };",

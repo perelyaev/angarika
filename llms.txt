@@ -30,7 +30,7 @@
 - [MCP-инструменты из IR](https://github.com/perelyaev/angarika/blob/main/docs/mcp.md): mcp
 - [Metrics: Prometheus без зависимостей](https://github.com/perelyaev/angarika/blob/main/docs/metrics.md): metrics
 - [Миграции и сиды](https://github.com/perelyaev/angarika/blob/main/docs/migrations.md): migrations
-- [Рендер страниц `page.tsx`](https://github.com/perelyaev/angarika/blob/main/docs/page-render.md): page-render
+- [Рендер страниц `page.tsx` и `page.md`](https://github.com/perelyaev/angarika/blob/main/docs/page-render.md): page-render
 - [Product v1.0: safety and operations decisions](https://github.com/perelyaev/angarika/blob/main/docs/product-v1.md): product-v1
 - [SQLite QueuePort: durable-очередь](https://github.com/perelyaev/angarika/blob/main/docs/queue-sqlite.md): queue-sqlite
 - [Queue: фоновые задачи](https://github.com/perelyaev/angarika/blob/main/docs/queue.md): queue
@@ -62,7 +62,7 @@
 - [@angarika/queue-sqlite](https://www.npmjs.com/package/@angarika/queue-sqlite): SQLite QueuePort для Angarika: durable at-least-once очередь на node:sqlite
 - [@angarika/rate-limit](https://www.npmjs.com/package/@angarika/rate-limit): RateLimitPort и in-memory rate limiting для Angarika
 - [@angarika/react](https://www.npmjs.com/package/@angarika/react): React-адаптеры Angarika: провайдер клиента, useQuery и useMutation с AbortSignal
-- [@angarika/render-react](https://www.npmjs.com/package/@angarika/render-react): SSR-рендер страниц Angarika: createPageHandler и сборка app/**/*.tsx через esbuild
+- [@angarika/render-react](https://www.npmjs.com/package/@angarika/render-react): SSR-рендер страниц Angarika: createPageHandler, layouts, markdown и сборка app/ через esbuild/marked
 - [@angarika/storage](https://www.npmjs.com/package/@angarika/storage): StoragePort и in-memory key-value хранилище для Angarika
 - [@angarika/storage-sqlite](https://www.npmjs.com/package/@angarika/storage-sqlite): SQLite StoragePort для Angarika: персистентность между рестартами
 - [@angarika/testing](https://www.npmjs.com/package/@angarika/testing): Тестовый транспорт Angarika: виртуальные сокеты и апгрейды без сети

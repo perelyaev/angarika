@@ -75,7 +75,7 @@ process.on('SIGTERM', () => {
 | `@angarika/file-server`      | Статика, ETag/304, Range, защита от traversal                                      |
 | `@angarika/client-generator` | Генератор типизированного клиента из IR                                            |
 | `@angarika/react`            | React-хуки: провайдер, `useQuery`, `useMutation`, `useSubscription` с AbortSignal  |
-| `@angarika/render-react`     | SSR страниц: `createPageHandler`, `data`/`validate`, сборка через esbuild          |
+| `@angarika/render-react`     | SSR страниц: `createPageHandler`, layouts, markdown, сборка через esbuild          |
 | `@angarika/vue`              | Vue-композаблы: плагин, `useQuery`, `useMutation`, `useSubscription` с AbortSignal |
 | `@angarika/testing`          | `MemoryTransport` и общий контракт-сьют `StoragePort`                              |
 | `@angarika/mail`             | `MailPort` и SMTP-клиент через submission-релей                                    |
@@ -186,12 +186,13 @@ dev-прокси на бэкенд), не трогая `package.json` бэкен
 
 ### Серверный рендер страниц
 
-`@angarika/render-react` рендерит `app/**/page.tsx` в HTML на сервере:
-`data(ctx)` возвращает props, `validate` проверяет params/query, React
-остаётся peer-зависимостью. CLI собирает TSX в `.angarika/pages` через
-esbuild, рантайм импортирует только готовый ESM. Кэш, таймауты, коды ответов
-и правило `app.get('/*', handler)` — в
-[`docs/page-render.md`](docs/page-render.md).
+`@angarika/render-react` рендерит `app/**/page.tsx` и markdown-страницы
+`app/**/page.md` в HTML на сервере: `data(ctx)` возвращает props, `validate`
+проверяет params/query, опциональная цепочка `layout.tsx` оборачивает страницу,
+React остаётся peer-зависимостью. CLI собирает TSX через esbuild, а markdown
+через `marked` в `.angarika/pages`, рантайм импортирует только готовый ESM.
+Кэш, layouts, правила markdown, таймауты, коды ответов и правило
+`app.get('/*', handler)` — в [`docs/page-render.md`](docs/page-render.md).
 
 ```tsx
 // app/products/[id]/page.tsx

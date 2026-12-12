@@ -11,7 +11,8 @@ angarika pages:build --watch
 
 - первый build сразу;
 - `fs.watch(root, { recursive: true })` на `app/`;
-- изменения `.ts`/`.tsx` (create/change/delete) → debounce 100 мс;
+- изменения `.ts`/`.tsx` (create/change/delete) → debounce 100 мс; с 1.9.5
+  фильтр включает `.md` (markdown-страницы) и пересобирает `layout.tsx`;
 - сборки сериализованы: пока build идёт, изменения копятся в один rerun;
 - ошибка сборки печатается в stderr, watcher продолжает жить;
 - успешный build печатает `build: N pages, hash`;

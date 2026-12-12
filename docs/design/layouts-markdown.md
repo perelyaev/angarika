@@ -1,5 +1,8 @@
 # 1.9.5 — layouts + markdown в сборке страниц
 
+Статус: реализовано в 1.9.5 (`@angarika/render-react`). Рабочий контракт и
+эксплуатация — в [`docs/page-render.md`](../page-render.md).
+
 Цель: docs-site MVP без отдельного SSG. Страницы остаются в `app/`, общий
 layout даёт навигацию, markdown — контент. Дизайн до кода.
 
@@ -94,3 +97,29 @@ app/docs/getting-started/page.md
   `{ html: string, title?: string }`, не JSX.
 - Конфликт `page.md` + `page.tsx` — ошибка с обоими путями.
 - Ошибка layout — тот же missing-build механизм, не новый.
+
+## Реализация 1.9.5
+
+- **Парсер**: `marked` 18 — обычная `dependencies` пакета, но импортируется
+  только из `build-pages`; основной вход `dist/index.js` его не грузит.
+- **Markdown-модуль**: ESM с `const html`/`const title` и named-экспортами
+  `export { html }` (`title` — если есть `#`); JSX/React в модуле нет.
+- **Якоря**: slugify на этапе build — unicode-буквы/цифры, пробелы в `-`,
+  пунктуация вырезается; повтор заголовка получает `-1`, `-2`.
+- **Manifest**: к записи добавлены `kind` (`page`/`layout`/`markdown`/`module`)
+  и `file` (исходник относительно `app/`); `module` — обычный `.ts`/`.tsx`
+  вроде компонентов, который компилируется вместе со страницами.
+- **Конфликт**: проверяется до `rm(buildDir)`, чтобы старая сборка осталась
+  рабочей; `route-scan` тоже видит `page.md` и падает с обоими файлами.
+- **Doctype**: React не рендерит `<!doctype>`, поэтому при наличии корневого
+  layout handler добавляет `<!doctype html>` к выводу, начинающемуся с
+  `<html>`; вложенный `<html>` — 500 с actionable-сообщением.
+- **Title**: default shell (без корневого layout) берёт plain text первого `#`
+  или имя страницы из pathname и экранирует его; при корневом layout `<title>`
+  остаётся ответственностью layout — layout получает только
+  `{ children, pathname }`.
+- **Debug**: опция `debug(info)` — `{ pathname, page, markdown, title?, layouts }`,
+  `layouts` в порядке root → leaf относительно buildDir; ошибки debug-колбэка
+  не ломают рендер.
+- **Watch**: фильтр `.md` добавлен и в `fs.watch`, и в polling-fallback;
+  изменение `layout.tsx` пересобирает страницы как раньше.

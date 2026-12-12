@@ -1,18 +1,22 @@
-# Рендер страниц `page.tsx`
+# Рендер страниц `page.tsx` и `page.md`
 
-Статус: реализовано в 1.9.0 (`@angarika/render-react`). Это рабочий контракт
-пакета; дизайн-ревью и зафиксированные решения — в
-[`docs/design/page-render.md`](design/page-render.md).
+Статус: базовый рендер — 1.9.0, layouts и markdown — 1.9.5
+(`@angarika/render-react`). Это рабочий контракт пакета; дизайн-ревью и
+зафиксированные решения — в [`docs/design/page-render.md`](design/page-render.md)
+и [`docs/design/layouts-markdown.md`](design/layouts-markdown.md).
 
 ## Что это
 
-SSR HTML из `app/**/page.tsx`: CLI собирает TSX в `.angarika/pages`, а
-renderer на каждый запрос импортирует готовый ESM-модуль, валидирует вход,
-вызывает `data()` и рендерит React-компонент. Гидратации, клиентского бандла,
-streaming и RSC нет — single-node MVP.
+SSR HTML из `app/`: CLI собирает TSX через esbuild и `page.md` через `marked`
+в `.angarika/pages`, а renderer на каждый запрос импортирует готовый ESM-модуль,
+валидирует вход, вызывает `data()`, рендерит страницу и оборачивает её в
+цепочку `layout.tsx`. Гидратации, клиентского бандла, streaming и RSC нет —
+single-node MVP.
 
 - `react`/`react-dom` — только peer-зависимости (`>=18.2 <20`);
-- `dependencies` — только `@angarika/core` (`HttpError`, типы запроса);
+- `dependencies` — `@angarika/core` (`HttpError`, типы запроса) и `marked`
+  (только build-часть, runtime получает готовый HTML);
+- `esbuild` — optional peer, нужен только для сборки `.ts`/`.tsx`;
 - `@angarika/node` не участвует, backend не тянет UI-рантайм;
 - все пакеты монорепы остаются на синхронной версии.
 
@@ -33,7 +37,9 @@ export async function data(ctx: PageDataContext) {
 export const cache = 'force-cache'; // или 'no-store' (дефолт)
 ```
 
-- `default` — React-компонент, получает props из `data()`;
+- `default` — React-компонент, получает props из `data()` и рендерит
+  **фрагмент**: документ (`<!doctype html>/<html>/<head>/<body>`) принадлежит
+  корневому layout;
 - `data(ctx)` — серверная загрузка до рендера; возвращает **props**, не
   ReactNode;
 - `validate` — Standard Schema для сырых `params`/`query`;
@@ -56,22 +62,96 @@ interface PageDataContext {
 эти же сырые значения (до `z.coerce`/defaults); результат схемы уходит в
 `data()`. Body у страницы нет.
 
+## Layouts
+
+```text
+app/layout.tsx                      # корневой (опционально)
+app/docs/layout.tsx                 # вложенный (опционально)
+app/docs/getting-started/page.tsx   # страница
+```
+
+- `layout.tsx` экспортирует `default` — React-компонент с
+  `{ children, pathname }`; `pathname` — фактический путь запроса, read-only
+  инъекция для активной навигации;
+- layout применяется ко всем страницам своего каталога и вложенных;
+- порядок обёртки: корневой → … → ближайший к странице;
+- `data`/`validate`/`cache` у layout нет: только разметка и статические props;
+- build компилирует `layout.tsx` в зеркальный `layout.js` рядом с `page.js`;
+- **корневой layout владеет документом**: возвращает `<html>`, `<head>`,
+  `<body>`; handler добавляет `<!doctype html>`, потому что React не умеет
+  рендерить doctype;
+- если корневого layout нет, handler оборачивает фрагмент в minimal default
+  shell с `<title>` из markdown/имени страницы (HTML-экранирование);
+- вложенный layout, вернувший `<html>`, — ошибка 500 с понятным сообщением:
+  документ уже содержит `<html>` (или default shell его добавит).
+
+```tsx
+// app/layout.tsx
+export default function RootLayout({ children, pathname }: PageLayoutProps) {
+  return (
+    <html lang="ru">
+      <head>
+        <title>Docs</title>
+      </head>
+      <body>
+        <nav data-current={pathname}>…</nav>
+        {children}
+      </body>
+    </html>
+  );
+}
+
+// app/docs/layout.tsx
+export default function DocsLayout({ children }: PageLayoutProps) {
+  return <section className="docs">{children}</section>;
+}
+```
+
+Ограничения MVP: без `loading.tsx`/`error.tsx`/template, без layout-параметров,
+без отдельных layout-данных.
+
+## Markdown-страницы
+
+```md
+<!-- app/docs/getting-started/page.md -->
+
+# Getting started
+
+Текст с [ссылкой](./index.md), списками, таблицами и code fence.
+```
+
+- `page.md` — полноценная страница наравне с `page.tsx`;
+- build читает markdown и генерирует зеркальный `page.js`, экспортирующий
+  `{ html, title? }` (не JSX);
+- handler рендерит `html` через `dangerouslySetInnerHTML` **внутрь layout**;
+- заголовки получают slugify `id` на этапе build: `# Getting started` →
+  `<h1 id="getting-started">`; повторы получают `-1`, `-2`;
+- `title` — plain text первого `#`; если заголовка нет, default shell берёт имя
+  страницы из pathname;
+- поддержка: заголовки, списки, code fence, ссылки, изображения, таблицы,
+  blockquote, сырой HTML;
+- markdown считается доверенным (контент репозитория); sanitizer для
+  пользовательского контента — отдельный тикет;
+- без MDX, без frontmatter-схемы; подсветка кода — P2, в MVP `<pre><code>`;
+- `page.md` и `page.tsx` в одном каталоге — конфликт сборки с обоими путями,
+  не «последний победил».
+
 ## Пакет
 
 ```bash
 npm i @angarika/render-react react react-dom
-npm i -D esbuild   # только для сборки страниц
+npm i -D esbuild   # только для сборки .ts/.tsx
 ```
 
 Экспорты:
 
-| Вход                                 | Что даёт                                                               |
-| ------------------------------------ | ---------------------------------------------------------------------- |
-| `@angarika/render-react`             | `createPageHandler`, типы `PageDataContext`, `PageModule`, `PageRoute` |
-| `@angarika/render-react/build-pages` | `buildPages`, `PAGE_MANIFEST_FILE`, типы manifest                      |
+| Вход                                 | Что даёт                                                                                      |
+| ------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `@angarika/render-react`             | `createPageHandler`, типы `PageDataContext`, `PageModule`, `PageLayoutProps`, `PageDebugInfo` |
+| `@angarika/render-react/build-pages` | `buildPages`, `watchPages`, `PAGE_MANIFEST_FILE`, типы manifest                               |
 
 `build-pages` — отдельный вход: основной `dist/index.js` не импортирует
-esbuild и не требует его для рантайма.
+esbuild/marked и не требует их для рантайма.
 
 ## Handler
 
@@ -80,6 +160,7 @@ import { createPageHandler, type PageRoute } from '@angarika/render-react';
 
 const pages: PageRoute[] = [
   { route: '/', file: 'app/page.tsx' },
+  { route: '/docs', file: 'app/docs/page.md' },
   { route: '/products/:id', file: 'app/products/[id]/page.tsx' },
 ];
 
@@ -89,6 +170,7 @@ const pageHandler = createPageHandler({
   pages, // из route-scan: route + source file
   render: undefined, // по умолчанию renderToString из react-dom/server
   onError: (error, page) => log.error(error, page.file),
+  debug: (info) => log.debug(info.layouts), // layout-цепочка root → leaf
   dataTimeoutMs: 10_000,
   cacheMaxAge: 60,
 });
@@ -106,6 +188,12 @@ raw-режима транспорта.
 `/files`). Один и тот же файл страницы не должен встречаться дважды — это
 ловит `route-scan`.
 
+Handler находит собранный модуль по `file` страницы в `buildDir`, а layout-цепочку
+— по каталогам этого модуля: `layout.js`, `docs/layout.js`, … до каталога
+страницы. Отсутствие layout не ошибка; отсутствие страницы — 404. `debug`
+получает `{ pathname, page, markdown, title?, layouts }` с путями layout
+относительно `buildDir` в порядке root → ближайший к странице.
+
 ### Ответы
 
 | Ситуация                                | Статус     | Тело/заголовки                                       |
@@ -113,6 +201,8 @@ raw-режима транспорта.
 | страница в IR, сборка есть              | `200`      | `text/html; charset=utf-8`                           |
 | страницы нет в IR                       | `404`      | текст, `no-store`                                    |
 | файла сборки нет / модуль не загрузился | `500`      | «запустите сборку страниц»                           |
+| layout не экспортирует `default`        | `500`      | подсказка о сборке                                   |
+| layout вернул `<html>` внутри обёртки   | `500`      | понятное сообщение, без стека                        |
 | `HttpError` из `data`                   | его статус | message, без стека                                   |
 | `validate` отклонил вход                | `400`      | JSON `{ ok:false, code:'validation_error', issues }` |
 | таймаут `data`                          | `500`      | generic-текст, `signal` абортится                    |
@@ -127,7 +217,8 @@ raw-режима транспорта.
 - `cache: 'force-cache'` → `Cache-Control: public, max-age=<cacheMaxAge>`;
 - запрос с `Cookie` или `Authorization` → `private, no-store` (public не
   выдаётся даже при `force-cache`);
-- дефолт — `no-store`; серверного кэша страниц нет.
+- дефолт — `no-store`; серверного кэша страниц нет; markdown-модуль экспортирует
+  только `html`/`title`, поэтому всегда отдаётся с `no-store`.
 
 ### Таймаут
 
@@ -155,7 +246,7 @@ import { buildPages } from '@angarika/render-react/build-pages';
 const manifest = await buildPages({
   root: './app',
   buildDir: './.angarika/pages',
-  pages: [{ route: '/', file: 'app/page.tsx' }],
+  pages: [{ route: '/docs', file: 'app/docs/page.md' }],
 });
 ```
 
@@ -163,26 +254,37 @@ const manifest = await buildPages({
 
 - все `.ts`/`.tsx` из `app/` компилируются в зеркальные `.js`; `[id]`
   сохраняется (`app/products/[id]/page.tsx` → `products/[id]/page.js`);
+- `page.md` рендерится `marked` в зеркальный `.js` с экспортами
+  `{ html, title? }`; React в этот модуль не попадает;
 - `jsx: automatic` форсируется независимо от tsconfig проекта;
 - `manifest.json` — версия формата (`1`), `generatorVersion`, SHA-256 каждого
-  файла и общий `hash` сборки;
-- esbuild грузится лениво; если его нет — `PageBuildError` с инструкцией
-  `npm i -D esbuild`, рантайм это не затрагивает;
+  собранного файла и общий `hash` сборки; у записи есть `kind`
+  (`page`/`layout`/`markdown`/`module`), `file` (исходник относительно `root`)
+  и зеркальный `output`;
+- `page.md` + `page.tsx` в одном каталоге — `PageBuildError` с обоими путями,
+  проверка идёт до очистки `buildDir`;
+- esbuild грузится лениво и только при наличии `.ts`/`.tsx`: markdown-only
+  проект собирается без esbuild, ошибка установки esbuild остаётся
+  actionable;
 - `buildDir` очищается перед сборкой.
+
+`route-scan` видит `page.md` как GET-страницу каталога (для конфликт-детекта и
+`pages:build`), но markdown не читает `route`/`cache`/`tags` из текста.
 
 ## Коллизия страницы и API
 
-Страницы участвуют в конфликт-детекте `route-scan`, но **не** попадают в
-OpenAPI. Регистрация `app.get('/*', pageHandler)` обязана идти после API-роутов:
-`GET /products` выигрывает у `/*`, а `GET /products/9` уходит странице.
-Сценарий закреплён тестом в `@angarika/render-react`.
+Страницы участвуют в конфликт-детекте `route-scan` (включая `page.md`), но
+**не** попадают в OpenAPI. Регистрация `app.get('/*', pageHandler)` обязана идти
+после API-роутов: `GET /products` выигрывает у `/*`, а `GET /products/9` уходит
+странице. Сценарий закреплён тестом в `@angarika/render-react`.
 
 ## Границы MVP
 
 - только SSR HTML, без hydration/client bundle;
 - без streaming/Suspense;
 - без `generateStaticParams`/ISR/`revalidate`;
-- без вложенных `layout`/`loading`/`error`;
+- layouts — только разметка, без `loading`/`error`/template и layout-данных;
+- без MDX и frontmatter;
 - без RSC/Server Actions;
 - один React-рендер на запрос; кэш данных — ответственность `data`;
 - заголовки безопасности остаются в транспорте/`@angarika/cors`.
@@ -197,8 +299,11 @@ pnpm verify
 
 Тесты покрывают props из `data`, params/query, `validate` → `400`, `404`,
 отсутствие сборки → `500`, статус `HttpError`, XSS-экранирование, SSR без
-`window`, Cache-Control/public suppression, таймаут `data`, коллизию с API и
-fixture-сборку TSX → JS → рендер.
+`window`, Cache-Control/public suppression, таймаут `data`, коллизию с API,
+fixture-сборку TSX → JS → рендер, порядок root/nested layout, `pathname` в
+layout, default shell и `<title>`, markdown → HTML/якоря/title, markdown внутри
+layout, конфликт `page.md`+`page.tsx`, ошибку вложенного `<html>`, debug
+layout-цепочки, golden-снапшот markdown и watch `.md`/`layout.tsx`.
 
 ## Защиты
 
@@ -206,14 +311,18 @@ fixture-сборку TSX → JS → рендер.
   иначе отказ до `rm` (защита исходников).
 - `data()` должна вернуть объект props или `undefined`; массив/строка/число/`null`
   → 500 + `onError`, без молчаливой пустой страницы.
+- `page.md` + `page.tsx` не перезаписывают друг друга: сборка падает с обоими
+  путями.
+- Nested `<html>` от layout не даёт «документ в документе»: 500 с сообщением.
 
 ## Watch-режим
 
 `angarika pages:build --watch` делает начальную сборку и пересобирает страницы
-при изменениях `.ts`/`.tsx` в `app/`. Debounce 100 мс, сборки сериализованы;
-ошибка сборки печатается в stderr и не убивает watcher. SIGINT/SIGTERM
-закрывает watcher и выходит после текущей сборки. `--json` — JSON lines
-`{event:'build'|'error'}`. Это только пересборка: без HMR и браузерного reload.
+при изменениях `.ts`/`.tsx`/`.md` в `app/`. Debounce 100 мс, сборки
+сериализованы; ошибка сборки печатается в stderr и не убивает watcher.
+SIGINT/SIGTERM закрывает watcher и выходит после текущей сборки. `--json` —
+JSON lines `{event:'build'|'error'}`. Это только пересборка: без HMR и
+браузерного reload.
 
 Fallback: если recursive `watch` недоступен (или падает), включается polling
 по mtime/size; это касается и permission denied/ENOENT — режим остаётся

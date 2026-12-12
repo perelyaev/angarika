@@ -2,6 +2,7 @@ import { defineCommand, type Command } from '../types.js';
 import { requireConfig } from './shared.js';
 import {
   buildProjectPages,
+  countBuiltPages,
   DEFAULT_PAGES_BUILD_DIR,
   DEFAULT_PAGES_ROOT,
   watchProjectPages,
@@ -10,7 +11,7 @@ import {
 export function createPagesBuildCommand(): Command {
   return defineCommand({
     name: 'pages:build',
-    description: 'Собрать app/**/*.tsx в .angarika/pages через @angarika/render-react',
+    description: 'Собрать app/**/*.tsx и page.md в .angarika/pages через @angarika/render-react',
     requiresConfig: true,
     options: [
       {
@@ -55,7 +56,7 @@ export function createPagesBuildCommand(): Command {
                 return;
               }
 
-              const count = manifest.pages?.length ?? 0;
+              const count = countBuiltPages(manifest.pages ?? []);
               context.io.out(`собрано страниц: ${String(count)}`);
               if (manifest.hash !== undefined) context.io.out(`hash: ${manifest.hash}`);
             },
@@ -85,7 +86,7 @@ export function createPagesBuildCommand(): Command {
         return 0;
       }
 
-      context.io.out(`собрано страниц: ${String(pages.length)}`);
+      context.io.out(`собрано страниц: ${String(countBuiltPages(pages))}`);
       context.io.out(`build: ${buildDir}`);
 
       if (manifest.hash !== undefined) context.io.out(`hash: ${manifest.hash}`);

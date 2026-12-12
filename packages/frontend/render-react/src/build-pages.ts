@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { readFileSync, watch } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { PageBuildError } from './errors.js';
+import { renderMarkdown, type MarkdownPage } from './markdown.js';
 import type { PageRoute } from './types.js';
 
 export const PAGE_MANIFEST_FILE = 'manifest.json';
@@ -11,8 +12,16 @@ type EsbuildModule = Pick<typeof import('esbuild'), 'build'>;
 
 export type LoadEsbuild = () => Promise<EsbuildModule>;
 
+/**
+ * Что за модуль собрал build.
+ *
+ * `module` — обычный `.ts`/`.tsx` из `app/` (компоненты, утилиты), который
+ * компилируется вместе со страницами, но сам маршрутом не является.
+ */
+export type PageBuildKind = 'page' | 'layout' | 'markdown' | 'module';
+
 export interface BuildPagesOptions {
-  /** Каталог `app/` (или `src/app/`): все `.ts`/`.tsx` внутри компилируются. */
+  /** Каталог `app/` (или `src/app/`): все `.ts`/`.tsx` и `page.md` внутри собираются. */
   readonly root: string;
   /** Куда писать `.js` и `manifest.json` (`.angarika/pages`). */
   readonly buildDir: string;
@@ -27,8 +36,12 @@ export interface BuildPagesOptions {
 export interface PageBuildEntry {
   /** Исходник относительно корня проекта (`app/products/[id]/page.tsx`). */
   readonly source: string;
+  /** Исходник относительно `root` (`products/[id]/page.tsx`). */
+  readonly file: string;
   /** Собранный файл относительно buildDir (`products/[id]/page.js`). */
   readonly output: string;
+  /** Тип модуля: страница, layout, markdown или вспомогательный модуль. */
+  readonly kind: PageBuildKind;
   /** SHA-256 содержимого собранного файла. */
   readonly hash: string;
   /** Маршрут из route-scan, если страница передана в `pages`. */
@@ -46,15 +59,26 @@ export interface PageBuildManifest {
   readonly pages: readonly PageBuildEntry[];
 }
 
-const BUILD_EXTENSIONS = /\.(?:tsx|ts)$/u;
+interface SourceFile {
+  /** Абсолютный путь исходника. */
+  readonly path: string;
+  /** Путь относительно `root` в posix-форме (`docs/page.md`). */
+  readonly relative: string;
+  readonly kind: PageBuildKind;
+}
+
+const TS_EXTENSIONS = /\.(?:tsx|ts)$/u;
+const PAGE_MARKDOWN_FILE = 'page.md';
 const IGNORED_DIRECTORIES = new Set(['node_modules', '.git', '.angarika', 'dist']);
 
 /**
- * Компилирует все `.ts`/`.tsx` из `app/` в зеркальные `.js` под buildDir.
+ * Компилирует `app/` в зеркальные `.js` под buildDir.
  *
- * esbuild — optional peer: runtime renderer (`@angarika/render-react`) его не
- * импортирует, а этот модуль грузит его только при сборке. JSX automatic
- * форсируется, чтобы страница не зависела от tsconfig проекта.
+ * `.ts`/`.tsx` собирает esbuild (optional peer), `page.md` — `marked`:
+ * получается ESM-модуль `{ html, title? }` без JSX. `page.md` и `page.tsx`
+ * в одном каталоге — ошибка сборки с обоими путями, а не «последний победил».
+ *
+ * JSX automatic форсируется, чтобы страница не зависела от tsconfig проекта.
  */
 export async function buildPages(options: BuildPagesOptions): Promise<PageBuildManifest> {
   const root = resolve(options.root);
@@ -68,12 +92,20 @@ export async function buildPages(options: BuildPagesOptions): Promise<PageBuildM
     );
   }
 
-  const sources = await listSources(root);
+  const sources = await listSources(root, root);
+  const conflict = findPageConflict(sources, projectBase);
+
+  // Конфликт проверяется до rm: старая сборка остаётся рабочей, пока автор
+  // не уберёт один из файлов страницы.
+  if (conflict !== undefined) throw new PageBuildError(conflict);
 
   if (options.clean !== false) await rm(buildDir, { recursive: true, force: true });
   await mkdir(buildDir, { recursive: true });
 
-  if (sources.length > 0) {
+  const compiled = sources.filter((source) => TS_EXTENSIONS.test(source.relative));
+  const markdown = sources.filter((source) => source.kind === 'markdown');
+
+  if (compiled.length > 0) {
     let esbuild: EsbuildModule;
 
     try {
@@ -89,7 +121,7 @@ export async function buildPages(options: BuildPagesOptions): Promise<PageBuildM
 
     try {
       await esbuild.build({
-        entryPoints: sources,
+        entryPoints: compiled.map((source) => source.path),
         outdir: buildDir,
         outbase: root,
         entryNames: '[dir]/[name]',
@@ -110,20 +142,30 @@ export async function buildPages(options: BuildPagesOptions): Promise<PageBuildM
     }
   }
 
+  for (const source of markdown) {
+    const page = await renderMarkdownSource(source.path);
+    const outputPath = resolve(buildDir, outputRelative(source));
+    // esbuild создаёт каталоги только для TSX; markdown-страница может быть
+    // единственной в своей папке.
+    await mkdir(dirname(outputPath), { recursive: true });
+    await writeFile(outputPath, markdownModule(page, source), 'utf8');
+  }
+
   const routeBySource = routeIndex(options.pages ?? [], projectBase);
   const entries: PageBuildEntry[] = [];
 
   for (const source of sources) {
-    const sourceRelativeRoot = relative(root, source).replaceAll(sep, '/');
-    const outputRelative = sourceRelativeRoot.replace(BUILD_EXTENSIONS, '.js');
-    const outputPath = resolve(buildDir, outputRelative);
+    const output = outputRelative(source);
+    const outputPath = resolve(buildDir, output);
     const hash = await hashFile(outputPath);
-    const sourceRelativeProject = relative(projectBase, source).replaceAll(sep, '/');
+    const sourceRelativeProject = relative(projectBase, source.path).replaceAll(sep, '/');
     const route = routeBySource.get(sourceRelativeProject);
 
     entries.push({
       source: sourceRelativeProject,
-      output: outputRelative,
+      file: source.relative,
+      output,
+      kind: source.kind,
       hash,
       ...(route === undefined ? {} : { route }),
     });
@@ -162,8 +204,42 @@ async function defaultLoadEsbuild(): Promise<EsbuildModule> {
   }
 }
 
-async function listSources(directory: string): Promise<string[]> {
-  const files: string[] = [];
+async function renderMarkdownSource(path: string): Promise<MarkdownPage> {
+  let source: string;
+
+  try {
+    source = await readFile(path, 'utf8');
+  } catch (error) {
+    throw new PageBuildError(`Не удалось прочитать markdown-страницу: ${path}`, { cause: error });
+  }
+
+  try {
+    return renderMarkdown(source);
+  } catch (error) {
+    throw new PageBuildError(
+      `Не удалось собрать markdown-страницу ${path}: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
+  }
+}
+
+/** ESM без JSX: runtime получает готовый HTML, а не React-элемент. */
+function markdownModule(page: MarkdownPage, source: SourceFile): string {
+  const lines = [
+    `// Сгенерировано @angarika/render-react из ${source.relative}: не редактируйте вручную.`,
+    `const html = ${JSON.stringify(page.html)};`,
+  ];
+
+  if (page.title !== undefined) lines.push(`const title = ${JSON.stringify(page.title)};`);
+
+  lines.push('export { html };');
+  if (page.title !== undefined) lines.push('export { title };');
+
+  return `${lines.join('\n')}\n`;
+}
+
+async function listSources(root: string, directory: string): Promise<SourceFile[]> {
+  const files: SourceFile[] = [];
 
   let entries;
   try {
@@ -178,18 +254,67 @@ async function listSources(directory: string): Promise<string[]> {
 
     if (entry.isDirectory()) {
       if (IGNORED_DIRECTORIES.has(entry.name)) continue;
-      files.push(...(await listSources(path)));
+      files.push(...(await listSources(root, path)));
       continue;
     }
 
-    if (!entry.isFile() || !BUILD_EXTENSIONS.test(entry.name)) continue;
-    if (entry.name.endsWith('.d.ts')) continue;
-    if (/\.(?:test|spec)\.(?:tsx|ts)$/u.test(entry.name)) continue;
+    if (!entry.isFile()) continue;
 
-    files.push(path);
+    const kind = kindOf(entry.name);
+    if (kind === null) continue;
+
+    files.push({ path, relative: relative(root, path).replaceAll(sep, '/'), kind });
   }
 
   return files;
+}
+
+/** Собранный файл относительно buildDir: зеркальная структура, расширение `.js`. */
+function outputRelative(source: SourceFile): string {
+  return source.relative.replace(/\.(?:tsx|ts|md)$/u, '.js');
+}
+
+function kindOf(name: string): PageBuildKind | null {
+  if (name === PAGE_MARKDOWN_FILE) return 'markdown';
+  if (name.endsWith('.d.ts')) return null;
+  if (/\.(?:test|spec)\.(?:tsx|ts)$/u.test(name)) return null;
+  if (!TS_EXTENSIONS.test(name)) return null;
+  if (name === 'page.tsx' || name === 'page.ts') return 'page';
+  if (name === 'layout.tsx' || name === 'layout.ts') return 'layout';
+
+  return 'module';
+}
+
+function findPageConflict(sources: readonly SourceFile[], projectBase: string): string | undefined {
+  const groups = new Map<string, { markdown?: SourceFile; code?: SourceFile }>();
+
+  for (const source of sources) {
+    if (source.kind !== 'page' && source.kind !== 'markdown') continue;
+
+    const slash = source.relative.lastIndexOf('/');
+    const directory = slash < 0 ? '' : source.relative.slice(0, slash);
+    const group = groups.get(directory) ?? {};
+
+    if (source.kind === 'markdown') group.markdown = source;
+    else group.code = source;
+    groups.set(directory, group);
+  }
+
+  for (const group of groups.values()) {
+    if (group.markdown !== undefined && group.code !== undefined) {
+      return (
+        'page.md и page.tsx в одном каталоге — конфликт сборки страниц: ' +
+        `${projectDisplay(group.markdown.path, projectBase)} и ` +
+        `${projectDisplay(group.code.path, projectBase)}. Оставьте один файл страницы.`
+      );
+    }
+  }
+
+  return undefined;
+}
+
+function projectDisplay(path: string, projectBase: string): string {
+  return relative(projectBase, path).replaceAll(sep, '/');
 }
 
 export interface WatchPagesOptions extends BuildPagesOptions {
@@ -280,7 +405,7 @@ export async function watchPages(options: WatchPagesOptions): Promise<void> {
         return;
       }
 
-      if (/\.(tsx?|js)$/u.test(file)) schedule();
+      if (/\.(tsx?|js|md)$/u.test(file)) schedule();
     });
     watcher.on('close', stop);
   } catch {
@@ -325,7 +450,7 @@ function isAborted(signal: AbortSignal | undefined): boolean {
 async function snapshot(root: string): Promise<string> {
   try {
     const entries = await readdir(root, { recursive: true, withFileTypes: true });
-    const files = entries.filter((entry) => entry.isFile() && /\.(tsx?|js)$/u.test(entry.name));
+    const files = entries.filter((entry) => entry.isFile() && /\.(tsx?|js|md)$/u.test(entry.name));
     const stats = await Promise.all(
       files.map(async (entry) => {
         const path = join(entry.parentPath, entry.name);

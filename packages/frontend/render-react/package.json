@@ -2,7 +2,7 @@
   "name": "@angarika/render-react",
   "version": "1.9.4",
   "private": false,
-  "description": "SSR-рендер страниц Angarika: createPageHandler и сборка app/**/*.tsx через esbuild",
+  "description": "SSR-рендер страниц Angarika: createPageHandler, layouts, markdown и сборка app/ через esbuild/marked",
   "license": "MIT",
   "type": "module",
   "main": "dist/index.js",
@@ -30,7 +30,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/core": "workspace:^"
+    "@angarika/core": "workspace:^",
+    "marked": "^18.4.1"
   },
   "peerDependencies": {
     "esbuild": ">=0.20 <1",
@@ -69,6 +70,8 @@
     "render",
     "pages",
     "esbuild",
+    "layouts",
+    "markdown",
     "frontend"
   ]
 }

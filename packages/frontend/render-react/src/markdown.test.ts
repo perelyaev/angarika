@@ -1,0 +1,71 @@
+// @vitest-environment node
+
+import { describe, expect, it } from 'vitest';
+import { renderMarkdown, slugifyHeading } from './markdown.js';
+
+const FIXTURE = `# Документация
+
+Вступление с [ссылкой](./getting-started.md) и \`inline code\`.
+
+## Установка
+
+\`\`\`ts
+const answer = 1 < 2;
+\`\`\`
+
+- пункт один
+- пункт два
+
+| Поле | Тип    |
+| ---- | ------ |
+| html | string |
+
+> Цитата
+
+Сырой HTML: <span data-raw="1">ok</span>.
+`;
+
+describe('renderMarkdown', () => {
+  it('даёт золотой HTML-снапшот (anchors, code fence, link, table)', () => {
+    expect(renderMarkdown(FIXTURE).html).toMatchSnapshot();
+  });
+
+  it('берёт title из первого # как plain text', () => {
+    expect(renderMarkdown(FIXTURE).title).toBe('Документация');
+    expect(renderMarkdown('# Hello *world*').title).toBe('Hello world');
+    expect(renderMarkdown('# `code` и [ссылка](/x)').title).toBe('code и ссылка');
+  });
+
+  it('не выдумывает title без #', () => {
+    expect(renderMarkdown('## Только второй уровень').title).toBeUndefined();
+  });
+
+  it('ставит slugify-id на заголовки', () => {
+    const { html } = renderMarkdown(FIXTURE);
+
+    expect(html).toContain('<h1 id="документация">Документация</h1>');
+    expect(html).toContain('<h2 id="установка">Установка</h2>');
+  });
+
+  it('различает повторяющиеся заголовки суффиксом', () => {
+    const { html } = renderMarkdown('# A\n\n# A\n\n## A');
+
+    expect(html).toContain('<h1 id="a">A</h1>');
+    expect(html).toContain('<h1 id="a-1">A</h1>');
+    expect(html).toContain('<h2 id="a-2">A</h2>');
+  });
+
+  it('оставляет code fence и ссылки рабочими, экранируя код', () => {
+    const { html } = renderMarkdown(FIXTURE);
+
+    expect(html).toContain('<pre><code class="language-ts">const answer = 1 &lt; 2;');
+    expect(html).toContain('<a href="./getting-started.md">ссылкой</a>');
+    expect(html).toContain('<p>Сырой HTML: <span data-raw="1">ok</span>.</p>');
+  });
+
+  it('slugify убирает пунктуацию и сохраняет unicode', () => {
+    expect(slugifyHeading('Привет, мир!')).toBe('привет-мир');
+    expect(slugifyHeading('  API / v1  ')).toBe('api-v1');
+    expect(slugifyHeading('Установка (Windows)')).toBe('установка-windows');
+  });
+});
