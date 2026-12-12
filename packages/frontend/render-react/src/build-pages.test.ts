@@ -181,3 +181,112 @@ describe('watchPages', () => {
     }
   });
 });
+
+describe('watchPages: ошибки и fallback', () => {
+  it('ошибка сборки → onError, watcher переживает следующую правку', async () => {
+    const temp = await createTempProject('render-react-watch-error-');
+    try {
+      const root = join(temp, 'app');
+      const buildDir = join(temp, 'pages');
+      await writeFileTree(root, { 'page.tsx': 'export default function broken( {' });
+
+      const controller = new AbortController();
+      const errors: unknown[] = [];
+      let builds = 0;
+      const done = watchPages({
+        root,
+        buildDir,
+        signal: controller.signal,
+        debounceMs: 20,
+        onBuild: () => {
+          builds += 1;
+        },
+        onError: (error) => errors.push(error),
+      });
+
+      await waitUntil(() => errors.length === 1, 'ошибка начальной сборки');
+      await writeFile(join(root, 'page.tsx'), PAGE, 'utf8');
+      await waitUntil(() => builds === 1, 'успешная пересборка после ошибки');
+
+      controller.abort();
+      await done;
+    } finally {
+      await cleanupTempProject(temp);
+    }
+  });
+
+  it('fallback polling пересобирает при недоступном recursive watch', async () => {
+    const temp = await createTempProject('render-react-watch-poll-');
+    try {
+      const root = join(temp, 'app');
+      const buildDir = join(temp, 'pages');
+      await writeFileTree(root, { 'page.tsx': PAGE });
+
+      const controller = new AbortController();
+      let builds = 0;
+      const done = watchPages({
+        root,
+        buildDir,
+        signal: controller.signal,
+        debounceMs: 20,
+        watchFactory: () => {
+          throw new Error('recursive watch unsupported');
+        },
+        onBuild: () => {
+          builds += 1;
+        },
+      });
+
+      await waitUntil(() => builds === 1, 'начальная сборка');
+      await writeFile(join(root, 'extra.tsx'), PAGE, 'utf8');
+      await waitUntil(() => builds >= 2, 'polling-пересборка');
+
+      controller.abort();
+      await done;
+    } finally {
+      await cleanupTempProject(temp);
+    }
+  });
+});
+
+it('abort во время пересборки ждёт текущую сборку и завершается', async () => {
+  const temp = await createTempProject('render-react-watch-abort-');
+  try {
+    const root = join(temp, 'app');
+    const buildDir = join(temp, 'pages');
+    await writeFileTree(root, { 'page.tsx': PAGE });
+
+    const controller = new AbortController();
+    let builds = 0;
+    let loads = 0;
+    const done = watchPages({
+      root,
+      buildDir,
+      signal: controller.signal,
+      debounceMs: 20,
+      loadEsbuild: async () => {
+        loads += 1;
+        const current = loads;
+        const real = await import('esbuild');
+        return {
+          build: async (options: Parameters<typeof real.build>[0]) => {
+            if (current > 1) await new Promise((resolve) => setTimeout(resolve, 80));
+            return real.build(options);
+          },
+        };
+      },
+      onBuild: () => {
+        builds += 1;
+      },
+    });
+
+    await waitUntil(() => builds === 1, 'начальная сборка');
+    await writeFile(join(root, 'extra.tsx'), PAGE, 'utf8');
+    await waitUntil(() => loads >= 2, 'пересборка началась');
+    controller.abort();
+    await done;
+    expect(builds).toBeGreaterThanOrEqual(1);
+  } finally {
+    await cleanupTempProject(temp);
+  }
+});

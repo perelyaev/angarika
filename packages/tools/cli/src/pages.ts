@@ -172,7 +172,17 @@ async function loadBuildPagesModule(projectDir: string): Promise<BuildPagesModul
     );
   }
 
-  return { buildPages: buildPages as BuildPagesModule['buildPages'] };
+  const watchPages = imported.module.watchPages;
+  if (watchPages !== undefined && typeof watchPages !== 'function') {
+    throw new CliError(`pages:build: ${RENDER_REACT_PACKAGE}/build-pages: watchPages — не функция`);
+  }
+
+  return {
+    buildPages: buildPages as BuildPagesModule['buildPages'],
+    ...(watchPages === undefined
+      ? {}
+      : { watchPages: watchPages as NonNullable<BuildPagesModule['watchPages']> }),
+  };
 }
 
 function subpathEntries(

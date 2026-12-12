@@ -1,7 +1,17 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { CliError } from '../src/errors.js';
-import { buildProjectPages, projectDeclaresRenderPackage } from '../src/pages.js';
-import { createTempDir, removeTempDirs } from './helpers.js';
+import {
+  buildProjectPages,
+  projectDeclaresRenderPackage,
+  watchProjectPages,
+} from '../src/pages.js';
+import {
+  createTempDir,
+  removeTempDirs,
+  writeFileIn,
+  writeFixturePackage,
+  writeMjsConfig,
+} from './helpers.js';
 
 afterEach(removeTempDirs);
 
@@ -18,6 +28,41 @@ describe('pages:build helper', () => {
     );
   });
 
+  it('watchProjectPages достаёт watchPages из пакета (шов CLI → лоадер)', async () => {
+    const directory = await createTempDir();
+    await writeMjsConfig(directory);
+    await writeFileIn(
+      directory,
+      'app/page.tsx',
+      'export default function Page() { return null; }\n',
+    );
+    await writeFixturePackage(directory, '@angarika/render-react', {
+      'build-pages.js':
+        'export function buildPages() { return Promise.resolve({ pages: [] }); }\n' +
+        'export function watchPages({ signal, onBuild }) {\n' +
+        '  onBuild({ pages: [] });\n' +
+        '  if (signal.aborted) return Promise.resolve();\n' +
+        '  return new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }));\n' +
+        '}\n',
+    });
+
+    const controller = new AbortController();
+    let builds = 0;
+    const done = watchProjectPages(
+      directory,
+      { root: 'app', buildDir: '.pages' },
+      {
+        signal: controller.signal,
+        onBuild: () => {
+          builds += 1;
+          controller.abort();
+        },
+      },
+    );
+
+    await done;
+    expect(builds).toBe(1);
+  });
   it('даёт действие, если renderer не установлен', async () => {
     const directory = await createTempDir();
 

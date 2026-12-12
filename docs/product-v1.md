@@ -178,3 +178,10 @@ Unit-тест с фейковой очередью: consume reject → error/sto
 
 Containment-чек buildDir до rm (root/внутри/предок) + тест;
 data() не-объект → 500 вместо пустых props; 19 тестов render.
+
+### Патч 1.9.3 — watch CLI seam
+
+loader возвращает watchPages (критический фикс: --watch был DOA);
+watcher ставится до начальной сборки; abort ждёт in-flight build;
+тесты: CLI→loader seam, ошибка→продолжение, fallback polling,
+abort during build.

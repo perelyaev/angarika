@@ -193,10 +193,12 @@ async function listSources(directory: string): Promise<string[]> {
 }
 
 export interface WatchPagesOptions extends BuildPagesOptions {
-  /** Сигнал остановки: watcher закрывается, промис resolves. */
+  /** Сигнал остановки: watcher закрывается после текущей сборки. */
   readonly signal?: AbortSignal;
   /** Debounce между изменениями, мс. */
   readonly debounceMs?: number;
+  /** Инъекция fs.watch для тестов fallback. */
+  readonly watchFactory?: typeof watch;
   /** Успешная пересборка. */
   readonly onBuild?: (manifest: PageBuildManifest) => void;
   /** Ошибка сборки; watcher продолжает работу. */
@@ -204,41 +206,53 @@ export interface WatchPagesOptions extends BuildPagesOptions {
 }
 
 /**
- * Watch-режим `pages:build`: начальная сборка, затем пересборка на изменения
- * `.ts`/`.tsx` в root. Сборки сериализованы, ошибки не убивают watcher.
+ * Watch-режим `pages:build`: watcher ставится до первой сборки, поэтому
+ * правки во время начальной компиляции не теряются. Сборки сериализованы,
+ * ошибки не убивают watcher, abort ждёт текущую сборку.
  */
 export async function watchPages(options: WatchPagesOptions): Promise<void> {
+  if (isAborted(options.signal)) return;
+
   const root = resolve(options.root);
   const debounceMs = options.debounceMs ?? 100;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running = false;
   let pending = false;
+  let active: Promise<void> | undefined;
+  let finished = false;
+  let resolveDone: (() => void) | undefined;
+  let watcher: ReturnType<typeof watch> | undefined;
+  let poller: ReturnType<typeof setInterval> | undefined;
 
-  const build = async (): Promise<void> => {
+  const perform = async (): Promise<void> => {
+    do {
+      pending = false;
+      try {
+        const manifest = await buildPages(options);
+        options.onBuild?.(manifest);
+      } catch (error) {
+        options.onError?.(error);
+      }
+      // pending может стать true из schedule(), пока await выше не завершён.
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    } while (pending);
+  };
+
+  const build = (): Promise<void> => {
     if (running) {
       pending = true;
-      return;
+      return active ?? Promise.resolve();
     }
 
     running = true;
-    try {
-      do {
-        pending = false;
-        try {
-          const manifest = await buildPages(options);
-          options.onBuild?.(manifest);
-        } catch (error) {
-          options.onError?.(error);
-        }
-        // pending может стать true из schedule(), пока await выше не завершён.
-        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-      } while (pending);
-    } finally {
+    active = perform().finally(() => {
       running = false;
-    }
+    });
+    return active;
   };
 
   const schedule = (): void => {
+    if (finished) return;
     if (timer !== undefined) clearTimeout(timer);
     timer = setTimeout(() => {
       timer = undefined;
@@ -246,13 +260,21 @@ export async function watchPages(options: WatchPagesOptions): Promise<void> {
     }, debounceMs);
   };
 
-  await build();
+  const stop = (): void => {
+    if (finished) return;
+    finished = true;
+    if (timer !== undefined) clearTimeout(timer);
+    if (poller !== undefined) clearInterval(poller);
+    watcher?.close();
+    const done = (): void => resolveDone?.();
+    if (active === undefined) done();
+    else void active.finally(done);
+  };
 
-  let watcher: ReturnType<typeof watch> | undefined;
-  let poller: ReturnType<typeof setInterval> | undefined;
+  const watchImpl = options.watchFactory ?? watch;
 
   try {
-    watcher = watch(root, { recursive: true }, (_event, file) => {
+    watcher = watchImpl(root, { recursive: true }, (_event, file) => {
       if (file === null) {
         schedule();
         return;
@@ -260,6 +282,7 @@ export async function watchPages(options: WatchPagesOptions): Promise<void> {
 
       if (/\.(tsx?|js)$/u.test(file)) schedule();
     });
+    watcher.on('close', stop);
   } catch {
     // Windows/старые ФС без recursive watch: polling по mtime/size.
     let previous = await snapshot(root);
@@ -277,24 +300,26 @@ export async function watchPages(options: WatchPagesOptions): Promise<void> {
     );
   }
 
+  try {
+    await build();
+  } catch (error) {
+    options.onError?.(error);
+  }
+
+  if (isAborted(options.signal)) {
+    stop();
+    return;
+  }
+
   await new Promise<void>((resolveWatch) => {
-    const close = (): void => {
-      if (timer !== undefined) clearTimeout(timer);
-      if (poller !== undefined) clearInterval(poller);
-      watcher?.close();
-      resolveWatch();
-    };
-
-    if (options.signal?.aborted === true) {
-      close();
-      return;
-    }
-
-    options.signal?.addEventListener('abort', close, { once: true });
-    watcher?.on('close', () => {
-      options.signal?.removeEventListener('abort', close);
-    });
+    resolveDone = resolveWatch;
+    options.signal?.addEventListener('abort', stop, { once: true });
+    if (finished) resolveWatch();
   });
+}
+
+function isAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
 }
 
 async function snapshot(root: string): Promise<string> {
