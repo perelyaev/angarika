@@ -71,3 +71,26 @@ app/docs/getting-started/page.md
 3. Нужен ли `layout.tsx` с `data` в MVP, или только статическая разметка?
 4. Вложенные layouts — да, или только корневой для docs MVP?
 5. `page.md` как отдельный файл или `content/*.md` + `page.tsx`-обёртка?
+
+## Решения после design-review
+
+- **Оболочка документа — корневой layout.** `app/layout.tsx` рендерит
+  `<!doctype html><html><head><body>`; page-компоненты рендерят только фрагмент.
+  Если корневого layout нет, handler оборачивает вывод в минимальный default
+  shell с `<title>` из markdown/имени страницы. При наличии layout вывод
+  проверяется на повторный `<html>`: ошибка с понятным сообщением.
+- **title** — первый `#`; заголовок остаётся в body, копия идёт в `<title>`
+  с экранированием. Frontmatter — P2.
+- **Парсер** — `marked` в build-части, runtime получает готовую HTML-строку.
+  Golden-снапшот выхлопа. Raw HTML проходит: markdown доверенный, это граница
+  будущего sanitizer-тикета.
+- **Layout props**: `{ children, pathname }`; `pathname` — read-only инъекция
+  для активной навигации, без layout-`data`.
+- **Вложенные layouts** — цепочкой; debug-лог глубины/источников.
+- **`page.md`** — файл страницы; `content/*.md` + обёртка не вводим.
+- **Якоря заголовков** — slugify + `id` на этапе build, в MVP.
+- **watch** фильтрует `.md` и `layout.tsx`; пересборка markdown/layout.
+- Manifest: `kind: 'page'|'layout'|'markdown'`; markdown-модуль экспортирует
+  `{ html: string, title?: string }`, не JSX.
+- Конфликт `page.md` + `page.tsx` — ошибка с обоими путями.
+- Ошибка layout — тот же missing-build механизм, не новый.
