@@ -185,3 +185,9 @@ loader возвращает watchPages (критический фикс: --watch
 watcher ставится до начальной сборки; abort ждёт in-flight build;
 тесты: CLI→loader seam, ошибка→продолжение, fallback polling,
 abort during build.
+
+### 1.9.5 — дизайн layouts + markdown
+
+docs/design/layouts-markdown.md: layout.tsx цепочкой, page.md как страница,
+build kinds, markdown → HTML в layout, без MDX/frontmatter в MVP.
+Код не начат — ожидается ревью дизайна.
