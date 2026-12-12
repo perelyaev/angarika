@@ -285,7 +285,7 @@ it('abort во время пересборки ждёт текущую сбор�
     await waitUntil(() => loads >= 2, 'пересборка началась');
     controller.abort();
     await done;
-    expect(builds).toBeGreaterThanOrEqual(1);
+    expect(builds).toBe(2);
   } finally {
     await cleanupTempProject(temp);
   }

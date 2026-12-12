@@ -214,3 +214,7 @@ fixture-сборку TSX → JS → рендер.
 ошибка сборки печатается в stderr и не убивает watcher. SIGINT/SIGTERM
 закрывает watcher и выходит после текущей сборки. `--json` — JSON lines
 `{event:'build'|'error'}`. Это только пересборка: без HMR и браузерного reload.
+
+Fallback: если recursive `watch` недоступен (или падает), включается polling
+по mtime/size; это касается и permission denied/ENOENT — режим остаётся
+рабочим, но пересборки идут с задержкой.
