@@ -230,6 +230,8 @@ export async function watchPages(options: WatchPagesOptions): Promise<void> {
         } catch (error) {
           options.onError?.(error);
         }
+        // pending может стать true из schedule(), пока await выше не завершён.
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
       } while (pending);
     } finally {
       running = false;
@@ -256,7 +258,7 @@ export async function watchPages(options: WatchPagesOptions): Promise<void> {
         return;
       }
 
-      if (/\.(tsx?|js)$/u.test(String(file))) schedule();
+      if (/\.(tsx?|js)$/u.test(file)) schedule();
     });
   } catch {
     // Windows/старые ФС без recursive watch: polling по mtime/size.
