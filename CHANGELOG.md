@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.9.2] - 2026-12-12
+
+### feat
+
+- **render**: watch mode for pages:build (700db75)
+
+### fix
+
+- **render**: lint watch build (0d8e727)
+
 ## [1.9.1] - 2026-12-10
 
 ### fix
