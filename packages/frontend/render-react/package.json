@@ -1,6 +1,6 @@
 {
   "name": "@angarika/render-react",
-  "version": "1.9.3",
+  "version": "1.9.4",
   "private": false,
   "description": "SSR-рендер страниц Angarika: createPageHandler и сборка app/**/*.tsx через esbuild",
   "license": "MIT",

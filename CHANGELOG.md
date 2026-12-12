@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.9.4] - 2026-12-12
+
+### test
+
+- **render**: pin abort waits for build (a994922)
+
 ## [1.9.3] - 2026-12-12
 
 ### fix

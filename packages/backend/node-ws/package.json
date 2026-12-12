@@ -1,6 +1,6 @@
 {
   "name": "@angarika/websocket",
-  "version": "1.9.3",
+  "version": "1.9.4",
   "private": false,
   "description": "WebSocket-транспорт Angarika для Node на основе ws",
   "license": "MIT",

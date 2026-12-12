@@ -1,6 +1,6 @@
 {
   "name": "@angarika/mcp",
-  "version": "1.9.3",
+  "version": "1.9.4",
   "private": false,
   "description": "MCP-инструменты из IR Angarika: JSON-RPC over stdio",
   "license": "MIT",

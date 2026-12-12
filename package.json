@@ -1,7 +1,7 @@
 {
   "name": "angarika",
   "private": true,
-  "version": "1.9.3",
+  "version": "1.9.4",
   "description": "Angarika — открытый TypeScript-бэкенд-фреймворк на явных контрактах",
   "license": "MIT",
   "packageManager": "pnpm@11.28.5",
