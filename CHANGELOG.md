@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.9.6] - 2026-12-13
+
+### fix
+
+- **render**: ignore code blocks for markdown title (fc18758)
+
 ## [1.9.5] - 2026-12-12
 
 ### feat
