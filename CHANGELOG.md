@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.9.8] - 2026-12-13
+
+### style
+
+- **render**: optional chain in fence close (35445c7)
+
 ## [1.9.7] - 2026-12-13
 
 ### fix

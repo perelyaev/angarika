@@ -1,6 +1,6 @@
 {
   "name": "@angarika/testing",
-  "version": "1.9.7",
+  "version": "1.9.8",
   "private": false,
   "description": "Тестовый транспорт Angarika: виртуальные сокеты и апгрейды без сети",
   "license": "MIT",
