@@ -69,3 +69,14 @@ describe('renderMarkdown', () => {
     expect(slugifyHeading('Установка (Windows)')).toBe('установка-windows');
   });
 });
+
+it('не берёт title из fenced/indented code', () => {
+  const fenced = '```bash\n# Install via CLI\nnpm i x\n```\n\n# Real title\n';
+  expect(renderMarkdown(fenced).title).toBe('Real title');
+
+  const tilde = '~~~\n# Not a title\n~~~\n\n# Tilde page\n';
+  expect(renderMarkdown(tilde).title).toBe('Tilde page');
+
+  const indented = '    # comment in code\n\n# Indented page\n';
+  expect(renderMarkdown(indented).title).toBe('Indented page');
+});

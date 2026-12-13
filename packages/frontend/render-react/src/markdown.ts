@@ -13,7 +13,6 @@ export interface MarkdownPage {
 }
 
 const HEADING = /<h([1-6])>([\s\S]*?)<\/h\1>/gu;
-const FIRST_H1 = /<h1>([\s\S]*?)<\/h1>/u;
 const HTML_TAG = /<[^>]*>/gu;
 const ENTITY = /&(#x?[0-9a-f]+|[a-z]+);/giu;
 
@@ -37,7 +36,7 @@ const NAMED_ENTITIES: Readonly<Record<string, string>> = {
 export function renderMarkdown(source: string): MarkdownPage {
   const rendered = marked.parse(source, { async: false, gfm: true });
   const html = addHeadingAnchors(rendered);
-  const title = firstTitle(rendered);
+  const title = firstTitle(source);
 
   return title === undefined ? { html } : { html, title };
 }
@@ -70,12 +69,41 @@ function addHeadingAnchors(html: string): string {
   });
 }
 
-function firstTitle(rendered: string): string | undefined {
-  const match = FIRST_H1.exec(rendered);
+function firstTitle(source: string): string | undefined {
+  const match = /^ {0,3}#[ \t]+(.+)$/mu.exec(maskCodeBlocks(source));
   if (match?.[1] === undefined) return undefined;
 
-  const title = plainText(match[1]);
+  const inline = marked.parseInline(match[1], { async: false });
+  const title = plainText(inline);
   return title === '' ? undefined : title;
+}
+
+/**
+ * Заменяет fenced/indented code пустыми строками, сохраняя переводы строк.
+ * `#` внутри примера кода не должен становиться title страницы.
+ */
+function maskCodeBlocks(source: string): string {
+  const lines = source.split('\n');
+  let fence: string | undefined;
+
+  return lines
+    .map((line) => {
+      if (fence !== undefined) {
+        if (line.trimStart().startsWith(fence)) fence = undefined;
+        return '';
+      }
+
+      const opening = /^ {0,3}(`{3,}|~{3,})/u.exec(line);
+      const marker = opening?.[1];
+      if (marker !== undefined) {
+        fence = marker.charAt(0).repeat(marker.length);
+        return '';
+      }
+
+      if (/^(?: {4}|\t)/u.test(line)) return '';
+      return line;
+    })
+    .join('\n');
 }
 
 /** Текст без тегов и HTML-сущностей: из него считаются slug и `title`. */
