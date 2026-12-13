@@ -92,9 +92,8 @@ function maskCodeBlocks(source: string): string {
         const closing = /^ {0,3}(`{3,}|~{3,})[ \t]*$/u.exec(line);
         const marker = closing?.[1];
         if (
-          marker !== undefined &&
-          marker.charAt(0) === fence.charAt(0) &&
-          marker.length >= fence.length
+          (marker?.length ?? 0) >= fence.length &&
+          marker?.startsWith(fence.charAt(0)) === true
         ) {
           fence = undefined;
         }
