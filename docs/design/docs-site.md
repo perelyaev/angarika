@@ -90,3 +90,16 @@ serve(createApp().get('/*', handler), { port: 3002, host: '127.0.0.1' });
 3. Стили: один CSS-файл без фреймворка — ок?
 4. 7 страниц достаточно или добавить `mcp`/`openapi`?
 5. Кэш/сжатие: nginx gzip + `Cache-Control` для CSS?
+
+## Решения после design-review
+
+- **Один манифест.** Сервер читает `manifest.json` из `pages:build`; никакого
+  параллельного `pages.json`/`route:list`/повторного сканера.
+- **Кастомная 404 — опция `createPageHandler({ notFound })`.** `notFound` —
+  `PageRoute` (например, `{ route: '/404', file: 'app/404/page.tsx' }`);
+  handler рендерит её с status 404 в той же layout-цепочке.
+- Контент — копии `page.md`; дрейф лечится сверкой позже, не генерацией.
+- `angarika.ru` целиком: `/` — лендинг, `/docs/*` — документация.
+- CSS: `?v=<version>` + `immutable`; HTML — `no-store`.
+- Статика: nginx `try_files`, HTML проксируется на 3002.
+- Сборка строго: `pages:build → public → tsc → dist`; деплой после успеха.
