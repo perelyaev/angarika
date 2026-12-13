@@ -58,7 +58,7 @@ describe('docs-site server', () => {
     expect(response.headers.get('content-type')).toBe(htmlHeaders['content-type']);
     expect(html).toMatch(/^<!doctype html>\n<html lang="ru">/u);
     expect(html).toContain('<title>Быстрый старт — документация Angarika</title>');
-    expect(html).toContain('style.css?v=1.9.5');
+    expect(html).toContain('style.css?v=1.9.9');
     expect(html).toContain('class="sidebar-desktop"');
     expect(html).toContain('<a href="/docs/routing">Маршруты</a>');
     expect(html).toContain('<h1 id="быстрый-старт">Быстрый старт</h1>');
