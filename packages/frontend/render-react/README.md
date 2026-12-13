@@ -134,6 +134,7 @@ const pageHandler = createPageHandler({
   buildDir: './.angarika/pages',
   pages,
   render: renderToString, // optional; useful in tests
+  notFound: { route: '/404', file: 'app/404/page.tsx' }, // optional custom 404
   onError: (error, page) => log.error(error, page.file),
   debug: (info) => log.debug(info.layouts),
   dataTimeoutMs: 10_000,
@@ -151,7 +152,8 @@ Responses:
 | Case                               | Status     | Body / headers                        |
 | ---------------------------------- | ---------- | ------------------------------------- |
 | Page in IR, build present          | `200`      | `text/html; charset=utf-8`            |
-| No page in IR                      | `404`      | text                                  |
+| No page in IR, `notFound` set      | `404`      | custom HTML in its layout, `no-store` |
+| No page in IR, no `notFound`       | `404`      | text                                  |
 | Build file/import missing          | `500`      | hint «запустите сборку страниц»       |
 | `layout` emits `<html>` in wrapper | `500`      | actionable message, no stack          |
 | `HttpError` from `data`            | its status | message, no stack                     |

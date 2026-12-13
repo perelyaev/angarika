@@ -1,0 +1,33 @@
+{
+  "name": "docs-site",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Документация Angarika на самом Angarika: layouts + markdown + SSR",
+  "scripts": {
+    "pages:build": "angarika pages:build",
+    "pages:watch": "angarika pages:build --watch",
+    "build": "pnpm run pages:build && node scripts/copy-public.mjs && tsc -p tsconfig.build.json",
+    "dev": "pnpm run pages:build && tsx server.ts",
+    "start": "node dist/server.js",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@angarika/core": "workspace:*",
+    "@angarika/node": "workspace:*",
+    "@angarika/render-react": "workspace:*",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@angarika/cli": "workspace:*",
+    "@types/node": "^26.6.11",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

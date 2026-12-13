@@ -8,6 +8,8 @@ export default tseslint.config(
       '**/dist/**',
       '**/node_modules/**',
       '**/coverage/**',
+      '**/.angarika/**',
+      '**/.tmp-tests/**',
       'pnpm-lock.yaml',
       '**/*.config.*',
       '**/vitest.config.ts',
@@ -23,6 +25,8 @@ export default tseslint.config(
       'packages/tools/create-angarika-backend/template/**',
       // bin-скрипт — Node ESM вне tsconfig, как scripts/**.
       'packages/tools/create-angarika-backend/bin/**',
+      // docs-site: copy-public — Node ESM вне tsconfig.
+      'docs-site/scripts/**',
     ],
   },
   js.configs.recommended,
@@ -60,8 +64,9 @@ export default tseslint.config(
     },
   },
   {
-    // Демо и сайт — приложения-витрины: console.log в server.ts — штатный вывод.
-    files: ['demo/**/*.ts', 'site/**/*.ts'],
+    // Демо, сайт и docs-site — приложения-витрины: console.log в server.ts —
+    // штатный вывод.
+    files: ['demo/**/*.ts', 'site/**/*.ts', 'docs-site/**/*.ts', 'docs-site/**/*.tsx'],
     rules: {
       'no-console': 'off',
     },

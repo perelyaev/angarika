@@ -171,6 +171,7 @@ const pageHandler = createPageHandler({
   render: undefined, // по умолчанию renderToString из react-dom/server
   onError: (error, page) => log.error(error, page.file),
   debug: (info) => log.debug(info.layouts), // layout-цепочка root → leaf
+  notFound: { route: '/404', file: 'app/404/page.tsx' }, // кастомная 404
   dataTimeoutMs: 10_000,
   cacheMaxAge: 60,
 });
@@ -194,12 +195,19 @@ Handler находит собранный модуль по `file` страни�
 получает `{ pathname, page, markdown, title?, layouts }` с путями layout
 относительно `buildDir` в порядке root → ближайший к странице.
 
+Если маршрута нет в `pages` и задан `notFound`, handler рендерит эту страницу
+напрямую — в её собственной layout-цепочке, с `status 404` и `no-store`.
+`notFound` не добавляется в `pages` и не ищется повторно, поэтому её route
+(например, `/404`) не делает 404 рекурсивным. Без `notFound` ответ остаётся
+текстовым.
+
 ### Ответы
 
 | Ситуация                                | Статус     | Тело/заголовки                                       |
 | --------------------------------------- | ---------- | ---------------------------------------------------- |
 | страница в IR, сборка есть              | `200`      | `text/html; charset=utf-8`                           |
-| страницы нет в IR                       | `404`      | текст, `no-store`                                    |
+| страницы нет в IR, есть `notFound`      | `404`      | HTML `notFound` в layout, `no-store`                 |
+| страницы нет в IR, нет `notFound`       | `404`      | текст, `no-store`                                    |
 | файла сборки нет / модуль не загрузился | `500`      | «запустите сборку страниц»                           |
 | layout не экспортирует `default`        | `500`      | подсказка о сборке                                   |
 | layout вернул `<html>` внутри обёртки   | `500`      | понятное сообщение, без стека                        |

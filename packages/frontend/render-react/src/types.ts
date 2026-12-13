@@ -135,4 +135,10 @@ export interface CreatePageHandlerOptions {
   readonly dataTimeoutMs?: number;
   /** max-age для `force-cache`, секунды. */
   readonly cacheMaxAge?: number;
+  /**
+   * Страница для 404: рендерится в своей layout-цепочке с status 404, когда
+   * маршрута нет в `pages`. Обычно `{ route: '/404', file: 'app/404/page.tsx' }`.
+   * Без опции handler отвечает текущим текстовым 404.
+   */
+  readonly notFound?: PageRoute;
 }

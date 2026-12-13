@@ -1,6 +1,8 @@
 node_modules
 dist
 .turbo
+.angarika/
+.tmp-tests/
 *.log
 .env
 .env.local

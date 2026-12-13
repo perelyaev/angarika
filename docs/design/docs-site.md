@@ -1,5 +1,9 @@
 # Docs-site MVP — дизайн
 
+Статус: реализовано в `docs-site/` (8 контентных страниц, кастомная 404 через
+`createPageHandler({ notFound })`); эксплуатация — в
+[`docs-site/README.md`](../../docs-site/README.md).
+
 Цель: 6–8 страниц документации на `angarika.ru`, собранных из `app/` через
 `@angarika/render-react`: layouts + markdown + watch уже готовы.
 

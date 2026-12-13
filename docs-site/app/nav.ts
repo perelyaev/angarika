@@ -1,0 +1,134 @@
+/**
+ * Статическая карта документации: подписи, заголовки и якоря.
+ *
+ * Живёт рядом с `app/`, а не в `server.ts`: активный пункт и breadcrumb
+ * считаются из `pathname`, который layout получает от renderer'а. Отдельного
+ * layout-`data` в MVP нет, поэтому карта — обычный TS-модуль сборки.
+ */
+
+export const SITE_TITLE = 'Angarika — TypeScript-бэкенд на явных контрактах';
+export const SITE_DESCRIPTION =
+  'Angarika — открытый TypeScript-бэкенд-фреймворк на явных контрактах: ' +
+  'маршруты, валидация, OpenAPI и SSR-страницы без магии.';
+
+/** Версия для cache-busting CSS: обновляется вместе с релизом сайта. */
+export const ASSET_VERSION = '1.9.9';
+
+export interface DocsItem {
+  readonly href: string;
+  readonly label: string;
+  readonly summary: string;
+}
+
+export interface TocEntry {
+  readonly href: string;
+  readonly label: string;
+}
+
+export const DOCS_ITEMS: readonly DocsItem[] = [
+  {
+    href: '/docs/getting-started',
+    label: 'Быстрый старт',
+    summary: 'Установка, первый проект и первый маршрут.',
+  },
+  {
+    href: '/docs/routing',
+    label: 'Маршруты',
+    summary: 'Файловые конвенции `app/`, мутации и конфликты.',
+  },
+  {
+    href: '/docs/queue',
+    label: 'Очереди',
+    summary: 'QueuePort, SQLite-очередь и воркер через CLI.',
+  },
+  {
+    href: '/docs/react',
+    label: 'React и страницы',
+    summary: 'SSR-страницы, layouts и markdown без гидратации.',
+  },
+  {
+    href: '/docs/cli',
+    label: 'CLI',
+    summary: 'Команды `angarika`: build, pages:build, generate, db.',
+  },
+  {
+    href: '/docs/deployment',
+    label: 'Деплой',
+    summary: 'Systemd, nginx, healthcheck и graceful shutdown.',
+  },
+  {
+    href: '/docs/faq',
+    label: 'FAQ',
+    summary: 'Короткие ответы на частые вопросы.',
+  },
+];
+
+const TOC: Readonly<Record<string, readonly TocEntry[]>> = {
+  '/docs/getting-started': [
+    { href: '#установка', label: 'Установка' },
+    { href: '#первый-проект', label: 'Первый проект' },
+    { href: '#первый-маршрут', label: 'Первый маршрут' },
+    { href: '#дальше', label: 'Дальше' },
+  ],
+  '/docs/routing': [
+    { href: '#файлы-и-маршруты', label: 'Файлы и маршруты' },
+    { href: '#мутации', label: 'Мутации' },
+    { href: '#переопределение-пути', label: 'Переопределение пути' },
+    { href: '#конфликты', label: 'Конфликты' },
+  ],
+  '/docs/queue': [
+    { href: '#порты-и-адаптеры', label: 'Порты и адаптеры' },
+    { href: '#надёжность', label: 'Надёжность' },
+    { href: '#воркер', label: 'Воркер' },
+  ],
+  '/docs/react': [
+    { href: '#серверные-страницы', label: 'Серверные страницы' },
+    { href: '#layouts', label: 'Layouts' },
+    { href: '#markdown-страницы', label: 'Markdown-страницы' },
+    { href: '#клиентские-хуки', label: 'Клиентские хуки' },
+  ],
+  '/docs/cli': [
+    { href: '#частые-команды', label: 'Частые команды' },
+    { href: '#маршруты-и-ir', label: 'Маршруты и IR' },
+    { href: '#проверка-проекта', label: 'Проверка проекта' },
+  ],
+  '/docs/deployment': [
+    { href: '#переменные-окружения', label: 'Переменные окружения' },
+    { href: '#systemd', label: 'systemd' },
+    { href: '#nginx', label: 'nginx' },
+    { href: '#smoke-проверка', label: 'Smoke-проверка' },
+  ],
+  '/docs/faq': [
+    { href: '#нужен-ли-node-24', label: 'Нужен ли Node 24?' },
+    { href: '#где-живут-зависимости-ui', label: 'Где живут зависимости UI?' },
+    { href: '#как-сделать-кастомную-404', label: 'Как сделать кастомную 404?' },
+    { href: '#почему-нет-hydration', label: 'Почему нет hydration?' },
+  ],
+};
+
+/** Активный пункт: точный путь или его вложенный сегмент. */
+export function isActive(href: string, pathname: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function titleFor(pathname: string): string {
+  if (pathname === '/' || pathname === '') return SITE_TITLE;
+  if (pathname === '/docs' || pathname === '/docs/') return `Документация — Angarika`;
+
+  const item = DOCS_ITEMS.find((candidate) => isActive(candidate.href, pathname));
+
+  return item === undefined
+    ? `Страница не найдена — Angarika`
+    : `${item.label} — документация Angarika`;
+}
+
+export function docsItemFor(pathname: string): DocsItem | undefined {
+  return DOCS_ITEMS.find((candidate) => isActive(candidate.href, pathname));
+}
+
+export function tocFor(pathname: string): readonly TocEntry[] {
+  const item = docsItemFor(pathname);
+  if (item === undefined) return [];
+
+  return TOC[item.href] ?? [];
+}

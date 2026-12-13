@@ -145,6 +145,58 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
     );
   }
 
+  /**
+   * Один рендер страницы: модуль, layout-цепочка, markdown/React, документ.
+   * Общий путь для обычной страницы и `notFound`; различаются только статусом
+   * ответа и тем, что 404 не кэшируется.
+   */
+  const renderPage = async (
+    route: PageRoute,
+    pathname: string,
+    request: Request,
+    params: Record<string, string>,
+    allowCache: boolean,
+  ): Promise<{ readonly html: string; readonly cache?: PageCacheMode }> => {
+    const location = pageLocation(route, root, buildDir);
+    const module = await loadPageModule(location.outputPath, route.file, moduleCache);
+    const layouts = await resolveLayouts(location.relativeOutput, buildDir);
+    const markdown = isMarkdownModule(module);
+    const title = markdown ? markdownTitle(module) : undefined;
+
+    safeDebug(options.debug, {
+      pathname,
+      page: route.file,
+      markdown,
+      ...(title === undefined ? {} : { title }),
+      layouts: layouts.map((layout) => layout.relative),
+    });
+
+    // Markdown — доверенный HTML из репозитория: sanitizer для
+    // пользовательского контента остаётся отдельным тикетом.
+    let element = markdown
+      ? createElement('div', { dangerouslySetInnerHTML: { __html: module.html } })
+      : await reactPageElement(module, request, params, dataTimeoutMs);
+
+    element = await wrapInLayouts(element, layouts, pathname, moduleCache);
+
+    let html = await render(element);
+    const htmlTags = countHtmlTags(html);
+
+    if (layouts[0]?.relative === ROOT_LAYOUT) {
+      if (htmlTags > 1) throw new PageBuildError(DUPLICATE_HTML);
+      // React не умеет рендерить <!doctype>: корневой layout отдаёт
+      // <html>/<head>/<body>, а doctype добавляет handler.
+      html = withDoctype(html, htmlTags);
+    } else {
+      if (htmlTags > 0) throw new PageBuildError(NESTED_HTML_WITHOUT_ROOT);
+      html = defaultShell(html, title ?? pageName(pathname));
+    }
+
+    const cache = allowCache && !markdown ? module.cache : undefined;
+
+    return cache === undefined ? { html } : { html, cache };
+  };
+
   return async function pageHandler(input: PageHandlerInput): Promise<Response> {
     let page: PageRoute | undefined;
 
@@ -154,47 +206,38 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
 
       // 404 — только когда страницы нет в IR. Если страница есть, но сборки
       // нет, это 500 с подсказкой: иначе пользователь правит URL вместо сборки.
-      if (match === null) return textResponse(404, 'Страница не найдена');
+      if (match === null) {
+        const notFound = options.notFound;
 
-      page = match.page;
-      const location = pageLocation(match.page, root, buildDir);
-      const module = await loadPageModule(location.outputPath, match.page.file, moduleCache);
-      const layouts = await resolveLayouts(location.relativeOutput, buildDir);
-      const markdown = isMarkdownModule(module);
-      const title = markdown ? markdownTitle(module) : undefined;
+        if (notFound === undefined) return textResponse(404, 'Страница не найдена');
 
-      safeDebug(options.debug, {
-        pathname: normalized.pathname,
-        page: match.page.file,
-        markdown,
-        ...(title === undefined ? {} : { title }),
-        layouts: layouts.map((layout) => layout.relative),
-      });
+        page = notFound;
+        // notFound рендерится напрямую, без повторного поиска по `pages`:
+        // его собственный route не делает 404 рекурсивным.
+        const rendered = await renderPage(
+          notFound,
+          normalized.pathname,
+          normalized.request,
+          {},
+          false,
+        );
 
-      // Markdown — доверенный HTML из репозитория: sanitizer для
-      // пользовательского контента остаётся отдельным тикетом.
-      let element = markdown
-        ? createElement('div', { dangerouslySetInnerHTML: { __html: module.html } })
-        : await reactPageElement(module, normalized.request, match.params, dataTimeoutMs);
-
-      element = await wrapInLayouts(element, layouts, normalized.pathname, moduleCache);
-
-      let html = await render(element);
-      const htmlTags = countHtmlTags(html);
-
-      if (layouts[0]?.relative === ROOT_LAYOUT) {
-        if (htmlTags > 1) throw new PageBuildError(DUPLICATE_HTML);
-        // React не умеет рендерить <!doctype>: корневой layout отдаёт
-        // <html>/<head>/<body>, а doctype добавляет handler.
-        html = withDoctype(html, htmlTags);
-      } else {
-        if (htmlTags > 0) throw new PageBuildError(NESTED_HTML_WITHOUT_ROOT);
-        html = defaultShell(html, title ?? pageName(normalized.pathname));
+        return htmlResponse(rendered.html, 'no-store', 404);
       }
 
-      const cache = markdown ? undefined : module.cache;
+      page = match.page;
+      const rendered = await renderPage(
+        match.page,
+        normalized.pathname,
+        normalized.request,
+        match.params,
+        true,
+      );
 
-      return htmlResponse(html, cacheControl(cache, normalized.request, cacheMaxAge));
+      return htmlResponse(
+        rendered.html,
+        cacheControl(rendered.cache, normalized.request, cacheMaxAge),
+      );
     } catch (error) {
       if (error instanceof PageValidationError) {
         return validationResponse(error.issues);
@@ -729,9 +772,9 @@ function cacheControl(mode: PageCacheMode | undefined, request: Request, maxAge:
   return `public, max-age=${String(maxAge)}`;
 }
 
-function htmlResponse(html: string, cacheControlValue: string): Response {
+function htmlResponse(html: string, cacheControlValue: string, status = 200): Response {
   return new Response(html, {
-    status: 200,
+    status,
     headers: {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': cacheControlValue,
