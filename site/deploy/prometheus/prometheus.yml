@@ -12,9 +12,7 @@ alerting:
         - targets: ['127.0.0.1:9093']
 
 scrape_configs:
-  - job_name: angarika-site
-    static_configs:
-      - targets: ['127.0.0.1:9464']
+  # angarika.ru — docs-site на 3002; metrics listener пока нет.
   - job_name: angarika-demo
     static_configs:
       - targets: ['127.0.0.1:9465']
@@ -24,7 +22,7 @@ scrape_configs:
       module: [http_2xx]
     static_configs:
       - targets:
-          - http://127.0.0.1:8080/readyz
+          - http://127.0.0.1:3002/healthz
           - http://127.0.0.1:8790/readyz
     relabel_configs:
       - source_labels: [__address__]

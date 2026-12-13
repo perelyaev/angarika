@@ -203,3 +203,9 @@ Smoke: `/healthz` 200, `/` 200, `/docs/getting-started` 200,
 `/docs/queue` 200, неизвестный `/docs/nope` 404 в layout,
 `/style.css` 200 immutable. `angarika-site` остановлен и disabled;
 deploy-артефакты — `docs-site/deploy/`.
+
+### Мониторинг после переезда docs-site
+
+Prometheus переведён с остановленного `angarika-site` (9464/8080) на
+docs-site `3002/healthz`; alert `AngarikaMetricsDown` теперь только demo.
+Конфиги в репозитории синхронизированы с `/etc/prometheus`.

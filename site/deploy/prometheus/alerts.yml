@@ -16,7 +16,7 @@ groups:
           summary: 'readyz/probe не отвечает: {{ $labels.instance }}'
 
       - alert: AngarikaMetricsDown
-        expr: up{job=~"angarika-site|angarika-demo"} == 0
+        expr: up{job="angarika-demo"} == 0
         for: 5m
         labels:
           severity: warn
