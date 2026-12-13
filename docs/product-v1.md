@@ -195,3 +195,11 @@ build kinds, markdown → HTML в layout, без MDX/frontmatter в MVP.
 путями, default shell с escaped `<title>`, ошибка вложенного `<html>`,
 debug-лог цепочки layout и watch `.md`. Тесты: 43 в render-react (включая
 golden-снапшот markdown), route-scan/CLI видят `page.md`.
+
+### Deploy docs-site (1.9.9)
+
+`angarika.ru` переключён с `angarika-site` (8080) на `angarika-docs` (3002).
+Smoke: `/healthz` 200, `/` 200, `/docs/getting-started` 200,
+`/docs/queue` 200, неизвестный `/docs/nope` 404 в layout,
+`/style.css` 200 immutable. `angarika-site` остановлен и disabled;
+deploy-артефакты — `docs-site/deploy/`.
