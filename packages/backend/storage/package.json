@@ -1,6 +1,6 @@
 {
   "name": "@angarika/storage",
-  "version": "1.9.6",
+  "version": "1.9.7",
   "private": false,
   "description": "StoragePort и in-memory key-value хранилище для Angarika",
   "license": "MIT",

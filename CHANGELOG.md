@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.9.7] - 2026-12-13
+
+### fix
+
+- **render**: fence close requires bare marker (c41e6f7)
+
 ## [1.9.6] - 2026-12-13
 
 ### fix
