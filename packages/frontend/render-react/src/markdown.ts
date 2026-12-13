@@ -89,7 +89,15 @@ function maskCodeBlocks(source: string): string {
   return lines
     .map((line) => {
       if (fence !== undefined) {
-        if (line.trimStart().startsWith(fence)) fence = undefined;
+        const closing = /^ {0,3}(`{3,}|~{3,})[ \t]*$/u.exec(line);
+        const marker = closing?.[1];
+        if (
+          marker !== undefined &&
+          marker.charAt(0) === fence.charAt(0) &&
+          marker.length >= fence.length
+        ) {
+          fence = undefined;
+        }
         return '';
       }
 

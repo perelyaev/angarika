@@ -80,3 +80,9 @@ it('не берёт title из fenced/indented code', () => {
   const indented = '    # comment in code\n\n# Indented page\n';
   expect(renderMarkdown(indented).title).toBe('Indented page');
 });
+
+it('не размыкает внешний fence по внутреннему с info-строкой', () => {
+  const nested =
+    '````md\n```bash\n# Это комментарий в примере кода\n```\n````\n\n# Настоящий заголовок страницы\n';
+  expect(renderMarkdown(nested).title).toBe('Настоящий заголовок страницы');
+});
