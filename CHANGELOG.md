@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.9.9] - 2026-12-13
+
+### feat
+
+- docs-site MVP and custom 404 (97d2a03)
+
+### docs
+
+- finalize docs-site design (f790dcf)
+- docs-site MVP design (df27bd6)
+
+### test
+
+- **docs-site**: asset version (6b06545)
+
 ## [1.9.8] - 2026-12-13
 
 ### style
