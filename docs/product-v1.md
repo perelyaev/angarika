@@ -226,3 +226,8 @@ language-* + hljs, неизвестный язык plain, CSS темы в docs-s
 highlight.js 11.12.0 в build-части, marked renderer.code, языки + diff,
 plain fallback, одна экранирующая точка, light/dark CSS-тема docs-site;
 favicon.svg + nginx; тест ASSET_VERSION===package.json.
+
+### Deploy 1.9.11
+
+Docs-site пересобран и задеплоен: highlight.js 11.12.0, hljs-классы, light/dark
+CSS, favicon.svg, /favicon.ico → https://host/favicon.svg; HTML smoke зелёный.
