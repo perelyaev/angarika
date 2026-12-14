@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.9.10] - 2026-12-14
+
+### fix
+
+- **docs-site**: address review nits (ab5b609)
+
+### docs
+
+- record docs-site deployment (dd2f150)
+
+### other
+
+- point monitoring at docs-site (8361a63)
+
 ## [1.9.9] - 2026-12-13
 
 ### feat
