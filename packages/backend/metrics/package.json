@@ -1,6 +1,6 @@
 {
   "name": "@angarika/metrics",
-  "version": "1.9.11",
+  "version": "1.9.12",
   "private": false,
   "description": "Prometheus-метрики без зависимостей для Angarika",
   "license": "MIT",

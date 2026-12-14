@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.9.12] - 2026-12-14
+
+### feat
+
+- **render**: add tsx ini nginx highlight languages (48694ab)
+
+### test
+
+- **docs-site**: expect highlighted code (0982b1d)
+- **render**: retry watcher temp cleanup (1adf874)
+
+### other
+
+- favicon redirect absolute host (443a4c8)
+
 ## [1.9.11] - 2026-12-14
 
 ### feat

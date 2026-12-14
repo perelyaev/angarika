@@ -1,6 +1,6 @@
 {
   "name": "@angarika/file-server",
-  "version": "1.9.11",
+  "version": "1.9.12",
   "private": false,
   "description": "Статика для Angarika: стриминг, ETag, path traversal-защита",
   "license": "MIT",
