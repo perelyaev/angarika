@@ -1,4 +1,59 @@
-import { marked } from 'marked';
+import hljs from 'highlight.js/lib/core';
+import bash from 'highlight.js/lib/languages/bash';
+import css from 'highlight.js/lib/languages/css';
+import diff from 'highlight.js/lib/languages/diff';
+import dockerfile from 'highlight.js/lib/languages/dockerfile';
+import http from 'highlight.js/lib/languages/http';
+import javascript from 'highlight.js/lib/languages/javascript';
+import json from 'highlight.js/lib/languages/json';
+import sql from 'highlight.js/lib/languages/sql';
+import typescript from 'highlight.js/lib/languages/typescript';
+import xml from 'highlight.js/lib/languages/xml';
+import yaml from 'highlight.js/lib/languages/yaml';
+import { marked, Renderer } from 'marked';
+
+hljs.registerLanguage('bash', bash);
+hljs.registerLanguage('typescript', typescript);
+hljs.registerLanguage('javascript', javascript);
+hljs.registerLanguage('json', json);
+hljs.registerLanguage('http', http);
+hljs.registerLanguage('sql', sql);
+hljs.registerLanguage('xml', xml);
+hljs.registerLanguage('css', css);
+hljs.registerLanguage('yaml', yaml);
+hljs.registerLanguage('dockerfile', dockerfile);
+hljs.registerLanguage('diff', diff);
+
+const CODE_LANGUAGE = /^[a-z0-9+#.-]+$/iu;
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+function renderCode(token: { text: string; lang?: string }): string {
+  const language = token.lang?.trim().split(/\s+/u)[0] ?? '';
+  const safeLanguage = CODE_LANGUAGE.test(language) ? language : '';
+  const registered = safeLanguage !== '' && hljs.getLanguage(safeLanguage) !== undefined;
+
+  if (!registered) {
+    const className = safeLanguage === '' ? '' : ` class="language-${safeLanguage}"`;
+    return `<pre><code${className}>${escapeHtml(token.text)}</code></pre>\n`;
+  }
+
+  // hljs.highlight() возвращает уже экранированный HTML: повторно не экранируем.
+  const highlighted = hljs.highlight(token.text, {
+    language: safeLanguage,
+    ignoreIllegals: true,
+  });
+
+  return (
+    `<pre><code class="hljs language-${safeLanguage}">` + `${highlighted.value}</code></pre>\n`
+  );
+}
 
 /**
  * Результат сборки markdown-страницы.
@@ -34,7 +89,9 @@ const NAMED_ENTITIES: Readonly<Record<string, string>> = {
  * sanitizer для пользовательского контента — отдельный тикет.
  */
 export function renderMarkdown(source: string): MarkdownPage {
-  const rendered = marked.parse(source, { async: false, gfm: true });
+  const renderer = new Renderer();
+  renderer.code = (token) => renderCode(token);
+  const rendered = marked.parse(source, { async: false, gfm: true, renderer });
   const html = addHeadingAnchors(rendered);
   const title = firstTitle(source);
 

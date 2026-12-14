@@ -181,7 +181,7 @@ describe('buildPages', () => {
     );
     expect(html).toContain('<section id="docs"><div><h1 id="документация">Документация</h1>');
     expect(html).toContain('<a href="./install.md">ссылкой</a>');
-    expect(html).toContain('<pre><code class="language-ts">');
+    expect(html).toContain('<pre><code class="hljs language-ts">');
     expect(html).toContain('<h2 id="раздел">Раздел</h2>');
   });
 

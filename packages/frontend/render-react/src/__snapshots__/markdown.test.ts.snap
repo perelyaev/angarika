@@ -4,8 +4,7 @@ exports[`renderMarkdown > даёт золотой HTML-снапшот (anchors, 
 "<h1 id="документация">Документация</h1>
 <p>Вступление с <a href="./getting-started.md">ссылкой</a> и <code>inline code</code>.</p>
 <h2 id="установка">Установка</h2>
-<pre><code class="language-ts">const answer = 1 &lt; 2;
-</code></pre>
+<pre><code class="hljs language-ts"><span class="hljs-keyword">const</span> answer = <span class="hljs-number">1</span> &lt; <span class="hljs-number">2</span>;</code></pre>
 <ul>
 <li>пункт один</li>
 <li>пункт два</li>

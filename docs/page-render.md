@@ -348,3 +348,15 @@ Fallback: если recursive `watch` недоступен (или падает),
 из модуля доступен только default shell (без root layout). Docs-site использует
 курируемую карту навигации; это осознанный компромисс до появления title в
 `PageLayoutProps`.
+
+## Подсветка кода
+
+Code fence с языком (`bash`, `typescript`, `json`, `diff`, `html`, `css`,
+`yaml`, `dockerfile`, `http`, `sql`) подсвечивается на этапе сборки через
+`highlight.js`; runtime не меняется. Выход: `<pre><code class="hljs
+language-bash">…` со span-классами `hljs-*`. Неизвестный язык — обычный
+экранированный `<pre><code class="language-x">` без `highlight.js`.
+Экранирование одно: `hljs.highlight()` уже экранирует; повторно не экранируем.
+Тема — CSS потребителя (docs-site использует свои `--hljs-*` и
+`prefers-color-scheme`), inline code не подсвечивается, `title` из fence
+по-прежнему не берётся.

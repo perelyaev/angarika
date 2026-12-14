@@ -220,3 +220,9 @@ docs-site `3002/healthz`; alert `AngarikaMetricsDown` теперь только 
 
 docs/design/code-highlight.md: highlight.js в build-части, marked renderer,
 language-* + hljs, неизвестный язык plain, CSS темы в docs-site. Код не начат.
+
+### 1.9.11 — подсветка кода и favicon
+
+highlight.js 11.12.0 в build-части, marked renderer.code, языки + diff,
+plain fallback, одна экранирующая точка, light/dark CSS-тема docs-site;
+favicon.svg + nginx; тест ASSET_VERSION===package.json.

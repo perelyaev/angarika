@@ -58,7 +58,7 @@ describe('renderMarkdown', () => {
   it('оставляет code fence и ссылки рабочими, экранируя код', () => {
     const { html } = renderMarkdown(FIXTURE);
 
-    expect(html).toContain('<pre><code class="language-ts">const answer = 1 &lt; 2;');
+    expect(html).toContain('<pre><code class="hljs language-ts">');
     expect(html).toContain('<a href="./getting-started.md">ссылкой</a>');
     expect(html).toContain('<p>Сырой HTML: <span data-raw="1">ok</span>.</p>');
   });
@@ -85,4 +85,45 @@ it('не размыкает внешний fence по внутреннему с 
   const nested =
     '````md\n```bash\n# Это комментарий в примере кода\n```\n````\n\n# Настоящий заголовок страницы\n';
   expect(renderMarkdown(nested).title).toBe('Настоящий заголовок страницы');
+});
+
+describe('подсветка кода', () => {
+  it('подсвечивает bash/ts/diff и сохраняет language-*', () => {
+    const { html } = renderMarkdown(
+      '```bash\nnpm i @angarika/core\n```\n\n```ts\nconst x = 1;\n```\n\n```diff\n- old\n+ new\n```',
+    );
+
+    expect(html).toContain('class="hljs language-bash"');
+    expect(html).toContain('class="hljs language-ts"');
+    expect(html).toContain('class="hljs language-diff"');
+    expect(html).toMatch(/hljs-[a-z]+/u);
+  });
+
+  it('не экранирует код повторно (< и &&)', () => {
+    const { html } = renderMarkdown('```ts\nconst x = 1 < 2 && a > b;\n```');
+
+    expect(html).toContain('&lt;');
+    expect(html).toContain('&amp;&amp;');
+    expect(html).not.toContain('&amp;lt;');
+  });
+
+  it('неизвестный язык — plain fallback с экранированием', () => {
+    const { html } = renderMarkdown('```unknown\n<script>alert(1)</script>\n```');
+
+    expect(html).toContain('<pre><code class="language-unknown">');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(html).not.toContain('class="hljs');
+  });
+
+  it('html-фенс с <html> остаётся экранированным', () => {
+    const { html } = renderMarkdown('```html\n<html><body>x</body></html>\n```');
+
+    expect(html).toContain('&lt;');
+    expect(html).not.toContain('<html>');
+  });
+
+  it('title из fenced # не берётся при подсветке', () => {
+    const { title } = renderMarkdown('```bash\n# comment\n```\n\n# Real');
+    expect(title).toBe('Real');
+  });
 });

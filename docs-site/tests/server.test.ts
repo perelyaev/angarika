@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -207,4 +207,11 @@ it('manifest с page/markdown без route — ошибка, а не тихий 
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
+});
+
+it('ASSET_VERSION совпадает с версией монорепо', () => {
+  const rootPackage = JSON.parse(
+    readFileSync(join(PROJECT_ROOT, '..', 'package.json'), 'utf8'),
+  ) as { version: string };
+  expect(ASSET_VERSION).toBe(rootPackage.version);
 });

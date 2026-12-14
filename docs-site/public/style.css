@@ -509,3 +509,90 @@ a:hover {
     justify-content: space-between;
   }
 }
+
+/* Подсветка кода: своя палитра на CSS-переменных, light/dark по системе. */
+:root {
+  --hljs-comment: #8b98ad;
+  --hljs-keyword: #c792ea;
+  --hljs-string: #a5d6a7;
+  --hljs-number: #f78c6c;
+  --hljs-title: #82aaff;
+  --hljs-attr: #ffcb6b;
+  --hljs-built-in: #89ddff;
+  --hljs-literal: #f78c6c;
+  --hljs-meta: #ffcb6b;
+  --hljs-deletion: #ff6b6b;
+  --hljs-addition: #7ee787;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --hljs-comment: #9aa7bd;
+    --hljs-keyword: #d7a6ff;
+    --hljs-string: #b7e4b9;
+    --hljs-number: #ffa07a;
+    --hljs-title: #9cc2ff;
+    --hljs-attr: #ffd580;
+    --hljs-built-in: #9fe6ff;
+    --hljs-literal: #ffa07a;
+    --hljs-meta: #ffd580;
+    --hljs-deletion: #ff8a8a;
+    --hljs-addition: #9af0a0;
+  }
+}
+
+.content pre code.hljs {
+  display: block;
+  overflow-x: auto;
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: var(--hljs-comment);
+  font-style: italic;
+}
+
+.hljs-keyword,
+.hljs-selector-tag {
+  color: var(--hljs-keyword);
+}
+
+.hljs-string,
+.hljs-template-string {
+  color: var(--hljs-string);
+}
+
+.hljs-number,
+.hljs-literal {
+  color: var(--hljs-number);
+}
+
+.hljs-title,
+.hljs-title.function_,
+.hljs-title.class_ {
+  color: var(--hljs-title);
+}
+
+.hljs-attr,
+.hljs-attribute,
+.hljs-meta {
+  color: var(--hljs-attr);
+}
+
+.hljs-built_in,
+.hljs-type {
+  color: var(--hljs-built-in);
+}
+
+.hljs-deletion {
+  color: var(--hljs-deletion);
+}
+
+.hljs-addition {
+  color: var(--hljs-addition);
+}
+
+.hljs-tag,
+.hljs-name {
+  color: var(--hljs-keyword);
+}

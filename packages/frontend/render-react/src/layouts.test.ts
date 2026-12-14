@@ -232,3 +232,29 @@ describe('layouts и markdown в handler', () => {
     ]);
   });
 });
+
+it('html-фенс с <html> в page.md не триггерит вложенный <html>', async () => {
+  const temp = await createTempProject('render-react-html-fence-');
+  try {
+    const buildDir = join(temp, 'pages');
+    await writeFileTree(buildDir, {
+      'layout.js': ROOT_LAYOUT,
+      'html-fence/page.js':
+        'const html = \'<pre><code class="hljs language-html">' +
+        "&lt;html&gt;&lt;body&gt;x&lt;/body&gt;&lt;/html&gt;</code></pre>';\n" +
+        'export { html };\n',
+    });
+    const handler = createPageHandler({
+      root: join(temp, 'app'),
+      buildDir,
+      pages: [{ route: '/html-fence', file: 'app/html-fence/page.md' }],
+    });
+
+    const response = await handler(new Request('http://localhost/html-fence'));
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('&lt;html&gt;');
+  } finally {
+    await cleanupTempProject(temp);
+  }
+});

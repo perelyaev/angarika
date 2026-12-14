@@ -27,6 +27,7 @@ export default function RootLayout({ children, pathname }: PageLayoutProps): Rea
         <meta property="og:description" content={SITE_DESCRIPTION} />
         <meta property="og:url" content={canonical} />
         <link rel="stylesheet" href={`/style.css?v=${ASSET_VERSION}`} />
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
       </head>
       <body>
         <a className="skip-link" href="#content">

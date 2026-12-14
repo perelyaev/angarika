@@ -69,9 +69,7 @@ export function loadDocsRoutes(projectRoot: string = PROJECT_ROOT): DocsRoutes {
     if (entry.kind !== 'page' && entry.kind !== 'markdown') continue;
 
     if (typeof entry.route !== 'string') {
-      throw new Error(
-        `docs-site: страница ${entry.file} в manifest без route — пересоберите`,
-      );
+      throw new Error(`docs-site: страница ${entry.file} в manifest без route — пересоберите`);
     }
 
     built.push({ ...entry, route: entry.route });
@@ -111,6 +109,10 @@ function readStyle(projectRoot: string): string {
   }
 }
 
+function readFavicon(projectRoot: string): string {
+  return readFileSync(join(staticDirectory(projectRoot), 'favicon.svg'), 'utf8');
+}
+
 /**
  * Приложение docs-site: security-заголовки, `/healthz`, CSS и все страницы
  * через render-handler с кастомной 404. Чистая сборка без `listen` — тестам
@@ -121,6 +123,7 @@ export function createDocsSiteApp(options: DocsSiteOptions = {}): App {
   const buildDir = options.buildDir ?? join(projectRoot, '.angarika', 'pages');
   const routes = loadDocsRoutes(projectRoot);
   const style = readStyle(projectRoot);
+  const favicon = readFavicon(projectRoot);
 
   const app = createApp();
 
@@ -152,6 +155,18 @@ export function createDocsSiteApp(options: DocsSiteOptions = {}): App {
           'content-type': 'text/css; charset=utf-8',
           // Версия в ссылке (`style.css?v=<package version>`) делает файл иммутабельным.
           'cache-control': 'public, max-age=31536000, immutable',
+        },
+      }),
+  );
+
+  app.get(
+    '/favicon.svg',
+    () =>
+      new Response(favicon, {
+        status: 200,
+        headers: {
+          'content-type': 'image/svg+xml; charset=utf-8',
+          'cache-control': 'public, max-age=86400',
         },
       }),
   );
