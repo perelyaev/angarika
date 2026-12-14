@@ -25,5 +25,15 @@ export async function writeFileTree(
 }
 
 export async function cleanupTempProject(root: string): Promise<void> {
-  await rm(root, { recursive: true, force: true });
+  // Windows: watcher/сборка может ещё дописывать файл в момент rm.
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rm(root, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (attempt >= 5 || (code !== 'ENOTEMPTY' && code !== 'EBUSY')) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
 }
