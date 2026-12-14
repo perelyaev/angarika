@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.9.14] - 2026-12-14
+
+### fix
+
+- **docs-site**: search page title (4e3d165)
+
 ## [1.9.13] - 2026-12-14
 
 ### feat
