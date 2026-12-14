@@ -1,4 +1,5 @@
 export { createPageHandler } from './handler.js';
+export { normalizeSearchText } from './search.js';
 export { PageBuildError } from './errors.js';
 export type {
   CreatePageHandlerOptions,

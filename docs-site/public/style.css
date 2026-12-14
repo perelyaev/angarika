@@ -596,3 +596,49 @@ a:hover {
 .hljs-name {
   color: var(--hljs-keyword);
 }
+
+/* Поиск: серверная форма и результаты, без клиентского JS. */
+.top-search input {
+  width: 190px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.search-form {
+  display: flex;
+  gap: 8px;
+  margin: 18px 0 28px;
+}
+
+.search-form input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.search-form button {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+
+.search-results {
+  padding-left: 22px;
+}
+
+.search-results li {
+  margin-bottom: 18px;
+}
+
+.search-count {
+  color: var(--muted);
+}

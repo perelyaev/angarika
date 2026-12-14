@@ -6,9 +6,10 @@
   "description": "Документация Angarika на самом Angarika: layouts + markdown + SSR",
   "scripts": {
     "pages:build": "angarika pages:build",
+    "search:index": "node scripts/search-index.mjs",
     "pages:watch": "angarika pages:build --watch",
-    "build": "node scripts/version.mjs && pnpm run pages:build && node scripts/copy-public.mjs && tsc -p tsconfig.build.json",
-    "dev": "node scripts/version.mjs && pnpm run pages:build && tsx server.ts",
+    "build": "node scripts/version.mjs && pnpm run pages:build && pnpm run search:index && node scripts/copy-public.mjs && tsc -p tsconfig.build.json",
+    "dev": "node scripts/version.mjs && pnpm run pages:build && pnpm run search:index && tsx server.ts",
     "start": "node dist/server.js",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

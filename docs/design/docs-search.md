@@ -75,3 +75,15 @@ app/docs/search/page.tsx
 4. Snippet + ближайший `<h2>`-якорь — ок?
 5. `/docs/search` как обычная `page.tsx` с `data` (предлагаю) или отдельный
    серверный роут?
+
+## Решения после design-review
+
+- Список страниц — только из manifest (kind=markdown), не глоб.
+- `normalizeSearchText` — одна функция для индекса и запроса; в индексе
+  хранится оригинальный текст, сравнение нормализованное, snippet оригинальный.
+- Inline code остаётся в тексте секции; `<pre>` удаляется.
+- AND без скрытого OR; текст до первого `<h2>` — секция с пустым anchor.
+- `/docs/search` — `page.tsx` с `data`, в сайдбар не добавляется.
+- `/.angarika/` закрыт в nginx; watch индекс не пересобирает (перезапуск
+  `build`/`dev` или `search:index`).
+- `search-index.json` не входит в статический public.

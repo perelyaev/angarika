@@ -23,6 +23,10 @@ function buildPages(): void {
     cwd: PROJECT_ROOT,
     stdio: 'pipe',
   });
+  execFileSync(process.execPath, [join(PROJECT_ROOT, 'scripts', 'search-index.mjs')], {
+    cwd: PROJECT_ROOT,
+    stdio: 'pipe',
+  });
 }
 
 const htmlHeaders = { 'content-type': 'text/html; charset=utf-8' };
@@ -35,10 +39,10 @@ describe('docs-site server', () => {
     app = createDocsSiteApp();
   }, 60_000);
 
-  it('manifest даёт 9 контентных маршрутов и notFound отдельно', () => {
+  it('manifest даёт 10 контентных маршрутов и notFound отдельно', () => {
     const routes = loadDocsRoutes(PROJECT_ROOT);
 
-    expect(routes.pages).toHaveLength(9);
+    expect(routes.pages).toHaveLength(10);
     expect(routes.pages.map((page) => page.route).sort()).toEqual([
       '/',
       '/docs',
@@ -49,6 +53,7 @@ describe('docs-site server', () => {
       '/docs/queue',
       '/docs/react',
       '/docs/routing',
+      '/docs/search',
     ]);
     expect(routes.notFound).toEqual({ route: '/404', file: 'app/404/page.tsx' });
   });
@@ -162,6 +167,17 @@ describe('docs-site server', () => {
         expect(html, `${page}#${anchor ?? ''}`).toContain(`id="${anchor ?? ''}"`);
       }
     }
+  });
+
+  it('/docs/search — SSR-форма и результаты, без клиентского JS', async () => {
+    const response = await app.fetch(new Request('http://localhost/docs/search?q=очередь'));
+    const html = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(html).toContain('Поиск по документации');
+    expect(html).toContain('action="/docs/search"');
+    expect(html).toContain('href="/docs/queue');
+    expect(html).not.toContain('<script');
   });
 });
 

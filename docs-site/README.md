@@ -155,3 +155,12 @@ pnpm --filter docs-site test
 - без клиентского JS, поиска и подсветки кода (MVP);
 - `llms.txt` генерируется отдельно и в docs-site не входит;
 - страницы кэшируются как `no-store`; кэш статики — только nginx.
+
+## Поиск
+
+`/docs/search?q=…` — SSR-страница без клиентского JS. Индекс
+`.angarika/pages/search-index.json` собирается скриптом
+`scripts/search-index.mjs` из `manifest.json` (kind=markdown) после
+`pages:build`. Нормализация одна (`normalizeSearchText`), AND-семантика,
+сниппет из оригинального текста. `watch` индекс не пересобирает: после правок
+запустите `pnpm run search:index` или перезапустите `dev`.

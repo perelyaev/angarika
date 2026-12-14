@@ -4,6 +4,7 @@ import { readFileSync, watch } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { PageBuildError } from './errors.js';
 import { renderMarkdown, type MarkdownPage } from './markdown.js';
+export { renderMarkdown } from './markdown.js';
 import type { PageRoute } from './types.js';
 
 export const PAGE_MANIFEST_FILE = 'manifest.json';

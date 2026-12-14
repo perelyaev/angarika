@@ -24,13 +24,13 @@ describe('docs-site build', () => {
     if (buildDir !== '') await rm(buildDir, { recursive: true, force: true });
   });
 
-  it('собирает 9 контентных страниц и кастомную 404', () => {
+  it('собирает 10 контентных страниц и кастомную 404', () => {
     const pages = manifest.pages.filter(
       (entry) => entry.kind === 'page' || entry.kind === 'markdown',
     );
     const content = pages.filter((entry) => entry.file !== '404/page.tsx');
 
-    expect(content).toHaveLength(9);
+    expect(content).toHaveLength(10);
     expect(pages.map((entry) => entry.file)).toContain('404/page.tsx');
 
     expect(content.map((entry) => entry.file).sort()).toEqual([
@@ -42,6 +42,7 @@ describe('docs-site build', () => {
       'docs/queue/page.md',
       'docs/react/page.md',
       'docs/routing/page.md',
+      'docs/search/page.tsx',
       'page.md',
     ]);
   });

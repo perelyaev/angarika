@@ -1,0 +1,73 @@
+import { readFileSync } from 'node:fs';
+import type { SearchIndex, SearchResult } from './search.js';
+import { searchDocs } from './search.js';
+
+interface SearchProps {
+  readonly query: string;
+  readonly results: readonly SearchResult[];
+}
+
+let cachedIndex: SearchIndex | undefined;
+let cachedMtime = 0;
+
+function loadIndex(): SearchIndex {
+  const path = new URL('../../search-index.json', import.meta.url);
+  const stat = readFileSync(path, 'utf8');
+
+  if (cachedIndex === undefined || cachedMtime === 0) {
+    cachedIndex = JSON.parse(stat) as SearchIndex;
+    cachedMtime = 1;
+  }
+
+  return cachedIndex;
+}
+
+export function data(ctx: { readonly query: Record<string, string | string[]> }): SearchProps {
+  const raw = ctx.query.q;
+  const query = Array.isArray(raw) ? raw.join(' ') : (raw ?? '');
+  return searchDocs(loadIndex(), query);
+}
+
+export default function SearchPage({ query, results }: SearchProps) {
+  return (
+    <div className="search-page">
+      <h1>Поиск по документации</h1>
+      <form className="search-form" action="/docs/search" method="get">
+        <label className="visually-hidden" htmlFor="search-q">
+          Поисковый запрос
+        </label>
+        <input
+          id="search-q"
+          name="q"
+          type="search"
+          defaultValue={query}
+          placeholder="Например: очередь, pages:build, layout"
+          maxLength={80}
+        />
+        <button type="submit">Найти</button>
+      </form>
+      {query === '' ? (
+        <p>Введите запрос. Ищутся заголовки и текст страниц; код-блоки не индексируются.</p>
+      ) : results.length === 0 ? (
+        <p>
+          Ничего не найдено. Упростите запрос: поиск требует все слова; морфология не поддерживается
+          («очередь» и «очереди» — разные формы).
+        </p>
+      ) : (
+        <>
+          <p className="search-count">Найдено: {results.length}</p>
+          <ol className="search-results">
+            {results.map((result) => (
+              <li key={`${result.route}#${result.anchor}`}>
+                <a href={`${result.route}${result.anchor === '' ? '' : `#${result.anchor}`}`}>
+                  {result.title}
+                </a>
+                <p>{result.snippet}</p>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </div>
+  );
+}

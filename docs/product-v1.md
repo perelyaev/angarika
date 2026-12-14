@@ -242,3 +242,9 @@ handler-тест html-fence; marked закреплён точно 18.4.1.
 docs/design/docs-search.md: build-индекс из markdown-секций, SSR
 `/docs/search?q=`, AND-токены, простой score, snippet+якорь, без JS.
 Код не начат — ожидается ревью дизайна.
+
+### 1.9.13 — поиск по докам
+
+SSR `/docs/search?q=`: индекс из manifest (markdown), normalize один для
+индекса/запроса, AND, сниппет из оригинала, inline code сохранён, интро без
+якоря, nginx `/ .angarika` закрыт. Без клиентского JS.

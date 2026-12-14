@@ -42,7 +42,15 @@ export default function RootLayout({ children, pathname }: PageLayoutProps): Rea
             <span className="brand-name">Angarika</span>
             <span className="brand-tag">docs</span>
           </a>
-
+          <form className="top-search" action="/docs/search" method="get">
+            <input
+              name="q"
+              type="search"
+              placeholder="Поиск по докам"
+              aria-label="Поиск по документации"
+            />
+          </form>
+          `n{' '}
           <nav className="top-nav" aria-label="Основная навигация">
             <a href="/docs/getting-started">Документация</a>
             <a href="https://github.com/perelyaev/angarika" rel="noreferrer">

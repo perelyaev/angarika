@@ -17,11 +17,13 @@ describe('docs-site scripts и структура', () => {
     const build = manifest.scripts?.build ?? '';
 
     const pages = build.indexOf('pages:build');
+    const search = build.indexOf('search:index');
     const copy = build.indexOf('copy-public.mjs');
     const tsc = build.indexOf('tsc -p tsconfig.build.json');
 
     expect(pages).toBeGreaterThanOrEqual(0);
-    expect(copy).toBeGreaterThan(pages);
+    expect(search).toBeGreaterThan(pages);
+    expect(copy).toBeGreaterThan(search);
     expect(tsc).toBeGreaterThan(copy);
   });
 
@@ -54,6 +56,8 @@ describe('docs-site scripts и структура', () => {
       'app/docs/cli/page.md',
       'app/docs/deployment/page.md',
       'app/docs/faq/page.md',
+      'app/docs/search/page.tsx',
+      'scripts/search-index.mjs',
       'public/style.css',
       'server.ts',
       'tsconfig.build.json',
