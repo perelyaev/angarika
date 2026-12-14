@@ -1,6 +1,6 @@
 {
   "name": "@angarika/vue",
-  "version": "1.9.10",
+  "version": "1.9.11",
   "private": false,
   "description": "Vue-адаптеры Angarika: плагин клиента, useQuery и useMutation с AbortSignal",
   "license": "MIT",

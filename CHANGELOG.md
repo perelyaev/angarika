@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.9.11] - 2026-12-14
+
+### feat
+
+- **render**: highlight code in markdown build (e6da440)
+
+### docs
+
+- code highlighting design (1f7c6ee)
+
 ## [1.9.10] - 2026-12-14
 
 ### fix
