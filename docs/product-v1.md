@@ -254,3 +254,9 @@ SSR `/docs/search?q=`: индекс из manifest (markdown), normalize один
 SSR `/docs/search` получил корректный `<title>` «Поиск — документация Angarika»;
 smoke: q=очередь → 200, ссылка /docs/queue, q=нетутакого → сообщение,
 /.angarika/ → 404. 1.9.13/1.9.14 задеплоены.
+
+### 1.9.15 — поиск: тесты сборщика и nit-фиксы
+
+sections/plain вынесены в search-index-lib и покрыты тестами
+(pre/inline/секции/сущности); snippet fallback при NFKC-расхождении;
+loadIndex lazy-once; total/limit в UI; тест q=<script>; докс выровнен.

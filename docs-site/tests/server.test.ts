@@ -232,3 +232,13 @@ it('ASSET_VERSION совпадает с версией монорепо', () => 
   ) as { version: string };
   expect(ASSET_VERSION).toBe(rootPackage.version);
 });
+
+it('q=<script> экранируется в SSR-ответе', async () => {
+  const localApp = createDocsSiteApp();
+  const q = encodeURIComponent('<script>alert(1)</script>');
+  const response = await localApp.fetch(new Request(`http://localhost/docs/search?q=${q}`));
+  const html = await response.text();
+
+  expect(response.status).toBe(200);
+  expect(html).not.toContain('<script>alert(1)</script>');
+});

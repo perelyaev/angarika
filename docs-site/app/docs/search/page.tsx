@@ -5,20 +5,15 @@ import { searchDocs } from './search.js';
 interface SearchProps {
   readonly query: string;
   readonly results: readonly SearchResult[];
+  readonly total: number;
 }
 
 let cachedIndex: SearchIndex | undefined;
-let cachedMtime = 0;
 
 function loadIndex(): SearchIndex {
-  const path = new URL('../../search-index.json', import.meta.url);
-  const stat = readFileSync(path, 'utf8');
-
-  if (cachedIndex === undefined || cachedMtime === 0) {
-    cachedIndex = JSON.parse(stat) as SearchIndex;
-    cachedMtime = 1;
-  }
-
+  cachedIndex ??= JSON.parse(
+    readFileSync(new URL('../../search-index.json', import.meta.url), 'utf8'),
+  ) as SearchIndex;
   return cachedIndex;
 }
 
@@ -28,7 +23,7 @@ export function data(ctx: { readonly query: Record<string, string | string[]> })
   return searchDocs(loadIndex(), query);
 }
 
-export default function SearchPage({ query, results }: SearchProps) {
+export default function SearchPage({ query, results, total }: SearchProps) {
   return (
     <div className="search-page">
       <h1>Поиск по документации</h1>
@@ -55,7 +50,11 @@ export default function SearchPage({ query, results }: SearchProps) {
         </p>
       ) : (
         <>
-          <p className="search-count">Найдено: {results.length}</p>
+          <p className="search-count">
+            {total > results.length
+              ? `Показано ${String(results.length)} из ${String(total)}`
+              : `Найдено: ${String(total)}`}
+          </p>
           <ol className="search-results">
             {results.map((result) => (
               <li key={`${result.route}#${result.anchor}`}>

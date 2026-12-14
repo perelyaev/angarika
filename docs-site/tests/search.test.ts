@@ -39,3 +39,15 @@ describe('searchDocs', () => {
     expect(searchDocs(INDEX, '   ').results).toEqual([]);
   });
 });
+
+it('возвращает total и ограничивает показ до limit', () => {
+  const pages = Array.from({ length: 25 }, (_, index) => ({
+    route: `/docs/p${String(index)}`,
+    title: 'x',
+    sections: [{ anchor: '', text: 'x' }],
+  }));
+  const result = searchDocs({ version: 1, pages }, 'x');
+
+  expect(result.total).toBe(25);
+  expect(result.results).toHaveLength(20);
+});

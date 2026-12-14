@@ -30,6 +30,10 @@ function tokens(query: string): readonly string[] {
 
 function snippet(original: string, terms: readonly string[], length = 160): string {
   const normalized = normalizeSearchText(original);
+  if (normalized.length !== original.length) {
+    return original.length <= length ? original : `${original.slice(0, length)}…`;
+  }
+
   let first = -1;
 
   for (const term of terms) {
@@ -48,10 +52,10 @@ export function searchDocs(
   index: SearchIndex,
   rawQuery: string,
   limit = 20,
-): { readonly query: string; readonly results: readonly SearchResult[] } {
+): { readonly query: string; readonly results: readonly SearchResult[]; readonly total: number } {
   const query = rawQuery.trim().slice(0, 80);
   const terms = tokens(query);
-  if (terms.length === 0) return { query, results: [] };
+  if (terms.length === 0) return { query, results: [], total: 0 };
 
   const results: SearchResult[] = [];
 
@@ -106,5 +110,5 @@ export function searchDocs(
   }
 
   results.sort((left, right) => right.score - left.score || left.route.localeCompare(right.route));
-  return { query, results: results.slice(0, limit) };
+  return { query, results: results.slice(0, limit), total: results.length };
 }
