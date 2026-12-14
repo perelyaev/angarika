@@ -215,3 +215,8 @@ docs-site `3002/healthz`; alert `AngarikaMetricsDown` теперь только 
 Закрыты nit 1–6: манифест с page/markdown без route → ошибка; trailing slash
 301; `/docs` индекс; ASSET_VERSION генерируется из версии монорепо;
 док о title при root layout; дизайн-док синхронизирован.
+
+### 1.9.11 — дизайн подсветки кода
+
+docs/design/code-highlight.md: highlight.js в build-части, marked renderer,
+language-* + hljs, неизвестный язык plain, CSS темы в docs-site. Код не начат.
