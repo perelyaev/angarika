@@ -236,3 +236,9 @@ CSS, favicon.svg, /favicon.ico → https://host/favicon.svg; HTML smoke зелё
 
 Добавлены tsx (алиас typescript), ini, nginx; тесты всех трёх;
 handler-тест html-fence; marked закреплён точно 18.4.1.
+
+### 1.9.13 — дизайн поиска по докам
+
+docs/design/docs-search.md: build-индекс из markdown-секций, SSR
+`/docs/search?q=`, AND-токены, простой score, snippet+якорь, без JS.
+Код не начат — ожидается ревью дизайна.
