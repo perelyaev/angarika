@@ -7,8 +7,8 @@
   "scripts": {
     "pages:build": "angarika pages:build",
     "pages:watch": "angarika pages:build --watch",
-    "build": "pnpm run pages:build && node scripts/copy-public.mjs && tsc -p tsconfig.build.json",
-    "dev": "pnpm run pages:build && tsx server.ts",
+    "build": "node scripts/version.mjs && pnpm run pages:build && node scripts/copy-public.mjs && tsc -p tsconfig.build.json",
+    "dev": "node scripts/version.mjs && pnpm run pages:build && tsx server.ts",
     "start": "node dist/server.js",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

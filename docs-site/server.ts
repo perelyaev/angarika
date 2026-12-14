@@ -63,7 +63,20 @@ export function loadDocsRoutes(projectRoot: string = PROJECT_ROOT): DocsRoutes {
   }
 
   const entries = rawPages as readonly PageBuildEntry[];
-  const built = entries.filter(isRoutedPage);
+  const built: RoutedPageEntry[] = [];
+
+  for (const entry of entries) {
+    if (entry.kind !== 'page' && entry.kind !== 'markdown') continue;
+
+    if (typeof entry.route !== 'string') {
+      throw new Error(
+        `docs-site: страница ${entry.file} в manifest без route — пересоберите`,
+      );
+    }
+
+    built.push({ ...entry, route: entry.route });
+  }
+
   const notFoundEntry = built.find((entry) => entry.file === NOT_FOUND_FILE);
   const pages = built
     .filter((entry) => entry !== notFoundEntry)
@@ -77,10 +90,6 @@ export function loadDocsRoutes(projectRoot: string = PROJECT_ROOT): DocsRoutes {
 }
 
 type RoutedPageEntry = PageBuildEntry & { readonly route: string };
-
-function isRoutedPage(entry: PageBuildEntry): entry is RoutedPageEntry {
-  return (entry.kind === 'page' || entry.kind === 'markdown') && typeof entry.route === 'string';
-}
 
 /** Каталог статики: `dist/public` в проде, `public` при `tsx server.ts`. */
 function staticDirectory(projectRoot: string): string {
@@ -141,15 +150,26 @@ export function createDocsSiteApp(options: DocsSiteOptions = {}): App {
         status: 200,
         headers: {
           'content-type': 'text/css; charset=utf-8',
-          // Версия в ссылке (`style.css?v=1.9.5`) делает файл иммутабельным.
+          // Версия в ссылке (`style.css?v=<package version>`) делает файл иммутабельным.
           'cache-control': 'public, max-age=31536000, immutable',
         },
       }),
   );
 
-  app.get(
-    '/*',
-    createPageHandler({
+  app.get('/*', (ctx) => {
+    const url = new URL(ctx.request.url);
+
+    // Один канонический URL: /docs/queue/ → /docs/queue (query сохраняется).
+    if (url.pathname.length > 1 && url.pathname.endsWith('/')) {
+      return new Response(null, {
+        status: 301,
+        headers: {
+          location: `${url.pathname.replace(/\/+$/u, '')}${url.search}`,
+        },
+      });
+    }
+
+    return createPageHandler({
       root: join(projectRoot, 'app'),
       buildDir,
       pages: routes.pages,
@@ -157,8 +177,8 @@ export function createDocsSiteApp(options: DocsSiteOptions = {}): App {
       onError: (error, page) => {
         console.error(`docs-site: ошибка рендера ${page.file}`, error);
       },
-    }),
-  );
+    })(ctx);
+  });
 
   return app;
 }

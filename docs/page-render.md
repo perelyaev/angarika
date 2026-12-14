@@ -343,3 +343,8 @@ Fallback: если recursive `watch` недоступен (или падает),
 
 `title` — первый `#` **верхнего уровня**: заголовок внутри blockquote
 (`> # ...`) title не задаёт.
+
+При root layout `<title>`/`og:title` — ответственность layout: markdown-title
+из модуля доступен только default shell (без root layout). Docs-site использует
+курируемую карту навигации; это осознанный компромисс до появления title в
+`PageLayoutProps`.

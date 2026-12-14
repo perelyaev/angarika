@@ -13,7 +13,7 @@ docs-site/
     page.md                    # лендинг
     404/page.tsx               # кастомная 404 через notFound
     docs/layout.tsx            # breadcrumb + «на этой странице»
-    docs/<section>/page.md     # 7 контентных страниц
+    docs/<section>/page.md     # 7 разделов + docs/page.md индекс
   public/style.css             # единственный CSS, копируется в dist/public
   server.ts                    # manifest → createPageHandler → serve
   scripts/copy-public.mjs      # public → dist/public
@@ -55,7 +55,7 @@ pnpm --filter docs-site pages:watch # пересборка .md/.tsx при ра�
 1. `pnpm install --frozen-lockfile` (нужны `@angarika/*`, `react`, `react-dom`).
 2. `pnpm --filter docs-site build` — страницы, `dist/public`, `dist/server.js`.
 3. `pnpm --filter docs-site test` — гейт перед выкладкой (опционально, но
-   дёшево: 17 тестов).
+   дёшево: 18 тестов).
 4. Скопировать на сервер `docs-site/dist`, `docs-site/.angarika/pages`,
    `docs-site/package.json` и `node_modules` (или выполнить `npm ci --omit=dev`
    рядом). Исходники `app/` в проде не нужны.
@@ -141,7 +141,7 @@ curl -s -o /dev/null -w '%{http_code}\n' \
 pnpm --filter docs-site test
 ```
 
-- `build.test.ts` — сборка реального `app/`: 8 контентных страниц + 404,
+- `build.test.ts` — сборка реального `app/`: 9 контентных страниц + 404,
   manifest kinds (`page`/`layout`/`markdown`/`module`), markdown-модуль без JSX.
 - `server.test.ts` — настоящий `pages:build`, затем SSR smoke (title, sidebar,
   markdown, CSS-версия), лендинг без docs-layout, кастомная 404 в layout,

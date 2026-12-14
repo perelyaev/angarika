@@ -209,3 +209,9 @@ deploy-артефакты — `docs-site/deploy/`.
 Prometheus переведён с остановленного `angarika-site` (9464/8080) на
 docs-site `3002/healthz`; alert `AngarikaMetricsDown` теперь только demo.
 Конфиги в репозитории синхронизированы с `/etc/prometheus`.
+
+### Патч docs-site (1.9.10)
+
+Закрыты nit 1–6: манифест с page/markdown без route → ошибка; trailing slash
+301; `/docs` индекс; ASSET_VERSION генерируется из версии монорепо;
+док о title при root layout; дизайн-док синхронизирован.

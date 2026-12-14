@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { App } from '@angarika/core';
 import { createDocsSiteApp, loadDocsRoutes, PROJECT_ROOT } from '../server.js';
+import { ASSET_VERSION } from '../app/nav.js';
 
 /** CLI bin из workspace-линка: тест гоняет настоящий pages:build. */
 function cliBin(): string {
@@ -33,12 +35,13 @@ describe('docs-site server', () => {
     app = createDocsSiteApp();
   }, 60_000);
 
-  it('manifest даёт 8 контентных маршрутов и notFound отдельно', () => {
+  it('manifest даёт 9 контентных маршрутов и notFound отдельно', () => {
     const routes = loadDocsRoutes(PROJECT_ROOT);
 
-    expect(routes.pages).toHaveLength(8);
+    expect(routes.pages).toHaveLength(9);
     expect(routes.pages.map((page) => page.route).sort()).toEqual([
       '/',
+      '/docs',
       '/docs/cli',
       '/docs/deployment',
       '/docs/faq',
@@ -58,7 +61,7 @@ describe('docs-site server', () => {
     expect(response.headers.get('content-type')).toBe(htmlHeaders['content-type']);
     expect(html).toMatch(/^<!doctype html>\n<html lang="ru">/u);
     expect(html).toContain('<title>Быстрый старт — документация Angarika</title>');
-    expect(html).toContain('style.css?v=1.9.9');
+    expect(html).toContain(`style.css?v=${ASSET_VERSION}`);
     expect(html).toContain('class="sidebar-desktop"');
     expect(html).toContain('<a href="/docs/routing">Маршруты</a>');
     expect(html).toContain('<h1 id="быстрый-старт">Быстрый старт</h1>');
@@ -176,3 +179,32 @@ function internalLinks(html: string): string[] {
 
   return links;
 }
+
+it('/docs — индексная страница, trailing slash редиректит на канонический URL', async () => {
+  const localApp = createDocsSiteApp();
+  const index = await localApp.fetch(new Request('http://localhost/docs'));
+  expect(index.status).toBe(200);
+  expect(await index.text()).toContain('<h1 id="документация-angarika">Документация Angarika</h1>');
+
+  const slash = await localApp.fetch(new Request('http://localhost/docs/queue/?x=1'));
+  expect(slash.status).toBe(301);
+  expect(slash.headers.get('location')).toBe('/docs/queue?x=1');
+});
+
+it('manifest с page/markdown без route — ошибка, а не тихий фильтр', () => {
+  const temp = mkdtempSync(join(tmpdir(), 'docs-manifest-'));
+  try {
+    mkdirSync(join(temp, '.angarika', 'pages'), { recursive: true });
+    writeFileSync(
+      join(temp, '.angarika', 'pages', 'manifest.json'),
+      JSON.stringify({
+        version: 1,
+        pages: [{ kind: 'markdown', file: 'docs/x/page.md', source: 'app/docs/x/page.md' }],
+      }),
+    );
+
+    expect(() => loadDocsRoutes(temp)).toThrow(/без route/u);
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+});

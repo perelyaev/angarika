@@ -6,13 +6,12 @@
  * layout-`data` в MVP нет, поэтому карта — обычный TS-модуль сборки.
  */
 
+export { ASSET_VERSION } from './version.js';
+
 export const SITE_TITLE = 'Angarika — TypeScript-бэкенд на явных контрактах';
 export const SITE_DESCRIPTION =
   'Angarika — открытый TypeScript-бэкенд-фреймворк на явных контрактах: ' +
   'маршруты, валидация, OpenAPI и SSR-страницы без магии.';
-
-/** Версия для cache-busting CSS: обновляется вместе с релизом сайта. */
-export const ASSET_VERSION = '1.9.9';
 
 export interface DocsItem {
   readonly href: string;
@@ -26,6 +25,11 @@ export interface TocEntry {
 }
 
 export const DOCS_ITEMS: readonly DocsItem[] = [
+  {
+    href: '/docs',
+    label: 'Обзор',
+    summary: 'Карта документации: с чего начать и куда идти дальше.',
+  },
   {
     href: '/docs/getting-started',
     label: 'Быстрый старт',
@@ -108,6 +112,8 @@ const TOC: Readonly<Record<string, readonly TocEntry[]>> = {
 
 /** Активный пункт: точный путь или его вложенный сегмент. */
 export function isActive(href: string, pathname: string): boolean {
+  // /docs — индекс, а не префикс всех docs-страниц.
+  if (href === '/docs') return pathname === '/docs';
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 

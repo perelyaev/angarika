@@ -1,6 +1,6 @@
 # Docs-site MVP — дизайн
 
-Статус: реализовано в `docs-site/` (8 контентных страниц, кастомная 404 через
+Статус: реализовано в `docs-site/` (9 контентных страниц, кастомная 404 через
 `createPageHandler({ notFound })`); эксплуатация — в
 [`docs-site/README.md`](../../docs-site/README.md).
 
@@ -31,7 +31,7 @@ docs-site/
   server.ts
 ```
 
-7 контентных страниц + лендинг = 8.
+7 docs-разделов + индекс /docs + лендинг = 9.
 
 ## Shell и навигация
 
@@ -53,8 +53,8 @@ docs-site/
 ## Сервер
 
 ```ts
-const pages = scanRoutes(...) // build-time manifest → pages.json
-const handler = createPageHandler({ root, buildDir, pages });
+const pages = manifest.pages; // manifest.json из pages:build
+const handler = createPageHandler({ root, buildDir, pages, notFound });
 serve(createApp().get('/*', handler), { port: 3002, host: '127.0.0.1' });
 ```
 
@@ -67,8 +67,9 @@ serve(createApp().get('/*', handler), { port: 3002, host: '127.0.0.1' });
 ## Сборка
 
 - `pnpm --filter docs-site build`: `pages:build` + `tsc` сервера;
-- `pages.json` с route/file генерируется из `angarika route:list --json`
-  (или сканера) на этапе build;
+- сервер читает только `.angarika/pages/manifest.json`; `pages.json` и
+  `route:list` не используются;
+- `scripts/version.mjs` синхронизирует `ASSET_VERSION` с версией монорепо;
 - статика `public/` копируется в `dist/public`.
 
 ## Деплой
@@ -80,7 +81,7 @@ serve(createApp().get('/*', handler), { port: 3002, host: '127.0.0.1' });
 
 ## Тесты
 
-- build fixture: все 8 страниц собираются, manifest kinds;
+- build fixture: все 9 страниц собираются, manifest kinds;
 - SSR smoke: 200, `<title>`, sidebar, markdown HTML;
 - 404, вложенный layout, активная ссылка;
 - ссылки между страницами не ведут на 404 (краулер по HTML);
