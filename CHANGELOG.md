@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.9.13] - 2026-12-14
+
+### feat
+
+- **docs-site**: server-side docs search (108d73e)
+
+### docs
+
+- docs search design (b74bd6f)
+
 ## [1.9.12] - 2026-12-14
 
 ### feat
