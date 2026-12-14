@@ -248,3 +248,9 @@ docs/design/docs-search.md: build-индекс из markdown-секций, SSR
 SSR `/docs/search?q=`: индекс из manifest (markdown), normalize один для
 индекса/запроса, AND, сниппет из оригинала, inline code сохранён, интро без
 якоря, nginx `/ .angarika` закрыт. Без клиентского JS.
+
+### 1.9.14 — поиск: заголовок страницы
+
+SSR `/docs/search` получил корректный `<title>` «Поиск — документация Angarika»;
+smoke: q=очередь → 200, ссылка /docs/queue, q=нетутакого → сообщение,
+/.angarika/ → 404. 1.9.13/1.9.14 задеплоены.
