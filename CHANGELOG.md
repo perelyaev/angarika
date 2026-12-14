@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.9.15] - 2026-12-14
+
+### fix
+
+- **docs-site**: search index tests and nits (254c1a9)
+
+### docs
+
+- record 1.9.14 search deploy (3449987)
+
 ## [1.9.14] - 2026-12-14
 
 ### fix
