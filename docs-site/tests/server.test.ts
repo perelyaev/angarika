@@ -65,7 +65,8 @@ describe('docs-site server', () => {
     expect(html).toContain('class="sidebar-desktop"');
     expect(html).toContain('<a href="/docs/routing">Маршруты</a>');
     expect(html).toContain('<h1 id="быстрый-старт">Быстрый старт</h1>');
-    expect(html).toContain('<pre><code class="language-bash">npm create angarika@latest my-api');
+    expect(html).toContain('<pre><code class="hljs language-bash">');
+    expect(html).toContain('npm create angarika@latest my-api');
     expect(html).toContain('class="docs-shell"');
     expect(html).toContain('class="breadcrumbs"');
     expect(html).toContain('aria-current="page">Быстрый старт</a>');
