@@ -231,3 +231,8 @@ favicon.svg + nginx; тест ASSET_VERSION===package.json.
 
 Docs-site пересобран и задеплоен: highlight.js 11.12.0, hljs-классы, light/dark
 CSS, favicon.svg, /favicon.ico → https://host/favicon.svg; HTML smoke зелёный.
+
+### Патч 1.9.12 — языки подсветки
+
+Добавлены tsx (алиас typescript), ini, nginx; тесты всех трёх;
+handler-тест html-fence; marked закреплён точно 18.4.1.

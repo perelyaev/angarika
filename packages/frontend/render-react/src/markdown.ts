@@ -4,8 +4,10 @@ import css from 'highlight.js/lib/languages/css';
 import diff from 'highlight.js/lib/languages/diff';
 import dockerfile from 'highlight.js/lib/languages/dockerfile';
 import http from 'highlight.js/lib/languages/http';
+import ini from 'highlight.js/lib/languages/ini';
 import javascript from 'highlight.js/lib/languages/javascript';
 import json from 'highlight.js/lib/languages/json';
+import nginx from 'highlight.js/lib/languages/nginx';
 import sql from 'highlight.js/lib/languages/sql';
 import typescript from 'highlight.js/lib/languages/typescript';
 import xml from 'highlight.js/lib/languages/xml';
@@ -23,6 +25,8 @@ hljs.registerLanguage('css', css);
 hljs.registerLanguage('yaml', yaml);
 hljs.registerLanguage('dockerfile', dockerfile);
 hljs.registerLanguage('diff', diff);
+hljs.registerLanguage('ini', ini);
+hljs.registerLanguage('nginx', nginx);
 
 const CODE_LANGUAGE = /^[a-z0-9+#.-]+$/iu;
 

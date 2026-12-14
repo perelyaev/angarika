@@ -127,3 +127,16 @@ describe('подсветка кода', () => {
     expect(title).toBe('Real');
   });
 });
+
+it('подсвечивает tsx (алиас typescript), ini и nginx', () => {
+  const { html } = renderMarkdown(
+    '```tsx\nconst el = <div>{x}</div>;\n```\n\n' +
+      '```ini\n[server]\nport = 3002\n```\n\n' +
+      '```nginx\nlocation / { proxy_pass http://127.0.0.1:3002; }\n```',
+  );
+
+  expect(html).toContain('class="hljs language-tsx"');
+  expect(html).toContain('class="hljs language-ini"');
+  expect(html).toContain('class="hljs language-nginx"');
+  expect(html).toMatch(/hljs-[a-z]+/u);
+});

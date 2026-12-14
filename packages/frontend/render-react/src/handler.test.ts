@@ -356,3 +356,27 @@ it('data вернула не объект — 500 без пустой стран
     await cleanupTempProject(temp);
   }
 });
+
+it('html-фенс с <html> в markdown не даёт 500 на шве markdown→handler', async () => {
+  const temp = await createTempProject('render-react-handler-html-');
+  try {
+    const buildDir = join(temp, 'pages');
+    await writeFileTree(buildDir, {
+      'html-fence/page.js':
+        'const html = \'<pre><code class="hljs language-html">' +
+        "&lt;html&gt;&lt;body&gt;x&lt;/body&gt;&lt;/html&gt;</code></pre>';\n" +
+        'export { html };\n',
+    });
+    const htmlHandler = createPageHandler({
+      root: join(temp, 'app'),
+      buildDir,
+      pages: [{ route: '/html-fence', file: 'app/html-fence/page.md' }],
+    });
+
+    const response = await htmlHandler(new Request('http://localhost/html-fence'));
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('&lt;html&gt;');
+  } finally {
+    await cleanupTempProject(temp);
+  }
+});
