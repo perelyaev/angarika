@@ -260,3 +260,9 @@ smoke: q=очередь → 200, ссылка /docs/queue, q=нетутаког�
 sections/plain вынесены в search-index-lib и покрыты тестами
 (pre/inline/секции/сущности); snippet fallback при NFKC-расхождении;
 loadIndex lazy-once; total/limit в UI; тест q=<script>; докс выровнен.
+
+### Контент: getting-started
+
+Страница переписана под реальный шаблон create-angarika (src/app.ts, без
+server.ts/build/route:list), добавлены 15-минутный онбординг, три curl-проверки,
+самопроверка и troubleshooting. TOC синхронизирован.

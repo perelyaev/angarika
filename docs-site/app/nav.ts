@@ -69,9 +69,13 @@ export const DOCS_ITEMS: readonly DocsItem[] = [
 
 const TOC: Readonly<Record<string, readonly TocEntry[]>> = {
   '/docs/getting-started': [
-    { href: '#установка', label: 'Установка' },
-    { href: '#первый-проект', label: 'Первый проект' },
-    { href: '#первый-маршрут', label: 'Первый маршрут' },
+    { href: '#онбординг-за-15-минут', label: 'Онбординг за 15 минут' },
+    { href: '#1-создать-проект', label: '1. Создать проект' },
+    { href: '#2-проверить-три-запроса', label: '2. Проверить три запроса' },
+    { href: '#3-понять-srcappts', label: '3. Понять src/app.ts' },
+    { href: '#4-добавить-свой-маршрут', label: '4. Добавить маршрут' },
+    { href: '#5-самопроверка', label: '5. Самопроверка' },
+    { href: '#если-что-то-не-так', label: 'Если что-то не так' },
     { href: '#дальше', label: 'Дальше' },
   ],
   '/docs/routing': [
