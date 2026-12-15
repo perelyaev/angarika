@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.9.16] - 2026-12-15
+
+### feat
+
+- **cli**: shared build contract and watch clean false (8985f7d)
+
+### docs
+
+- accurate getting-started onboarding (3f785eb)
+
 ## [1.9.15] - 2026-12-14
 
 ### fix
