@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.9.18] - 2026-12-15
+
+### docs
+
+- close final content nits (219f51d)
+- deployment and faq pages (8ecf067)
+- CLI command map and react hook example (89ba080)
+- react page and routing queue corrections (5b209a6)
+- accurate routing and queue pages (53eebcd)
+
 ## [1.9.17] - 2026-12-15
 
 ### fix
