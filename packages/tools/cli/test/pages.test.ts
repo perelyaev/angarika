@@ -40,10 +40,11 @@ describe('pages:build helper', () => {
     await writeFixturePackage(directory, '@angarika/render-react', {
       'build-pages.js':
         'export function buildPages() { return Promise.resolve({ pages: [] }); }\n' +
-        'export function watchPages({ signal, onBuild }) {\n' +
-        '  onBuild({ pages: [] });\n' +
-        '  if (signal.aborted) return Promise.resolve();\n' +
-        '  return new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }));\n' +
+        'export function watchPages(options) {\n' +
+        '  globalThis.__watchClean = options.clean;\n' +
+        '  options.onBuild({ pages: [] });\n' +
+        '  if (options.signal.aborted) return Promise.resolve();\n' +
+        '  return new Promise((resolve) => options.signal.addEventListener("abort", resolve, { once: true }));\n' +
         '}\n',
     });
 
@@ -63,6 +64,7 @@ describe('pages:build helper', () => {
 
     await done;
     expect(builds).toBe(1);
+    expect((globalThis as Record<string, unknown>).__watchClean).toBe(false);
   });
   it('даёт действие, если renderer не установлен', async () => {
     const directory = await createTempDir();

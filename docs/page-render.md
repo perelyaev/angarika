@@ -360,3 +360,7 @@ language-bash">…` со span-классами `hljs-*`. Неизвестный 
 Тема — CSS потребителя (docs-site использует свои `--hljs-*` и
 `prefers-color-scheme`), inline code не подсвечивается, `title` из fence
 по-прежнему не берётся.
+
+Watch сохраняет `buildDir` (`clean: false`), чтобы не стирать
+`search-index.json`; сам индекс при watch не пересобирается — запустите
+`search:index` или перезапустите `dev`/`build`.

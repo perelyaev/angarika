@@ -1,3 +1,4 @@
+import type { BuildPagesApi } from '@angarika/render-react/build-pages';
 import { dirname, join, resolve } from 'node:path';
 import { CliError } from './errors.js';
 import { isRecord } from './util.js';
@@ -34,21 +35,7 @@ export interface PageBuildManifestLike {
   readonly pages?: readonly PageBuildEntryLike[];
 }
 
-interface BuildPagesModule {
-  readonly buildPages: (options: {
-    readonly root: string;
-    readonly buildDir: string;
-    readonly pages: readonly { readonly route: string; readonly file: string }[];
-  }) => Promise<unknown>;
-  readonly watchPages?: (options: {
-    readonly root: string;
-    readonly buildDir: string;
-    readonly pages: readonly { readonly route: string; readonly file: string }[];
-    readonly signal?: AbortSignal;
-    readonly onBuild?: (manifest: unknown) => void;
-    readonly onError?: (error: unknown) => void;
-  }) => Promise<void>;
-}
+type BuildPagesModule = BuildPagesApi;
 
 /** Пакет объявлен в проекте (не просто найден выше по дереву). */
 export function projectDeclaresRenderPackage(manifest: Record<string, unknown>): boolean {
@@ -122,6 +109,9 @@ export async function watchProjectPages(
     root: resolve(projectDir, root),
     buildDir: resolve(projectDir, buildDir),
     pages,
+    // Watch не должен стирать buildDir: там search-index.json и старые
+    // артефакты, которые переживают одну пересборку.
+    clean: false,
     ...(callbacks.signal === undefined ? {} : { signal: callbacks.signal }),
     onBuild: (manifest) => {
       callbacks.onBuild?.(isRecord(manifest) ? manifest : {});

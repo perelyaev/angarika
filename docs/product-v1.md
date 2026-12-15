@@ -266,3 +266,9 @@ loadIndex lazy-once; total/limit в UI; тест q=<script>; докс выров
 Страница переписана под реальный шаблон create-angarika (src/app.ts, без
 server.ts/build/route:list), добавлены 15-минутный онбординг, три curl-проверки,
 самопроверка и troubleshooting. TOC синхронизирован.
+
+### Патч 1.9.16 — контракт build-tooling
+
+`BuildPagesApi` — общий тип пакета и CLI (type-only import, runtime остаётся
+динамическим); watch передаёт `clean:false`, чтобы не стирать search-index;
+ADR «порт со вторым адаптером» и roadmap 1.10/2.0 добавлены.

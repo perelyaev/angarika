@@ -13,6 +13,12 @@ type EsbuildModule = Pick<typeof import('esbuild'), 'build'>;
 
 export type LoadEsbuild = () => Promise<EsbuildModule>;
 
+/** Публичный контракт build-tooling: один тип для пакета и CLI-потребителя. */
+export interface BuildPagesApi {
+  readonly buildPages: (options: BuildPagesOptions) => Promise<PageBuildManifest>;
+  readonly watchPages?: (options: WatchPagesOptions) => Promise<void>;
+}
+
 /**
  * Что за модуль собрал build.
  *

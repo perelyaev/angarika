@@ -621,6 +621,9 @@ importers:
       '@angarika/migrations':
         specifier: workspace:^
         version: link:../../backend/migrations
+      '@angarika/render-react':
+        specifier: workspace:^
+        version: link:../../frontend/render-react
       '@angarika/storage-sqlite':
         specifier: workspace:^
         version: link:../../backend/storage-sqlite
