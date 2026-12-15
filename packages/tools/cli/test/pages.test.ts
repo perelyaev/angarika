@@ -89,3 +89,15 @@ describe('pages:build helper', () => {
     expect(countBuiltPages(manifest.pages)).toBe(1);
   });
 });
+
+it('невалидный ответ build-pages — ошибка, не пустой manifest', async () => {
+  const directory = await createTempDir();
+  await writeFileIn(directory, 'app/page.tsx', 'export default function Page() { return null; }\n');
+  await writeFixturePackage(directory, '@angarika/render-react', {
+    'build-pages.js':
+      'export function buildPages() { return Promise.resolve("not-a-manifest"); }\n',
+  });
+
+  await expect(buildProjectPages(directory)).rejects.toBeInstanceOf(CliError);
+  await expect(buildProjectPages(directory)).rejects.toThrow(/не объект manifest/u);
+});

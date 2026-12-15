@@ -107,4 +107,4 @@ serve(createApp().get('/*', handler), { port: 3002, host: '127.0.0.1' });
 - `angarika.ru` целиком: `/` — лендинг, `/docs/*` — документация.
 - CSS: `?v=<version>` + `immutable`; HTML — `no-store`.
 - Статика: nginx `try_files`, HTML проксируется на 3002.
-- Сборка строго: `pages:build → public → tsc → dist`; деплой после успеха.
+- Сборка строго: `version → pages:build → search:index → public → tsc`; деплой после успеха.

@@ -4,7 +4,7 @@ import type {
   PageBuildManifest,
 } from '@angarika/render-react/build-pages';
 import { dirname, join, resolve } from 'node:path';
-import { CliError } from './errors.js';
+import { CliError, ExitCode } from './errors.js';
 import { isRecord } from './util.js';
 import { directoryExists, readJsonFile, type ProjectManifest } from './project.js';
 import { findProjectPackageManifest, importPackageModule } from './packages.js';
@@ -69,9 +69,14 @@ export async function buildProjectPages(
     throw new CliError(`pages:build: ${error instanceof Error ? error.message : String(error)}`);
   }
 
-  return isRecord(result)
-    ? (result as unknown as PageBuildManifestLike)
-    : ({} as PageBuildManifestLike);
+  if (!isRecord(result)) {
+    throw new CliError(
+      'pages:build: build-pages вернул не объект manifest — проверьте версию пакета',
+      ExitCode.Error,
+    );
+  }
+
+  return result as unknown as PageBuildManifestLike;
 }
 
 /** Watch-режим: первая сборка + пересборка по изменениям app/. */

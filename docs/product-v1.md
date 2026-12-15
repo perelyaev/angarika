@@ -311,3 +311,9 @@ ORM и границы single-node.
 README: 4-шаговый build, XFF=$remote_addr, 10 страниц; build-тест/дизайн-док
 синхронизированы. Deployment: 503 только после старта, proxy_read_timeout 60s.
 CLI: manifest-типы импортируются из build-pages вместо дублей.
+
+### Патч 1.9.19 — последние хвосты
+
+nginx-фрагмент: 60s без Upgrade/Connection; дизайн-док: полная цепочка
+version → pages:build → search:index → public → tsc; невалидный manifest
+build-pages → CliError, а не пустой manifest (+тест).
