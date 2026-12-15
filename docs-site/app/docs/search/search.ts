@@ -38,7 +38,7 @@ function normalizedWithMap(original: string): {
   for (let index = 0; index < original.length; index += 1) {
     const piece = normalizeSearchText(original[index] ?? '');
     normalized += piece;
-    for (let offset = 0; offset < piece.length; offset += 1) map.push(index);
+    piece.split('').forEach(() => map.push(index));
   }
 
   return { normalized, map };
