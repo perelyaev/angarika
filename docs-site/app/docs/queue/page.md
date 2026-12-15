@@ -1,39 +1,88 @@
 # Очереди
 
-`QueuePort` — асинхронный контракт очереди: `enqueue`, `consume`, `ack`, `nack`.
-В памяти живёт `@angarika/queue`, надёжность — `@angarika/queue-sqlite` на
-`node:sqlite`.
+`QueuePort` — минимальный контракт: `enqueue`, `consume`, `close`. Отдельных
+`ack`/`nack` в публичном порте нет: судьбу задачи решает адаптер.
+
+```ts
+import { createSqliteQueue } from '@angarika/queue-sqlite';
+
+const queue = createSqliteQueue({
+  filename: './data/queue.sqlite',
+  queue: 'default',
+  maxAttempts: 5,
+  visibilityTimeoutMs: 300_000,
+});
+
+await queue.enqueue('email', { to: 'user@example.com' });
+const stats = await queue.stats();
+// { queued, reserved, dead }
+```
 
 ## Порты и адаптеры
 
-```ts
-import { createMemoryQueue } from '@angarika/queue';
-import { createSqliteQueue } from '@angarika/queue-sqlite';
+| Адаптер                    | Гарантия      | Ошибка handler         | Retry / DLQ               | Задержка  |
+| -------------------------- | ------------- | ---------------------- | ------------------------- | --------- |
+| `@angarika/queue` (memory) | at-most-once  | `onError`, без повтора | нет                       | `delayMs` |
+| `@angarika/queue-sqlite`   | at-least-once | retry с backoff        | после `maxAttempts` → DLQ | `delayMs` |
 
-const queue = createSqliteQueue({ filename: './data/queue.sqlite' });
-await queue.enqueue('email', { to: 'user@example.com' });
-```
-
-Адаптеры проходят один контракт из `@angarika/testing`, поэтому замена
-in-memory на SQLite не меняет код потребителя.
+Одинаковая форма `QueuePort` **не означает** одинаковые гарантии. In-memory
+адаптер теряет задачу при падении процесса; SQLite-адаптер может доставить её
+повторно. Общего контракт-сьюта пока нет — это пункт 1.10 в roadmap; до него
+таблица выше является контрактом.
 
 ## Надёжность
 
-- доставка **at-least-once**: задача может прийти повторно — handler должен быть
-  идемпотентным;
-- `claim` идёт под `BEGIN IMMEDIATE` с `busy_timeout`, видимость фиксированная;
-- retry с backoff, после лимита — DLQ; `stats()` показывает `queued`,
+- **at-least-once**: handler должен быть идемпотентным; дубли возможны после
+  падения воркера, истечения visibility и shutdown-release;
+- claim идёт под `BEGIN IMMEDIATE`, с `busy_timeout`; `visibilityTimeoutMs`
+  настраивается, heartbeat в 1.8.x нет;
+- ошибка handler → backoff, затем DLQ; `stats()` показывает `queued`,
   `reserved`, `dead`;
-- shutdown освобождает резервации: задачи вернутся после `reserved_until`.
+- `close()` останавливает claim, ждёт in-flight до `drainTimeoutMs`, затем
+  освобождает свои резервации в `queued`;
+- FIFO не гарантирован: retry/backoff и конкурентные воркеры меняют порядок;
+- один SQLite writer; `:memory:` не поддерживается.
 
 ## Воркер
 
+```ts
+// angarika.config.ts
+export default {
+  app: './src/app.ts',
+  queue: {
+    driver: 'sqlite',
+    filename: './data/queue.sqlite',
+    handler: './src/queue-worker.ts',
+    maxAttempts: 5,
+  },
+};
+```
+
+```ts
+// src/queue-worker.ts
+import type { QueueTask } from '@angarika/core';
+
+export async function handle(task: QueueTask): Promise<void> {
+  if (task.name === 'email') {
+    await sendEmail(task.payload);
+  }
+}
+```
+
 ```bash
-angarika queue:work --once
+angarika queue:work --once          # обработать доступные и выйти
+angarika queue:work                 # до SIGINT/SIGTERM
 angarika queue:work --queue emails
 ```
 
-Воркер описан в `queue`-секции конфига (`driver`, `filename`, `handler`,
-`maxAttempts`). Первый SIGINT/SIGTERM — drain и exit 0, повторный — exit 130.
-Ошибка handler-а уходит в `onError`, процесс не падает. Подробности —
-`docs/queue-sqlite.md` в репозитории.
+Первый SIGINT/SIGTERM — `close()`, drain и exit 0 только после него; повторный
+сигнал — exit 130. Ошибка handler уходит в `onError`, процесс живёт; retry/DLQ
+решает адаптер. `--once` ждёт, пока `queued` и `reserved` опустеют, включая
+отложенные задачи.
+
+## Ограничения
+
+- нет heartbeat: handler дольше `visibilityTimeoutMs` может быть взят повторно;
+- нет серверного планировщика/cron; только `delayMs`;
+- нет cross-process wakeup — polling;
+- метрики очереди — отдельный слой, не входит в MVP.

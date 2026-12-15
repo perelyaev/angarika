@@ -279,3 +279,9 @@ ADR «порт со вторым адаптером» и roadmap 1.10/2.0 доб
 visually-hidden CSS; index-скрипт: root от скрипта, атомарная запись,
 `<pre\b`, проверка route; server старт-чек search-index, data() → 503;
 README про поиск/подсветку; snippet использует offset-map.
+
+### Контент: routing и queue
+
+Страницы переписаны: routing — index/method literal/API-only/конфликты;
+queue — честная таблица memory vs sqlite (at-most-once/at-least-once),
+QueuePort без ack/nack, retry/DLQ/visibility, worker и ограничения.
