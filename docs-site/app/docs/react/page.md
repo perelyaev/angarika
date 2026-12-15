@@ -70,9 +70,10 @@ SSR-рендера. Сам по себе `render-react` гидратацию н�
 клиентский бандл и hydration — ответственность приложения.
 
 ```tsx
-import { AngarikaProvider, useQuery } from '@angarika/react';
+import { AngarikaProvider, useAngarika, useQuery } from '@angarika/react';
 
-function Users({ client }) {
+function Users() {
+  const client = useAngarika();
   const { data, error, isLoading, refetch } = useQuery(
     (signal) => client.getUsers(undefined, { signal }),
     { initialData: [] },
@@ -92,11 +93,13 @@ function Users({ client }) {
 export function App({ client }) {
   return (
     <AngarikaProvider client={client}>
-      <Users client={client} />
+      <Users />
     </AngarikaProvider>
   );
 }
 ```
+
+`useAngarika<TClient>()` читает клиента из контекста и бросает вне провайдера.
 
 - `useQuery(fetcher, { enabled, deps, initialData, onSuccess, onError })` →
   `{ data, error, isLoading, refetch }`; fetcher получает `AbortSignal`;

@@ -292,3 +292,9 @@ Routing: регистр нормализуется только в объект�
 даёт GET — зафиксировано как осознанное исключение. Queue: heartbeat без
 версии, FIFO memory vs sqlite. React: AngarikaProvider, peer <20, SSR без
 гидратации, честные ограничения хуков. Docstring QueuePort уточнён.
+
+### Контент: CLI + react micro-nit
+
+CLI: полная карта команд (about/new/add/make/generate/db/queue), флаги,
+fallbacks dev/build/start, коды выхода 0/1/2/3/130. React: пример использует
+useAngarika(), провайдер больше не декоративный.
