@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.9.19] - 2026-12-15
+
+### fix
+
+- close nginx and manifest tails (b9cec83)
+
 ## [1.9.18] - 2026-12-15
 
 ### docs
