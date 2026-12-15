@@ -124,6 +124,17 @@ export function createDocsSiteApp(options: DocsSiteOptions = {}): App {
   const routes = loadDocsRoutes(projectRoot);
   const style = readStyle(projectRoot);
   const favicon = readFavicon(projectRoot);
+  const indexPath = join(buildDir, 'search-index.json');
+
+  if (!existsSync(indexPath)) {
+    throw new Error(`docs-site: нет ${indexPath}. ${BUILD_HINT} (search:index)`);
+  }
+
+  try {
+    JSON.parse(readFileSync(indexPath, 'utf8'));
+  } catch (error) {
+    throw new Error(`docs-site: битый ${indexPath}`, { cause: error });
+  }
 
   const app = createApp();
 

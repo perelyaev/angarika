@@ -28,12 +28,24 @@ function tokens(query: string): readonly string[] {
     .slice(0, 8);
 }
 
-function snippet(original: string, terms: readonly string[], length = 160): string {
-  const normalized = normalizeSearchText(original);
-  if (normalized.length !== original.length) {
-    return original.length <= length ? original : `${original.slice(0, length)}…`;
+function normalizedWithMap(original: string): {
+  readonly normalized: string;
+  readonly map: readonly number[];
+} {
+  let normalized = '';
+  const map: number[] = [];
+
+  for (let index = 0; index < original.length; index += 1) {
+    const piece = normalizeSearchText(original[index] ?? '');
+    normalized += piece;
+    for (let offset = 0; offset < piece.length; offset += 1) map.push(index);
   }
 
+  return { normalized, map };
+}
+
+function snippet(original: string, terms: readonly string[], length = 160): string {
+  const { normalized, map } = normalizedWithMap(original);
   let first = -1;
 
   for (const term of terms) {
@@ -43,7 +55,8 @@ function snippet(original: string, terms: readonly string[], length = 160): stri
 
   if (first === -1) return original.length <= length ? original : `${original.slice(0, length)}…`;
 
-  const start = Math.max(0, first - 60);
+  const originalFirst = map[first] ?? 0;
+  const start = Math.max(0, originalFirst - 60);
   const end = Math.min(original.length, start + length);
   return `${start > 0 ? '…' : ''}${original.slice(start, end)}${end < original.length ? '…' : ''}`;
 }

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { HttpError } from '@angarika/core';
 import type { SearchIndex, SearchResult } from './search.js';
 import { searchDocs } from './search.js';
 
@@ -11,9 +12,17 @@ interface SearchProps {
 let cachedIndex: SearchIndex | undefined;
 
 function loadIndex(): SearchIndex {
-  cachedIndex ??= JSON.parse(
-    readFileSync(new URL('../../search-index.json', import.meta.url), 'utf8'),
-  ) as SearchIndex;
+  try {
+    cachedIndex ??= JSON.parse(
+      readFileSync(new URL('../../search-index.json', import.meta.url), 'utf8'),
+    ) as SearchIndex;
+  } catch (error) {
+    throw new HttpError(503, 'Поисковый индекс недоступен', {
+      code: 'search_unavailable',
+      details: error,
+    });
+  }
+
   return cachedIndex;
 }
 

@@ -1,7 +1,7 @@
 // Чистые функции сборщика поискового индекса: без fs и manifest.
 export function plainHtml(html) {
   return html
-    .replace(/<pre[\s\S]*?<\/pre>/gu, ' ')
+    .replace(/<pre\b[\s\S]*?<\/pre>/gu, ' ')
     .replace(/<[^>]*>/gu, ' ')
     .replaceAll('&lt;', '<')
     .replaceAll('&gt;', '>')
@@ -13,7 +13,7 @@ export function plainHtml(html) {
 }
 
 export function markdownSections(html) {
-  const clean = html.replace(/<pre[\s\S]*?<\/pre>/gu, ' ');
+  const clean = html.replace(/<pre\b[\s\S]*?<\/pre>/gu, ' ');
   const headings = [...clean.matchAll(/<h2 id="([^"]+)">([\s\S]*?)<\/h2>/gu)];
   const result = [];
   const intro = headings[0] === undefined ? clean : clean.slice(0, headings[0].index);

@@ -272,3 +272,10 @@ server.ts/build/route:list), добавлены 15-минутный онборд
 `BuildPagesApi` — общий тип пакета и CLI (type-only import, runtime остаётся
 динамическим); watch передаёт `clean:false`, чтобы не стирать search-index;
 ADR «порт со вторым адаптером» и roadmap 1.10/2.0 добавлены.
+
+### Патч 1.9.17 — остаток CR
+
+Убран артефакт `n{' '}` в layout; `@internal` у normalizeSearchText;
+visually-hidden CSS; index-скрипт: root от скрипта, атомарная запись,
+`<pre\b`, проверка route; server старт-чек search-index, data() → 503;
+README про поиск/подсветку; snippet использует offset-map.
