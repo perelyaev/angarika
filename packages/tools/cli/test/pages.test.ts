@@ -78,12 +78,14 @@ describe('pages:build helper', () => {
     await writeFileIn(directory, 'app/docs/page.md', '# Docs\n');
     await writeFixturePackage(directory, '@angarika/render-react', {
       'build-pages.js':
-        'export function buildPages(options) { return Promise.resolve({ pages: options.pages }); }\n',
+        'export function buildPages(options) { return Promise.resolve({ pages: options.pages.map((page) => ({ ...page, kind: "markdown" })) }); }\n',
     });
 
     const manifest = await buildProjectPages(directory);
 
-    expect(manifest.pages).toEqual([{ route: '/docs', file: 'app/docs/page.md' }]);
-    expect(countBuiltPages(manifest.pages ?? [])).toBe(1);
+    expect(manifest.pages).toEqual([
+      { route: '/docs', file: 'app/docs/page.md', kind: 'markdown' },
+    ]);
+    expect(countBuiltPages(manifest.pages)).toBe(1);
   });
 });

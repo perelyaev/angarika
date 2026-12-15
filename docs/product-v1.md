@@ -305,3 +305,9 @@ Deployment: реальный порядок build (pages:build → search:index 
 systemd /opt/node24, nginx exact locations для CSS/favicon и запрет /.angarika/,
 smoke и откат. FAQ: дубли at-least-once, обновление поиска, route:list,
 ORM и границы single-node.
+
+### Патч 1.9.18 — финальные nit-ы контента
+
+README: 4-шаговый build, XFF=$remote_addr, 10 страниц; build-тест/дизайн-док
+синхронизированы. Deployment: 503 только после старта, proxy_read_timeout 60s.
+CLI: manifest-типы импортируются из build-pages вместо дублей.

@@ -28,15 +28,16 @@ docs-site/
 
 ```bash
 pnpm install                  # из корня монорепы
-pnpm --filter docs-site build # pages:build → public → tsc
-pnpm --filter docs-site dev   # pages:build + tsx server.ts
+pnpm --filter docs-site build # version → pages:build → search:index → public → tsc
+pnpm --filter docs-site dev   # version + pages:build + search:index + tsx server.ts
 pnpm --filter docs-site start # node dist/server.js (после build)
 pnpm --filter docs-site pages:watch # пересборка .md/.tsx при разработке
 ```
 
-`build` строго последовательный: `angarika pages:build` → копирование
-`public/` в `dist/public` → `tsc -p tsconfig.build.json`. Parallel build или
-параллельный `pages.json` не поддерживаются: единственный источник — manifest.
+`build` строго последовательный: `scripts/version.mjs` →
+`angarika pages:build` → `scripts/search-index.mjs` → копирование `public/` в
+`dist/public` → `tsc -p tsconfig.build.json`. Parallel build или параллельный
+`pages.json` не поддерживаются: единственный источник — manifest.
 
 Локально: <http://127.0.0.1:3002>, healthcheck — `/healthz`.
 
@@ -116,7 +117,7 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
@@ -141,7 +142,7 @@ curl -s -o /dev/null -w '%{http_code}\n' \
 pnpm --filter docs-site test
 ```
 
-- `build.test.ts` — сборка реального `app/`: 9 контентных страниц + 404,
+- `build.test.ts` — сборка реального `app/`: 10 контентных страниц + 404,
   manifest kinds (`page`/`layout`/`markdown`/`module`), markdown-модуль без JSX.
 - `server.test.ts` — настоящий `pages:build`, затем SSR smoke (title, sidebar,
   markdown, CSS-версия), лендинг без docs-layout, кастомная 404 в layout,

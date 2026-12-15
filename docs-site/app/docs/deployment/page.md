@@ -98,7 +98,7 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 3600s;
+        proxy_read_timeout 60s;
     }
 }
 ```
@@ -124,7 +124,8 @@ curl -sI https://angarika.ru/docs/queue | grep -i cache-control   # no-store
 ```
 
 `/healthz` — `ok`; 404 — кастомная страница в layout; поиск читает
-`search-index.json` и при его отсутствии отдаёт 503, а не падает.
+`search-index.json`: отсутствие индекса **на старте** — отказ старта,
+исчезновение после старта — `503 search_unavailable`.
 
 ### Откат
 

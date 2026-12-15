@@ -56,9 +56,9 @@ export function createPagesBuildCommand(): Command {
                 return;
               }
 
-              const count = countBuiltPages(manifest.pages ?? []);
+              const count = countBuiltPages(manifest.pages);
               context.io.out(`собрано страниц: ${String(count)}`);
-              if (manifest.hash !== undefined) context.io.out(`hash: ${manifest.hash}`);
+              context.io.out(`hash: ${manifest.hash}`);
             },
             onError: (error) => {
               const message = error instanceof Error ? error.message : String(error);
@@ -74,7 +74,7 @@ export function createPagesBuildCommand(): Command {
       }
 
       const manifest = await buildProjectPages(config.dir, { root, buildDir });
-      const pages = manifest.pages ?? [];
+      const pages = manifest.pages;
 
       if (context.io.json) {
         context.io.outJson({
@@ -89,7 +89,7 @@ export function createPagesBuildCommand(): Command {
       context.io.out(`собрано страниц: ${String(countBuiltPages(pages))}`);
       context.io.out(`build: ${buildDir}`);
 
-      if (manifest.hash !== undefined) context.io.out(`hash: ${manifest.hash}`);
+      context.io.out(`hash: ${manifest.hash}`);
 
       return 0;
     },

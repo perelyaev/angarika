@@ -5,7 +5,7 @@ import { buildPages, type PageBuildManifest } from '@angarika/render-react/build
 import { PROJECT_ROOT } from '../server.js';
 
 /**
- * Сборка реального `app/` docs-site: 7 docs-страниц + лендинг = 8 контентных,
+ * Сборка реального `app/` docs-site: 8 docs-разделов + индекс `/docs` + лендинг = 10 контентных,
  * плюс 404 и два layout'а. Маршруты здесь не нужны — их даёт CLI pages:build
  * в server-тесте; проверяем содержимое и manifest kinds.
  */

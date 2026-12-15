@@ -1,4 +1,8 @@
-import type { BuildPagesApi } from '@angarika/render-react/build-pages';
+import type {
+  BuildPagesApi,
+  PageBuildEntry,
+  PageBuildManifest,
+} from '@angarika/render-react/build-pages';
 import { dirname, join, resolve } from 'node:path';
 import { CliError } from './errors.js';
 import { isRecord } from './util.js';
@@ -19,21 +23,9 @@ export interface PagesBuildOptions {
   readonly buildDir?: string;
 }
 
-export interface PageBuildEntryLike {
-  readonly source: string;
-  readonly output: string;
-  readonly file?: string;
-  readonly kind?: string;
-  readonly hash: string;
-  readonly route?: string;
-}
+export type PageBuildEntryLike = PageBuildEntry;
 
-export interface PageBuildManifestLike {
-  readonly version?: number;
-  readonly generatorVersion?: string;
-  readonly hash?: string;
-  readonly pages?: readonly PageBuildEntryLike[];
-}
+export type PageBuildManifestLike = PageBuildManifest;
 
 type BuildPagesModule = BuildPagesApi;
 
@@ -77,7 +69,9 @@ export async function buildProjectPages(
     throw new CliError(`pages:build: ${error instanceof Error ? error.message : String(error)}`);
   }
 
-  return isRecord(result) ? result : {};
+  return isRecord(result)
+    ? (result as unknown as PageBuildManifestLike)
+    : ({} as PageBuildManifestLike);
 }
 
 /** Watch-режим: первая сборка + пересборка по изменениям app/. */
@@ -114,7 +108,7 @@ export async function watchProjectPages(
     clean: false,
     ...(callbacks.signal === undefined ? {} : { signal: callbacks.signal }),
     onBuild: (manifest) => {
-      callbacks.onBuild?.(isRecord(manifest) ? manifest : {});
+      callbacks.onBuild?.(manifest);
     },
     onError: (error) => {
       callbacks.onError?.(error);
@@ -134,13 +128,10 @@ export async function buildProjectPagesIfDeclared(
 
 /**
  * Число собранных страниц: manifest содержит и layout/вспомогательные модули,
- * поэтому считаем только `page`/`markdown`. Старый manifest без `kind`
- * считается страничным (обратная совместимость с renderer до 1.9.5).
+ * поэтому считаем только `page`/`markdown`.
  */
 export function countBuiltPages(entries: readonly PageBuildEntryLike[]): number {
-  return entries.filter(
-    (entry) => entry.kind === undefined || entry.kind === 'page' || entry.kind === 'markdown',
-  ).length;
+  return entries.filter((entry) => entry.kind === 'page' || entry.kind === 'markdown').length;
 }
 
 async function loadBuildPagesModule(projectDir: string): Promise<BuildPagesModule> {

@@ -1,6 +1,6 @@
 # Docs-site MVP — дизайн
 
-Статус: реализовано в `docs-site/` (9 контентных страниц, кастомная 404 через
+Статус: реализовано в `docs-site/` (10 контентных страниц, кастомная 404 через
 `createPageHandler({ notFound })`); эксплуатация — в
 [`docs-site/README.md`](../../docs-site/README.md).
 
