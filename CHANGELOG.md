@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.17] - 2026-12-15
+
+### fix
+
+- **docs-site**: offset map loop style (3ba5a5a)
+- **docs-site**: close residual accessibility and index nits (2c5c43b)
+
 ## [1.9.16] - 2026-12-15
 
 ### feat
