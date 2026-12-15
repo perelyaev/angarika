@@ -51,7 +51,8 @@ export interface QueuePort {
   enqueue(name: string, payload: unknown, options?: { delayMs?: number }): Promise<string>;
   /**
    * Один потребитель на очередь. Resolves после close(), когда in-flight
-   * задачи доработали. Ошибка хендлера не ретраится и уходит в onError.
+   * задачи доработали. `consume` сам не ретраит; retry — семантика адаптера
+   * (SQLite повторяет, memory — нет). Ошибка хендлера уходит в onError.
    */
   consume(handler: QueueHandler, options?: QueueConsumeOptions): Promise<void>;
   /** Новые enqueue отклоняются; готовые задачи дорабатывают, отложенные — нет. */

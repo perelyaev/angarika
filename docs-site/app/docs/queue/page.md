@@ -35,12 +35,13 @@ const stats = await queue.stats();
 - **at-least-once**: handler должен быть идемпотентным; дубли возможны после
   падения воркера, истечения visibility и shutdown-release;
 - claim идёт под `BEGIN IMMEDIATE`, с `busy_timeout`; `visibilityTimeoutMs`
-  настраивается, heartbeat в 1.8.x нет;
+  настраивается, heartbeat пока нет — окно фиксированное;
 - ошибка handler → backoff, затем DLQ; `stats()` показывает `queued`,
   `reserved`, `dead`;
 - `close()` останавливает claim, ждёт in-flight до `drainTimeoutMs`, затем
   освобождает свои резервации в `queued`;
-- FIFO не гарантирован: retry/backoff и конкурентные воркеры меняют порядок;
+- FIFO не гарантирован в SQLite-пути (retry/backoff и конкуренты); memory-адаптер
+  держит FIFO среди готовых задач;
 - один SQLite writer; `:memory:` не поддерживается.
 
 ## Воркер
@@ -82,7 +83,6 @@ angarika queue:work --queue emails
 
 ## Ограничения
 
-- нет heartbeat: handler дольше `visibilityTimeoutMs` может быть взят повторно;
-- нет серверного планировщика/cron; только `delayMs`;
+- нет heartbeat: handler дольше `visibilityTimeoutMs` может быть взят повторно;- нет серверного планировщика/cron; только `delayMs`;
 - нет cross-process wakeup — polling;
 - метрики очереди — отдельный слой, не входит в MVP.

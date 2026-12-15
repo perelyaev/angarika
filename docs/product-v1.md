@@ -285,3 +285,10 @@ README про поиск/подсветку; snippet использует offset
 Страницы переписаны: routing — index/method literal/API-only/конфликты;
 queue — честная таблица memory vs sqlite (at-most-once/at-least-once),
 QueuePort без ack/nack, retry/DLQ/visibility, worker и ограничения.
+
+### Контент: routing CR + queue nits + react
+
+Routing: регистр нормализуется только в объектной форме; string `'put /x'`
+даёт GET — зафиксировано как осознанное исключение. Queue: heartbeat без
+версии, FIFO memory vs sqlite. React: AngarikaProvider, peer <20, SSR без
+гидратации, честные ограничения хуков. Docstring QueuePort уточнён.

@@ -1,8 +1,8 @@
 # React и страницы
 
-`@angarika/render-react` рендерит страницы из `app/` в HTML на сервере: SSR без
+`@angarika/render-react` рендерит `app/` в HTML на сервере: SSR без
 гидратации, клиентского бандла и streaming. React и React DOM — peer-
-зависимости: backend не тянет UI-рантайм.
+зависимости (`>=18.2 <20`), backend их не тянет.
 
 ## Серверные страницы
 
@@ -18,13 +18,17 @@ export async function data(ctx: PageDataContext) {
   return { product: await loadProduct(ctx.params.id) };
 }
 
-export const cache = 'force-cache'; // или 'no-store' (дефолт)
+export const cache = 'no-store'; // или 'force-cache'
 ```
 
-`data(ctx)` возвращает props: `params`, `query`, `headers`, `request` и
-`signal`. `validate` — Standard Schema для `params`/`query`, невалидный вход
-даёт `400` без внутренностей. Ответы: `200` HTML, `404` — нет страницы,
-`500` с подсказкой — нет сборки.
+`data(ctx)` возвращает **props**, не ReactNode; контекст: `params`, `query`,
+`headers`, `request`, `signal`. `validate` — Standard Schema для `params`/`query`
+( query может быть `string | string[]`), ошибка — `400` без внутренностей.
+Ответы: `200` HTML, `404` — нет страницы, `500` — ошибка сборки/рендера.
+
+`cache: 'force-cache'` — только `Cache-Control`; серверного кэша страниц нет.
+`no-store` — дефолт. `dataTimeoutMs` ограничивает `data`; синхронный React-
+рендер не прерывается.
 
 ## Layouts
 
@@ -35,11 +39,13 @@ app/docs/getting-started/page.tsx   # фрагмент страницы
 ```
 
 - цепочка root → … → ближайший к странице, обёртка через `createElement`;
-- props layout — `{ children, pathname }`: `pathname` для активной навигации;
+- props layout — `{ children, pathname }`; `pathname` для активной навигации;
 - корневой layout владеет `<html>`, `<head>`, `<body>`; doctype добавляет
   handler;
 - без корневого layout handler оборачивает вывод в minimal shell с `<title>`;
-- вложенный `<html>` — `500` с понятным сообщением, а не «документ в документе».
+- вложенный `<html>` — `500` с понятным сообщением, а не «документ в документе»;
+- `title`/`og:title` при root layout — ответственность layout; markdown-title
+  доступен только default shell.
 
 ## Markdown-страницы
 
@@ -48,9 +54,10 @@ app/docs/getting-started/page.md
 ```
 
 `page.md` — полноценная страница: build превращает её в модуль
-`{ html, title? }`, заголовки получают slugify-`id`, а handler рендерит HTML
+`{ html, title? }`, заголовки получают slugify-`id`, handler рендерит HTML
 внутрь layout через `dangerouslySetInnerHTML`. Поддержаны заголовки, списки,
-code fence, ссылки, таблицы и сырой HTML (контент доверенный).
+code fence с подсветкой, ссылки, таблицы и сырой HTML (контент доверенный).
+Inline code остаётся текстом, `<pre>` в поисковый индекс не входит.
 
 `page.md` и `page.tsx` в одном каталоге — ошибка сборки с обоими путями.
 Кастомная 404 — `createPageHandler({ notFound: { route: '/404', file:
@@ -58,6 +65,44 @@ code fence, ссылки, таблицы и сырой HTML (контент до
 
 ## Клиентские хуки
 
-`@angarika/react` — отдельный пакет для клиентских островов: `Provider`,
-`useQuery`, `useMutation`, `useSubscription` с `AbortSignal`. На сервере эффекты
-не выполняются: SSR-рендер детерминирован и работает на `initialData`.
+`@angarika/react` — отдельный пакет для **клиентских островов**, не часть
+SSR-рендера. Сам по себе `render-react` гидратацию не делает: если нужны хуки,
+клиентский бандл и hydration — ответственность приложения.
+
+```tsx
+import { AngarikaProvider, useQuery } from '@angarika/react';
+
+function Users({ client }) {
+  const { data, error, isLoading, refetch } = useQuery(
+    (signal) => client.getUsers(undefined, { signal }),
+    { initialData: [] },
+  );
+
+  if (isLoading) return <p>Загрузка…</p>;
+  if (error) return <button onClick={refetch}>Повторить</button>;
+  return (
+    <ul>
+      {data?.map((user) => (
+        <li key={user.id}>{user.name}</li>
+      ))}
+    </ul>
+  );
+}
+
+export function App({ client }) {
+  return (
+    <AngarikaProvider client={client}>
+      <Users client={client} />
+    </AngarikaProvider>
+  );
+}
+```
+
+- `useQuery(fetcher, { enabled, deps, initialData, onSuccess, onError })` →
+  `{ data, error, isLoading, refetch }`; fetcher получает `AbortSignal`;
+- `useMutation(mutator)` → `{ mutate, data, error, isPending, reset }`;
+- `useSubscription(connector, { enabled, deps, ... })` → WS, ручной
+  `reconnect`, без backoff;
+- на сервере эффекты не выполняются: SSR рендерит `initialData`,
+  `useSubscription` не подключается;
+- ограничения MVP: нет кэша/дедупликации/retry/polling, нет Suspense.
