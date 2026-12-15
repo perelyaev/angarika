@@ -298,3 +298,10 @@ Routing: регистр нормализуется только в объект�
 CLI: полная карта команд (about/new/add/make/generate/db/queue), флаги,
 fallbacks dev/build/start, коды выхода 0/1/2/3/130. React: пример использует
 useAngarika(), провайдер больше не декоративный.
+
+### Контент: deployment + faq
+
+Deployment: реальный порядок build (pages:build → search:index → public → tsc),
+systemd /opt/node24, nginx exact locations для CSS/favicon и запрет /.angarika/,
+smoke и откат. FAQ: дубли at-least-once, обновление поиска, route:list,
+ORM и границы single-node.

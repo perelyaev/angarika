@@ -1,8 +1,7 @@
 # Деплой
 
-Минимальный прод — Node 24, systemd и nginx перед приложением. Статика
-(например, CSS docs-site) отдаётся nginx'ом, HTML проксируется на локальный
-порт приложения.
+Минимальный прод — Node 24, systemd и nginx перед приложением. HTML
+проксируется на loopback-порт; CSS/favicon отдаёт nginx напрямую.
 
 ## Переменные окружения
 
@@ -13,33 +12,57 @@ HOST=127.0.0.1
 ```
 
 Секреты (`AUTH_SECRET`, SMTP, токены) — в `EnvironmentFile`, не в unit-файле.
-Приложение слушает только loopback: наружу его публикует nginx.
+`EnvironmentFile=-/etc/angarika/docs.env`: минус делает файл необязательным.
+
+### Сборка и выкладка
+
+```bash
+pnpm install --frozen-lockfile
+pnpm --filter docs-site build
+# pages:build → search:index → copy-public → tsc → dist/
+
+rsync -a --delete docs-site/dist/ /srv/angarika/docs-site/dist/
+rsync -a --delete docs-site/.angarika/pages/ /srv/angarika/docs-site/.angarika/pages/
+systemctl restart angarika-docs
+curl -fsS http://127.0.0.1:3002/healthz
+```
+
+Порядок фиксирован: `pages:build` → `search:index` → `copy-public` → `tsc`.
+`dist/public` и `.angarika/pages` — обязательные артефакты; без манифеста или
+поискового индекса сервер не стартует.
 
 ## systemd
 
 ```ini
 [Unit]
 Description=Angarika docs
-After=network.target
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=simple
 User=angarika
+Group=angarika
 WorkingDirectory=/srv/angarika/docs-site
-EnvironmentFile=/srv/angarika/docs-site/.env
+EnvironmentFile=-/etc/angarika/docs.env
 Environment=NODE_ENV=production
-ExecStart=/usr/bin/node dist/server.js
+Environment=PORT=3002
+Environment=HOST=127.0.0.1
+ExecStart=/opt/node24/bin/node dist/server.js
 Restart=on-failure
 RestartSec=2
-NoNewPrivileges=true
-PrivateTmp=true
+TimeoutStopSec=15
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-`Restart=on-failure` поднимает процесс после падения; `SIGTERM` приходит в
-graceful shutdown и дожидается in-flight запросов.
+`Restart=on-failure` поднимает процесс после падения; `SIGTERM` уходит в
+graceful shutdown, `TimeoutStopSec` должен быть больше времени дренажа.
 
 ## nginx
 
@@ -48,32 +71,68 @@ server {
     listen 443 ssl http2;
     server_name angarika.ru;
 
-    root /srv/angarika/docs-site;
-
-    location /style.css {
-        try_files /dist/public/style.css =404;
+    # Статика напрямую; HTML — на 3002.
+    location = /style.css {
+        root /srv/angarika/docs-site/dist/public;
         add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    location = /favicon.svg {
+        root /srv/angarika/docs-site/dist/public;
+        add_header Cache-Control "public, max-age=86400";
+    }
+
+    location = /favicon.ico {
+        return 301 https://$host/favicon.svg;
+    }
+
+    # Артефакты сборки не являются публичным интерфейсом.
+    location ^~ /.angarika/ {
+        return 404;
     }
 
     location / {
         proxy_pass http://127.0.0.1:3002;
+        proxy_http_version 1.1;
         proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;
     }
 }
 ```
 
-`try_files` отдаёт статику напрямую, остальное уходит приложению. HTML не
-кэшируется: страницы отдают `no-store`.
+`location =` не отдаёт `/style.css/` и не ищет файлы для HTML-путей. HTML
+отдаётся с `no-store`; статика иммутабельна по версии в ссылке.
 
 ## Smoke-проверка
 
 ```bash
-curl -fsS http://127.0.0.1:3002/healthz
+curl -fsS http://127.0.0.1:3002/healthz            # ok
 curl -fsS http://127.0.0.1:3002/ | grep -o '<title>[^<]*'
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3002/docs/getting-started
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3002/no-such-page  # 404
+curl -fsS 'http://127.0.0.1:3002/docs/search?q=queue'
 ```
 
-Healthcheck `/healthz` возвращает `ok`; 404 — кастомная страница с навигацией.
+Снаружи дополнительно:
+
+```bash
+curl -fsS https://angarika.ru/healthz
+curl -sI https://angarika.ru/docs/queue | grep -i cache-control   # no-store
+```
+
+`/healthz` — `ok`; 404 — кастомная страница в layout; поиск читает
+`search-index.json` и при его отсутствии отдаёт 503, а не падает.
+
+### Откат
+
+```bash
+systemctl stop angarika-docs
+rsync -a --delete /srv/angarika/docs-site.prev/ /srv/angarika/docs-site/
+systemctl start angarika-docs
+```
+
+Держите предыдущий `dist/` и `.angarika/pages/` рядом; база и секреты не
+входят в артефакты страниц.
