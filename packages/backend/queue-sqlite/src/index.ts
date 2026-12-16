@@ -1,5 +1,7 @@
 export {
   createSqliteQueue,
+  CannotRequeueError,
+  DlqNotFoundError,
   SqliteQueue,
   type DeadLetter,
   type DeadLetterListOptions,

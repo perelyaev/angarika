@@ -339,3 +339,10 @@ roadmap: следующий шаг requeue; kill-путь пишет канон�
 HttpError >=500 вызывает onError (диагностика 503); DLQ reason канонизирован
 и покрыт expiry-тестом; CLI валидирует manifest.pages/hash; memory отдаёт
 публичный QueueTask; сьют усилен (дубли, dead===1, calls===2, close/enqueue).
+
+### 1.12.0 — dlqRequeue
+
+dlqRequeue(id) → {taskId}, клон через enqueue, оригинал остаётся, attempts=1,
+не идемпотентно. CannotRequeueError(raw_payload) для raw payload,
+DlqNotFoundError(dlq_not_found). Тесты: две DLQ-записи, NotFound, raw,
+пагинация. Плюс точный expiry-тест после ошибки и бенч search.

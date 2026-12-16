@@ -44,6 +44,17 @@ visibility и DLQ. До 1.10 эти гарантии жили в дизайн-д
   base64url от `(failed_at, id)`, порядок `failed_at DESC, id DESC`.
   Requeue из DLQ в 1.11 не входит.
 
+## 1.12: requeue из DLQ
+
+`SqliteQueue.dlqRequeue(id)` создаёт клон через обычный `enqueue` и возвращает
+`{ taskId }`. Оригинальная DLQ-запись остаётся журналом; клон начинает
+`attempts` с 1. `taskId` — единственная связь клона с исходником: скрытых
+маркеров в payload нет, это пользовательские данные. Requeue **не
+идемпотентен**: повторный вызов создаёт второй клон. Нераспарсенный payload
+даёт `CannotRequeueError` (`raw_payload`), отсутствующий/TTL-удалённый id —
+`DlqNotFoundError` (`dlq_not_found`). Lineage и счётчик requeue — отдельная
+миграция 1.13.
+
 ## Последствия
 
 - memory проходит базовый сьют, SQLite — оба.

@@ -81,6 +81,7 @@ interface Statements {
   readonly countDead: Statement;
   readonly selectDeadPage: Statement;
   readonly selectDeadPageAfter: Statement;
+  readonly selectDeadById: Statement;
 }
 
 export interface SqliteQueueOptions {
@@ -128,6 +129,24 @@ export interface DeadLetter {
 export interface DeadLetterPage {
   readonly entries: readonly DeadLetter[];
   readonly nextCursor?: string;
+}
+
+export class DlqNotFoundError extends Error {
+  readonly code = 'dlq_not_found';
+
+  constructor(id: string) {
+    super(`dlqRequeue: запись ${id} не найдена или удалена по TTL`);
+    this.name = 'DlqNotFoundError';
+  }
+}
+
+export class CannotRequeueError extends Error {
+  readonly code = 'raw_payload';
+
+  constructor(id: string) {
+    super(`dlqRequeue: payload записи ${id} не является JSON`);
+    this.name = 'CannotRequeueError';
+  }
 }
 
 export interface DeadLetterListOptions {
@@ -324,6 +343,11 @@ function prepareStatements(db: DatabaseSync): Statements {
          AND (failed_at < ? OR (failed_at = ? AND id < ?))
        ORDER BY failed_at DESC, id DESC
        LIMIT ?
+    `),
+    selectDeadById: db.prepare(`
+      SELECT id, name, payload, attempts, error, failed_at
+        FROM queue_dead_letters
+       WHERE queue = ? AND id = ?
     `),
   };
 }
@@ -565,6 +589,31 @@ export class SqliteQueue implements QueuePort {
     return hasMore && last !== undefined
       ? { entries, nextCursor: encodeDeadLetterCursor(last.failedAt, last.id) }
       : { entries };
+  }
+
+  /**
+   * Клон DLQ-записи через обычный enqueue. Оригинал остаётся журналом.
+   * Не идемпотентно: повторный вызов создаёт второй клон.
+   */
+  async dlqRequeue(id: string): Promise<{ taskId: string }> {
+    await this.#ready;
+
+    if (this.#dbClosed || this.#statements === undefined) {
+      throw new Error('Queue: очередь закрыта');
+    }
+
+    const row = this.#statements.selectDeadById.get(this.#queue, id) as DeadLetterRow | undefined;
+    if (row === undefined) throw new DlqNotFoundError(id);
+
+    let payload: unknown;
+    try {
+      payload = JSON.parse(row.payload);
+    } catch {
+      throw new CannotRequeueError(id);
+    }
+
+    const taskId = await this.enqueue(row.name, payload);
+    return { taskId };
   }
 
   close(): Promise<void> {

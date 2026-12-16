@@ -49,6 +49,9 @@ await done;
 - `task.attempts` is the 1-based delivery number;
 - `dlqList({ limit, cursor })` returns dead letters with payload, attempts,
   reason and failedAt. Payload/reason may contain PII — redact before exposing.
+- `dlqRequeue(id)` clones a dead letter via `enqueue` and returns `{ taskId }`;
+  the original stays, the clone starts at attempts 1, and the call is not
+  idempotent. Raw payload → `CannotRequeueError`; missing id → `DlqNotFoundError`.
 
 Docs: https://angarika.ru · `docs/queue-sqlite.md`
 

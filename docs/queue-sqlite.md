@@ -141,6 +141,11 @@ WHERE id IN (...) AND status='queued' RETURNING ...`;
 > `payload` и `reason` могут содержать ПДн: сообщение ошибки не ограничено по
 > длине. Не отдавайте их наружу без редактирования.
 
+`queue.dlqRequeue(id)` клонирует запись через `enqueue` и возвращает
+`{ taskId }`; оригинал остаётся. Клон начинает `attempts` с 1; requeue не
+идемпотентен. Нераспарсенный payload — `CannotRequeueError` (`raw_payload`),
+отсутствующий id — `DlqNotFoundError` (`dlq_not_found`).
+
 ## Ограничения
 
 - **At-least-once, не exactly-once**: дубли после падения воркера, истечения

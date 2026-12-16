@@ -4,7 +4,13 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { QueueTask } from '@angarika/core';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { createSqliteQueue, type SqliteQueue, type SqliteQueueOptions } from './sqlite-queue.js';
+import {
+  CannotRequeueError,
+  DlqNotFoundError,
+  createSqliteQueue,
+  type SqliteQueue,
+  type SqliteQueueOptions,
+} from './sqlite-queue.js';
 
 let directory: string;
 let counter = 0;
@@ -322,6 +328,110 @@ describe('SqliteQueue: DLQ-инспекция', () => {
     await consuming;
     await consuming2;
   }, 20_000);
+
+  it('expiry после ошибки handler-а: reason канонический, attempts=2', async () => {
+    const filename = databasePath();
+    const clock = createClock();
+    const q1 = open({
+      filename,
+      maxAttempts: 2,
+      visibilityTimeoutMs: 1_000,
+      now: clock.now,
+    });
+    const q2 = open({ filename, now: clock.now });
+    const gate = deferred();
+    let calls = 0;
+
+    await q1.enqueue('expires-after-error.task', { n: 2 });
+    const consuming1 = q1.consume(async () => {
+      calls += 1;
+      if (calls === 1) throw new Error('boom');
+      await gate.promise;
+    });
+
+    for (let i = 0; i < 100 && calls < 2; i += 1) {
+      clock.advance(1_000);
+      await pause(10);
+    }
+    expect(calls).toBe(2);
+
+    clock.advance(2_000);
+    const consuming2 = q2.consume(() => undefined);
+    await waitFor(async () => (await q2.stats()).dead === 1, 'DLQ после expiry', 5_000);
+
+    const page = await q2.dlqList();
+    expect(page.entries[0]).toMatchObject({
+      name: 'expires-after-error.task',
+      attempts: 2,
+      reason: 'visibility-timeout',
+      payload: { n: 2 },
+    });
+
+    gate.resolve(undefined);
+    await q1.close();
+    await q2.close();
+    await consuming1;
+    await consuming2;
+  }, 20_000);
+});
+
+describe('SqliteQueue: dlqRequeue', () => {
+  it('клонирует запись с новым id, оригинал остаётся; повторное падение даёт вторую DLQ', async () => {
+    const filename = databasePath();
+    const queue = open({ filename, maxAttempts: 1 });
+
+    await queue.enqueue('poison.task', { n: 1 });
+    const done = queue.consume(() => {
+      throw new Error('boom');
+    });
+    await waitFor(async () => (await queue.stats()).dead === 1, 'первая DLQ', 5_000);
+
+    const first = await queue.dlqList();
+    const original = first.entries[0];
+    if (original === undefined) throw new Error('нет DLQ-записи');
+    const { taskId } = await queue.dlqRequeue(original.id);
+
+    expect(taskId).not.toBe(original.id);
+    await waitFor(async () => (await queue.stats()).dead === 2, 'вторая DLQ', 5_000);
+
+    const all = await queue.dlqList();
+    expect(all.entries.map((entry) => entry.id)).toContain(original.id);
+    expect(all.entries).toHaveLength(2);
+
+    const pageOne = await queue.dlqList({ limit: 1 });
+    expect(pageOne.entries).toHaveLength(1);
+    expect(pageOne.nextCursor).toBeTypeOf('string');
+    const pageTwo = await queue.dlqList({
+      limit: 1,
+      cursor: pageOne.nextCursor ?? '',
+    });
+    expect(pageTwo.entries).toHaveLength(1);
+
+    await queue.close();
+    await done;
+  }, 20_000);
+
+  it('missing id → DlqNotFoundError, raw payload → CannotRequeueError', async () => {
+    const filename = databasePath();
+    const queue = open({ filename });
+    await queue.stats();
+
+    await expect(queue.dlqRequeue('missing')).rejects.toBeInstanceOf(DlqNotFoundError);
+
+    const db = new DatabaseSync(filename);
+    db.prepare(
+      `
+      INSERT INTO queue_dead_letters (id, queue, name, payload, attempts, error, failed_at)
+      VALUES ('raw', 'default', 'manual', 'not-json', 1, 'boom', 1)
+    `,
+    ).run();
+    db.close();
+
+    await expect(queue.dlqRequeue('raw')).rejects.toBeInstanceOf(CannotRequeueError);
+    await expect(queue.dlqRequeue('raw')).rejects.toMatchObject({ code: 'raw_payload' });
+
+    await queue.close();
+  });
 });
 
 describe('SqliteQueue: claim и воркеры', () => {

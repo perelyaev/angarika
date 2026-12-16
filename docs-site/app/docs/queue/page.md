@@ -54,7 +54,13 @@ const stats = await queue.stats();
 `reason` — причина попадания в DLQ: ошибка handler-а или `visibility-timeout`
 при истечении окна;
 нераспарсенный payload возвращается строкой. Порядок — `failed_at DESC,
-id DESC`; cursor непрозрачный. Requeue из DLQ пока нет.
+id DESC`; cursor непрозрачный.
+
+`dlqRequeue(id)` создаёт клон через обычный `enqueue` и возвращает
+`{ taskId }`; оригинал остаётся в DLQ. Клон начинает `attempts` с 1.
+Requeue не идемпотентен: повторный вызов создаёт второй клон. Нераспарсенный
+payload — `CannotRequeueError` (`raw_payload`), отсутствующий id —
+`DlqNotFoundError` (`dlq_not_found`).
 
 ## Воркер
 

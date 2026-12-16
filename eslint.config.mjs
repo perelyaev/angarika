@@ -27,6 +27,8 @@ export default tseslint.config(
       'packages/tools/create-angarika-backend/bin/**',
       // docs-site: copy-public — Node ESM вне tsconfig.
       'docs-site/scripts/**',
+      // Бенчмарки документации — Node ESM вне tsconfig.
+      'docs/bench/**',
     ],
   },
   js.configs.recommended,
