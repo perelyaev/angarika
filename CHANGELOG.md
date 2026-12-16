@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.10.0] - 2026-12-16
+
+### feat
+
+- **testing**: queue contract suite for memory and sqlite (7a044da)
+
 ## [1.9.19] - 2026-12-15
 
 ### fix
