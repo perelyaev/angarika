@@ -35,13 +35,17 @@ export interface PaymentEvent {
   readonly raw?: unknown;
 }
 
+export type PaymentWebhookResult =
+  | { readonly kind: 'event'; readonly event: PaymentEvent }
+  | { readonly kind: 'ignored'; readonly providerType: string; readonly raw: unknown };
+
 export interface PaymentProvider {
   createPayment(input: CreatePaymentInput): Promise<PaymentSnapshot>;
   getPayment(paymentId: string): Promise<PaymentSnapshot>;
   handleWebhook(
     rawBody: string | Uint8Array,
     headers: Readonly<Record<string, string>>,
-  ): Promise<PaymentEvent>;
+  ): Promise<PaymentWebhookResult>;
 }
 
 export function assertCreatePayment(input: CreatePaymentInput): void {

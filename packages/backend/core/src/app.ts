@@ -56,6 +56,8 @@ export type TypedRouteContext<B = unknown, Q = undefined, H = undefined> = Conte
  * 401 раньше 400, хендлер гарантированно получает проверенные данные.
  */
 export interface RouteOptions<B = unknown, Q = undefined, H = undefined> {
+  /** Не парсить тело: handler читает сырые байты (webhook-подпись). */
+  rawBody?: boolean;
   body?: StandardSchemaV1<unknown, B>;
   query?: StandardSchemaV1<unknown, Q>;
   headers?: StandardSchemaV1<unknown, H>;
@@ -119,6 +121,8 @@ export class App {
    * объект общий: middleware не должен дописывать в него details.
    */
   private readonly notFound: HttpError;
+  /** Handler-ы, которым нужно сырое тело без parseBody. */
+  private readonly rawBodyHandlers = new WeakSet<Handler>();
 
   constructor(options: AppOptions = {}) {
     this.validator = options.validator ?? standardSchemaValidator;
@@ -169,8 +173,16 @@ export class App {
       return;
     }
 
-    const { handler, guards, description, errors, queryArrays, validateResponse, ...schemas } =
-      handlerOrOptions;
+    const {
+      handler,
+      guards,
+      description,
+      errors,
+      queryArrays,
+      validateResponse,
+      rawBody,
+      ...schemas
+    } = handlerOrOptions;
 
     // Правило «валидация аргументов на границе»: не-схема падает при
     // регистрации, с именем роута и поля, а не TypeError из глубины валидатора.
@@ -217,6 +229,7 @@ export class App {
       undefined,
       errors,
     );
+    if (rawBody === true) this.rawBodyHandlers.add(handler as unknown as Handler);
   }
 
   /** WebSocket-роут — сахар над on('WS', ...), но именно он задаёт DX. */
@@ -444,7 +457,11 @@ export class App {
 
       const execute = async (): Promise<void> => {
         // У GET/HEAD тела нет: не дёргаем parseBody и не создаём промис зря.
-        if (method !== 'GET' && method !== 'HEAD') {
+        if (
+          method !== 'GET' &&
+          method !== 'HEAD' &&
+          !(match !== null && this.rawBodyHandlers.has(match.handler))
+        ) {
           await ctx.parseBody();
         }
 

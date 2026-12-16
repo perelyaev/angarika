@@ -5,6 +5,7 @@ import {
   type PaymentProvider,
   type PaymentSnapshot,
   type PaymentStatus,
+  type PaymentWebhookResult,
 } from './ports.js';
 import { parseWebhook } from './webhook.js';
 
@@ -49,19 +50,21 @@ export class MemoryPaymentProvider implements PaymentProvider {
   async handleWebhook(
     rawBody: string | Uint8Array,
     headers: Readonly<Record<string, string>>,
-  ): Promise<PaymentEvent> {
-    const event = await Promise.resolve(parseWebhook(rawBody, headers, this.#secret));
+  ): Promise<PaymentWebhookResult> {
+    const result = await Promise.resolve(parseWebhook(rawBody, headers, this.#secret));
+    if (result.kind === 'ignored') return result;
+    const event = result.event;
     const payment = this.#payments.get(event.paymentId);
     // Неизвестный paymentId — аномалия провайдера/рестарта памяти. Не бросаем
     // неконтрактный Error: событие вернётся как есть, статус не меняется.
-    if (payment === undefined) return event;
+    if (payment === undefined) return result;
 
     const status = statusOf(event.type);
     if (status !== undefined) {
       const next: PaymentSnapshot = { ...payment, status };
       this.#payments.set(payment.paymentId, next);
     }
-    return Promise.resolve(event);
+    return Promise.resolve(result);
   }
 
   /** Тестовый помощник: секрет для подписи вебхука. */

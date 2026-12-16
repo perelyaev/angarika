@@ -8,6 +8,11 @@ export interface PaymentWebhookRequest {
   readonly requestId: string;
 }
 
+export interface PaymentWebhookEndpointOptions {
+  /** Только системные 500; 403/400 — ожидаемые отказы. */
+  readonly onError?: (error: unknown, requestId: string) => void;
+}
+
 export interface PaymentWebhookResponse {
   readonly status: number;
   readonly headers: Readonly<Record<string, string>>;
@@ -20,6 +25,7 @@ export interface PaymentWebhookResponse {
  */
 export function createPaymentWebhookEndpoint(
   provider: PaymentProvider,
+  options: PaymentWebhookEndpointOptions = {},
 ): (request: PaymentWebhookRequest) => Promise<PaymentWebhookResponse> {
   return async ({ rawBody, headers, requestId }) => {
     const baseHeaders = {
@@ -28,11 +34,13 @@ export function createPaymentWebhookEndpoint(
     };
 
     try {
-      await provider.handleWebhook(rawBody, headers);
+      const result = await provider.handleWebhook(rawBody, headers);
       return {
         status: 200,
         headers: baseHeaders,
-        body: JSON.stringify({ ok: true }),
+        body: JSON.stringify(
+          result.kind === 'ignored' ? { ok: true, ignored: true } : { ok: true },
+        ),
       };
     } catch (error) {
       if (error instanceof PaymentWebhookError) {
@@ -44,6 +52,7 @@ export function createPaymentWebhookEndpoint(
         };
       }
 
+      options.onError?.(error, requestId);
       return {
         status: 500,
         headers: baseHeaders,

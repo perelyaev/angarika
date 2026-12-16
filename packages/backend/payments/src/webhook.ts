@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { QueuePort } from '@angarika/core';
-import type { PaymentEvent } from './ports.js';
+import type { PaymentEvent, PaymentWebhookResult } from './ports.js';
 
 export class PaymentWebhookError extends Error {
   readonly code: 'invalid_signature' | 'malformed_webhook';
@@ -30,7 +30,7 @@ export function parseWebhook(
   rawBody: string | Uint8Array,
   headers: Readonly<Record<string, string>>,
   secret: string,
-): PaymentEvent {
+): PaymentWebhookResult {
   const normalized = Object.fromEntries(
     Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]),
   );
@@ -72,18 +72,30 @@ export function parseWebhook(
     'payment.canceled',
   ]);
   if (!allowed.has(parsed.type)) {
-    throw new PaymentWebhookError('malformed_webhook', `неизвестный type: ${parsed.type}`);
+    return { kind: 'ignored', providerType: parsed.type, raw: parsed };
   }
 
   return {
-    id: parsed.id,
-    type: parsed.type as PaymentEvent['type'],
-    paymentId: parsed.paymentId,
-    raw: parsed,
+    kind: 'event',
+    event: {
+      id: parsed.id,
+      type: parsed.type as PaymentEvent['type'],
+      paymentId: parsed.paymentId,
+      raw: parsed,
+    },
   };
 }
 
-/** Идемпотентность по id события провайдера: повторный вебхук не дублирует enqueue. */
+/** Best-effort: enqueue → отметка. Корректность — PaymentEventConsumer. */
+export async function enqueuePaymentEvent(queue: QueuePort, event: PaymentEvent): Promise<true> {
+  await queue.enqueue('payment.event', event);
+  return true;
+}
+
+/**
+ * @deprecated Используйте enqueuePaymentEvent + PaymentEventConsumer.
+ * Best-effort dedup: enqueue → отметка.
+ */
 export function createPaymentEventHandler(
   queue: QueuePort,
 ): (event: PaymentEvent) => Promise<boolean> {
@@ -91,8 +103,8 @@ export function createPaymentEventHandler(
 
   return async (event) => {
     if (seen.has(event.id)) return false;
+    await enqueuePaymentEvent(queue, event);
     seen.add(event.id);
-    await queue.enqueue('payment.event', event);
     return true;
   };
 }

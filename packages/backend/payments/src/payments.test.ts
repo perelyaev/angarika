@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { QueuePort, QueueTask } from '@angarika/core';
 import {
   createMemoryPaymentProvider,
+  // Тест намеренно проверяет deprecated-алиас.
   createPaymentEventHandler,
   mapYooKassaStatus,
   requirePaymentProvider,
@@ -52,7 +53,10 @@ describe('PaymentProvider: memory', () => {
       'x-payment-signature': signWebhook(body, 's3cret'),
     });
 
-    expect(event).toMatchObject({ id: 'evt_1', type: 'payment.succeeded' });
+    expect(event).toMatchObject({
+      kind: 'event',
+      event: { id: 'evt_1', type: 'payment.succeeded' },
+    });
     await expect(provider.getPayment(first.paymentId)).resolves.toMatchObject({
       status: 'succeeded',
     });
@@ -95,7 +99,7 @@ describe('PaymentProvider: memory', () => {
       provider.handleWebhook(body, {
         'x-payment-signature': signWebhook(body, 's3cret'),
       }),
-    ).resolves.toMatchObject({ id: 'evt_1' });
+    ).resolves.toMatchObject({ kind: 'event', event: { id: 'evt_1' } });
   });
 
   it('подписанный вебхук с неизвестным paymentId возвращает событие, не Error', async () => {
@@ -106,13 +110,25 @@ describe('PaymentProvider: memory', () => {
       provider.handleWebhook(body, {
         'x-payment-signature': signWebhook(body, 's3cret'),
       }),
-    ).resolves.toMatchObject({ paymentId: 'missing' });
+    ).resolves.toMatchObject({ kind: 'event', event: { paymentId: 'missing' } });
+  });
+
+  it('неизвестный тип события — ignored, без ошибки', async () => {
+    const provider = createMemoryPaymentProvider({ secret: 's3cret' });
+    const body = eventBody({ type: 'payment.refunded' });
+
+    await expect(
+      provider.handleWebhook(body, {
+        'x-payment-signature': signWebhook(body, 's3cret'),
+      }),
+    ).resolves.toMatchObject({ kind: 'ignored', providerType: 'payment.refunded' });
   });
 });
 
 describe('PaymentProvider: webhook queue и 503', () => {
   it('идемпотентен по event id: два одинаковых вебхука → одна задача', async () => {
     const queue = memoryQueue();
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
     const handler = createPaymentEventHandler(queue);
     const event = {
       id: 'evt_1',
@@ -124,6 +140,27 @@ describe('PaymentProvider: webhook queue и 503', () => {
     await expect(handler(event)).resolves.toBe(false);
     expect(queue.tasks).toHaveLength(1);
     expect(queue.tasks[0]).toMatchObject({ name: 'payment.event', payload: event });
+  });
+
+  it('enqueue упал → отметки нет, повтор вебхука повторяет enqueue', async () => {
+    let calls = 0;
+    const queue = memoryQueue();
+    const flaky: typeof queue = {
+      ...queue,
+      enqueue: (name, payload) => {
+        calls += 1;
+        if (calls === 1) return Promise.reject(new Error('queue down'));
+        return queue.enqueue(name, payload);
+      },
+    };
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
+    const handler = createPaymentEventHandler(flaky);
+    const event = { id: 'evt_flaky', type: 'payment.succeeded' as const, paymentId: 'pay_1' };
+
+    await expect(handler(event)).rejects.toThrow('queue down');
+    await expect(handler(event)).resolves.toBe(true);
+    expect(calls).toBe(2);
+    expect(queue.tasks).toHaveLength(1);
   });
 
   it('без провайдера — HttpError 503 payments_unavailable', () => {

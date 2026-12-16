@@ -362,3 +362,8 @@ requestId. HttpError остаётся чистым; scoped-логгер отло
 
 @angarika/payments: закрытый PaymentStatus, memory-провайдер, HMAC-вебхук,
 идемпотентность по event.id, 503 payments_unavailable, ЮKassa-скелет.
+
+### 1.15.0 — платежи, сквозной путь
+
+PaymentWebhookResult (breaking: PaymentEvent → result), unknown type → 200
+ignored, rawBody route, enqueuePaymentEvent/deprecated helper, endpoint onError.

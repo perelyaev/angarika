@@ -1,9 +1,9 @@
 import type {
   CreatePaymentInput,
-  PaymentEvent,
   PaymentProvider,
   PaymentSnapshot,
   PaymentStatus,
+  PaymentWebhookResult,
 } from './ports.js';
 import { parseWebhook } from './webhook.js';
 
@@ -101,7 +101,7 @@ export function createYooKassaProvider(options: YooKassaOptions): PaymentProvide
     handleWebhook(
       rawBody: string | Uint8Array,
       headers: Readonly<Record<string, string>>,
-    ): Promise<PaymentEvent> {
+    ): Promise<PaymentWebhookResult> {
       return Promise.resolve(parseWebhook(rawBody, headers, options.webhookSecret));
     },
   };

@@ -7,6 +7,7 @@ export {
   type PaymentProvider,
   type PaymentSnapshot,
   type PaymentStatus,
+  type PaymentWebhookResult,
 } from './ports.js';
 export {
   createMemoryPaymentProvider,
@@ -14,7 +15,10 @@ export {
   type MemoryPaymentProviderOptions,
 } from './memory.js';
 export {
+  // Публичный deprecated-алиас; новый код — enqueuePaymentEvent.
+  // eslint-disable-next-line @typescript-eslint/no-deprecated
   createPaymentEventHandler,
+  enqueuePaymentEvent,
   parseWebhook,
   PaymentWebhookError,
   signWebhook,
@@ -28,6 +32,8 @@ export {
 } from './consumer.js';
 export {
   createPaymentWebhookEndpoint,
+  type PaymentWebhookEndpointOptions,
   type PaymentWebhookRequest,
   type PaymentWebhookResponse,
 } from './endpoint.js';
+export { createPaymentWebhookRoute } from './route.js';
