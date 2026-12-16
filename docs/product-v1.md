@@ -317,3 +317,8 @@ CLI: manifest-типы импортируются из build-pages вместо 
 nginx-фрагмент: 60s без Upgrade/Connection; дизайн-док: полная цепочка
 version → pages:build → search:index → public → tsc; невалидный manifest
 build-pages → CliError, а не пустой manifest (+тест).
+
+### 1.10.0 — контракт-сьют очереди
+
+Добавлены describeQueuePortContract и describeAtLeastOnceQueueContract в
+@angarika/testing; memory проходит базовый уровень, SQLite — оба. ADR 0002.

@@ -7,8 +7,9 @@
 
 1. **Контракт-сьют очереди + таблица гарантий.**
    In-memory и SQLite имеют разную семантику (at-most-once vs at-least-once).
-   Сначала таблица в доке: retry, visibility, DLQ, порядок, shutdown. Затем
-   параметризованный сьют; если семантика несовместима — два разных порта.
+   Таблица в доке есть; в 1.10 добавлены `describeQueuePortContract` и
+   `describeAtLeastOnceQueueContract` в `@angarika/testing`, SQLite проходит
+   оба уровня. Следующий шаг — DLQ-инспекция и `attempts` в `QueueTask`.
 2. **Релизы без пиннинга всех пакетов из docs-site.**
    Приватный `docs-site` на `workspace:*` не должен поднимать 24 публикуемых
    пакета. Считать, сколько релизов были фреймворковыми; changesets — кандидат.

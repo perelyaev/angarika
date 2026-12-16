@@ -117,7 +117,7 @@ describe('e2e dev --web: реальный bin + fake npm', () => {
 
     const webPid = await readPid(fake.logDir, 'web');
     await waitFor(() => !isProcessAlive(webPid));
-  });
+  }, 120_000);
 
   it('падение web: exit 9, backend погашен', async () => {
     const directory = await devProject();

@@ -400,6 +400,9 @@ importers:
         specifier: workspace:^
         version: link:../core
     devDependencies:
+      '@angarika/testing':
+        specifier: workspace:^
+        version: link:../testing
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -422,6 +425,9 @@ importers:
         specifier: workspace:^
         version: link:../storage-sqlite
     devDependencies:
+      '@angarika/testing':
+        specifier: workspace:^
+        version: link:../testing
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
