@@ -357,3 +357,8 @@ DlqNotFoundError(dlq_not_found). Тесты: две DLQ-записи, NotFound, 
 Входящий x-request-id валидируется и сохраняется; невалидный заменяется.
 Заголовок на всех ответах app.handle, включая ошибки; тело ошибки содержит
 requestId. HttpError остаётся чистым; scoped-логгер отложен до бенча.
+
+### 1.14.0 — PaymentProvider
+
+@angarika/payments: закрытый PaymentStatus, memory-провайдер, HMAC-вебхук,
+идемпотентность по event.id, 503 payments_unavailable, ЮKassa-скелет.

@@ -1,0 +1,90 @@
+import {
+  assertCreatePayment,
+  type CreatePaymentInput,
+  type PaymentEvent,
+  type PaymentProvider,
+  type PaymentSnapshot,
+  type PaymentStatus,
+} from './ports.js';
+import { parseWebhook } from './webhook.js';
+
+export interface MemoryPaymentProviderOptions {
+  readonly secret?: string;
+}
+
+export class MemoryPaymentProvider implements PaymentProvider {
+  readonly #secret: string;
+  readonly #payments = new Map<string, PaymentSnapshot>();
+  readonly #idempotency = new Map<string, string>();
+  #counter = 0;
+
+  constructor(options: MemoryPaymentProviderOptions = {}) {
+    this.#secret = options.secret ?? 'dev-payment-secret';
+  }
+
+  async createPayment(input: CreatePaymentInput): Promise<PaymentSnapshot> {
+    assertCreatePayment(input);
+
+    const existing = this.#idempotency.get(input.idempotencyKey);
+    if (existing !== undefined) return this.getPayment(existing);
+
+    this.#counter += 1;
+    const paymentId = `pay_${String(this.#counter)}`;
+    const snapshot: PaymentSnapshot = {
+      paymentId,
+      status: 'pending',
+      confirmationUrl: `/payments/mock/${paymentId}`,
+    };
+    this.#payments.set(paymentId, snapshot);
+    this.#idempotency.set(input.idempotencyKey, paymentId);
+    return snapshot;
+  }
+
+  getPayment(paymentId: string): Promise<PaymentSnapshot> {
+    const payment = this.#payments.get(paymentId);
+    if (payment === undefined) throw new Error(`payment ${paymentId} не найден`);
+    return Promise.resolve(payment);
+  }
+
+  async handleWebhook(
+    rawBody: string | Uint8Array,
+    headers: Readonly<Record<string, string>>,
+  ): Promise<PaymentEvent> {
+    const event = await Promise.resolve(parseWebhook(rawBody, headers, this.#secret));
+    const payment = this.#payments.get(event.paymentId);
+    if (payment === undefined) throw new Error(`payment ${event.paymentId} не найден`);
+
+    const status = statusOf(event.type);
+    if (status !== undefined) {
+      const next: PaymentSnapshot = { ...payment, status };
+      this.#payments.set(payment.paymentId, next);
+    }
+    return Promise.resolve(event);
+  }
+
+  /** Тестовый помощник: секрет для подписи вебхука. */
+  get secret(): string {
+    return this.#secret;
+  }
+}
+
+function statusOf(type: PaymentEvent['type']): PaymentStatus | undefined {
+  switch (type) {
+    case 'payment.succeeded':
+      return 'succeeded';
+    case 'payment.failed':
+      return 'failed';
+    case 'payment.canceled':
+      return 'canceled';
+    case 'payment.awaiting_capture':
+      return 'awaiting_capture';
+    case 'payment.pending':
+      return 'pending';
+  }
+}
+
+export function createMemoryPaymentProvider(
+  options: MemoryPaymentProviderOptions = {},
+): MemoryPaymentProvider {
+  return new MemoryPaymentProvider(options);
+}

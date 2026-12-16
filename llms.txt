@@ -31,6 +31,7 @@
 - [Metrics: Prometheus без зависимостей](https://github.com/perelyaev/angarika/blob/main/docs/metrics.md): metrics
 - [Миграции и сиды](https://github.com/perelyaev/angarika/blob/main/docs/migrations.md): migrations
 - [Рендер страниц `page.tsx` и `page.md`](https://github.com/perelyaev/angarika/blob/main/docs/page-render.md): page-render
+- [Платежи](https://github.com/perelyaev/angarika/blob/main/docs/payments.md): payments
 - [Product v1.0: safety and operations decisions](https://github.com/perelyaev/angarika/blob/main/docs/product-v1.md): product-v1
 - [SQLite QueuePort: durable-очередь](https://github.com/perelyaev/angarika/blob/main/docs/queue-sqlite.md): queue-sqlite
 - [Queue: фоновые задачи](https://github.com/perelyaev/angarika/blob/main/docs/queue.md): queue
@@ -59,6 +60,7 @@
 - [@angarika/migrations](https://www.npmjs.com/package/@angarika/migrations): SQL-миграции и сиды Angarika: порты, строгий порядок, checksum, rollback
 - [@angarika/node](https://www.npmjs.com/package/@angarika/node): Node-транспорт для Angarika: адаптер node:http поверх стандартных Request/Response
 - [@angarika/openapi](https://www.npmjs.com/package/@angarika/openapi): Генератор OpenAPI 3.1 из инспекции роутов Angarika (IR)
+- [@angarika/payments](https://www.npmjs.com/package/@angarika/payments): PaymentProvider для Angarika: контракт, memory-провайдер и идемпотентные вебхуки
 - [@angarika/queue](https://www.npmjs.com/package/@angarika/queue): QueuePort и in-memory очередь задач для Angarika
 - [@angarika/queue-sqlite](https://www.npmjs.com/package/@angarika/queue-sqlite): SQLite QueuePort для Angarika: durable at-least-once очередь на node:sqlite
 - [@angarika/rate-limit](https://www.npmjs.com/package/@angarika/rate-limit): RateLimitPort и in-memory rate limiting для Angarika

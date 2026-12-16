@@ -1,0 +1,18 @@
+# ADR 0004: PaymentProvider
+
+Статус: принято в 1.14.
+
+## Решение
+
+- Контракт runtime-neutral: `handleWebhook(rawBody, headers)`, без
+  `Request`/`IncomingMessage`.
+- Статусы закрыты: `pending | awaiting_capture | succeeded | failed | canceled`.
+  Неизвестный провайдерский статус → `pending`; сырьё — только `raw`.
+- `amount` — целое > 0 в минорных единицах ISO 4217, без `decimals`.
+- `idempotencyKey` обязателен для `createPayment`.
+- Вебхук проверяет HMAC-SHA256 по сырому телу; секрет живёт в конфиге
+  провайдера.
+- Событие дедуплицируется по `event.id` и кладётся в `QueuePort`; обработчик
+  идемпотентен, ретраи и DLQ — существующий механизм.
+- Без провайдера — `503 payments_unavailable`.
+- Capability-ссылки «оплатить документ» — слой выше, в провайдер не входят.
