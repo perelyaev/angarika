@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.10.1] - 2026-12-16
+
+### docs
+
+- sync testing package docs and speed up queue DLQ test (5f4dafb)
+
 ## [1.10.0] - 2026-12-16
 
 ### feat
