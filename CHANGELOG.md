@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.10.2] - 2026-12-16
+
+### docs
+
+- fix testing rows in both READMEs (a22698a)
+
 ## [1.10.1] - 2026-12-16
 
 ### docs
