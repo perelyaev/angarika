@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.15.0] - 2026-12-16
+
+### feat
+
+- **payments**: webhook result, route and raw body (3420647)
+
 ## [1.14.2] - 2026-12-16
 
 ### fix
