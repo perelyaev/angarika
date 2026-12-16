@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.11.1] - 2026-12-16
+
+### docs
+
+- sync queue attempts and fallback reason (00641c8)
+
 ## [1.11.0] - 2026-12-16
 
 ### feat
