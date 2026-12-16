@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.14.0] - 2026-12-16
+
+### feat
+
+- **payments**: provider contract and memory implementation (260d6ea)
+
 ## [1.13.1] - 2026-12-16
 
 ### docs
