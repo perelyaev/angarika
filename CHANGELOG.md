@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.15.1] - 2026-12-16
+
+### fix
+
+- **payments**: raw route bytes and sqlite restart test (1b5b376)
+
 ## [1.15.0] - 2026-12-16
 
 ### feat
