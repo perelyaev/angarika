@@ -32,7 +32,7 @@ await done;
 | --------------------- | ------------ | ------------------------------------------- |
 | `filename`            | —            | файл БД; `:memory:` не поддерживается       |
 | `queue`               | `default`    | имя очереди в общем файле                   |
-| `visibilityTimeoutMs` | 300 000      | окно резервирования; heartbeat в 1.8.2 нет  |
+| `visibilityTimeoutMs` | 300 000      | окно резервирования; heartbeat пока нет     |
 | `maxAttempts`         | 5            | сколько claim-ов выдерживает задача         |
 | `pollIntervalMs`      | 100          | пауза между пустыми claim-ами               |
 | `batchSize`           | 20           | задач за один claim и одновременно в работе |
@@ -152,7 +152,7 @@ WHERE id IN (...) AND status='queued' RETURNING ...`;
   visibility timeout и shutdown-release. Идемпотентность — на бизнес-ключе в
   приложении, не в очереди.
 - **Нет heartbeat**: handler дольше `visibilityTimeoutMs` может быть взят
-  повторно. Heartbeat — кандидат 1.9 для долгих/LLM-задач.
+  повторно. Heartbeat — кандидат на будущее для долгих/LLM-задач.
 - **Один writer**: высокая конкурентность упирается в `busy_timeout`;
   `node:sqlite` синхронный, большие payload-ы блокируют event loop.
 - **Polling, не push**: `update_hook` не будит чужие соединения, поэтому

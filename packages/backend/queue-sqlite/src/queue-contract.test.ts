@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll } from 'vitest';
+import { afterAll, afterEach } from 'vitest';
 import {
   describeAtLeastOnceQueueContract,
   describeQueuePortContract,
@@ -12,6 +12,7 @@ import { createSqliteQueue } from './index.js';
 
 const directory = mkdtempSync(join(tmpdir(), 'angarika-sqlite-contract-'));
 let sequence = 0;
+const opened: ReturnType<typeof createSqliteQueue>[] = [];
 
 function databaseFile(): string {
   sequence += 1;
@@ -36,6 +37,12 @@ afterAll(() => {
   }
 });
 
+afterEach(async () => {
+  for (const queue of opened.splice(0)) {
+    await queue.close().catch(() => undefined);
+  }
+});
+
 describeQueuePortContract(() => createSqliteQueue({ filename: databaseFile() }));
 
 const visibilityMs = 30_000;
@@ -45,29 +52,30 @@ const clock = createClock();
 
 const harness: QueueHarness = {
   single(options = {}) {
-    return Promise.resolve(
-      createSqliteQueue({
-        filename: databaseFile(),
+    const queue = createSqliteQueue({
+      filename: databaseFile(),
+      visibilityTimeoutMs: visibilityMs,
+      drainTimeoutMs: 5000,
+      pollIntervalMs,
+      ...options,
+    });
+    opened.push(queue);
+    return Promise.resolve(queue);
+  },
+  shared(count, options = {}) {
+    const filename = databaseFile();
+    const queues = Array.from({ length: count }, () => {
+      const queue = createSqliteQueue({
+        filename,
         visibilityTimeoutMs: visibilityMs,
         drainTimeoutMs: 5000,
         pollIntervalMs,
         ...options,
-      }),
-    );
-  },
-  shared(count, options = {}) {
-    const filename = databaseFile();
-    return Promise.resolve(
-      Array.from({ length: count }, () =>
-        createSqliteQueue({
-          filename,
-          visibilityTimeoutMs: visibilityMs,
-          drainTimeoutMs: 5000,
-          pollIntervalMs,
-          ...options,
-        }),
-      ),
-    );
+      });
+      opened.push(queue);
+      return queue;
+    });
+    return Promise.resolve(queues);
   },
   clock,
   visibilityMs,

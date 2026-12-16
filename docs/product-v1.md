@@ -346,3 +346,8 @@ dlqRequeue(id) → {taskId}, клон через enqueue, оригинал ос�
 не идемпотентно. CannotRequeueError(raw_payload) для raw payload,
 DlqNotFoundError(dlq_not_found). Тесты: две DLQ-записи, NotFound, raw,
 пагинация. Плюс точный expiry-тест после ошибки и бенч search.
+
+### Патч 1.12.1 — гигиена сьюта и доки
+
+Сьюты memory/SQLite получили afterEach-реестр закрытия очередей; heartbeat
+без версии; бенч search добавлен в индекс docs/review.
