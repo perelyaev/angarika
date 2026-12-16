@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.13.1] - 2026-12-16
+
+### docs
+
+- request-id PWA and cache-key notes (91f6064)
+
 ## [1.13.0] - 2026-12-16
 
 ### feat
