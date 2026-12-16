@@ -13,11 +13,18 @@ export function createPaymentWebhookRoute(
   const endpoint = createPaymentWebhookEndpoint(provider, options);
 
   return async (ctx) => {
-    const rawBody = await ctx.request.text();
-    const signature = ctx.request.headers.get('x-payment-signature') ?? '';
+    const rawBody =
+      ctx.request.arrayBuffer === undefined
+        ? new TextEncoder().encode(await ctx.request.text())
+        : new Uint8Array(await ctx.request.arrayBuffer());
+    const entries = ctx.request.headersEntries?.();
+    const nativeHeaders = ctx.request.headers as unknown as {
+      entries?: () => Iterable<[string, string]>;
+    };
+    const headers = Object.fromEntries(entries ?? nativeHeaders.entries?.() ?? []);
     const result = await endpoint({
       rawBody,
-      headers: { 'x-payment-signature': signature },
+      headers,
       requestId: ctx.requestId,
     });
 

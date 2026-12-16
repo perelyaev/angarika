@@ -367,3 +367,8 @@ requestId. HttpError остаётся чистым; scoped-логгер отло
 
 PaymentWebhookResult (breaking: PaymentEvent → result), unknown type → 200
 ignored, rawBody route, enqueuePaymentEvent/deprecated helper, endpoint onError.
+
+### 1.15.1 — restart и raw bytes
+
+SQLite restart-тест durable consumer (тот же файл → duplicate, одна запись);
+route читает arrayBuffer и передаёт все заголовки; оговорка о race в сьюте.

@@ -12,6 +12,8 @@ export interface PaymentEventConsumer {
 export type PaymentEventConsumerFactory = () => PaymentEventConsumer;
 
 export function describePaymentEventConsumerContract(factory: PaymentEventConsumerFactory): void {
+  // Гонка проверяется только на асинхронных реализациях: синхронная
+  // memory-фикстура проходит race-тест по построению.
   const event = (id: string): PaymentEvent => ({
     id,
     type: 'payment.succeeded',

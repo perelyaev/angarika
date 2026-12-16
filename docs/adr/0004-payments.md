@@ -37,3 +37,7 @@
   миграция: читать `result.kind`.
 - Маршрут регистрируется с `rawBody: true`; ядро не парсит тело, иначе HMAC
   считается по пере-сериализованному JSON.
+- Маршрут передаёт в endpoint все заголовки запроса, а тело читает через
+  `arrayBuffer()` (fallback — text+UTF-8) — HMAC считается по исходным байтам.
+- Durable consumer проверен рестартом: новый `queue` и consumer на том же
+  SQLite-файле дают `duplicate`, запись `payment_events` остаётся одна.

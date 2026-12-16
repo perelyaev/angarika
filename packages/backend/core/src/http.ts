@@ -21,6 +21,8 @@ export interface RequestLike {
   /** Перечислимые заголовки — нужны схемам headers и будущим интеграциям. */
   headersEntries?(): Iterable<readonly [string, string]>;
   text(): Promise<string>;
+  /** Сырые байты тела, если транспорт может отдать их без декодирования. */
+  arrayBuffer?(): Promise<ArrayBuffer>;
 }
 
 /**
