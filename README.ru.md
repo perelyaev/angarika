@@ -77,7 +77,7 @@ process.on('SIGTERM', () => {
 | `@angarika/react`            | React-хуки: провайдер, `useQuery`, `useMutation`, `useSubscription` с AbortSignal  |
 | `@angarika/render-react`     | SSR страниц: `createPageHandler`, layouts, markdown, сборка через esbuild          |
 | `@angarika/vue`              | Vue-композаблы: плагин, `useQuery`, `useMutation`, `useSubscription` с AbortSignal |
-| `@angarika/testing`          | `MemoryTransport` и общий контракт-сьют `StoragePort`                              |
+| `@angarika/testing`          | `MemoryTransport` + контракт-сьюты storage, rate-limit и очереди                   |
 | `@angarika/mail`             | `MailPort` и SMTP-клиент через submission-релей                                    |
 | `@angarika/storage`          | `StoragePort` + in-memory адаптер с TTL и префиксами                               |
 | `@angarika/storage-sqlite`   | Персистентный `StoragePort` на `node:sqlite` (WAL, TTL)                            |

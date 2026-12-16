@@ -330,7 +330,7 @@ export function describeAtLeastOnceQueueContract(harness: QueueHarness): void {
 
       await q.close();
       await consuming;
-    }, 30_000);
+    }, 10_000);
 
     it('nack → повторная доставка (без тайминга backoff)', async () => {
       const q = await harness.single({ now: () => clock.now() });
