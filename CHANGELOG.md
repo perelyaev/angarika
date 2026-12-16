@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.12.1] - 2026-12-16
+
+### test
+
+- queue contract cleanup and docs nits (0f2b670)
+
 ## [1.12.0] - 2026-12-16
 
 ### feat
