@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.11.0] - 2026-12-16
+
+### feat
+
+- **queue**: attempts and DLQ inspection (0a92605)
+
 ## [1.10.2] - 2026-12-16
 
 ### docs
