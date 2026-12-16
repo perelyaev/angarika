@@ -18,6 +18,8 @@ interface QueueTask {
   id: string;
   name: string;
   payload: unknown;
+  /** Номер доставки, 1-based; memory всегда 1. */
+  attempts?: number;
 }
 ```
 

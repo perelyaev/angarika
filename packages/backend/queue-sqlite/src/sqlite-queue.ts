@@ -882,7 +882,8 @@ export class SqliteQueue implements QueuePort {
           row.name,
           row.payload,
           row.attempts,
-          row.last_error ?? 'visibility timeout: reserved_until expired',
+          // Каноническая причина: окно истекло, независимо от прошлой ошибки.
+          'visibility-timeout',
           now,
         );
         this.#statements.deleteExpired.run(row.id);

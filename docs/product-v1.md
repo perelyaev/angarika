@@ -328,3 +328,8 @@ build-pages → CliError, а не пустой manifest (+тест).
 QueueTask.attempts 1-based (memory=1, SQLite=claim), тест монотонности по
 claim. SqliteQueue.dlqList({limit,cursor}) с payload/attempts/reason,
 fallback visibility-timeout, base64url cursor, raw payload не падает.
+
+### Патч 1.11.1 — doc/fallback хвосты
+
+docs/queue.md: attempts в API; ADR: attempts/DLQ в утвердительной форме;
+roadmap: следующий шаг requeue; kill-путь пишет канонический visibility-timeout.
