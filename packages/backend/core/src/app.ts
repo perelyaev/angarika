@@ -333,7 +333,7 @@ export class App {
    * WS-хендлер здесь не вызывается — его вызовет транспорт после 101.
    */
   async upgrade(request: RequestLike): Promise<UpgradeDecision> {
-    const requestId = nextRequestId();
+    const requestId = inboundRequestId(request) ?? nextRequestId();
     // URL нужен не только для pathname, но и для query в handshake, поэтому
     // парсится всегда; pathname берём готовым, если транспорт его отдал.
     const url = new URL(request.url);
@@ -431,7 +431,7 @@ export class App {
    */
   async handle(request: RequestLike, options: HandleOptions = {}): Promise<RawResponse> {
     const startedAt = Date.now();
-    const requestId = nextRequestId();
+    const requestId = inboundRequestId(request) ?? nextRequestId();
     // Транспорт может отдать путь готовым — тогда не парсим URL ради одного pathname.
     const pathname = request.pathname ?? new URL(request.url).pathname;
     const match = this.router.match(request.method, pathname);
@@ -694,6 +694,18 @@ let requestCounter = 0;
 function nextRequestId(): string {
   requestCounter += 1;
   return `${REQUEST_PREFIX}-${String(requestCounter)}`;
+}
+
+const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{8,128}$/u;
+
+/**
+ * Входящий x-request-id принимаем только в безопасном ASCII-диапазоне.
+ * Пробелы, переводы строк и не-ASCII не отклоняют запрос — просто
+ * заменяются сгенерированным id.
+ */
+function inboundRequestId(request: RequestLike): string | undefined {
+  const value = request.headers.get('x-request-id');
+  return value !== null && REQUEST_ID_PATTERN.test(value) ? value : undefined;
 }
 
 /**

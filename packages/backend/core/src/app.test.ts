@@ -37,6 +37,74 @@ describe('App', () => {
     await expect(response.json()).resolves.toEqual({ ok: true });
   });
 
+  it('сохраняет валидный входящий x-request-id', async () => {
+    const app = createApp();
+    app.get('/id', (ctx) => ({ requestId: ctx.requestId }));
+
+    const response = await app.fetch(
+      request('/id', { headers: { 'x-request-id': 'client-req-123' } }),
+    );
+
+    expect(response.headers.get('x-request-id')).toBe('client-req-123');
+    await expect(response.json()).resolves.toEqual({ requestId: 'client-req-123' });
+  });
+
+  it('невалидный x-request-id заменяется, а не отклоняет запрос', async () => {
+    const app = createApp();
+    app.get('/id', (ctx) => ({ requestId: ctx.requestId }));
+
+    for (const bad of ['bad id', 'short']) {
+      const response = await app.fetch(request('/id', { headers: { 'x-request-id': bad } }));
+      const body = (await response.json()) as { requestId: string };
+
+      expect(response.status).toBe(200);
+      expect(body.requestId).not.toBe(bad);
+      expect(response.headers.get('x-request-id')).toBe(body.requestId);
+    }
+  });
+
+  it('не-ASCII x-request-id заменяется на уровне RequestLike', async () => {
+    const app = createApp();
+    app.get('/id', (ctx) => ctx.requestId);
+
+    const response = await app.handle({
+      url: 'http://localhost/id',
+      method: 'GET',
+      headers: { get: () => 'идентификатор', has: () => true },
+      text: () => Promise.resolve(''),
+    });
+
+    expect(response.headers.find(([key]) => key === 'x-request-id')?.[1]).not.toBe('идентификатор');
+  });
+
+  it('параллельные запросы получают разные requestId', async () => {
+    const app = createApp();
+    app.get('/id', (ctx) => ctx.requestId);
+
+    const ids = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        app.fetch(request('/id')).then((response) => response.text()),
+      ),
+    );
+
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('500-ответ содержит requestId в заголовке и теле', async () => {
+    const app = createApp();
+    app.get('/boom', () => {
+      throw new Error('boom');
+    });
+
+    const response = await app.fetch(request('/boom'));
+    const body = (await response.json()) as { requestId: string };
+    const header = response.headers.get('x-request-id');
+
+    expect(response.status).toBe(500);
+    expect(header).toBeTruthy();
+    expect(body.requestId).toBe(header);
+  });
+
   it('подставляет параметры маршрута', async () => {
     const app = createApp();
     app.get('/users/:id', (ctx) => ({ id: ctx.params.id }));

@@ -35,6 +35,7 @@
 - [SQLite QueuePort: durable-очередь](https://github.com/perelyaev/angarika/blob/main/docs/queue-sqlite.md): queue-sqlite
 - [Queue: фоновые задачи](https://github.com/perelyaev/angarika/blob/main/docs/queue.md): queue
 - [Релиз и scaffold](https://github.com/perelyaev/angarika/blob/main/docs/release.md): release
+- [request_id](https://github.com/perelyaev/angarika/blob/main/docs/request-id.md): request-id
 - [Angarika 1.8 — план и тикеты](https://github.com/perelyaev/angarika/blob/main/docs/roadmap-1.8.md): roadmap-1.8
 - [Конвенции страниц и маршрутов (`app/`)](https://github.com/perelyaev/angarika/blob/main/docs/route-conventions.md): route-conventions
 - [Runbook: эксплуатация Angarika](https://github.com/perelyaev/angarika/blob/main/docs/runbook.md): runbook

@@ -89,7 +89,7 @@ export interface SqliteQueueOptions {
   filename: string;
   /** Имя очереди в общем файле. По умолчанию `default`. */
   queue?: string;
-  /** Фиксированное окно резервирования; heartbeat в 1.8.2 нет. */
+  /** Фиксированное окно резервирования; heartbeat пока нет. */
   visibilityTimeoutMs?: number;
   /** Сколько claim-ов выдерживает задача до DLQ. */
   maxAttempts?: number;

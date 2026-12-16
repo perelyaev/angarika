@@ -351,3 +351,9 @@ DlqNotFoundError(dlq_not_found). Тесты: две DLQ-записи, NotFound, 
 
 Сьюты memory/SQLite получили afterEach-реестр закрытия очередей; heartbeat
 без версии; бенч search добавлен в индекс docs/review.
+
+### 1.13.0 — request_id
+
+Входящий x-request-id валидируется и сохраняется; невалидный заменяется.
+Заголовок на всех ответах app.handle, включая ошибки; тело ошибки содержит
+requestId. HttpError остаётся чистым; scoped-логгер отложен до бенча.

@@ -43,7 +43,11 @@ afterEach(async () => {
   }
 });
 
-describeQueuePortContract(() => createSqliteQueue({ filename: databaseFile() }));
+describeQueuePortContract(() => {
+  const queue = createSqliteQueue({ filename: databaseFile() });
+  opened.push(queue);
+  return queue;
+});
 
 const visibilityMs = 30_000;
 const maxAttempts = 5;

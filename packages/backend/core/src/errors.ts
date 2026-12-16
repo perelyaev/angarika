@@ -182,7 +182,10 @@ function rawError(
 
   return {
     status,
-    headers: [['content-type', 'application/json; charset=utf-8']],
+    headers: [
+      ['content-type', 'application/json; charset=utf-8'],
+      ['x-request-id', requestId],
+    ],
     body: JSON.stringify(body),
   };
 }
