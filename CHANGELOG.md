@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.11.2] - 2026-12-16
+
+### fix
+
+- 503 diagnostics, DLQ reason and manifest validation (6078839)
+
 ## [1.11.1] - 2026-12-16
 
 ### docs
