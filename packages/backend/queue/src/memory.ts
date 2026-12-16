@@ -113,10 +113,15 @@ export class MemoryQueue implements QueuePort {
       if (task === undefined) return;
 
       try {
-        await handler(task);
+        await handler({ id: task.id, name: task.name, payload: task.payload, attempts: 1 });
       } catch (error) {
         // Задача уже взята: ретрая нет, ошибка — наружу через колбэк.
-        options.onError?.(error, task);
+        options.onError?.(error, {
+          id: task.id,
+          name: task.name,
+          payload: task.payload,
+          attempts: 1,
+        });
       }
     }
   }

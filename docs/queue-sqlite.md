@@ -130,7 +130,18 @@ WHERE id IN (...) AND status='queued' RETURNING ...`;
 - Просроченные `reserved` разбираются перед каждым claim (до 100 за раз).
 - `stats().queued` включает отложенные задачи (`available_at` в будущем).
 
-## Ограничения 1.8.2
+## attempts и DLQ-инспекция
+
+`task.attempts` — номер доставки, 1-based (`claim` инкрементирует счётчик).
+`queue.dlqList({ limit, cursor })` отдаёт `{ entries, nextCursor? }` с
+`payload`, `attempts`, `reason`, `failedAt`; `reason` — ошибка handler-а или
+`visibility-timeout` при истечении окна. Нераспарсенный payload возвращается
+строкой.
+
+> `payload` и `reason` могут содержать ПДн: сообщение ошибки не ограничено по
+> длине. Не отдавайте их наружу без редактирования.
+
+## Ограничения
 
 - **At-least-once, не exactly-once**: дубли после падения воркера, истечения
   visibility timeout и shutdown-release. Идемпотентность — на бизнес-ключе в

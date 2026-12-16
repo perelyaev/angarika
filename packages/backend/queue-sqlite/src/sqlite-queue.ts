@@ -120,7 +120,7 @@ export interface DeadLetter {
   readonly name: string;
   readonly payload: unknown;
   readonly attempts: number;
-  /** Причина: сохранённая ошибка или `visibility-timeout`, если ошибки не было. */
+  /** Причина попадания в DLQ: ошибка handler-а или `visibility-timeout`. */
   readonly reason: string;
   readonly failedAt: number;
 }
@@ -370,7 +370,9 @@ function parseDeadLetterPayload(payload: string): unknown {
 }
 
 function deadLetterReason(error: string | null): string {
-  return error === null || error.trim() === '' ? 'visibility-timeout' : error;
+  const reason = error?.trim() ?? '';
+  if (reason === '' || /^visibility timeout:/i.test(reason)) return 'visibility-timeout';
+  return reason;
 }
 
 /**

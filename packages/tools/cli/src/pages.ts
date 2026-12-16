@@ -76,6 +76,37 @@ export async function buildProjectPages(
     );
   }
 
+  const manifestPages = result.pages;
+  if (!Array.isArray(manifestPages)) {
+    throw new CliError(
+      'pages:build: manifest.pages должен быть массивом — обновите @angarika/render-react',
+      ExitCode.Error,
+    );
+  }
+
+  for (const entry of manifestPages) {
+    if (
+      !isRecord(entry) ||
+      typeof entry.source !== 'string' ||
+      typeof entry.file !== 'string' ||
+      typeof entry.output !== 'string' ||
+      typeof entry.hash !== 'string' ||
+      typeof entry.kind !== 'string'
+    ) {
+      throw new CliError(
+        'pages:build: некорректная запись manifest.pages — обновите @angarika/render-react',
+        ExitCode.Error,
+      );
+    }
+  }
+
+  if (typeof result.hash !== 'string') {
+    throw new CliError(
+      'pages:build: manifest.hash должен быть строкой — обновите @angarika/render-react',
+      ExitCode.Error,
+    );
+  }
+
   return result as unknown as PageBuildManifestLike;
 }
 

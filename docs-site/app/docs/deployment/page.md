@@ -23,6 +23,8 @@ pnpm --filter docs-site build
 
 rsync -a --delete docs-site/dist/ /srv/angarika/docs-site/dist/
 rsync -a --delete docs-site/.angarika/pages/ /srv/angarika/docs-site/.angarika/pages/
+rm -rf /srv/angarika/docs-site.prev
+cp -a /srv/angarika/docs-site /srv/angarika/docs-site.prev
 systemctl restart angarika-docs
 curl -fsS http://127.0.0.1:3002/healthz
 ```
@@ -98,6 +100,7 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
         proxy_read_timeout 60s;
     }
 }

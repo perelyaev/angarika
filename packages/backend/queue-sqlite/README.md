@@ -46,6 +46,9 @@ await done;
 - `close()` stops claiming, drains in-flight work for `drainTimeoutMs`, then
   releases its reserved tasks with backoff and closes SQLite;
 - `stats()` reports `queued`, `reserved`, `dead` for the configured queue name.
+- `task.attempts` is the 1-based delivery number;
+- `dlqList({ limit, cursor })` returns dead letters with payload, attempts,
+  reason and failedAt. Payload/reason may contain PII — redact before exposing.
 
 Docs: https://angarika.ru · `docs/queue-sqlite.md`
 

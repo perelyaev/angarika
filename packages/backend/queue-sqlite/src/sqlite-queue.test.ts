@@ -283,6 +283,45 @@ describe('SqliteQueue: DLQ-инспекция', () => {
 
     await queue.close();
   });
+
+  it('реальный expiry даёт канонический visibility-timeout', async () => {
+    const filename = databasePath();
+    const clock = createClock();
+    const q1 = open({
+      filename,
+      maxAttempts: 1,
+      visibilityTimeoutMs: 1_000,
+      now: clock.now,
+    });
+    const q2 = open({ filename, now: clock.now });
+    const gate = deferred();
+    const started = deferred();
+
+    await q1.enqueue('expires.task', { n: 1 });
+    const consuming = q1.consume(async () => {
+      started.resolve(undefined);
+      await gate.promise;
+    });
+
+    await started.promise;
+    clock.advance(2_000);
+    const consuming2 = q2.consume(() => undefined);
+    await waitFor(async () => (await q2.stats()).dead === 1, 'DLQ после expiry', 5_000);
+
+    const page = await q2.dlqList();
+    expect(page.entries[0]).toMatchObject({
+      name: 'expires.task',
+      attempts: 1,
+      reason: 'visibility-timeout',
+      payload: { n: 1 },
+    });
+
+    gate.resolve(undefined);
+    await q1.close();
+    await q2.close();
+    await consuming;
+    await consuming2;
+  }, 20_000);
 });
 
 describe('SqliteQueue: claim и воркеры', () => {

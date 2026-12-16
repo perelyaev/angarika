@@ -78,14 +78,16 @@ describe('pages:build helper', () => {
     await writeFileIn(directory, 'app/docs/page.md', '# Docs\n');
     await writeFixturePackage(directory, '@angarika/render-react', {
       'build-pages.js':
-        'export function buildPages(options) { return Promise.resolve({ pages: options.pages.map((page) => ({ ...page, kind: "markdown" })) }); }\n',
+        'export function buildPages(options) { return Promise.resolve({ hash: "h", pages: options.pages.map((page) => ({ ...page, source: page.file, output: "docs/page.js", kind: "markdown", hash: "e" })) }); }\n',
     });
 
     const manifest = await buildProjectPages(directory);
 
-    expect(manifest.pages).toEqual([
-      { route: '/docs', file: 'app/docs/page.md', kind: 'markdown' },
-    ]);
+    expect(manifest.pages[0]).toMatchObject({
+      route: '/docs',
+      file: 'app/docs/page.md',
+      kind: 'markdown',
+    });
     expect(countBuiltPages(manifest.pages)).toBe(1);
   });
 });
@@ -100,4 +102,26 @@ it('невалидный ответ build-pages — ошибка, не пуст�
 
   await expect(buildProjectPages(directory)).rejects.toBeInstanceOf(CliError);
   await expect(buildProjectPages(directory)).rejects.toThrow(/не объект manifest/u);
+});
+
+it('manifest без pages — CliError, а не TypeError из countBuiltPages', async () => {
+  const directory = await createTempDir();
+  await writeFileIn(directory, 'app/page.tsx', 'export default function Page() { return null; }\n');
+  await writeFixturePackage(directory, '@angarika/render-react', {
+    'build-pages.js': 'export function buildPages() { return Promise.resolve({ hash: "h" }); }\n',
+  });
+
+  await expect(buildProjectPages(directory)).rejects.toBeInstanceOf(CliError);
+  await expect(buildProjectPages(directory)).rejects.toThrow(/manifest\.pages/u);
+});
+
+it('manifest с не-массивом pages — CliError', async () => {
+  const directory = await createTempDir();
+  await writeFileIn(directory, 'app/page.tsx', 'export default function Page() { return null; }\n');
+  await writeFixturePackage(directory, '@angarika/render-react', {
+    'build-pages.js':
+      'export function buildPages() { return Promise.resolve({ hash: "h", pages: "x" }); }\n',
+  });
+
+  await expect(buildProjectPages(directory)).rejects.toBeInstanceOf(CliError);
 });

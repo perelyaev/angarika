@@ -245,6 +245,11 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
 
       if (error instanceof HttpError) {
         // HttpError из data/стандартной схемы: статус и текст автора, без стека.
+        // 5xx — ошибка сервера, её нужно увидеть в onError, иначе инцидент
+        // остаётся без диагностики.
+        if (error.status >= 500 && page !== undefined) {
+          safeOnError(options.onError, error, page);
+        }
         return textResponse(error.status, error.message);
       }
 

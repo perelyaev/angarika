@@ -51,7 +51,8 @@ const stats = await queue.stats();
 
 `SqliteQueue.dlqList({ limit, cursor })` отдаёт страницу
 `{ entries, nextCursor? }` с `payload`, `attempts`, `reason`, `failedAt`.
-`reason` — сохранённая ошибка или `visibility-timeout`, если ошибки не было;
+`reason` — причина попадания в DLQ: ошибка handler-а или `visibility-timeout`
+при истечении окна;
 нераспарсенный payload возвращается строкой. Порядок — `failed_at DESC,
 id DESC`; cursor непрозрачный. Requeue из DLQ пока нет.
 
@@ -94,6 +95,7 @@ angarika queue:work --queue emails
 
 ## Ограничения
 
-- нет heartbeat: handler дольше `visibilityTimeoutMs` может быть взят повторно;- нет серверного планировщика/cron; только `delayMs`;
+- нет heartbeat: handler дольше `visibilityTimeoutMs` может быть взят повторно;
+- нет серверного планировщика/cron; только `delayMs`;
 - нет cross-process wakeup — polling;
 - метрики очереди — отдельный слой, не входит в MVP.

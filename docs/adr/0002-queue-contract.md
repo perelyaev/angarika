@@ -38,7 +38,8 @@ visibility и DLQ. До 1.10 эти гарантии жили в дизайн-д
   совместимости; at-least-once адаптеры обязаны его выставлять.
 - DLQ-инспекция — расширение SQLite, не `QueuePort`:
   `dlqList({ limit, cursor })` возвращает `{ entries, nextCursor? }`.
-  `reason` — сохранённая ошибка или `visibility-timeout`, если ошибки не было;
+  `reason` — причина попадания в DLQ: ошибка handler-а или `visibility-timeout`
+  при истечении окна (legacy-строки `visibility timeout: …` нормализуются);
   `payload` парсится из JSON, нераспарсенный отдаётся строкой. Cursor —
   base64url от `(failed_at, id)`, порядок `failed_at DESC, id DESC`.
   Requeue из DLQ в 1.11 не входит.

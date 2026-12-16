@@ -137,7 +137,8 @@ export function describeQueuePortContract(factory: QueuePortFactory): void {
       await q.close();
       await consuming;
 
-      expect(new Set(names)).toEqual(new Set(['job.a', 'job.b', 'job.c']));
+      expect(names).toHaveLength(3);
+      expect([...names].sort()).toEqual(['job.a', 'job.b', 'job.c']);
     });
 
     it('переживает unicode и спецсимволы в payload', async () => {
@@ -160,6 +161,22 @@ export function describeQueuePortContract(factory: QueuePortFactory): void {
       const id = await q.enqueue('any.task', { x: 1 });
       expect(typeof id).toBe('string');
       await q.close();
+    });
+
+    it('enqueue после close отклоняется', async () => {
+      const q = factory();
+      await q.close();
+
+      await expect(q.enqueue('late.task', { x: 1 })).rejects.toBeInstanceOf(Error);
+    });
+
+    it('второй consume на том же инстансе отклоняется', async () => {
+      const q = factory();
+      const consuming = q.consume(() => undefined);
+
+      await expect(q.consume(() => undefined)).rejects.toBeInstanceOf(Error);
+      await q.close();
+      await consuming;
     });
 
     it('исключение handler — неявный nack: onError получает ошибку и задачу', async () => {
@@ -332,7 +349,7 @@ export function describeAtLeastOnceQueueContract(harness: QueueHarness): void {
       expect(deliveries).toBe(afterDlq);
 
       const stats = await q.stats();
-      expect(stats.dead).toBeGreaterThanOrEqual(1);
+      expect(stats.dead).toBe(1);
 
       await q.close();
       await consuming;
@@ -352,7 +369,8 @@ export function describeAtLeastOnceQueueContract(harness: QueueHarness): void {
         maxSteps: 100,
         pollIntervalMs,
       });
-      expect(calls).toBeGreaterThanOrEqual(2);
+      await tick();
+      expect(calls).toBe(2);
 
       await q.close();
       await consuming;

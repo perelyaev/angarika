@@ -12,6 +12,7 @@ const PAGES: readonly PageRoute[] = [
   { route: '/cached', file: 'app/cached/page.tsx' },
   { route: '/xss', file: 'app/xss/page.tsx' },
   { route: '/error', file: 'app/error/page.tsx' },
+  { route: '/error-500', file: 'app/error-500/page.tsx' },
   { route: '/timeout', file: 'app/timeout/page.tsx' },
   { route: '/plain', file: 'app/plain/page.tsx' },
   { route: '/missing', file: 'app/missing/page.tsx' },
@@ -114,6 +115,18 @@ export async function data() {
 }
 `;
 
+const ERROR_500_PAGE = `
+import { HttpError } from '@angarika/core';
+
+export default function Page() {
+  return null;
+}
+
+export async function data() {
+  throw new HttpError(503, 'search_unavailable', { code: 'search_unavailable' });
+}
+`;
+
 const TIMEOUT_PAGE = `
 export default function Page() {
   return null;
@@ -169,6 +182,7 @@ describe('createPageHandler', () => {
       'cached/page.js': CACHED_PAGE,
       'xss/page.js': XSS_PAGE,
       'error/page.js': ERROR_PAGE,
+      'error-500/page.js': ERROR_500_PAGE,
       'timeout/page.js': TIMEOUT_PAGE,
       'plain/page.js': PLAIN_PAGE,
       'bad-props/page.js': BAD_PROPS_PAGE,
@@ -262,6 +276,24 @@ describe('createPageHandler', () => {
     expect(body).toContain('Нет доступа');
     expect(body).not.toContain('ERROR_PAGE');
     expect(body).not.toContain('at ');
+  });
+
+  it('HttpError 5xx попадает в onError один раз, details не утекают в тело', async () => {
+    const errors: unknown[] = [];
+    const errorHandler = createPageHandler({
+      root: join(tempRoot, 'app'),
+      buildDir,
+      pages: PAGES,
+      onError: (error) => errors.push(error),
+    });
+
+    const response = await errorHandler(new Request('http://localhost/error-500'));
+    const body = await response.text();
+
+    expect(response.status).toBe(503);
+    expect(body).toContain('search_unavailable');
+    expect(body).not.toContain('at ');
+    expect(errors).toHaveLength(1);
   });
 
   it('экранирует XSS-текст из data', async () => {

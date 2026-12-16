@@ -130,10 +130,22 @@ export function createDocsSiteApp(options: DocsSiteOptions = {}): App {
     throw new Error(`docs-site: нет ${indexPath}. ${BUILD_HINT} (search:index)`);
   }
 
+  let index: unknown;
   try {
-    JSON.parse(readFileSync(indexPath, 'utf8'));
+    index = JSON.parse(readFileSync(indexPath, 'utf8'));
   } catch (error) {
     throw new Error(`docs-site: битый ${indexPath}`, { cause: error });
+  }
+
+  if (
+    typeof index !== 'object' ||
+    index === null ||
+    !('version' in index) ||
+    index.version !== 1 ||
+    !('pages' in index) ||
+    !Array.isArray(index.pages)
+  ) {
+    throw new Error(`docs-site: неверный формат ${indexPath} (version/pages)`);
   }
 
   const app = createApp();

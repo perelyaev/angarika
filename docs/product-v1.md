@@ -333,3 +333,9 @@ fallback visibility-timeout, base64url cursor, raw payload не падает.
 
 docs/queue.md: attempts в API; ADR: attempts/DLQ в утвердительной форме;
 roadmap: следующий шаг requeue; kill-путь пишет канонический visibility-timeout.
+
+### Патч 1.11.2 — 503 onError, DLQ reason, manifest validation
+
+HttpError >=500 вызывает onError (диагностика 503); DLQ reason канонизирован
+и покрыт expiry-тестом; CLI валидирует manifest.pages/hash; memory отдаёт
+публичный QueueTask; сьют усилен (дубли, dead===1, calls===2, close/enqueue).
