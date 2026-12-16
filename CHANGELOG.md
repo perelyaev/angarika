@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.12.0] - 2026-12-16
+
+### feat
+
+- **queue**: dlqRequeue with clone semantics (84c0cfa)
+
 ## [1.11.2] - 2026-12-16
 
 ### fix
