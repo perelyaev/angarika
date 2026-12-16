@@ -52,7 +52,9 @@ export class MemoryPaymentProvider implements PaymentProvider {
   ): Promise<PaymentEvent> {
     const event = await Promise.resolve(parseWebhook(rawBody, headers, this.#secret));
     const payment = this.#payments.get(event.paymentId);
-    if (payment === undefined) throw new Error(`payment ${event.paymentId} не найден`);
+    // Неизвестный paymentId — аномалия провайдера/рестарта памяти. Не бросаем
+    // неконтрактный Error: событие вернётся как есть, статус не меняется.
+    if (payment === undefined) return event;
 
     const status = statusOf(event.type);
     if (status !== undefined) {

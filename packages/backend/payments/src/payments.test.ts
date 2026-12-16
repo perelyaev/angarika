@@ -97,6 +97,17 @@ describe('PaymentProvider: memory', () => {
       }),
     ).resolves.toMatchObject({ id: 'evt_1' });
   });
+
+  it('подписанный вебхук с неизвестным paymentId возвращает событие, не Error', async () => {
+    const provider = createMemoryPaymentProvider({ secret: 's3cret' });
+    const body = eventBody({ paymentId: 'missing' });
+
+    await expect(
+      provider.handleWebhook(body, {
+        'x-payment-signature': signWebhook(body, 's3cret'),
+      }),
+    ).resolves.toMatchObject({ paymentId: 'missing' });
+  });
 });
 
 describe('PaymentProvider: webhook queue и 503', () => {

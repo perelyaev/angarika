@@ -15,9 +15,13 @@ const payment = await payments.createPayment({
 });
 ```
 
-Вебхуки проверяют HMAC-SHA256 по **сырому телу** (`x-payment-signature`) и
-дедуплицируются по `event.id` перед `queue.enqueue('payment.event', event)`.
+Вебхуки проверяют HMAC-SHA256 по **сырому телу** (`x-payment-signature`).
+Дедуп по `event.id` на входе — best-effort; корректность даёт
+`PaymentEventConsumer.apply` с `UNIQUE(event_id)` у приложения.
 Подпись считается по байтам тела, не по повторно сериализованному JSON.
+
+ЮKassa `Idempotence-Key` передаётся в нижнем регистре (`idempotence-key`) —
+HTTP-заголовки регистронезависимы; в спеке провайдера имя в нижнем регистре.
 
 Если в кабинете ЮKassa доступна только IP-фильтрация, она настраивается на
 маршруте/прокси, а не в контракте.

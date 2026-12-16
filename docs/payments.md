@@ -8,7 +8,8 @@
 - `amount` — целое > 0 в минорных единицах ISO 4217 (для JPY — йены);
 - `idempotencyKey` обязателен и повторно возвращает тот же платёж;
 - вебхук: HMAC-SHA256 по сырому телу, заголовок `x-payment-signature`;
-- handler идемпотентен по `event.id`, затем `queue.enqueue('payment.event', event)`;
+- дедуп по `event.id` на входе — best-effort; корректность — durable
+  `PaymentEventConsumer.apply` с `UNIQUE(event_id)`;
 - без провайдера — `503 payments_unavailable`;
 - ЮKassa: `Idempotence-Key` из `idempotencyKey`, сырой ответ в `raw`.
 
