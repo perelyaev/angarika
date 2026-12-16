@@ -30,6 +30,11 @@ export function mapYooKassaStatus(status: string): PaymentStatus {
   }
 }
 
+/**
+ * Скелет сверен со спецификацией, но не с живым кабинетом ЮKassa.
+ * Перед боем проверить формат подписи и Idempotence-Key на тестовом
+ * окружении провайдера. Поддерживается только RUB.
+ */
 export function createYooKassaProvider(options: YooKassaOptions): PaymentProvider {
   const baseUrl = options.baseUrl ?? 'https://api.yookassa.ru/v3';
   const authorization = `Basic ${Buffer.from(`${options.shopId}:${options.secretKey}`).toString('base64')}`;
@@ -72,6 +77,9 @@ export function createYooKassaProvider(options: YooKassaOptions): PaymentProvide
 
   return {
     async createPayment(input: CreatePaymentInput): Promise<PaymentSnapshot> {
+      if (input.currency !== 'RUB') {
+        throw new RangeError('ЮKassa-скелет поддерживает только RUB');
+      }
       const raw = await call('/payments', {
         method: 'POST',
         headers: { 'idempotence-key': input.idempotencyKey },

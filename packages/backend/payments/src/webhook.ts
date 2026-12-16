@@ -31,7 +31,10 @@ export function parseWebhook(
   headers: Readonly<Record<string, string>>,
   secret: string,
 ): PaymentEvent {
-  const signature = headers['x-payment-signature'] ?? headers['X-Payment-Signature'];
+  const normalized = Object.fromEntries(
+    Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]),
+  );
+  const signature = normalized['x-payment-signature'];
   if (signature === undefined || signature === '') {
     throw new PaymentWebhookError('invalid_signature', 'нет x-payment-signature');
   }
