@@ -1,6 +1,6 @@
 {
   "name": "@angarika/payments",
-  "version": "1.14.0",
+  "version": "1.14.1",
   "private": false,
   "description": "PaymentProvider для Angarika: контракт, memory-провайдер и идемпотентные вебхуки",
   "license": "MIT",

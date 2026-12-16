@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.14.1] - 2026-12-16
+
+### feat
+
+- **payments**: webhook endpoint and idempotent consumer contract (e91427b)
+
 ## [1.14.0] - 2026-12-16
 
 ### feat
