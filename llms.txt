@@ -65,7 +65,7 @@
 - [@angarika/render-react](https://www.npmjs.com/package/@angarika/render-react): SSR-рендер страниц Angarika: createPageHandler, layouts, markdown и сборка app/ через esbuild/marked
 - [@angarika/storage](https://www.npmjs.com/package/@angarika/storage): StoragePort и in-memory key-value хранилище для Angarika
 - [@angarika/storage-sqlite](https://www.npmjs.com/package/@angarika/storage-sqlite): SQLite StoragePort для Angarika: персистентность между рестартами
-- [@angarika/testing](https://www.npmjs.com/package/@angarika/testing): Тестовый транспорт Angarika: виртуальные сокеты и апгрейды без сети
+- [@angarika/testing](https://www.npmjs.com/package/@angarika/testing): Тестовые контракт-сьюты Angarika: транспорт, storage, rate-limit и очередь
 - [@angarika/vue](https://www.npmjs.com/package/@angarika/vue): Vue-адаптеры Angarika: плагин клиента, useQuery и useMutation с AbortSignal
 - [@angarika/websocket](https://www.npmjs.com/package/@angarika/websocket): WebSocket-транспорт Angarika для Node на основе ws
 - [create-angarika](https://www.npmjs.com/package/create-angarika): Создание приложения Angarika: npm create angarika

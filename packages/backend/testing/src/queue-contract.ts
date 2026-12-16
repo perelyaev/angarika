@@ -12,6 +12,11 @@
  */
 import { describe, expect, it } from 'vitest';
 
+/**
+ * Структурные копии QueuePort/QueueTask, а не импорт из @angarika/core:
+ * сьют должен компилироваться против произвольного адаптера и не тянуть
+ * core в runtime. Расхождение с портом ловит typecheck самих адаптеров.
+ */
 export interface QueueTaskLike {
   id: string;
   name: string;
@@ -308,8 +313,8 @@ export function describeAtLeastOnceQueueContract(harness: QueueHarness): void {
         throw new Error('always fails');
       });
       await untilClock(() => deliveries >= maxAttempts, clock, {
-        stepMs: 500,
-        maxSteps: 400,
+        stepMs: 5_000,
+        maxSteps: 50,
         pollIntervalMs,
       });
 

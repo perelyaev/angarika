@@ -2,7 +2,7 @@
   "name": "@angarika/testing",
   "version": "1.10.0",
   "private": false,
-  "description": "Тестовый транспорт Angarika: виртуальные сокеты и апгрейды без сети",
+  "description": "Тестовые контракт-сьюты Angarika: транспорт, storage, rate-limit и очередь",
   "license": "MIT",
   "type": "module",
   "main": "dist/index.js",

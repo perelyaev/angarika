@@ -1,17 +1,20 @@
 # Ревью: @angarika/testing
 
-- **Версия:** 1.5.0
+- **Версия:** 1.10.0
 - **Каталог:** `packages/backend/testing`
 - **Пакет опубликован:** да, npm `latest`
 
 ## 1. Назначение
 
-MemoryTransport и переиспользуемые contract suites для портов.
+MemoryTransport и переиспользуемые контракт-сьюты для портов, включая очередь.
 
 ## 2. Публичный API
 
 - `MemoryTransport`
+- `describeStorageContract`
 - `describeRateLimitContract`
+- `describeQueuePortContract`
+- `describeAtLeastOnceQueueContract`
 - `contract helpers`
 
 ## 3. Зависимости и границы
@@ -33,13 +36,14 @@ MemoryTransport и переиспользуемые contract suites для по�
 
 ## 6. Файлы в ревью
 
-Исходники (5):
+Исходники (6):
 
 - `src/index.ts`
 - `src/memory-transport.test.ts`
 - `src/memory-transport.ts`
 - `src/rate-limit-contract.ts`
 - `src/storage-contract.ts`
+- `src/queue-contract.ts`
 
 Тесты (1):
 
