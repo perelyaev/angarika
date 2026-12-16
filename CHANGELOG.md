@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.14.2] - 2026-12-16
+
+### fix
+
+- **payments**: align docs and unknown payment webhook (3f037ce)
+
 ## [1.14.1] - 2026-12-16
 
 ### feat
