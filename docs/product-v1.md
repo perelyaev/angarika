@@ -322,3 +322,9 @@ build-pages → CliError, а не пустой manifest (+тест).
 
 Добавлены describeQueuePortContract и describeAtLeastOnceQueueContract в
 @angarika/testing; memory проходит базовый уровень, SQLite — оба. ADR 0002.
+
+### 1.11.0 — attempts и DLQ-инспекция
+
+QueueTask.attempts 1-based (memory=1, SQLite=claim), тест монотонности по
+claim. SqliteQueue.dlqList({limit,cursor}) с payload/attempts/reason,
+fallback visibility-timeout, base64url cursor, raw payload не падает.

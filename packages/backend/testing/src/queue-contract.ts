@@ -21,6 +21,8 @@ export interface QueueTaskLike {
   id: string;
   name: string;
   payload: unknown;
+  /** Номер доставки, 1-based. */
+  attempts?: number;
 }
 
 export interface QueuePortLike {
@@ -107,17 +109,19 @@ export function describeQueuePortContract(factory: QueuePortFactory): void {
   describe('QueuePort: базовый контракт', () => {
     it('доставляет задачу без ретраев в успешном сценарии', async () => {
       const q = factory();
-      const seen: { name: string; payload: unknown }[] = [];
+      const seen: { name: string; payload: unknown; attempts: number | undefined }[] = [];
       await q.enqueue('mail.send', { to: 'user@example.com' });
 
       const consuming = q.consume((task) => {
-        seen.push({ name: task.name, payload: task.payload });
+        seen.push({ name: task.name, payload: task.payload, attempts: task.attempts });
       });
       await waitFor(() => seen.length >= 1);
       await q.close();
       await consuming;
 
-      expect(seen).toEqual([{ name: 'mail.send', payload: { to: 'user@example.com' } }]);
+      expect(seen).toEqual([
+        { name: 'mail.send', payload: { to: 'user@example.com' }, attempts: 1 },
+      ]);
     });
 
     it('доставляет несколько задач без дубликатов у одного потребителя', async () => {
@@ -221,9 +225,9 @@ export function describeAtLeastOnceQueueContract(harness: QueueHarness): void {
 
       await q1.enqueue('mail.send', { to: 'a@b' });
 
-      const delivered: { who: string; payload: unknown }[] = [];
+      const delivered: { who: string; payload: unknown; attempts: number | undefined }[] = [];
       const consuming1 = q1.consume(async (task) => {
-        delivered.push({ who: 'q1', payload: task.payload });
+        delivered.push({ who: 'q1', payload: task.payload, attempts: task.attempts });
         await firstDone;
       });
       await untilClock(() => delivered.some((entry) => entry.who === 'q1'), clock, {
@@ -233,7 +237,7 @@ export function describeAtLeastOnceQueueContract(harness: QueueHarness): void {
 
       let secondDone = false;
       const consuming2 = q2.consume((task) => {
-        delivered.push({ who: 'q2', payload: task.payload });
+        delivered.push({ who: 'q2', payload: task.payload, attempts: task.attempts });
         secondDone = true;
       });
 
@@ -245,6 +249,8 @@ export function describeAtLeastOnceQueueContract(harness: QueueHarness): void {
         stepMs: Math.max(50, Math.floor(visibilityMs / 20)),
         pollIntervalMs,
       });
+      expect(delivered.find((entry) => entry.who === 'q1')?.attempts).toBe(1);
+      expect(delivered.find((entry) => entry.who === 'q2')?.attempts).toBe(2);
 
       resolveFirst();
       await flush();
@@ -347,6 +353,26 @@ export function describeAtLeastOnceQueueContract(harness: QueueHarness): void {
         pollIntervalMs,
       });
       expect(calls).toBeGreaterThanOrEqual(2);
+
+      await q.close();
+      await consuming;
+    });
+
+    it('attempts растёт по claim: 1, 2, …', async () => {
+      const q = await harness.single({ now: () => clock.now() });
+      const seen: number[] = [];
+      await q.enqueue('attempts.task', { n: 1 });
+
+      const consuming = q.consume((task) => {
+        seen.push(task.attempts ?? 0);
+        if (seen.length === 1) throw new Error('retry');
+      });
+      await untilClock(() => seen.length >= 2, clock, {
+        stepMs: 500,
+        maxSteps: 100,
+        pollIntervalMs,
+      });
+      expect(seen.slice(0, 2)).toEqual([1, 2]);
 
       await q.close();
       await consuming;

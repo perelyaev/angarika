@@ -33,6 +33,15 @@ visibility и DLQ. До 1.10 эти гарантии жили в дизайн-д
   задержка.
 - Сьюты используют module-level `clock` и предполагают **последовательный**
   запуск тестов одного файла; конкурентный запуск не поддерживается.
+- `QueueTask.attempts` — номер доставки, 1-based. Memory всегда отдаёт `1`,
+  SQLite — значение claim-а. В 1.x поле опционально для структурной
+  совместимости; at-least-once адаптеры обязаны его выставлять.
+- DLQ-инспекция — расширение SQLite, не `QueuePort`:
+  `dlqList({ limit, cursor })` возвращает `{ entries, nextCursor? }`.
+  `reason` — сохранённая ошибка или `visibility-timeout`, если ошибки не было;
+  `payload` парсится из JSON, нераспарсенный отдаётся строкой. Cursor —
+  base64url от `(failed_at, id)`, порядок `failed_at DESC, id DESC`.
+  Requeue из DLQ в 1.11 не входит.
 
 ## Последствия
 

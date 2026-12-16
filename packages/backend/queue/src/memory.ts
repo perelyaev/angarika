@@ -57,7 +57,14 @@ export class MemoryQueue implements QueuePort {
     }
 
     const id = `task-${String(++this.#id)}`;
-    this.#tasks.push({ id, name, payload, dueAt: Date.now() + delayMs, seq: ++this.#seq });
+    this.#tasks.push({
+      id,
+      name,
+      payload,
+      attempts: 1,
+      dueAt: Date.now() + delayMs,
+      seq: ++this.#seq,
+    });
     this.#tasks.sort((a, b) => a.dueAt - b.dueAt || a.seq - b.seq);
     this.#wake?.();
 

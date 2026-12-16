@@ -63,6 +63,12 @@ export interface QueueTask {
   id: string;
   name: string;
   payload: unknown;
+  /**
+   * Номер доставки, 1-based. Memory всегда отдаёт 1 (ретраев нет),
+   * SQLite — значение claim-а: 1, 2, 3… Поле опционально в 1.x для
+   * структурной совместимости; at-least-once адаптеры обязаны его выставлять.
+   */
+  attempts?: number;
 }
 
 export type QueueHandler = (task: QueueTask) => void | Promise<void>;

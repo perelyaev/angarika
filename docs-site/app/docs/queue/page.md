@@ -36,6 +36,7 @@ const stats = await queue.stats();
 
 - **at-least-once**: handler должен быть идемпотентным; дубли возможны после
   падения воркера, истечения visibility и shutdown-release;
+- `task.attempts` — номер доставки, 1-based; memory всегда отдаёт `1`;
 - claim идёт под `BEGIN IMMEDIATE`, с `busy_timeout`; `visibilityTimeoutMs`
   настраивается, heartbeat пока нет — окно фиксированное;
 - ошибка handler → backoff, затем DLQ; `stats()` показывает `queued`,
@@ -45,6 +46,14 @@ const stats = await queue.stats();
 - FIFO не гарантирован в SQLite-пути (retry/backoff и конкуренты); memory-адаптер
   держит FIFO среди готовых задач;
 - один SQLite writer; `:memory:` не поддерживается.
+
+### DLQ-инспекция
+
+`SqliteQueue.dlqList({ limit, cursor })` отдаёт страницу
+`{ entries, nextCursor? }` с `payload`, `attempts`, `reason`, `failedAt`.
+`reason` — сохранённая ошибка или `visibility-timeout`, если ошибки не было;
+нераспарсенный payload возвращается строкой. Порядок — `failed_at DESC,
+id DESC`; cursor непрозрачный. Requeue из DLQ пока нет.
 
 ## Воркер
 

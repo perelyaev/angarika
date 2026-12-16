@@ -213,6 +213,78 @@ describe('SqliteQueue: схема и миграция', () => {
   });
 });
 
+describe('SqliteQueue: DLQ-инспекция', () => {
+  it('dlqList отдаёт payload, attempts и reason последней доставки', async () => {
+    const filename = databasePath();
+    const clock = createClock();
+    const queue = open({ filename, maxAttempts: 2, now: clock.now });
+    const seen: number[] = [];
+
+    await queue.enqueue('poison.task', { n: 1 });
+    const done = queue.consume((task) => {
+      seen.push(task.attempts ?? 0);
+      throw new Error('boom');
+    });
+
+    await waitFor(
+      async () => {
+        clock.advance(1_000);
+        return (await queue.stats()).dead === 1;
+      },
+      'задача попала в DLQ',
+      5_000,
+    );
+
+    const page = await queue.dlqList();
+    expect(page.entries).toHaveLength(1);
+    expect(page.entries[0]).toMatchObject({
+      name: 'poison.task',
+      payload: { n: 1 },
+      attempts: 2,
+      reason: 'boom',
+    });
+    expect(page.entries[0]?.attempts).toBe(seen[seen.length - 1]);
+
+    await queue.close();
+    await done;
+  });
+
+  it('dlqList листает стабильно и отдаёт fallback reason для null-error', async () => {
+    const filename = databasePath();
+    const queue = open({ filename });
+    await queue.stats();
+    const db = new DatabaseSync(filename);
+    const insert = db.prepare(`
+      INSERT INTO queue_dead_letters (id, queue, name, payload, attempts, error, failed_at)
+      VALUES (?, 'default', ?, ?, ?, ?, ?)
+    `);
+
+    insert.run('dead-a', 'manual', 'not-json', 3, null, 100);
+    insert.run('dead-b', 'manual', '{"ok":true}', 2, 'boom', 100);
+    insert.run('dead-c', 'manual', '{"ok":true}', 1, 'boom', 200);
+    db.close();
+
+    const first = await queue.dlqList({ limit: 2 });
+    expect(first.entries.map((entry) => entry.id)).toEqual(['dead-c', 'dead-b']);
+    expect(first.entries[0]?.payload).toEqual({ ok: true });
+    expect(first.entries[1]?.reason).toBe('boom');
+    expect(first.nextCursor).toBeTypeOf('string');
+
+    const cursor = first.nextCursor;
+    if (cursor === undefined) throw new Error('nextCursor отсутствует');
+    const second = await queue.dlqList({ limit: 2, cursor });
+    expect(second.entries.map((entry) => entry.id)).toEqual(['dead-a']);
+    expect(second.entries[0]?.payload).toBe('not-json');
+    expect(second.entries[0]?.reason).toBe('visibility-timeout');
+    expect(second.nextCursor).toBeUndefined();
+
+    await expect(queue.dlqList({ limit: 0 })).rejects.toBeInstanceOf(RangeError);
+    await expect(queue.dlqList({ cursor: 'not-a-cursor' })).rejects.toBeInstanceOf(RangeError);
+
+    await queue.close();
+  });
+});
+
 describe('SqliteQueue: claim и воркеры', () => {
   it('два воркера на одном файле не берут одну задачу', async () => {
     const filename = databasePath();
@@ -361,7 +433,7 @@ describe('SqliteQueue: claim и воркеры', () => {
 
     clock.advance(5_000);
     await waitFor(() => tasks.length === 1, 'задача созрела');
-    expect(tasks[0]).toEqual({ id, name: 'later', payload: { n: 1 } });
+    expect(tasks[0]).toEqual({ id, name: 'later', payload: { n: 1 }, attempts: 1 });
     await waitFor(async () => (await queue.stats()).queued === 0, 'задача подтверждена');
 
     await queue.close();

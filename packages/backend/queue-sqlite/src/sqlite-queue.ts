@@ -53,6 +53,15 @@ interface ReleaseRow {
   readonly attempts: number;
 }
 
+interface DeadLetterRow {
+  readonly id: string;
+  readonly name: string;
+  readonly payload: string;
+  readonly attempts: number;
+  readonly error: string | null;
+  readonly failed_at: number;
+}
+
 interface Statements {
   readonly insertJob: Statement;
   readonly claim: Statement;
@@ -70,6 +79,8 @@ interface Statements {
   readonly countQueued: Statement;
   readonly countReserved: Statement;
   readonly countDead: Statement;
+  readonly selectDeadPage: Statement;
+  readonly selectDeadPageAfter: Statement;
 }
 
 export interface SqliteQueueOptions {
@@ -102,6 +113,28 @@ export interface SqliteQueueStats {
   readonly reserved: number;
   /** Записи в dead-letter таблице. */
   readonly dead: number;
+}
+
+export interface DeadLetter {
+  readonly id: string;
+  readonly name: string;
+  readonly payload: unknown;
+  readonly attempts: number;
+  /** Причина: сохранённая ошибка или `visibility-timeout`, если ошибки не было. */
+  readonly reason: string;
+  readonly failedAt: number;
+}
+
+export interface DeadLetterPage {
+  readonly entries: readonly DeadLetter[];
+  readonly nextCursor?: string;
+}
+
+export interface DeadLetterListOptions {
+  /** Размер страницы, 1..200; по умолчанию 50. */
+  readonly limit?: number;
+  /** Непрозрачный курсор из предыдущей страницы. */
+  readonly cursor?: string;
 }
 
 /**
@@ -277,7 +310,67 @@ function prepareStatements(db: DatabaseSync): Statements {
       "SELECT COUNT(*) AS count FROM queue_jobs WHERE queue = ? AND status = 'reserved'",
     ),
     countDead: db.prepare('SELECT COUNT(*) AS count FROM queue_dead_letters WHERE queue = ?'),
+    selectDeadPage: db.prepare(`
+      SELECT id, name, payload, attempts, error, failed_at
+        FROM queue_dead_letters
+       WHERE queue = ?
+       ORDER BY failed_at DESC, id DESC
+       LIMIT ?
+    `),
+    selectDeadPageAfter: db.prepare(`
+      SELECT id, name, payload, attempts, error, failed_at
+        FROM queue_dead_letters
+       WHERE queue = ?
+         AND (failed_at < ? OR (failed_at = ? AND id < ?))
+       ORDER BY failed_at DESC, id DESC
+       LIMIT ?
+    `),
   };
+}
+
+function normalizeDeadLetterLimit(limit: number | undefined): number {
+  if (limit === undefined) return 50;
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+    throw new RangeError('dlqList: limit должен быть целым 1..200');
+  }
+  return limit;
+}
+
+function encodeDeadLetterCursor(failedAt: number, id: string): string {
+  return Buffer.from(JSON.stringify({ failedAt, id }), 'utf8').toString('base64url');
+}
+
+function decodeDeadLetterCursor(cursor: string): { failedAt: number; id: string } {
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+    if (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      'failedAt' in parsed &&
+      'id' in parsed &&
+      typeof parsed.failedAt === 'number' &&
+      Number.isFinite(parsed.failedAt) &&
+      typeof parsed.id === 'string'
+    ) {
+      return { failedAt: parsed.failedAt, id: parsed.id };
+    }
+  } catch {
+    // Ниже — единая ошибка формата.
+  }
+
+  throw new RangeError('dlqList: неверный cursor');
+}
+
+function parseDeadLetterPayload(payload: string): unknown {
+  try {
+    return JSON.parse(payload);
+  } catch {
+    return payload;
+  }
+}
+
+function deadLetterReason(error: string | null): string {
+  return error === null || error.trim() === '' ? 'visibility-timeout' : error;
 }
 
 /**
@@ -434,6 +527,42 @@ export class SqliteQueue implements QueuePort {
       reserved: this.#count(this.#statements.countReserved),
       dead: this.#count(this.#statements.countDead),
     };
+  }
+
+  async dlqList(options: DeadLetterListOptions = {}): Promise<DeadLetterPage> {
+    await this.#ready;
+
+    if (this.#dbClosed || this.#statements === undefined) {
+      throw new Error('Queue: очередь закрыта');
+    }
+
+    const limit = normalizeDeadLetterLimit(options.limit);
+    const cursor = options.cursor === undefined ? null : decodeDeadLetterCursor(options.cursor);
+    const rows = (cursor === null
+      ? this.#statements.selectDeadPage.all(this.#queue, limit + 1)
+      : this.#statements.selectDeadPageAfter.all(
+          this.#queue,
+          cursor.failedAt,
+          cursor.failedAt,
+          cursor.id,
+          limit + 1,
+        )) as unknown as readonly DeadLetterRow[];
+
+    const hasMore = rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+    const entries = pageRows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      payload: parseDeadLetterPayload(row.payload),
+      attempts: row.attempts,
+      reason: deadLetterReason(row.error),
+      failedAt: row.failed_at,
+    }));
+    const last = entries[entries.length - 1];
+
+    return hasMore && last !== undefined
+      ? { entries, nextCursor: encodeDeadLetterCursor(last.failedAt, last.id) }
+      : { entries };
   }
 
   close(): Promise<void> {
@@ -595,7 +724,12 @@ export class SqliteQueue implements QueuePort {
     let task: QueueTask;
 
     try {
-      task = { id: job.id, name: job.name, payload: JSON.parse(job.payload) as unknown };
+      task = {
+        id: job.id,
+        name: job.name,
+        payload: JSON.parse(job.payload) as unknown,
+        attempts: job.attempts,
+      };
     } catch (error) {
       this.#nack(job, error);
       this.#reportError(options, error, { id: job.id, name: job.name, payload: job.payload });
