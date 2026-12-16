@@ -72,4 +72,4 @@ export {
   type WebSocketPort,
 } from './ws.js';
 
-export const VERSION = '1.12.1';
+export const VERSION = '1.13.0';

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.13.0] - 2026-12-16
+
+### feat
+
+- **core**: request_id from inbound header (64f6e73)
+
 ## [1.12.1] - 2026-12-16
 
 ### test
