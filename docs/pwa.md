@@ -56,11 +56,19 @@ const result = await queue.replay();
 - `retry(id, { headers })` использует свежие заголовки для одной отправки и не
   сохраняет их; после перелогина UI передаёт сюда токен. (Deny-list — политика
   хранения; переданные на retry заголовки в IndexedDB не попадают.)
+  `retry` берёт тот же Web Lock с ожиданием, поэтому не обгоняет активный
+  `replay()` и не ломает порядок `seq`.
+- `idempotencyKey` при непустом значении уходит заголовком
+  `Idempotency-Key` (имя задаётся `idempotencyHeader`, по умолчанию
+  `idempotency-key`). Клиентский дедуп — по `(method, url, idempotencyKey)`:
+  повторный `enqueue` с тем же ключом возвращает существующую запись, а не
+  создаёт вторую. Индекс `dedupeKey` уникальный, пустой ключ не индексируется.
 - Ответы: `2xx` → `sent`; network/5xx/408/429 → backoff и повтор до
   `maxAttempts`; прочие `4xx` → `failed` сразу, с `reason`, `statusCode` и
   фрагментом тела; `401/403` → `unauthorized`, `409` → `conflict`.
   `Retry-After` понимает секунды и HTTP-дату. Backoff ограничен
-  `capDelayMs` (по умолчанию 30 с) и имеет джиттер.
+  `capDelayMs` (по умолчанию 30 с) и имеет джиттер; явный `Retry-After`
+  сервера этим cap-ом не срезается.
 - `replay()` не ждёт backoff-задержек: запись с будущим `nextAttemptAt`
   пропускается (`skipped`), управление возвращается сразу.
 - `replay()` живёт в окне: берёт Web Lock `angarika-offline-replay`; при
@@ -71,3 +79,6 @@ const result = await queue.replay();
 - Fallback без Web Locks — claim-запись в IndexedDB: TTL 30 с, heartbeat 5 с;
   без Web Locks гарантия «один replay» слабее и зависит от TTL.
 - `needsAuth` не ретраится автоматически; `retry(id)` сбрасывает `attempts`.
+- `fetch` идёт с `credentials: 'same-origin'`; при ошибке store в `replay`
+  вызывается `onError`, наружу исключение не выбрасывается, возвращается
+  частичный результат. `now` переснимается на каждой записи цикла.

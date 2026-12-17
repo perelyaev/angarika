@@ -8,6 +8,7 @@ export interface NewMutation {
   readonly body: string | Uint8Array;
   readonly requestId: string;
   readonly idempotencyKey: string;
+  readonly dedupeKey?: string;
   readonly needsAuth: boolean;
   readonly enqueuedAt: number;
 }
@@ -61,11 +62,19 @@ function transactionDone(tx: IDBTransaction): Promise<void> {
 
 export function createMemoryOfflineStore(): OfflineStore {
   const records = new Map<string, OfflineMutationRecord>();
+  const dedupe = new Map<string, string>();
   let seq = 0;
   let claim: { owner: string; expiresAt: number } | undefined;
 
   return {
     add(mutation) {
+      if (mutation.dedupeKey !== undefined) {
+        const existingId = dedupe.get(mutation.dedupeKey);
+        if (existingId !== undefined) {
+          const existing = records.get(existingId);
+          if (existing !== undefined) return Promise.resolve(existing);
+        }
+      }
       seq += 1;
       const record: OfflineMutationRecord = {
         ...mutation,
@@ -78,6 +87,7 @@ export function createMemoryOfflineStore(): OfflineStore {
         nextAttemptAt: 0,
       };
       records.set(record.id, record);
+      if (mutation.dedupeKey !== undefined) dedupe.set(mutation.dedupeKey, record.id);
       return Promise.resolve(record);
     },
     listPending() {
@@ -127,13 +137,19 @@ export async function openIndexedDbOfflineStore(
 ): Promise<OfflineStore | null> {
   if (factory === undefined) return null;
 
-  const open = factory.open(name, 1);
+  const open = factory.open(name, 2);
   const database = await new Promise<IDBDatabase>((resolve, reject) => {
     open.onupgradeneeded = () => {
       const db = open.result;
+      let mutations: IDBObjectStore | undefined;
       if (!db.objectStoreNames.contains(STORE)) {
-        const store = db.createObjectStore(STORE, { keyPath: 'id' });
-        store.createIndex('seq', 'seq', { unique: true });
+        mutations = db.createObjectStore(STORE, { keyPath: 'id' });
+        mutations.createIndex('seq', 'seq', { unique: true });
+      } else if (open.transaction !== null) {
+        mutations = open.transaction.objectStore(STORE);
+      }
+      if (mutations !== undefined && !mutations.indexNames.contains('dedupeKey')) {
+        mutations.createIndex('dedupeKey', 'dedupeKey', { unique: true });
       }
       if (!db.objectStoreNames.contains(META)) {
         db.createObjectStore(META, { keyPath: 'key' });
@@ -153,26 +169,42 @@ export async function openIndexedDbOfflineStore(
         const tx = database.transaction([STORE, META], 'readwrite');
         const meta = tx.objectStore(META);
         const mutations = tx.objectStore(STORE);
-        const seqRequest = meta.get(SEQ_KEY);
         let record: OfflineMutationRecord | undefined;
 
-        seqRequest.onsuccess = () => {
-          const current =
-            (seqRequest.result as { readonly value?: number } | undefined)?.value ?? 0;
-          const next = current + 1;
-          meta.put({ key: SEQ_KEY, value: next });
-          record = {
-            ...mutation,
-            seq: next,
-            attempts: 0,
-            status: 'pending',
-            reason: '',
-            statusCode: 0,
-            responseBody: '',
-            nextAttemptAt: 0,
+        const insert = (): void => {
+          const seqRequest = meta.get(SEQ_KEY);
+          seqRequest.onsuccess = () => {
+            const current =
+              (seqRequest.result as { readonly value?: number } | undefined)?.value ?? 0;
+            const next = current + 1;
+            meta.put({ key: SEQ_KEY, value: next });
+            record = {
+              ...mutation,
+              seq: next,
+              attempts: 0,
+              status: 'pending',
+              reason: '',
+              statusCode: 0,
+              responseBody: '',
+              nextAttemptAt: 0,
+            };
+            mutations.add(record);
           };
-          mutations.add(record);
         };
+
+        if (mutation.dedupeKey !== undefined) {
+          const lookup = mutations.index('dedupeKey').get(mutation.dedupeKey);
+          lookup.onsuccess = () => {
+            const existing = lookup.result as OfflineMutationRecord | undefined;
+            if (existing === undefined) {
+              insert();
+            } else {
+              record = existing;
+            }
+          };
+        } else {
+          insert();
+        }
 
         tx.oncomplete = () => {
           if (record === undefined) {

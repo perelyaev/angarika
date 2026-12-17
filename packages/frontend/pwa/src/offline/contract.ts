@@ -32,6 +32,8 @@ export interface OfflineMutationRecord {
   readonly body: string | Uint8Array;
   readonly requestId: string;
   readonly idempotencyKey: string;
+  /** Внутренний ключ клиентского дедупа: method + url + idempotencyKey. */
+  readonly dedupeKey?: string;
   attempts: number;
   status: OfflineStatus;
   /** Причина терминального отказа или последней попытки. */

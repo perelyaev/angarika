@@ -12,6 +12,12 @@
 attempts, status, reason, statusCode, responseBody, needsAuth,
 nextAttemptAt, enqueuedAt }`. Порядок — `seq`, выдаваемый в той же
   транзакции, что и вставка.
+- `idempotencyKey` — не мёртвое поле: при отправке уходит заголовком
+  `Idempotency-Key` (имя настраивается `idempotencyHeader`, по умолчанию
+  `idempotency-key`). Клиентский дедуп — по `(method, url, idempotencyKey)`
+  через уникальный индекс `dedupeKey` (IndexedDB) / map (memory); повторный
+  `enqueue` с тем же ключом возвращает существующую запись. Пустой ключ не
+  дедуплицируется.
 - `requestId` — маска ядра `[A-Za-z0-9._-]{8,128}`; константа сверяется
   тестом с `@angarika/core`.
 - Deny-list заголовков: `authorization`, `cookie`, `proxy-authorization`,
@@ -21,11 +27,19 @@ nextAttemptAt, enqueuedAt }`. Порядок — `seq`, выдаваемый в 
   заголовки используются для одной отправки и не сохраняются. Deny-list —
   политика хранения, не запрет отправки.
 - Классификация: 2xx → sent; network/5xx/408/429 → retry с backoff (cap 30 с,
-  джиттер, Retry-After секунды/HTTP-дата); прочие 4xx → failed сразу;
+  джиттер, Retry-After секунды/HTTP-дата); явный `Retry-After` не срезается
+  cap-ом — cap только для собственного экспоненциального backoff; прочие
+  4xx → failed сразу;
   401/403 → unauthorized; 409 → conflict. После `maxAttempts` → failed.
 - `replay()` последовательный, по одному; не ждёт backoff-задержек.
   Web Locks (`ifAvailable: true`) + отложенная повторная попытка взять лок;
   fallback — claim-запись в IndexedDB (TTL 30 с, heartbeat 5 с). Replay
   работает только в окне; SW лок не имеет.
+- `retry(id, { headers })` берёт тот же лок с ожиданием (не `ifAvailable`),
+  поэтому ручной ретрай сериализуется после текущего `replay()` и не
+  инвертирует порядок `seq`. Заголовки из `retry` используются для одной
+  отправки и не сохраняются.
 - `ReplayResult` — `{ processed, sent, failed, skipped }`; skipped включает
   needsAuth, backoff и записи, оставшиеся pending после retry.
+- `replay()` не выбрасывает наружу ошибки store: вызывает `onError` (если
+  задан) и возвращает частичный результат; записи остаются pending.

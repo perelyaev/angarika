@@ -89,6 +89,81 @@ describe('offline contract', () => {
     });
   });
 
+  it('idempotencyKey: клиентский дедуп и заголовок Idempotency-Key', async () => {
+    const calls: FetchCall[] = [];
+    const store = createMemoryOfflineStore();
+    let ifAvailable: boolean | undefined;
+    const locks: LockManagerLike = {
+      request: (_name, options, callback) => {
+        ifAvailable = options.ifAvailable;
+        return Promise.resolve(callback({}));
+      },
+    };
+    const queue = createOfflineQueue({
+      store,
+      locks,
+      fetch: (url, init) => {
+        calls.push({ url: requestUrl(url), init: init ?? {} });
+        return Promise.resolve(response(200, 'ok'));
+      },
+    });
+
+    const first = await queue.enqueue({
+      method: 'POST',
+      url: '/api/bookings',
+      body: '{}',
+      idempotencyKey: 'same-key',
+    });
+    const duplicate = await queue.enqueue({
+      method: 'POST',
+      url: '/api/bookings',
+      body: '{}',
+      idempotencyKey: 'same-key',
+    });
+    const other = await queue.enqueue({
+      method: 'POST',
+      url: '/api/bookings/2',
+      body: '{}',
+      idempotencyKey: 'same-key',
+    });
+
+    expect(duplicate.id).toBe(first.id);
+    expect(other.id).not.toBe(first.id);
+    expect(await store.countPending()).toBe(2);
+
+    await queue.replay();
+    expect(calls).toHaveLength(2);
+    expect(
+      calls.some(
+        (call) =>
+          call.init.headers &&
+          (call.init.headers as Record<string, string>)['idempotency-key'] === 'same-key',
+      ),
+    ).toBe(true);
+    ifAvailable = undefined;
+    await queue.retry(first.id, { headers: { authorization: 'Bearer x' } });
+    expect(ifAvailable).toBe(false);
+  });
+
+  it('Retry-After не срезается cap-ом собственного backoff', async () => {
+    const queue = createOfflineQueue({
+      store: createMemoryOfflineStore(),
+      fetch: () => Promise.resolve(response(503, 'busy', { 'retry-after': '7200' })),
+      now: () => 1_000,
+      capDelayMs: 30_000,
+    });
+    const record = await queue.enqueue({
+      method: 'POST',
+      url: '/api/x',
+      body: '{}',
+    });
+    await queue.replay();
+    await expect(queue.get(record.id)).resolves.toMatchObject({
+      status: 'pending',
+      nextAttemptAt: 1_000 + 7_200_000,
+    });
+  });
+
   it('4xx → failed сразу с причиной и куском тела; 409 → conflict', async () => {
     const store = createMemoryOfflineStore();
     const queue = createOfflineQueue({
@@ -276,6 +351,32 @@ describe('offline concurrency and persistence', () => {
     await expect(second.get(one.id)).resolves.toMatchObject({ status: 'sent' });
     const storedAuth = pending.find((item) => item.id === two.id);
     expect(storedAuth?.headers).not.toHaveProperty('Authorization');
+  });
+
+  it('IndexedDB: уникальный индекс дедупа не создаёт вторую запись', async () => {
+    const factory = new IDBFactory();
+    const store = await openIndexedDbOfflineStore(factory, 'offline-dedupe');
+    expect(store).not.toBeNull();
+    if (store === null) return;
+    const queue = createOfflineQueue({
+      store,
+      fetch: () => Promise.resolve(response(200)),
+    });
+
+    const first = await queue.enqueue({
+      method: 'PUT',
+      url: '/api/x',
+      body: '{}',
+      idempotencyKey: 'k',
+    });
+    const second = await queue.enqueue({
+      method: 'PUT',
+      url: '/api/x',
+      body: '{}',
+      idempotencyKey: 'k',
+    });
+    expect(second.id).toBe(first.id);
+    await expect(store.countPending()).resolves.toBe(1);
   });
 
   it('без IndexedDB очередь недоступна (уровень А, не падение)', async () => {

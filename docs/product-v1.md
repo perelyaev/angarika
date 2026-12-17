@@ -384,3 +384,10 @@ OfflineQueue: IndexedDB-очередь мутаций, транзакция seq+
 маске ядра, deny-list заголовков с needsAuth, retry с transient headers,
 классификация 2xx/4xx/5xx, Retry-After, backoff с cap/джиттером, Web Locks
 и claim-fallback, ReplayResult.
+
+### 1.17.1 — PWA уровень Б, дедуп и локи
+
+idempotencyKey: отправка Idempotency-Key (имя настраивается) и клиентский
+дедуп (method, url, ключ) через уникальный индекс; Retry-After не срезается
+cap-ом; retry() под тем же локом с ожиданием; credentials same-origin;
+onError для ошибок replay; now переснимается на итерации.

@@ -21,4 +21,5 @@ const sw = buildServiceWorker({
 
 SW и манифест — шаблоны сборки, не импорт в ядро. Офлайн-очередь мутаций —
 уровень Б (`src/offline/`): `openOfflineQueue`, IndexedDB, `replay()`,
-`retry(id, { headers })`. См. `docs/pwa.md`.
+`retry(id, { headers })`, дедуп по `(method, url, idempotencyKey)`,
+`Idempotency-Key` при отправке. См. `docs/pwa.md`.
