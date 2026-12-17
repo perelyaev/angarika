@@ -1,6 +1,6 @@
 {
   "name": "@angarika/cors",
-  "version": "1.16.0",
+  "version": "1.16.1",
   "private": false,
   "description": "CORS middleware для Angarika",
   "license": "MIT",

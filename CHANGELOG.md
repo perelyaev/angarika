@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.16.1] - 2026-12-17
+
+### fix
+
+- **pwa**: precache offline and behavior test (7b2fef7)
+
 ## [1.16.0] - 2026-12-17
 
 ### feat
