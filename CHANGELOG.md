@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.18.1] - 2026-12-17
+
+### fix
+
+- hash empty legacy bodies during dedupe migration (ed79e05)
+- legacy dedupe scope and YooKassa review follow-ups (5aee2bc)
+- close YooKassa and SW review blockers (faf49a6)
+- offline queue scope/dedupe and browser review fixes (84ebf89)
+
 ## [1.18.0] - 2026-12-17
 
 ### feat
