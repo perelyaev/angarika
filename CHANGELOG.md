@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.17.2] - 2026-12-17
+
+### fix
+
+- pre-release hotfix for payments and PWA (0f550f6)
+
 ## [1.17.1] - 2026-12-17
 
 ### fix
