@@ -55,6 +55,7 @@ const PUBLISH_ORDER = [
   // поэтому едет после порт-пакета очереди.
   '@angarika/queue-sqlite',
   '@angarika/node',
+  '@angarika/payments',
   '@angarika/auth',
   '@angarika/openapi',
   '@angarika/mcp',
@@ -66,6 +67,7 @@ const PUBLISH_ORDER = [
   // поэтому едут сразу после генератора.
   '@angarika/react',
   '@angarika/vue',
+  '@angarika/pwa',
   // SSR-страницы: runtime зависит только от core, React — peer.
   '@angarika/render-react',
   'create-angarika',
