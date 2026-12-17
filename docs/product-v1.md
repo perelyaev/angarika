@@ -372,3 +372,8 @@ ignored, rawBody route, enqueuePaymentEvent/deprecated helper, endpoint onError.
 
 SQLite restart-тест durable consumer (тот же файл → duplicate, одна запись);
 route читает arrayBuffer и передаёт все заголовки; оговорка о race в сьюте.
+
+### 1.16.0 — PWA уровень А
+
+@angarika/pwa: buildManifest и buildServiceWorker; force-cache →
+stale-while-revalidate, no-store → network/offline; SW вне ядра.

@@ -1,0 +1,37 @@
+{
+  "name": "@angarika/pwa",
+  "version": "1.15.1",
+  "private": false,
+  "description": "PWA для Angarika: манифест и service worker из cache-режимов страниц",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/perelyaev/angarika.git",
+    "directory": "packages/frontend/pwa"
+  },
+  "homepage": "https://angarika.ru",
+  "bugs": {
+    "url": "https://github.com/perelyaev/angarika/issues"
+  },
+  "keywords": [
+    "angarika",
+    "pwa",
+    "service-worker"
+  ]
+}

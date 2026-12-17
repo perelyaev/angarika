@@ -3,8 +3,9 @@ import { createPaymentWebhookEndpoint, type PaymentWebhookEndpointOptions } from
 import type { PaymentProvider } from './ports.js';
 
 /**
- * Маршрут для app.handle: тело читается один раз как текст и не парсится
- * до проверки подписи. x-request-id формирует HTTP-слой ядра.
+ * Маршрут для app.handle: тело читается один раз как сырые байты
+ * (fallback — UTF-8 text) и не парсится до проверки подписи.
+ * x-request-id формирует HTTP-слой ядра.
  */
 export function createPaymentWebhookRoute(
   provider: PaymentProvider,

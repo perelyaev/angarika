@@ -16,15 +16,20 @@ afterAll(() => {
   }
 });
 
-function consumer(filename: string): PaymentEventConsumer {
+function consumer(filename: string): { consumer: PaymentEventConsumer; close: () => void } {
   const db = new DatabaseSync(filename);
   db.exec('CREATE TABLE IF NOT EXISTS payment_events (event_id TEXT PRIMARY KEY)');
   const insert = db.prepare('INSERT OR IGNORE INTO payment_events (event_id) VALUES (?)');
 
   return {
-    apply(event: PaymentEvent) {
-      const result = insert.run(event.id);
-      return Promise.resolve(result.changes === 0 ? 'duplicate' : 'applied');
+    consumer: {
+      apply(event: PaymentEvent) {
+        const result = insert.run(event.id);
+        return Promise.resolve(result.changes === 0 ? 'duplicate' : 'applied');
+      },
+    },
+    close: () => {
+      db.close();
     },
   };
 }
@@ -63,8 +68,12 @@ it('рестарт SQLite: новый queue/consumer на том же файле
     paymentId: 'pay_1',
   };
 
-  await expect(deliver(filename, event, consumer(filename))).resolves.toBe('applied');
-  await expect(deliver(filename, event, consumer(filename))).resolves.toBe('duplicate');
+  const first = consumer(filename);
+  const second = consumer(filename);
+  await expect(deliver(filename, event, first.consumer)).resolves.toBe('applied');
+  await expect(deliver(filename, event, second.consumer)).resolves.toBe('duplicate');
+  first.close();
+  second.close();
 
   const db = new DatabaseSync(filename);
   const row = db.prepare('SELECT COUNT(*) AS count FROM payment_events').get() as {
