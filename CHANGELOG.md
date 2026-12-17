@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.17.0] - 2026-12-17
+
+### feat
+
+- **pwa**: offline mutation queue with replay (f396dee)
+
 ## [1.16.1] - 2026-12-17
 
 ### fix
