@@ -215,6 +215,26 @@ describe('service worker', () => {
       }),
     ).toThrow(/maxCacheEntries/u);
   });
+
+  it('query-варианты precache-пути не защищены от вытеснения', async () => {
+    const harness = createSwHarness(
+      buildServiceWorker({
+        version: 'query',
+        routes: [{ prefix: '/', mode: 'force-cache' }],
+        shell: ['/'],
+        maxCacheEntries: 3,
+      }),
+    );
+    await harness.install();
+    harness.setOnline();
+    for (let index = 0; index < 20; index += 1) {
+      await harness.fetchEvent(`/?page=${String(index)}`);
+    }
+
+    expect(harness.keys().length).toBeLessThanOrEqual(3);
+    expect(harness.keys()).toContain('/');
+    expect(harness.keys()).toContain('/offline');
+  });
 });
 
 class FakeResponse {
@@ -249,7 +269,8 @@ function createSwHarness(sw: string, options: { putRejects?: boolean } = {}): Sw
   let online = false;
   const keyOf = (key: string | { url: string }): string => {
     const raw = typeof key === 'string' ? key : key.url;
-    return new URL(raw, 'https://x').pathname;
+    const url = new URL(raw, 'https://x');
+    return url.pathname + url.search;
   };
   const cache = {
     addAll: (urls: string[]) => {

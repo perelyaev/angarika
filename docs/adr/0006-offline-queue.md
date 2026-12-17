@@ -8,10 +8,10 @@
   Серверный порт с visibility/DLQ не подходит браузерной IndexedDB-очереди.
 - Очередь — opt-in: `openOfflineQueue()`; при отсутствии IndexedDB возвращает
   `null`, сайт остаётся на уровне А.
-- Записи: `{ id, seq, method, url, headers, body, requestId, idempotencyKey,
-attempts, status, reason, statusCode, responseBody, needsAuth,
-nextAttemptAt, enqueuedAt }`. Порядок — `seq`, выдаваемый в той же
-  транзакции, что и вставка.
+- Записи: `{ id, seq, method, url, headers, body, bodyHash, requestId,
+idempotencyKey, dedupeKey, attempts, status, reason, statusCode,
+responseBody, needsAuth, nextAttemptAt, enqueuedAt }`. Порядок — `seq`,
+  выдаваемый в той же транзакции, что и вставка.
 - `idempotencyKey` уходит заголовком `Idempotency-Key` (имя настраивается
   `idempotencyHeader`, по умолчанию `idempotency-key`). Если ключ не передан,
   им становится `requestId`. Клиентский дедуп — по
@@ -19,13 +19,16 @@ nextAttemptAt, enqueuedAt }`. Порядок — `seq`, выдаваемый в 
   (IndexedDB) / map (memory); повторный `enqueue` с тем же ключом и телом
   возвращает существующую запись (включая `sent`/`failed`). Другое тело —
   `TypeError`. Двойной клик дедуплицируется только при явном ключе: авто-ключ
-  уникален для каждого enqueue.
+  уникален для каждого enqueue. Legacy-записи 1.18.0 со старым форматом
+  ключа подхватываются лениво: поиск идёт по новому и старому ключу, запись
+  переписывается на новый; sent-запись без `bodyHash` (тело уже очищено)
+  возвращается без проверки тела.
 - `requestId` — маска ядра `[A-Za-z0-9._-]{8,128}`; константа сверяется
   тестом с `@angarika/core`.
 - Deny-list заголовков: `authorization`, `cookie`, `proxy-authorization`,
   `set-cookie` + `blockedHeaders`. Сравнение в lowercase. Заблокированные
   заголовки не сохраняются; запись получает `needsAuth: true`.
-  `retry(id, { headers })` — единственный путь передать свежий токен; такие
+  `authHeaders()` или `retry(id, { headers })` передают свежий токен; такие
   заголовки используются для одной отправки и не сохраняются. Deny-list —
   политика хранения, не запрет отправки.
 - Классификация: 2xx → sent; network/5xx/408/429 → retry с backoff (cap 30 с,
@@ -55,7 +58,7 @@ nextAttemptAt, enqueuedAt }`. Порядок — `seq`, выдаваемый в 
 - `replay` — барьер по `seq` по умолчанию, `continueOnFailures` — opt-in.
   `authHeaders()` даёт заголовки на момент отправки; `requestTimeoutMs`,
   `lockWaitMs`, `retentionMs` ограничивают ожидание и хранение.
-- `scope`, `list`, `clear`, `discard`; `get/discard/retry/clear` ограничены
+- `scope`, `get`, `list`, `clear`, `discard`; `get/discard/retry/clear` ограничены
   текущим scope; sent-тело очищается; статусный индекс и best-effort
   `storage.persist()`. `failed` видны до `retentionMs` (7 дней), затем
   удаляются.

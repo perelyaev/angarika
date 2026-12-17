@@ -36,7 +36,10 @@ export function buildServiceWorker(options: ServiceWorkerOptions): string {
     throw new TypeError('sw: maxCacheEntries должен быть целым >= 1');
   }
   const precache = [...new Set([...(options.shell ?? ['/']), options.offlineUrl ?? '/offline'])];
-  const precachePaths = precache.map((entry) => new URL(entry, 'https://placeholder').pathname);
+  const precacheUrls = precache.map((entry) => {
+    const url = new URL(entry, 'https://placeholder');
+    return url.pathname + url.search;
+  });
 
   return `const VERSION = ${JSON.stringify(options.version)};
 const CACHE = 'angarika-' + VERSION;
@@ -45,7 +48,7 @@ const NETWORK_ONLY = ${networkOnly};
 const SHELL = ${shell};
 const OFFLINE = ${offline};
 const PRECACHE = ${JSON.stringify(precache)};
-const PRECACHE_PATHS = new Set(${JSON.stringify(precachePaths)});
+const PRECACHE_URLS = new Set(${JSON.stringify(precacheUrls)});
 const MAX_CACHE_ENTRIES = ${String(maxEntries)};
 
 self.addEventListener('install', (event) => {
@@ -81,7 +84,8 @@ async function trimCache(cache) {
   let excess = keys.length - MAX_CACHE_ENTRIES;
   for (const key of keys) {
     if (excess <= 0) break;
-    if (PRECACHE_PATHS.has(new URL(key.url).pathname)) continue;
+    const keyUrl = new URL(key.url);
+    if (PRECACHE_URLS.has(keyUrl.pathname + keyUrl.search)) continue;
     await cache.delete(key);
     excess -= 1;
   }

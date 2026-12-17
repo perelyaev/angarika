@@ -305,7 +305,9 @@ export function createOfflineQueue(options: OfflineQueueRuntimeOptions): Offline
   const runReplay = async (continueOnFailures: boolean): Promise<ReplayResult> => {
     const now = runtime.now();
     if (runtime.retentionMs > 0) {
-      await runtime.store.prune(now - runtime.retentionMs, ['sent', 'failed']).catch(() => 0);
+      await runtime.store
+        .prune(now - runtime.retentionMs, ['sent', 'failed'], runtime.scope)
+        .catch(() => 0);
     }
     const pending = await runtime.store.listPending(runtime.scope);
 
@@ -440,6 +442,9 @@ export function createOfflineQueue(options: OfflineQueueRuntimeOptions): Offline
           ? input.idempotencyKey
           : requestId;
       const scope = input.scope ?? runtime.scope;
+      if (input.scope !== undefined && runtime.scope !== '' && input.scope !== runtime.scope) {
+        throw new RangeError('offline: scope записи не совпадает с scope очереди');
+      }
       const dedupeKey = JSON.stringify([scope, input.method, input.url, idempotencyKey]);
       const record = await runtime.store.add({
         id: newId(),

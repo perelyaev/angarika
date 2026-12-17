@@ -74,7 +74,7 @@ describe('ЮKassa: вебхуки и перечитывание платежа',
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('404 от getPayment → событие без непроверенных amount/currency', async () => {
+  it('404 от getPayment → ignored и никакого события с типом из вебхука', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((): Promise<Response> => Promise.resolve(new Response('not found', { status: 404 }))),
@@ -97,14 +97,50 @@ describe('ЮKassa: вебхуки и перечитывание платежа',
     const result = await provider.handleWebhook(raw, {});
 
     expect(result).toMatchObject({
-      kind: 'event',
-      event: { type: 'payment.succeeded', paymentId: 'missing' },
+      kind: 'ignored',
+      providerType: 'payment.succeeded',
     });
-    if (result.kind === 'event') {
-      expect(result.event.amount).toBeUndefined();
-      expect(result.event.currency).toBeUndefined();
-      expect(result.event.metadata).toBeUndefined();
-    }
+    expect(result).not.toHaveProperty('event');
+  });
+
+  it('id события следует проверенному статусу, а не имени события вебхука', async () => {
+    let calls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((): Promise<Response> => {
+        calls += 1;
+        const status = calls === 1 ? 'pending' : 'succeeded';
+        return Promise.resolve(
+          jsonResponse({
+            id: 'pay_race',
+            status,
+            amount: { value: '10.00', currency: 'RUB' },
+          }),
+        );
+      }),
+    );
+    const provider = createYooKassaProvider({
+      shopId: 'shop',
+      secretKey: 'secret',
+      webhookSecret: SECRET,
+    });
+    const raw = JSON.stringify({
+      type: 'notification',
+      event: 'payment.succeeded',
+      object: { id: 'pay_race' },
+    });
+
+    const first = await provider.handleWebhook(raw, {});
+    const second = await provider.handleWebhook(raw, {});
+
+    expect(first).toMatchObject({
+      kind: 'event',
+      event: { id: 'pay_race:payment.pending', type: 'payment.pending' },
+    });
+    expect(second).toMatchObject({
+      kind: 'event',
+      event: { id: 'pay_race:payment.succeeded', type: 'payment.succeeded' },
+    });
   });
 
   it('нормализованное тело без подписи отклоняется', async () => {
@@ -129,8 +165,7 @@ describe('ЮKassa: вебхуки и перечитывание платежа',
     await expect(
       provider.handleWebhook(raw, { 'x-payment-signature': signWebhook(raw, SECRET) }),
     ).resolves.toMatchObject({
-      kind: 'event',
-      event: { paymentId: 'pay_1', type: 'payment.succeeded' },
+      kind: 'ignored',
     });
   });
 });

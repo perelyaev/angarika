@@ -180,7 +180,7 @@ describe('offline contract', () => {
     ).toHaveLength(1);
   });
 
-  it('redirect: manual и 3xx → failed unauthorized, не sent', async () => {
+  it('redirect: manual и 3xx → failed redirect, не sent', async () => {
     const calls: FetchCall[] = [];
     const store = createMemoryOfflineStore();
     const queue = createOfflineQueue({
@@ -307,6 +307,14 @@ describe('offline contract', () => {
     expect(b.scope).toBe('user-b');
     expect(await userB.list()).toHaveLength(1);
     await expect(userA.clear('user-b')).rejects.toBeInstanceOf(RangeError);
+    await expect(
+      userA.enqueue({
+        method: 'POST',
+        url: '/api/other',
+        body: '{}',
+        scope: 'user-b',
+      }),
+    ).rejects.toBeInstanceOf(RangeError);
     await expect(userB.retry(a.id)).rejects.toBeInstanceOf(RangeError);
     await expect(userB.get(a.id)).resolves.toBeUndefined();
     await userA.discard(a.id);
@@ -683,6 +691,68 @@ describe('offline concurrency and persistence', () => {
     });
     expect(second.id).toBe(first.id);
     await expect(store.countPending()).resolves.toBe(1);
+  });
+
+  it('IndexedDB: legacy-записи 1.18.0 со старым ключом/без bodyHash подхватываются', async () => {
+    const factory = new IDBFactory();
+    const store = await openIndexedDbOfflineStore(factory, 'offline-legacy');
+    expect(store).not.toBeNull();
+    if (store === null) return;
+
+    const legacy = {
+      id: 'legacy-pending',
+      seq: 1,
+      method: 'POST' as const,
+      url: '/api/legacy',
+      headers: {},
+      body: '{"a":1}',
+      requestId: 'legacy-request-1',
+      idempotencyKey: 'legacy-key',
+      dedupeKey: 'POST /api/legacy legacy-key',
+      scope: '',
+      attempts: 0,
+      status: 'pending' as const,
+      reason: '',
+      statusCode: 0,
+      responseBody: '',
+      needsAuth: false,
+      nextAttemptAt: 0,
+      enqueuedAt: 1,
+    };
+    await store.put(legacy);
+    const queue = createOfflineQueue({
+      store,
+      fetch: () => Promise.resolve(response(200)),
+      now: () => 2,
+    });
+    const repeat = await queue.enqueue({
+      method: 'POST',
+      url: '/api/legacy',
+      body: '{"a":1}',
+      idempotencyKey: 'legacy-key',
+    });
+    expect(repeat.id).toBe('legacy-pending');
+
+    const legacySent = {
+      ...legacy,
+      id: 'legacy-sent',
+      seq: 2,
+      url: '/api/legacy-sent',
+      body: '',
+      requestId: 'legacy-request-2',
+      idempotencyKey: 'legacy-sent-key',
+      dedupeKey: 'POST /api/legacy-sent legacy-sent-key',
+      status: 'sent' as const,
+    };
+    await store.put(legacySent);
+    const sentRepeat = await queue.enqueue({
+      method: 'POST',
+      url: '/api/legacy-sent',
+      body: '{"s":1}',
+      idempotencyKey: 'legacy-sent-key',
+    });
+    expect(sentRepeat.id).toBe('legacy-sent');
+    expect(sentRepeat.status).toBe('sent');
   });
 
   it('без IndexedDB очередь недоступна (уровень А, не падение)', async () => {

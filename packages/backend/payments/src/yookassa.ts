@@ -18,11 +18,13 @@ export interface YooKassaOptions {
 
 class YooKassaHttpError extends Error {
   readonly status: number;
+  readonly body: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, body: string) {
     super(message);
     this.name = 'YooKassaHttpError';
     this.status = status;
+    this.body = body;
   }
 }
 
@@ -45,13 +47,13 @@ function parseYooKassaNotification(
   rawBody: string | Uint8Array,
   headers: Readonly<Record<string, string>>,
   secret: string,
-): PaymentWebhookResult {
+): { readonly result: PaymentWebhookResult; readonly syntheticId: boolean } {
   const normalized = Object.fromEntries(
     Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]),
   );
   const signature = normalized['x-payment-signature'];
   if (signature !== undefined && signature !== '') {
-    return parseWebhook(rawBody, headers, secret);
+    return { result: parseWebhook(rawBody, headers, secret), syntheticId: false };
   }
 
   let parsed: unknown;
@@ -88,20 +90,26 @@ function parseYooKassaNotification(
     'payment.failed',
   ]);
   if (!allowed.has(envelope.event)) {
-    return { kind: 'ignored', providerType: envelope.event, raw: parsed };
+    return {
+      result: { kind: 'ignored', providerType: envelope.event, raw: parsed },
+      syntheticId: false,
+    };
   }
   return {
-    kind: 'event',
-    event: {
-      id: `${paymentId}:${envelope.event}`,
-      type: paymentEventTypeOf(
-        envelope.event === 'payment.waiting_for_capture'
-          ? 'awaiting_capture'
-          : (envelope.event.slice('payment.'.length) as PaymentStatus),
-      ),
-      paymentId,
-      raw: parsed,
+    result: {
+      kind: 'event',
+      event: {
+        id: `${paymentId}:${envelope.event}`,
+        type: paymentEventTypeOf(
+          envelope.event === 'payment.waiting_for_capture'
+            ? 'awaiting_capture'
+            : (envelope.event.slice('payment.'.length) as PaymentStatus),
+        ),
+        paymentId,
+        raw: parsed,
+      },
     },
+    syntheticId: true,
   };
 }
 
@@ -143,6 +151,7 @@ export function createYooKassaProvider(options: YooKassaOptions): PaymentProvide
       throw new YooKassaHttpError(
         `ЮKassa ${path}: HTTP ${String(response.status)}${errorBody === '' ? '' : `: ${errorBody.slice(0, 200)}`}`,
         response.status,
+        errorBody,
       );
     }
     return (await response.json()) as Record<string, unknown>;
@@ -228,28 +237,37 @@ export function createYooKassaProvider(options: YooKassaOptions): PaymentProvide
       headers: Readonly<Record<string, string>>,
     ): Promise<PaymentWebhookResult> {
       const parsed = parseYooKassaNotification(rawBody, headers, options.webhookSecret);
-      if (parsed.kind === 'ignored') return parsed;
+      if (parsed.result.kind === 'ignored') return parsed.result;
       // Событие — подсказка; истину перечитываем через API провайдера.
       const baseEvent: PaymentEvent = {
-        id: parsed.event.id,
-        type: parsed.event.type,
-        paymentId: parsed.event.paymentId,
-        ...(parsed.event.raw === undefined ? {} : { raw: parsed.event.raw }),
+        id: parsed.result.event.id,
+        type: parsed.result.event.type,
+        paymentId: parsed.result.event.paymentId,
+        ...(parsed.result.event.raw === undefined ? {} : { raw: parsed.result.event.raw }),
       };
       let verified: PaymentSnapshot;
       try {
-        verified = await getPayment(parsed.event.paymentId);
+        verified = await getPayment(parsed.result.event.paymentId);
       } catch (error) {
         if (error instanceof YooKassaHttpError && error.status === 404) {
-          return { kind: 'event', event: baseEvent };
+          // Неподписанный конверт неизвестного платежа не должен порождать
+          // событие с типом из вебхука: игнорируем без enqueue.
+          return {
+            kind: 'ignored',
+            providerType: parsed.result.event.type,
+            raw: parsed.result.event.raw ?? null,
+          };
         }
         throw error;
       }
+      const verifiedType = paymentEventTypeOf(verified.status);
+      const eventId = parsed.syntheticId ? `${baseEvent.paymentId}:${verifiedType}` : baseEvent.id;
       return {
         kind: 'event',
         event: {
           ...baseEvent,
-          type: paymentEventTypeOf(verified.status),
+          id: eventId,
+          type: verifiedType,
           ...(verified.amount === undefined ? {} : { amount: verified.amount }),
           ...(verified.currency === undefined ? {} : { currency: verified.currency }),
           ...(verified.metadata === undefined ? {} : { metadata: verified.metadata }),

@@ -37,7 +37,7 @@ export interface OfflineMutationRecord {
   readonly scope: string;
   /** Хэш исходного тела: сохраняется после очистки тела у sent-записи. */
   readonly bodyHash?: string;
-  /** Внутренний ключ клиентского дедупа: method + url + idempotencyKey. */
+  /** Внутренний ключ клиентского дедупа: scope + method + url + idempotencyKey. */
   readonly dedupeKey?: string;
   attempts: number;
   status: OfflineStatus;

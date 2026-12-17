@@ -109,10 +109,13 @@ const result = await queue.replay();
 - `replay()` по умолчанию останавливается на первой непройденной записи
   (барьер по `seq`); `replay({ continueOnFailures: true })` или опция
   `continueOnFailures` продолжают независимые записи.
-- `scope` на записи и очереди: `list()`, `clear(scope)`, `discard(id)`.
+- `scope` на записи и очереди: `get`, `list`, `retry`, `clear(scope)`,
+  `discard`.
   `get/discard/retry/clear` ограничены текущим scope (`clear` с другим scope
   → `RangeError`); записи другого scope не видны и не отправляются. При
   выходе пользователя создайте очередь с его scope и вызовите `clear()`.
+  В scoped-очереди `enqueue({scope: другой})` → `RangeError`; TTL-очистка
+  тоже ограничена текущим scope.
 - `requestTimeoutMs` (30 с) обрывает зависший fetch как network-ошибку;
   `lockWaitMs` (10 с) ограничивает ожидание лока в `retry`.
 - После `sent` тело очищается; терминальные записи старше `retentionMs`
