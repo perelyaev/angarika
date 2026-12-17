@@ -56,7 +56,7 @@ function legacyDedupeKey(
 
 function hasVerifiableBody(record: OfflineMutationRecord): boolean {
   const stored = (record as unknown as { bodyHash?: string }).bodyHash;
-  return stored !== undefined || record.body !== '';
+  return stored !== undefined || record.body !== '' || record.status !== 'sent';
 }
 
 function migrateExisting(
@@ -131,12 +131,19 @@ export function createMemoryOfflineStore(): OfflineStore {
         const existingId = dedupe.get(mutation.dedupeKey);
         if (existingId !== undefined) existing = records.get(existingId);
         if (existing === undefined) {
+          const targetScope = mutation.scope ?? '';
           for (const candidate of records.values()) {
-            if (candidate.dedupeKey === legacyKey) {
+            if (
+              candidate.dedupeKey === legacyKey &&
+              normalizeRecord(candidate).scope === targetScope
+            ) {
               existing = candidate;
               break;
             }
           }
+        }
+        if (existing !== undefined) {
+          if (normalizeRecord(existing).scope !== (mutation.scope ?? '')) existing = undefined;
         }
         if (existing !== undefined) {
           const migrated = migrateExisting(existing, mutation);
@@ -325,6 +332,10 @@ export async function openIndexedDbOfflineStore(
 
         if (mutation.dedupeKey !== undefined) {
           const handleExisting = (existing: OfflineMutationRecord): void => {
+            if (normalizeRecord(existing).scope !== (mutation.scope ?? '')) {
+              insert();
+              return;
+            }
             const migrated = migrateExisting(existing, mutation);
             if (migrated === null) {
               failure = new TypeError('offline: idempotencyKey уже использован с другим телом');
@@ -339,8 +350,14 @@ export async function openIndexedDbOfflineStore(
             const legacy = mutations.index('dedupeKey').get(legacyKey);
             legacy.onsuccess = () => {
               const existing = legacy.result as OfflineMutationRecord | undefined;
-              if (existing === undefined) insert();
-              else handleExisting(existing);
+              if (
+                existing === undefined ||
+                normalizeRecord(existing).scope !== (mutation.scope ?? '')
+              ) {
+                insert();
+              } else {
+                handleExisting(existing);
+              }
             };
           };
           const lookup = mutations.index('dedupeKey').get(mutation.dedupeKey);

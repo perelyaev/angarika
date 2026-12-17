@@ -701,7 +701,7 @@ describe('offline concurrency and persistence', () => {
 
     const legacy = {
       id: 'legacy-pending',
-      seq: 1,
+      seq: 100,
       method: 'POST' as const,
       url: '/api/legacy',
       headers: {},
@@ -736,7 +736,7 @@ describe('offline concurrency and persistence', () => {
     const legacySent = {
       ...legacy,
       id: 'legacy-sent',
-      seq: 2,
+      seq: 101,
       url: '/api/legacy-sent',
       body: '',
       requestId: 'legacy-request-2',
@@ -753,6 +753,86 @@ describe('offline concurrency and persistence', () => {
     });
     expect(sentRepeat.id).toBe('legacy-sent');
     expect(sentRepeat.status).toBe('sent');
+  });
+
+  it('IndexedDB: legacy-запись чужого scope не угоняется; pending с пустым телом сверяется', async () => {
+    const factory = new IDBFactory();
+    const store = await openIndexedDbOfflineStore(factory, 'offline-legacy-scope');
+    expect(store).not.toBeNull();
+    if (store === null) return;
+
+    const legacy = {
+      id: 'legacy-shared',
+      seq: 100,
+      method: 'POST' as const,
+      url: '/api/shared',
+      headers: {},
+      body: '{"a":1}',
+      requestId: 'legacy-request-shared',
+      idempotencyKey: 'legacy-key',
+      dedupeKey: 'POST /api/shared legacy-key',
+      scope: 'user-a',
+      attempts: 0,
+      status: 'pending' as const,
+      reason: '',
+      statusCode: 0,
+      responseBody: '',
+      needsAuth: false,
+      nextAttemptAt: 0,
+      enqueuedAt: 1,
+    };
+    await store.put(legacy);
+    const userA = createOfflineQueue({
+      store,
+      scope: 'user-a',
+      fetch: () => Promise.resolve(response(200)),
+    });
+    const userB = createOfflineQueue({
+      store,
+      scope: 'user-b',
+      fetch: () => Promise.resolve(response(200)),
+    });
+
+    const b = await userB.enqueue({
+      method: 'POST',
+      url: '/api/shared',
+      body: '{"owner":"B"}',
+      idempotencyKey: 'legacy-key',
+    });
+    expect(b.id).not.toBe('legacy-shared');
+    expect(b.scope).toBe('user-b');
+
+    const a = await userA.enqueue({
+      method: 'POST',
+      url: '/api/shared',
+      body: '{"a":1}',
+      idempotencyKey: 'legacy-key',
+    });
+    expect(a.id).toBe('legacy-shared');
+    expect((await store.get('legacy-shared'))?.dedupeKey).toBe(
+      JSON.stringify(['user-a', 'POST', '/api/shared', 'legacy-key']),
+    );
+
+    const emptyLegacy = {
+      ...legacy,
+      id: 'legacy-empty',
+      seq: 101,
+      method: 'DELETE' as const,
+      url: '/api/delete',
+      body: '',
+      requestId: 'legacy-request-empty',
+      idempotencyKey: 'empty-key',
+      dedupeKey: 'DELETE /api/delete empty-key',
+    };
+    await store.put(emptyLegacy);
+    await expect(
+      userA.enqueue({
+        method: 'DELETE',
+        url: '/api/delete',
+        body: '{"x":1}',
+        idempotencyKey: 'empty-key',
+      }),
+    ).rejects.toBeInstanceOf(TypeError);
   });
 
   it('без IndexedDB очередь недоступна (уровень А, не падение)', async () => {

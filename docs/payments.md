@@ -9,7 +9,8 @@
 - `idempotencyKey` обязателен и повторно возвращает тот же платёж;
 - `webhookSecret` обязателен и не короче 16 символов; memory-провайдер без
   явного секрета генерирует случайный на экземпляр (геттер `secret`);
-- вебхук: HMAC-SHA256 по сырому телу, заголовок `x-payment-signature`;
+- вебхук: HMAC-SHA256 по сырому телу, заголовок `x-payment-signature`
+  (для реального конверта ЮKassa без HMAC — см. ниже);
 - дедуп по `event.id` на входе — best-effort; корректность — durable
   `PaymentEventConsumer.apply` с `UNIQUE(event_id)`;
 - без провайдера — `503 payments_unavailable`;
@@ -29,8 +30,10 @@
 enqueue (неподписанный тип из вебхука не попадает в очередь).
 
 Тело вебхука читается как сырые байты до парсинга и не модифицируется.
-Вебхук-маршрут публичный: аутентификация — подпись, не сессия. Ошибки:
-`invalid_signature` → 403, `malformed_webhook` → 400, сбой применения → 500.
+Вебхук-маршрут публичный: для HMAC аутентификация — подпись, для реального
+конверта ЮKassa — IP-фильтр и `getPayment`; session-middleware не
+используется. Ошибки: `invalid_signature` → 403, `malformed_webhook` → 400,
+сбой применения → 500.
 
 Дедуп на входе — best-effort. Корректность даёт `PaymentEventConsumer.apply`:
 таблица приложения с `UNIQUE(event_id)`, конфликт → `duplicate`. Пакет не

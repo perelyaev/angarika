@@ -23,7 +23,8 @@ const payment = await payments.createPayment({
 Для ЮKassa поддержан реальный конверт уведомления
 `{type:"notification", event, object}` без HMAC: истина перечитывается через
 `getPayment`, обязательна IP-фильтрация на маршруте. 404 от `getPayment`
-возвращает событие без непроверенных `amount/currency/metadata`.
+даёт `ignored` (200 без enqueue), а не событие с непроверенным типом;
+id события строится от проверенного статуса API.
 
 ЮKassa `Idempotence-Key` передаётся в нижнем регистре (`idempotence-key`) —
 HTTP-заголовки регистронезависимы; в спеке провайдера имя в нижнем регистре.
