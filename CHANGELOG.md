@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.16.0] - 2026-12-17
+
+### feat
+
+- **pwa**: manifest and service worker level A (fa8544e)
+
 ## [1.15.1] - 2026-12-16
 
 ### fix
