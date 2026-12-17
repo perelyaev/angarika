@@ -21,7 +21,7 @@ export interface ServiceWorkerOptions {
 export function buildServiceWorker(options: ServiceWorkerOptions): string {
   if (options.version.trim() === '') throw new TypeError('sw: version обязателен');
   const routes = JSON.stringify(options.routes);
-  const networkOnly = JSON.stringify(options.networkOnly ?? ['/api', '/auth', '/payments/webhook']);
+  const networkOnly = JSON.stringify(options.networkOnly ?? ['/api', '/auth']);
   const shell = JSON.stringify(options.shell ?? ['/']);
   const offline = JSON.stringify(options.offlineUrl ?? '/offline');
 
@@ -33,14 +33,17 @@ const SHELL = ${shell};
 const OFFLINE = ${offline};
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
+    event.waitUntil(
+      caches.open(CACHE).then((cache) => cache.addAll([...new Set([...SHELL, OFFLINE])])),
+    );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => Promise.all(
-      keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)),
+      keys.filter((key) => key.startsWith('angarika-') && key !== CACHE)
+        .map((key) => caches.delete(key)),
     )),
   );
   self.clients.claim();
@@ -52,6 +55,10 @@ async function networkOrOffline(request) {
   } catch {
     return (await caches.match(OFFLINE)) || Response.error();
   }
+}
+
+function matchesPrefix(pathname, prefix) {
+  return pathname === prefix || pathname.startsWith(prefix + '/');
 }
 
 async function staleWhileRevalidate(request) {
@@ -69,9 +76,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  if (NETWORK_ONLY.some((prefix) => url.pathname.startsWith(prefix))) return;
+  if (NETWORK_ONLY.some((prefix) => matchesPrefix(url.pathname, prefix))) return;
 
-  const route = ROUTES.find((item) => url.pathname.startsWith(item.prefix));
+  const route = ROUTES.find((item) => matchesPrefix(url.pathname, item.prefix));
   if (route === undefined) return;
 
   event.respondWith(

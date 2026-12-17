@@ -545,6 +545,9 @@ importers:
 
   packages/frontend/pwa:
     devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
       typescript:
         specifier: 5.9.3
         version: 5.9.3

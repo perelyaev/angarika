@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { runInNewContext } from 'node:vm';
 import { buildManifest } from './manifest.js';
 import { buildServiceWorker } from './service-worker.js';
 
@@ -51,4 +52,94 @@ describe('service worker', () => {
     expect(sw).toContain("request.method !== 'GET'");
     expect(sw).toContain('NETWORK_ONLY.some');
   });
+
+  it('офлайн-страница реально возвращается при падении сети', async () => {
+    const sw = buildServiceWorker({
+      version: 'offline',
+      routes: [
+        { prefix: '/docs', mode: 'force-cache' },
+        { prefix: '/account', mode: 'no-store' },
+      ],
+    });
+    const listeners = new Map<string, (event: FakeEvent) => void>();
+    const store = new Map<string, FakeResponse>();
+    const caches = {
+      open: () =>
+        Promise.resolve({
+          addAll: (urls: string[]) => {
+            for (const url of urls) store.set(url, new FakeResponse(url));
+            return Promise.resolve();
+          },
+          match: (key: string | { url: string }) => {
+            const url =
+              typeof key === 'string'
+                ? new URL(key, 'https://x').pathname
+                : new URL(key.url).pathname;
+            return Promise.resolve(store.get(url));
+          },
+          put: () => Promise.resolve(),
+        }),
+      match: (key: string | { url: string }) => {
+        const url =
+          typeof key === 'string' ? new URL(key, 'https://x').pathname : new URL(key.url).pathname;
+        const found = store.get(url);
+        return Promise.resolve(found);
+      },
+      keys: () => Promise.resolve([]),
+      delete: () => Promise.resolve(true),
+    };
+    const sandbox = {
+      self: {
+        addEventListener: (type: string, listener: (event: FakeEvent) => void) => {
+          listeners.set(type, listener);
+        },
+        skipWaiting: () => undefined,
+        clients: { claim: () => undefined },
+      },
+      caches,
+      fetch: () => Promise.reject(new Error('offline')),
+      Response: FakeResponse,
+      URL,
+    };
+    runInNewContext(sw, sandbox);
+
+    let installed: Promise<unknown> | undefined;
+    listeners.get('install')?.({
+      waitUntil: (promise) => {
+        installed = promise;
+      },
+    });
+    await installed;
+    expect(store.has('/offline')).toBe(true);
+
+    for (const path of ['/docs/page', '/account']) {
+      const event: FakeEvent = {
+        request: { method: 'GET', url: `https://x${path}` },
+        respondWith: (promise) => {
+          event.response = promise;
+        },
+      };
+      listeners.get('fetch')?.(event);
+      const response = (await event.response) as FakeResponse;
+      expect(response.url).toBe('/offline');
+    }
+  });
 });
+
+class FakeResponse {
+  readonly ok = true;
+  constructor(readonly url: string) {}
+  static error(): FakeResponse {
+    return new FakeResponse('');
+  }
+  clone(): this {
+    return this;
+  }
+}
+
+interface FakeEvent {
+  request?: { method: string; url: string };
+  respondWith?: (promise: Promise<unknown>) => void;
+  waitUntil?: (promise: Promise<unknown>) => void;
+  response?: Promise<unknown>;
+}
