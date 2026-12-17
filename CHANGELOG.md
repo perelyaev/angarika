@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.17.1] - 2026-12-17
+
+### fix
+
+- **pwa**: offline dedupe, idempotency header and lock-aware retry (30c3a54)
+
 ## [1.17.0] - 2026-12-17
 
 ### feat
