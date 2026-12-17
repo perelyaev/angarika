@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.18.0] - 2026-12-17
+
+### feat
+
+- durable payment events and offline queue hardening (202fd49)
+
+### fix
+
+- **release**: include payments and pwa in publish order (937bdbe)
+
 ## [1.17.2] - 2026-12-17
 
 ### fix
