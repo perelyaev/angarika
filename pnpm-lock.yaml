@@ -400,6 +400,9 @@ importers:
         specifier: workspace:^
         version: link:../core
     devDependencies:
+      '@angarika/node':
+        specifier: workspace:^
+        version: link:../node
       '@angarika/queue-sqlite':
         specifier: workspace:^
         version: link:../queue-sqlite

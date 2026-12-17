@@ -76,16 +76,22 @@ export function generateRequestId(seq: number): string {
 export function filterHeaders(
   headers: Readonly<Record<string, string>> | undefined,
   extraBlocked: readonly string[] = [],
+  reserved: readonly string[] = [],
 ): { stored: Record<string, string>; blocked: string[] } {
   const blocked = new Set(
     [...DEFAULT_BLOCKED_HEADERS, ...extraBlocked].map((name) => name.trim().toLowerCase()),
   );
+  const reservedNames = new Set(reserved.map((name) => name.trim().toLowerCase()));
   const stored: Record<string, string> = {};
   const blockedNames: string[] = [];
 
   for (const [name, value] of Object.entries(headers ?? {})) {
-    if (blocked.has(name.toLowerCase())) {
-      blockedNames.push(name.toLowerCase());
+    const lower = name.toLowerCase();
+    if (blocked.has(lower)) {
+      blockedNames.push(lower);
+    } else if (reservedNames.has(lower)) {
+      // Зарезервированные заголовки ставит очередь; из входа их убираем.
+      continue;
     } else {
       stored[name] = value;
     }
@@ -102,6 +108,9 @@ export interface RetryAfter {
 
 export function classifyResponse(status: number): RetryAfter {
   if (status >= 200 && status < 300) return { status, reason: '', retry: false };
+  if (status === 0 || (status >= 300 && status < 400)) {
+    return { status, reason: 'unauthorized', retry: false };
+  }
   if (status === 401 || status === 403) {
     return { status, reason: 'unauthorized', retry: false };
   }

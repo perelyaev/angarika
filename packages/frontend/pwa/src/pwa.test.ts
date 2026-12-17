@@ -53,6 +53,17 @@ describe('service worker', () => {
     expect(sw).toContain('NETWORK_ONLY.some');
   });
 
+  it('networkOnly объединяется с дефолтами /api и /auth', () => {
+    const sw = buildServiceWorker({
+      version: '3',
+      routes: [],
+      networkOnly: ['/admin'],
+    });
+    expect(sw).toContain('"/api"');
+    expect(sw).toContain('"/auth"');
+    expect(sw).toContain('"/admin"');
+  });
+
   it('офлайн-страница реально возвращается при падении сети', async () => {
     const sw = buildServiceWorker({
       version: 'offline',

@@ -5,7 +5,7 @@ import type {
   PaymentStatus,
   PaymentWebhookResult,
 } from './ports.js';
-import { parseWebhook } from './webhook.js';
+import { assertWebhookSecret, parseWebhook } from './webhook.js';
 
 export interface YooKassaOptions {
   readonly shopId: string;
@@ -36,6 +36,7 @@ export function mapYooKassaStatus(status: string): PaymentStatus {
  * окружении провайдера. Поддерживается только RUB.
  */
 export function createYooKassaProvider(options: YooKassaOptions): PaymentProvider {
+  assertWebhookSecret(options.webhookSecret);
   const baseUrl = options.baseUrl ?? 'https://api.yookassa.ru/v3';
   const authorization = `Basic ${Buffer.from(`${options.shopId}:${options.secretKey}`).toString('base64')}`;
 

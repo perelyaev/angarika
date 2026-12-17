@@ -17,6 +17,8 @@ buildServiceWorker({
 - `force-cache` → stale-while-revalidate;
 - `no-store` → network-only; офлайн → `/offline`;
 - `/api`, auth, вебхуки, мутации → network-only.
+  `networkOnly` в конфиге **объединяется** с дефолтами `/api` и `/auth`,
+  а не заменяет их.
 
 Кэшируется готовый HTML по URL, не данные для hydration.
 
@@ -82,3 +84,8 @@ const result = await queue.replay();
 - `fetch` идёт с `credentials: 'same-origin'`; при ошибке store в `replay`
   вызывается `onError`, наружу исключение не выбрасывается, возвращается
   частичный результат. `now` переснимается на каждой записи цикла.
+- `fetch` идёт с `redirect: 'manual'`: `3xx`/`opaqueredirect` → `failed`
+  с причиной `unauthorized`, а не `sent` по HTML-странице логина.
+- Заголовки `x-request-id` и `Idempotency-Key` (имя из `idempotencyHeader`)
+  зарезервированы: на enqueue они вырезаются и не сохраняются, очередь ставит
+  их сама; это исключает склейку вида `id-1, <uuid>`.

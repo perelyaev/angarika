@@ -1,6 +1,7 @@
 export { buildManifest, type PwaIcon, type PwaManifestConfig } from './manifest.js';
 export {
   buildServiceWorker,
+  DEFAULT_NETWORK_ONLY,
   type CacheMode,
   type CacheRoute,
   type ServiceWorkerOptions,

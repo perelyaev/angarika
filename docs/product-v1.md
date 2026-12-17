@@ -391,3 +391,12 @@ idempotencyKey: отправка Idempotency-Key (имя настраивает�
 дедуп (method, url, ключ) через уникальный индекс; Retry-After не срезается
 cap-ом; retry() под тем же локом с ожиданием; credentials same-origin;
 onError для ошибок replay; now переснимается на итерации.
+
+### 1.17.2 — hotfix перед публикацией
+
+@angarika/payments: контракт-сьют вынесен в subpath ./testing (vitest —
+optional peer); webhook secret обязателен и ≥16 символов, memory генерирует
+случайный. FastRequest получил arrayBuffer(); транспортный тест вебхука.
+PWA: networkOnly объединяется с дефолтами /api и /auth; redirect: manual,
+3xx → unauthorized; зарезервированные x-request-id/Idempotency-Key
+вырезаются на enqueue.

@@ -372,6 +372,12 @@ class FastRequest implements RequestLike {
   text(): Promise<string> {
     return Promise.resolve(this.#body?.toString('utf8') ?? '');
   }
+
+  arrayBuffer(): Promise<ArrayBuffer> {
+    if (this.#body === null) return Promise.resolve(new ArrayBuffer(0));
+    const copy = new Uint8Array(this.#body);
+    return Promise.resolve(copy.buffer);
+  }
 }
 
 async function handleRequestFast(

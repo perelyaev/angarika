@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {
   assertCreatePayment,
   type CreatePaymentInput,
@@ -7,7 +8,7 @@ import {
   type PaymentStatus,
   type PaymentWebhookResult,
 } from './ports.js';
-import { parseWebhook } from './webhook.js';
+import { assertWebhookSecret, parseWebhook } from './webhook.js';
 
 export interface MemoryPaymentProviderOptions {
   readonly secret?: string;
@@ -20,7 +21,12 @@ export class MemoryPaymentProvider implements PaymentProvider {
   #counter = 0;
 
   constructor(options: MemoryPaymentProviderOptions = {}) {
-    this.#secret = options.secret ?? 'dev-payment-secret';
+    if (options.secret === undefined) {
+      this.#secret = randomBytes(32).toString('hex');
+    } else {
+      assertWebhookSecret(options.secret);
+      this.#secret = options.secret;
+    }
   }
 
   async createPayment(input: CreatePaymentInput): Promise<PaymentSnapshot> {

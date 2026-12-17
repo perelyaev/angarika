@@ -145,6 +145,68 @@ describe('offline contract', () => {
     expect(ifAvailable).toBe(false);
   });
 
+  it('зарезервированные заголовки не сохраняются и не склеиваются', async () => {
+    const calls: FetchCall[] = [];
+    const store = createMemoryOfflineStore();
+    const queue = createOfflineQueue({
+      store,
+      fetch: (url, init) => {
+        calls.push({ url: requestUrl(url), init: init ?? {} });
+        return Promise.resolve(response(200, 'ok'));
+      },
+    });
+    const record = await queue.enqueue({
+      method: 'PUT',
+      url: '/api/x',
+      headers: {
+        'X-Request-Id': 'my-own-id-1',
+        'Idempotency-Key': 'k-1',
+        'X-Custom': 'ok',
+      },
+      body: '{}',
+      idempotencyKey: 'k-1',
+    });
+    expect(record.headers).toEqual({ 'X-Custom': 'ok' });
+
+    await queue.replay();
+    const headers = calls[0]?.init.headers as Record<string, string>;
+    expect(headers['x-request-id']).toBe(record.requestId);
+    expect(headers['idempotency-key']).toBe('k-1');
+    expect(Object.keys(headers).filter((key) => key.toLowerCase() === 'x-request-id')).toHaveLength(
+      1,
+    );
+    expect(
+      Object.keys(headers).filter((key) => key.toLowerCase() === 'idempotency-key'),
+    ).toHaveLength(1);
+  });
+
+  it('redirect: manual и 3xx → failed unauthorized, не sent', async () => {
+    const calls: FetchCall[] = [];
+    const store = createMemoryOfflineStore();
+    const queue = createOfflineQueue({
+      store,
+      fetch: (url, init) => {
+        calls.push({ url: requestUrl(url), init: init ?? {} });
+        return Promise.resolve(new Response(null, { status: 302 }));
+      },
+    });
+    const record = await queue.enqueue({
+      method: 'POST',
+      url: '/api/x',
+      body: '{}',
+    });
+    await queue.replay();
+    expect(calls[0]?.init.redirect).toBe('manual');
+    await expect(queue.get(record.id)).resolves.toMatchObject({
+      status: 'failed',
+      reason: 'unauthorized',
+      statusCode: 302,
+      attempts: 1,
+    });
+    expect(classifyResponse(0)).toMatchObject({ reason: 'unauthorized', retry: false });
+    expect(classifyResponse(302)).toMatchObject({ reason: 'unauthorized', retry: false });
+  });
+
   it('Retry-After не срезается cap-ом собственного backoff', async () => {
     const queue = createOfflineQueue({
       store: createMemoryOfflineStore(),

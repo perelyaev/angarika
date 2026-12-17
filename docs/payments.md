@@ -7,6 +7,8 @@
 
 - `amount` — целое > 0 в минорных единицах ISO 4217 (для JPY — йены);
 - `idempotencyKey` обязателен и повторно возвращает тот же платёж;
+- `webhookSecret` обязателен и не короче 16 символов; memory-провайдер без
+  явного секрета генерирует случайный на экземпляр (геттер `secret`);
 - вебхук: HMAC-SHA256 по сырому телу, заголовок `x-payment-signature`;
 - дедуп по `event.id` на входе — best-effort; корректность — durable
   `PaymentEventConsumer.apply` с `UNIQUE(event_id)`;
@@ -21,6 +23,10 @@
 таблица приложения с `UNIQUE(event_id)`, конфликт → `duplicate`. Пакет не
 зависит от StoragePort; контракт-тест проверяет последовательный путь,
 параллельные apply и retry после падения.
+
+Контракт-сьют `describePaymentEventConsumerContract` вынесен в опциональный
+subpath `@angarika/payments/testing` (vitest — optional peer); основной импорт
+`@angarika/payments` не зависит от vitest.
 
 Маршрут:
 

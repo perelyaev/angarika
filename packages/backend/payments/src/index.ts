@@ -25,11 +25,7 @@ export {
   verifyWebhookSignature,
 } from './webhook.js';
 export { createYooKassaProvider, mapYooKassaStatus, type YooKassaOptions } from './yookassa.js';
-export {
-  describePaymentEventConsumerContract,
-  type PaymentEventConsumer,
-  type PaymentEventConsumerFactory,
-} from './consumer.js';
+export { type PaymentEventConsumer, type PaymentEventConsumerFactory } from './consumer.js';
 export {
   createPaymentWebhookEndpoint,
   type PaymentWebhookEndpointOptions,

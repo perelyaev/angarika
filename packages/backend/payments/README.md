@@ -5,7 +5,7 @@
 ответ — только в `raw`.
 
 ```ts
-const payments = createMemoryPaymentProvider({ secret: 'dev' });
+const payments = createMemoryPaymentProvider({ secret: 'dev-webhook-secret-16+' });
 const payment = await payments.createPayment({
   amount: 125_000, // минорные единицы ISO 4217
   currency: 'RUB',
@@ -28,3 +28,9 @@ HTTP-заголовки регистронезависимы; в спеке пр
 
 Без провайдера `requirePaymentProvider(undefined)` бросает
 `HttpError(503, 'payments_unavailable')`.
+
+Вебхук-секрет обязателен (минимум 16 символов); без явного секрета
+memory-провайдер генерирует случайный на экземпляр (`provider.secret`).
+
+Контракт-сьют потребителя: `@angarika/payments/testing` (vitest — optional
+peer); основной импорт пакета vitest не требует.

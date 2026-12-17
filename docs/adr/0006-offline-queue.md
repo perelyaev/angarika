@@ -43,3 +43,7 @@ nextAttemptAt, enqueuedAt }`. Порядок — `seq`, выдаваемый в 
   needsAuth, backoff и записи, оставшиеся pending после retry.
 - `replay()` не выбрасывает наружу ошибки store: вызывает `onError` (если
   задан) и возвращает частичный результат; записи остаются pending.
+- Заголовки `x-request-id` и `Idempotency-Key` (включая настраиваемое имя)
+  зарезервированы: на enqueue вырезаются из входа и не сохраняются.
+- `fetch` идёт с `redirect: 'manual'`; `3xx`/`opaqueredirect` — `failed`
+  с причиной `unauthorized`, а не `sent`.

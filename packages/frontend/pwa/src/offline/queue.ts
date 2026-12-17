@@ -121,7 +121,15 @@ async function attempt(
 ): Promise<OfflineMutationRecord> {
   const attempts = record.attempts + 1;
   const now = runtime.now();
-  const headers: Record<string, string> = { ...headersForSend };
+  const reservedNames = new Set([
+    'x-request-id',
+    'idempotency-key',
+    runtime.idempotencyHeader.toLowerCase(),
+  ]);
+  const headers: Record<string, string> = {};
+  for (const [key, value] of Object.entries(headersForSend)) {
+    if (!reservedNames.has(key.toLowerCase())) headers[key] = value;
+  }
   headers['x-request-id'] = record.requestId;
   if (record.idempotencyKey !== '') {
     headers[runtime.idempotencyHeader] = record.idempotencyKey;
@@ -133,6 +141,7 @@ async function attempt(
       method: record.method,
       headers,
       credentials: 'same-origin',
+      redirect: 'manual',
       ...(record.body === '' ? {} : { body: record.body as BodyInit }),
     });
   } catch {
@@ -327,7 +336,11 @@ export function createOfflineQueue(options: OfflineQueueRuntimeOptions): Offline
 
   const queue: OfflineQueue = {
     async enqueue(input) {
-      const filtered = filterHeaders(input.headers, runtime.blockedHeaders);
+      const filtered = filterHeaders(input.headers, runtime.blockedHeaders, [
+        'x-request-id',
+        'idempotency-key',
+        runtime.idempotencyHeader,
+      ]);
       const requestId =
         input.requestId !== undefined && REQUEST_ID_PATTERN.test(input.requestId)
           ? input.requestId

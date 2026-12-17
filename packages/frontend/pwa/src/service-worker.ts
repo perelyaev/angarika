@@ -14,6 +14,8 @@ export interface ServiceWorkerOptions {
   readonly networkOnly?: readonly string[];
 }
 
+export const DEFAULT_NETWORK_ONLY = ['/api', '/auth'] as const;
+
 /**
  * Генерирует service worker: force-cache → stale-while-revalidate,
  * no-store → network-only с fallback на offline-страницу.
@@ -21,7 +23,9 @@ export interface ServiceWorkerOptions {
 export function buildServiceWorker(options: ServiceWorkerOptions): string {
   if (options.version.trim() === '') throw new TypeError('sw: version обязателен');
   const routes = JSON.stringify(options.routes);
-  const networkOnly = JSON.stringify(options.networkOnly ?? ['/api', '/auth']);
+  const networkOnly = JSON.stringify([
+    ...new Set([...DEFAULT_NETWORK_ONLY, ...(options.networkOnly ?? [])]),
+  ]);
   const shell = JSON.stringify(options.shell ?? ['/']);
   const offline = JSON.stringify(options.offlineUrl ?? '/offline');
 

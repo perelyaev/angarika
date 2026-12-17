@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { QueuePort, QueueTask } from '@angarika/core';
 import {
   createMemoryPaymentProvider,
+  createYooKassaProvider,
   // Тест намеренно проверяет deprecated-алиас.
   createPaymentEventHandler,
   mapYooKassaStatus,
@@ -34,7 +35,7 @@ function memoryQueue(): QueuePort & { tasks: QueueTask[] } {
 
 describe('PaymentProvider: memory', () => {
   it('create → confirmation → webhook → succeeded; idempotencyKey не создаёт второй платёж', async () => {
-    const provider = createMemoryPaymentProvider({ secret: 's3cret' });
+    const provider = createMemoryPaymentProvider({ secret: 'test-webhook-secret-123' });
     const input = {
       amount: 125_000,
       currency: 'RUB',
@@ -50,7 +51,7 @@ describe('PaymentProvider: memory', () => {
 
     const body = eventBody({ paymentId: first.paymentId });
     const event = await provider.handleWebhook(body, {
-      'x-payment-signature': signWebhook(body, 's3cret'),
+      'x-payment-signature': signWebhook(body, 'test-webhook-secret-123'),
     });
 
     expect(event).toMatchObject({
@@ -81,7 +82,7 @@ describe('PaymentProvider: memory', () => {
   });
 
   it('подпись: валидная, невалидная и отсутствующая', async () => {
-    const provider = createMemoryPaymentProvider({ secret: 's3cret' });
+    const provider = createMemoryPaymentProvider({ secret: 'test-webhook-secret-123' });
     const payment = await provider.createPayment({
       amount: 100,
       currency: 'RUB',
@@ -97,29 +98,29 @@ describe('PaymentProvider: memory', () => {
     await expect(provider.handleWebhook(body, {})).rejects.toBeInstanceOf(PaymentWebhookError);
     await expect(
       provider.handleWebhook(body, {
-        'x-payment-signature': signWebhook(body, 's3cret'),
+        'x-payment-signature': signWebhook(body, 'test-webhook-secret-123'),
       }),
     ).resolves.toMatchObject({ kind: 'event', event: { id: 'evt_1' } });
   });
 
   it('подписанный вебхук с неизвестным paymentId возвращает событие, не Error', async () => {
-    const provider = createMemoryPaymentProvider({ secret: 's3cret' });
+    const provider = createMemoryPaymentProvider({ secret: 'test-webhook-secret-123' });
     const body = eventBody({ paymentId: 'missing' });
 
     await expect(
       provider.handleWebhook(body, {
-        'x-payment-signature': signWebhook(body, 's3cret'),
+        'x-payment-signature': signWebhook(body, 'test-webhook-secret-123'),
       }),
     ).resolves.toMatchObject({ kind: 'event', event: { paymentId: 'missing' } });
   });
 
   it('неизвестный тип события — ignored, без ошибки', async () => {
-    const provider = createMemoryPaymentProvider({ secret: 's3cret' });
+    const provider = createMemoryPaymentProvider({ secret: 'test-webhook-secret-123' });
     const body = eventBody({ type: 'payment.refunded' });
 
     await expect(
       provider.handleWebhook(body, {
-        'x-payment-signature': signWebhook(body, 's3cret'),
+        'x-payment-signature': signWebhook(body, 'test-webhook-secret-123'),
       }),
     ).resolves.toMatchObject({ kind: 'ignored', providerType: 'payment.refunded' });
   });
@@ -179,5 +180,18 @@ describe('ЮKassa mapping', () => {
     expect(mapYooKassaStatus('waiting_for_capture')).toBe('awaiting_capture');
     expect(mapYooKassaStatus('canceled')).toBe('canceled');
     expect(mapYooKassaStatus('brand_new_status')).toBe('pending');
+  });
+
+  it('webhook secret обязателен и не короткий; memory генерирует случайный', () => {
+    expect(() => createMemoryPaymentProvider({ secret: '' })).toThrow(RangeError);
+    expect(() => createMemoryPaymentProvider({ secret: 'short' })).toThrow(RangeError);
+    expect(() =>
+      createYooKassaProvider({ shopId: 'shop', secretKey: 'key', webhookSecret: '' }),
+    ).toThrow(RangeError);
+
+    const first = createMemoryPaymentProvider();
+    const second = createMemoryPaymentProvider();
+    expect(first.secret.length).toBeGreaterThanOrEqual(16);
+    expect(first.secret).not.toBe(second.secret);
   });
 });

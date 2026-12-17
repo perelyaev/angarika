@@ -1,5 +1,6 @@
 import type { PaymentEvent } from './ports.js';
-import { describePaymentEventConsumerContract, type PaymentEventConsumer } from './consumer.js';
+import type { PaymentEventConsumer } from './consumer.js';
+import { describePaymentEventConsumerContract } from './testing.js';
 
 /** Тестовый durable-consumer: UNIQUE по event_id и конфликт → duplicate. */
 function memoryConsumer(): PaymentEventConsumer {

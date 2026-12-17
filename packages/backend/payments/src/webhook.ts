@@ -12,7 +12,17 @@ export class PaymentWebhookError extends Error {
   }
 }
 
+export const MIN_WEBHOOK_SECRET_LENGTH = 16;
+
+/** Секрет подписи обязателен и не может быть коротким/пустым. */
+export function assertWebhookSecret(secret: string): void {
+  if (typeof secret !== 'string' || secret.length < MIN_WEBHOOK_SECRET_LENGTH) {
+    throw new RangeError(`webhook secret: минимум ${String(MIN_WEBHOOK_SECRET_LENGTH)} символов`);
+  }
+}
+
 export function signWebhook(rawBody: string | Uint8Array, secret: string): string {
+  assertWebhookSecret(secret);
   return createHmac('sha256', secret).update(rawBody).digest('hex');
 }
 
@@ -21,6 +31,7 @@ export function verifyWebhookSignature(
   signature: string,
   secret: string,
 ): boolean {
+  assertWebhookSecret(secret);
   const expected = Buffer.from(signWebhook(rawBody, secret), 'utf8');
   const actual = Buffer.from(signature, 'utf8');
   return actual.length === expected.length && timingSafeEqual(actual, expected);
@@ -31,6 +42,7 @@ export function parseWebhook(
   headers: Readonly<Record<string, string>>,
   secret: string,
 ): PaymentWebhookResult {
+  assertWebhookSecret(secret);
   const normalized = Object.fromEntries(
     Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]),
   );

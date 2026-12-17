@@ -16,7 +16,7 @@ function body(): string {
 
 describe('Payment webhook endpoint', () => {
   it('200 + x-request-id на валидной подписи', async () => {
-    const provider = createMemoryPaymentProvider({ secret: 's3cret' });
+    const provider = createMemoryPaymentProvider({ secret: 'test-webhook-secret-123' });
     const payment = await provider.createPayment({
       amount: 100,
       currency: 'RUB',
@@ -32,7 +32,7 @@ describe('Payment webhook endpoint', () => {
     const endpoint = createPaymentWebhookEndpoint(provider);
     const response = await endpoint({
       rawBody: raw,
-      headers: { 'x-payment-signature': signWebhook(raw, 's3cret') },
+      headers: { 'x-payment-signature': signWebhook(raw, 'test-webhook-secret-123') },
       requestId: 'req-123',
     });
 
@@ -45,7 +45,7 @@ describe('Payment webhook endpoint', () => {
   });
 
   it('403 на отсутствующей/неверной подписи, 400 на битом теле', async () => {
-    const provider = createMemoryPaymentProvider({ secret: 's3cret' });
+    const provider = createMemoryPaymentProvider({ secret: 'test-webhook-secret-123' });
     const endpoint = createPaymentWebhookEndpoint(provider);
     const raw = body();
 
@@ -57,7 +57,7 @@ describe('Payment webhook endpoint', () => {
     });
     const malformed = await endpoint({
       rawBody: '{',
-      headers: { 'x-payment-signature': signWebhook('{', 's3cret') },
+      headers: { 'x-payment-signature': signWebhook('{', 'test-webhook-secret-123') },
       requestId: 'r3',
     });
 
@@ -68,7 +68,7 @@ describe('Payment webhook endpoint', () => {
   });
 
   it('неизвестный тип — 200 ignored; 500 зовёт onError, 403 — нет', async () => {
-    const provider = createMemoryPaymentProvider({ secret: 's3cret' });
+    const provider = createMemoryPaymentProvider({ secret: 'test-webhook-secret-123' });
     const endpoint = createPaymentWebhookEndpoint(provider);
     const ignoredBody = JSON.stringify({
       id: 'evt_unknown',
@@ -77,7 +77,7 @@ describe('Payment webhook endpoint', () => {
     });
     const ignored = await endpoint({
       rawBody: ignoredBody,
-      headers: { 'x-payment-signature': signWebhook(ignoredBody, 's3cret') },
+      headers: { 'x-payment-signature': signWebhook(ignoredBody, 'test-webhook-secret-123') },
       requestId: 'r4',
     });
 
@@ -106,7 +106,7 @@ describe('Payment webhook endpoint', () => {
   });
 
   it('route через app.handle: 200, x-request-id от ядра, тело не парсится до подписи', async () => {
-    const provider = createMemoryPaymentProvider({ secret: 's3cret' });
+    const provider = createMemoryPaymentProvider({ secret: 'test-webhook-secret-123' });
     const payment = await provider.createPayment({
       amount: 100,
       currency: 'RUB',
@@ -130,7 +130,7 @@ describe('Payment webhook endpoint', () => {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-payment-signature': signWebhook(raw, 's3cret'),
+          'x-payment-signature': signWebhook(raw, 'test-webhook-secret-123'),
         },
         body: raw,
       }),
