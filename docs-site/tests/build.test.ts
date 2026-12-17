@@ -5,8 +5,8 @@ import { buildPages, type PageBuildManifest } from '@angarika/render-react/build
 import { PROJECT_ROOT } from '../server.js';
 
 /**
- * Сборка реального `app/` docs-site: 8 docs-разделов + индекс `/docs` + лендинг = 10 контентных,
- * плюс 404 и два layout'а. Маршруты здесь не нужны — их даёт CLI pages:build
+ * Сборка реального `app/` docs-site: 8 docs-разделов + индекс `/docs` + лендинг +
+ * офлайн-страница = 11 контентных, плюс 404 и два layout'а. Маршруты здесь не нужны — их даёт CLI pages:build
  * в server-тесте; проверяем содержимое и manifest kinds.
  */
 describe('docs-site build', () => {
@@ -24,13 +24,13 @@ describe('docs-site build', () => {
     if (buildDir !== '') await rm(buildDir, { recursive: true, force: true });
   });
 
-  it('собирает 10 контентных страниц и кастомную 404', () => {
+  it('собирает 11 контентных страниц и кастомную 404', () => {
     const pages = manifest.pages.filter(
       (entry) => entry.kind === 'page' || entry.kind === 'markdown',
     );
     const content = pages.filter((entry) => entry.file !== '404/page.tsx');
 
-    expect(content).toHaveLength(10);
+    expect(content).toHaveLength(11);
     expect(pages.map((entry) => entry.file)).toContain('404/page.tsx');
 
     expect(content.map((entry) => entry.file).sort()).toEqual([
@@ -43,6 +43,7 @@ describe('docs-site build', () => {
       'docs/react/page.md',
       'docs/routing/page.md',
       'docs/search/page.tsx',
+      'offline/page.md',
       'page.md',
     ]);
   });

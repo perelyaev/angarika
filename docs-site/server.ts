@@ -3,8 +3,10 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp, type App } from '@angarika/core';
 import { serve, type ListenHandle } from '@angarika/node';
+import { buildManifest, buildServiceWorker } from '@angarika/pwa';
 import { createPageHandler, type PageRoute } from '@angarika/render-react';
 import type { PageBuildEntry, PageBuildManifest } from '@angarika/render-react/build-pages';
+import { ASSET_VERSION } from './app/version.js';
 
 /** docs-site слушает только loopback: наружу публикует nginx. */
 export const DEFAULT_PORT = 3002;
@@ -25,6 +27,8 @@ export const PROJECT_ROOT =
 
 export interface DocsRoutes {
   readonly pages: readonly PageRoute[];
+  /** SHA-256 сборки страниц; меняется от правки любого её файла. */
+  readonly hash: string;
   /** Кастомная 404 из manifest; без неё handler отвечает текстом. */
   readonly notFound?: PageRoute;
 }
@@ -84,7 +88,8 @@ export function loadDocsRoutes(projectRoot: string = PROJECT_ROOT): DocsRoutes {
       ? undefined
       : { route: notFoundEntry.route, file: notFoundEntry.source };
 
-  return notFound === undefined ? { pages } : { pages, notFound };
+  const hash = typeof manifest.hash === 'string' && manifest.hash !== '' ? manifest.hash : 'dev';
+  return notFound === undefined ? { pages, hash } : { pages, hash, notFound };
 }
 
 type RoutedPageEntry = PageBuildEntry & { readonly route: string };
@@ -113,6 +118,13 @@ function readFavicon(projectRoot: string): string {
   return readFileSync(join(staticDirectory(projectRoot), 'favicon.svg'), 'utf8');
 }
 
+function readStaticPng(projectRoot: string, name: string): Uint8Array<ArrayBuffer> {
+  const file = readFileSync(join(staticDirectory(projectRoot), 'icons', name));
+  const bytes = new Uint8Array(file.byteLength);
+  bytes.set(file);
+  return bytes;
+}
+
 /**
  * Приложение docs-site: security-заголовки, `/healthz`, CSS и все страницы
  * через render-handler с кастомной 404. Чистая сборка без `listen` — тестам
@@ -124,6 +136,8 @@ export function createDocsSiteApp(options: DocsSiteOptions = {}): App {
   const routes = loadDocsRoutes(projectRoot);
   const style = readStyle(projectRoot);
   const favicon = readFavicon(projectRoot);
+  const icon192 = readStaticPng(projectRoot, 'icon-192.png');
+  const icon512 = readStaticPng(projectRoot, 'icon-512.png');
   const indexPath = join(buildDir, 'search-index.json');
 
   if (!existsSync(indexPath)) {
@@ -149,6 +163,40 @@ export function createDocsSiteApp(options: DocsSiteOptions = {}): App {
   }
 
   const app = createApp();
+  const manifest = buildManifest({
+    name: 'Angarika — документация',
+    shortName: 'Angarika',
+    description: 'Документация Angarika: быстрый старт, маршруты, очереди, React, CLI и деплой.',
+    startUrl: '/docs',
+    display: 'standalone',
+    themeColor: '#0f172a',
+    backgroundColor: '#ffffff',
+    icons: [
+      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+  });
+  const serviceWorker = buildServiceWorker({
+    version: `docs-${ASSET_VERSION}-${routes.hash}`,
+    routes: [
+      { prefix: '/docs', mode: 'force-cache' },
+      { prefix: '/', mode: 'force-cache' },
+      { prefix: '/offline', mode: 'force-cache' },
+      { prefix: '/style.css', mode: 'force-cache' },
+      { prefix: '/icons', mode: 'force-cache' },
+      { prefix: '/favicon.svg', mode: 'force-cache' },
+    ],
+    shell: [
+      '/',
+      '/docs',
+      `/style.css?v=${ASSET_VERSION}`,
+      '/favicon.svg',
+      '/icons/icon-192.png',
+      '/icons/icon-512.png',
+    ],
+    offlineUrl: '/offline',
+    networkOnly: ['/docs/search', '/healthz', '/sw.js', '/manifest.webmanifest'],
+  });
 
   app.use(async (ctx, next) => {
     ctx.setResponseHeader('x-content-type-options', 'nosniff');
@@ -194,7 +242,66 @@ export function createDocsSiteApp(options: DocsSiteOptions = {}): App {
       }),
   );
 
-  app.get('/*', (ctx) => {
+  app.get(
+    '/icons/icon-192.png',
+    () =>
+      new Response(icon192, {
+        status: 200,
+        headers: {
+          'content-type': 'image/png',
+          'cache-control': 'public, max-age=86400',
+        },
+      }),
+  );
+
+  app.get(
+    '/icons/icon-512.png',
+    () =>
+      new Response(icon512, {
+        status: 200,
+        headers: {
+          'content-type': 'image/png',
+          'cache-control': 'public, max-age=86400',
+        },
+      }),
+  );
+
+  app.get(
+    '/manifest.webmanifest',
+    () =>
+      new Response(manifest, {
+        status: 200,
+        headers: {
+          'content-type': 'application/manifest+json; charset=utf-8',
+          'cache-control': 'no-cache',
+        },
+      }),
+  );
+
+  app.get(
+    '/sw.js',
+    () =>
+      new Response(serviceWorker, {
+        status: 200,
+        headers: {
+          'content-type': 'text/javascript; charset=utf-8',
+          'cache-control': 'no-cache',
+          'service-worker-allowed': '/',
+        },
+      }),
+  );
+
+  const pageHandler = createPageHandler({
+    root: join(projectRoot, 'app'),
+    buildDir,
+    pages: routes.pages,
+    ...(routes.notFound === undefined ? {} : { notFound: routes.notFound }),
+    onError: (error, page) => {
+      console.error(`docs-site: ошибка рендера ${page.file}`, error);
+    },
+  });
+
+  app.get('/*', async (ctx) => {
     const url = new URL(ctx.request.url);
 
     // Один канонический URL: /docs/queue/ → /docs/queue (query сохраняется).
@@ -207,15 +314,20 @@ export function createDocsSiteApp(options: DocsSiteOptions = {}): App {
       });
     }
 
-    return createPageHandler({
-      root: join(projectRoot, 'app'),
-      buildDir,
-      pages: routes.pages,
-      ...(routes.notFound === undefined ? {} : { notFound: routes.notFound }),
-      onError: (error, page) => {
-        console.error(`docs-site: ошибка рендера ${page.file}`, error);
-      },
-    })(ctx);
+    const rendered = await pageHandler(ctx);
+    const headers = new Headers(rendered.headers);
+    if (url.pathname === '/docs/search') {
+      headers.set('cache-control', 'no-store');
+    } else if (rendered.status === 200 && ctx.request.method === 'GET') {
+      headers.set('cache-control', 'public, max-age=0, must-revalidate');
+    } else {
+      return rendered;
+    }
+    return new Response(rendered.body, {
+      status: rendered.status,
+      statusText: rendered.statusText,
+      headers,
+    });
   });
 
   return app;

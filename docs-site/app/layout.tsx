@@ -6,8 +6,12 @@ import { ASSET_VERSION, DOCS_ITEMS, SITE_DESCRIPTION, isActive, titleFor } from 
  * Корневой layout: документ, header, sidebar, footer.
  *
  * React не рендерит `<!doctype html>`: его добавляет handler, когда вывод
- * начинается с `<html>`. Всё, что ниже, — только разметка, без клиентского JS.
+ * начинается с `<html>`. Всё, что ниже, — разметка и крошечный скрипт
+ * регистрации service worker; гидратации и клиентского бандла нет.
  */
+const SERVICE_WORKER_REGISTRATION =
+  "if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); }); }";
+
 export default function RootLayout({ children, pathname }: PageLayoutProps): ReactElement {
   const title = titleFor(pathname);
   const canonical = `https://angarika.ru${pathname === '/' ? '' : pathname}`;
@@ -28,6 +32,8 @@ export default function RootLayout({ children, pathname }: PageLayoutProps): Rea
         <meta property="og:url" content={canonical} />
         <link rel="stylesheet" href={`/style.css?v=${ASSET_VERSION}`} />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <link rel="manifest" href="/manifest.webmanifest" />
+        <link rel="apple-touch-icon" href="/icons/icon-192.png" />
       </head>
       <body>
         <a className="skip-link" href="#content">
@@ -86,6 +92,7 @@ export default function RootLayout({ children, pathname }: PageLayoutProps): Rea
             </a>
           </nav>
         </footer>
+        <script dangerouslySetInnerHTML={{ __html: SERVICE_WORKER_REGISTRATION }} />
       </body>
     </html>
   );

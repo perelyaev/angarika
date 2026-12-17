@@ -426,3 +426,15 @@ fetch/лока, TTL и очистка sent-тела, дедуп по телу, n
 Совместимость 1.18.0: endpoint без queue/onEvent уже отвечает 500 на валидное
 событие; `OfflineStore`/`OfflineQueue` получили новые обязательные методы;
 `buildManifest` требует иконки 192 и 512.
+
+### docs-only — PWA на docs-site
+
+docs-site подключил `@angarika/pwa`: `server.ts` генерирует
+`/manifest.webmanifest` и `/sw.js` из `buildManifest`/`buildServiceWorker`,
+версия SW — `manifest.hash` сборки страниц. Публичные HTML (`/`, `/docs/*`,
+`/offline`) отдаются с `public, max-age=0, must-revalidate`; `/docs/search`,
+404 и `/healthz` — `no-store`. SW прекашит `/`, `/docs`, `/offline`,
+`/style.css?v=<ASSET_VERSION>`, `/favicon.svg` и PNG-иконки 192/512;
+`/docs/search`, `/sw.js` и manifest остаются network-only. `/offline` —
+markdown-страница, исключённая из поискового индекса. Nginx отдаёт `/icons/`
+из `dist/public`. Публичные пакеты и версия монорепы не менялись (1.18.1).

@@ -130,6 +130,7 @@ export function titleFor(pathname: string): string {
   if (pathname === '/' || pathname === '') return SITE_TITLE;
   if (pathname === '/docs' || pathname === '/docs/') return `Документация — Angarika`;
   if (pathname === '/docs/search') return `Поиск — документация Angarika`;
+  if (pathname === '/offline') return `Нет сети — Angarika`;
 
   const item = DOCS_ITEMS.find((candidate) => isActive(candidate.href, pathname));
 

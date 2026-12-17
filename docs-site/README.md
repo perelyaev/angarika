@@ -2,7 +2,8 @@
 
 Документация Angarika на самом Angarika: `@angarika/render-react` рендерит
 layouts + markdown в HTML, `@angarika/node` отдаёт это на `127.0.0.1:3002`.
-Клиентского JS нет: навигация — обычные `<a>`, мобильный сайдбар — `<details>`.
+Гидратации и клиентского бандла нет: навигация — обычные `<a>`, мобильный
+сайдбар — `<details>`, а единственный inline-скрипт регистрирует service worker.
 
 ## Структура
 
@@ -14,8 +15,11 @@ docs-site/
     404/page.tsx               # кастомная 404 через notFound
     docs/layout.tsx            # breadcrumb + «на этой странице»
     docs/<section>/page.md     # 7 разделов + docs/page.md индекс
+    offline/page.md            # офлайн-фолбэк (в поиск не входит)
   public/style.css             # единственный CSS, копируется в dist/public
-  server.ts                    # manifest → createPageHandler → serve
+  public/icons/icon-192.png    # иконки manifest, копируются в dist/public
+  public/icons/icon-512.png
+  server.ts                    # pages manifest + @angarika/pwa → handler → serve
   scripts/copy-public.mjs      # public → dist/public
   .angarika/pages/             # build-артефакт (gitignored): JS + manifest.json
   dist/                        # build-артефакт: server.js + public
@@ -56,7 +60,7 @@ pnpm --filter docs-site pages:watch # пересборка .md/.tsx при ра�
 1. `pnpm install --frozen-lockfile` (нужны `@angarika/*`, `react`, `react-dom`).
 2. `pnpm --filter docs-site build` — страницы, `dist/public`, `dist/server.js`.
 3. `pnpm --filter docs-site test` — гейт перед выкладкой (опционально, но
-   дёшево: 18 тестов).
+   дёшево: 35 тестов).
 4. Скопировать на сервер `docs-site/dist`, `docs-site/.angarika/pages`,
    `docs-site/package.json` и `node_modules` (или выполнить `npm ci --omit=dev`
    рядом). Исходники `app/` в проде не нужны.
@@ -93,7 +97,8 @@ shutdown, приложение дожидается in-flight запросов.
 
 ### nginx
 
-`try_files` отдаёт CSS напрямую из `dist/public`, HTML проксируется на 3002:
+`try_files` отдаёт CSS и иконки напрямую из `dist/public`, HTML и
+сгенерированные `/sw.js`, `/manifest.webmanifest` проксируются на 3002:
 
 ```nginx
 server {
@@ -112,6 +117,13 @@ server {
         add_header Cache-Control "public, max-age=31536000, immutable";
     }
 
+    location /icons/ {
+        root /srv/angarika/docs-site/dist/public;
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=86400";
+        access_log off;
+    }
+
     location / {
         proxy_pass http://127.0.0.1:3002;
         proxy_http_version 1.1;
@@ -124,7 +136,11 @@ server {
 ```
 
 Ссылка в HTML — `/style.css?v=1.9.5`: версия в query меняется при релизе,
-поэтому `immutable` безопасен. HTML отдаётся с `Cache-Control: no-store`.
+поэтому `immutable` безопасен. Публичные HTML-страницы (`/`, `/docs/*`, `/offline`)
+отдаются docs-сервером с `Cache-Control: public, max-age=0, must-revalidate`,
+чтобы service worker мог их кэшировать; `/docs/search`, `/healthz` и 404
+остаются `no-store`. `/sw.js` отдаётся с `text/javascript`, manifest — с
+`application/manifest+json`.
 
 ### Smoke
 
@@ -142,26 +158,33 @@ curl -s -o /dev/null -w '%{http_code}\n' \
 pnpm --filter docs-site test
 ```
 
-- `build.test.ts` — сборка реального `app/`: 10 контентных страниц + 404,
+- `build.test.ts` — сборка реального `app/`: 11 контентных страниц + 404,
   manifest kinds (`page`/`layout`/`markdown`/`module`), markdown-модуль без JSX.
 - `server.test.ts` — настоящий `pages:build`, затем SSR smoke (title, sidebar,
   markdown, CSS-версия), лендинг без docs-layout, кастомная 404 в layout,
   `/healthz`, `style.css` (immutable), security-заголовки, краулер внутренних
-  ссылок (без `#` и `https`) и проверка якорей «на этой странице».
+  ссылок (без `#` и `https`), проверка якорей «на этой странице», manifest,
+  `/sw.js`, PNG-иконки, `/offline`, cache-control и отсутствие офлайн-страницы
+  в поисковом индексе.
 - `scripts.test.ts` — порядок шагов `build`, dev/start, зависимости и структура.
 
 ## Ограничения
 
 - контент — копии `docs/*.md`; дрейф лечится сверкой позже, не генерацией;
-- без клиентского JS; поиск серверный, подсветка кода — на этапе сборки;
+- без клиентского бандла и гидратации; поиск серверный, подсветка кода — на
+  этапе сборки; клиентский JS — только регистрация SW;
 - `llms.txt` генерируется отдельно и в docs-site не входит;
-- страницы кэшируются как `no-store`; кэш статики — только nginx.
+- публичные страницы кэшируются с `public, max-age=0, must-revalidate`;
+  поиск, 404 и healthz — `no-store`. SW (генерируется из `@angarika/pwa` через
+  `manifest.hash` сборки страниц) прекашит `/`, `/docs`, `/offline`, версию
+  `/style.css`, `/favicon.svg` и обе иконки; статику в проде отдаёт nginx.
 
 ## Поиск
 
 `/docs/search?q=…` — SSR-страница без клиентского JS. Индекс
 `.angarika/pages/search-index.json` собирается скриптом
-`scripts/search-index.mjs` из `manifest.json` (kind=markdown) после
-`pages:build`. Нормализация одна (`normalizeSearchText`), AND-семантика,
+`scripts/search-index.mjs` из `manifest.json` (kind=markdown, кроме
+`/docs/search` и `/offline`) после `pages:build`. Нормализация одна
+(`normalizeSearchText`), AND-семантика,
 сниппет из оригинального текста. `watch` индекс не пересобирает: после правок
 запустите `pnpm run search:index` или перезапустите `dev`.

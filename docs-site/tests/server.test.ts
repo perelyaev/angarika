@@ -39,10 +39,10 @@ describe('docs-site server', () => {
     app = createDocsSiteApp();
   }, 60_000);
 
-  it('manifest даёт 10 контентных маршрутов и notFound отдельно', () => {
+  it('manifest даёт 11 контентных маршрутов и notFound отдельно', () => {
     const routes = loadDocsRoutes(PROJECT_ROOT);
 
-    expect(routes.pages).toHaveLength(10);
+    expect(routes.pages).toHaveLength(11);
     expect(routes.pages.map((page) => page.route).sort()).toEqual([
       '/',
       '/docs',
@@ -54,6 +54,7 @@ describe('docs-site server', () => {
       '/docs/react',
       '/docs/routing',
       '/docs/search',
+      '/offline',
     ]);
     expect(routes.notFound).toEqual({ route: '/404', file: 'app/404/page.tsx' });
   });
@@ -122,6 +123,108 @@ describe('docs-site server', () => {
     expect(await response.text()).toContain('--accent');
   });
 
+  it('layout подключает manifest, apple-touch-icon и регистрацию service worker', async () => {
+    const response = await app.fetch(new Request('http://localhost/docs/getting-started'));
+    const html = await response.text();
+
+    expect(html).toContain('rel="manifest" href="/manifest.webmanifest"');
+    expect(html).toContain('rel="apple-touch-icon" href="/icons/icon-192.png"');
+    expect(html).toContain("navigator.serviceWorker.register('/sw.js')");
+  });
+
+  it('manifest.webmanifest отдаётся с правильным MIME и полным PWA-манифестом', async () => {
+    const response = await app.fetch(new Request('http://localhost/manifest.webmanifest'));
+    const parsed = (await response.json()) as {
+      name: string;
+      short_name: string;
+      start_url: string;
+      display: string;
+      theme_color: string;
+      background_color: string;
+      icons: { src: string; sizes: string; type: string }[];
+    };
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('application/manifest+json; charset=utf-8');
+    expect(response.headers.get('cache-control')).toBe('no-cache');
+    expect(parsed.name).toBe('Angarika — документация');
+    expect(parsed.short_name).toBe('Angarika');
+    expect(parsed.start_url).toBe('/docs');
+    expect(parsed.display).toBe('standalone');
+    expect(parsed.theme_color).toBe('#0f172a');
+    expect(parsed.background_color).toBe('#ffffff');
+    expect(parsed.icons).toEqual([
+      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ]);
+  });
+
+  it('sw.js отдаётся как JavaScript с версией сборки, precache стилей и иконок', async () => {
+    const routes = loadDocsRoutes(PROJECT_ROOT);
+    const response = await app.fetch(new Request('http://localhost/sw.js'));
+    const js = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
+    expect(response.headers.get('cache-control')).toBe('no-cache');
+    expect(response.headers.get('service-worker-allowed')).toBe('/');
+    expect(js).toContain(`const VERSION = "docs-${ASSET_VERSION}-${routes.hash}";`);
+    expect(js).toContain(`"/style.css?v=${ASSET_VERSION}"`);
+    expect(js).toContain('"/icons/icon-192.png"');
+    expect(js).toContain('"/icons/icon-512.png"');
+    expect(js).toContain('"/docs/search"');
+    expect(js).toContain('const OFFLINE = "/offline";');
+  });
+
+  it('иконки 192/512 — настоящие PNG, доступные по путям из manifest', async () => {
+    for (const [name, size] of [
+      ['icon-192.png', 192],
+      ['icon-512.png', 512],
+    ] as const) {
+      const response = await app.fetch(new Request(`http://localhost/icons/${name}`));
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      const view = new DataView(bytes.buffer);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toBe('image/png');
+      expect(response.headers.get('cache-control')).toBe('public, max-age=86400');
+      expect(Array.from(bytes.slice(0, 8))).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+      expect(view.getUint32(16)).toBe(size);
+      expect(view.getUint32(20)).toBe(size);
+      expect(bytes.length).toBeGreaterThan(500);
+    }
+  });
+
+  it('контент и /offline публично кэшируются, поиск и 404 — no-store', async () => {
+    const offline = await app.fetch(new Request('http://localhost/offline'));
+    const html = await offline.text();
+
+    expect(offline.status).toBe(200);
+    expect(html).toContain('Нет сети');
+    expect(html).toContain('<title>Нет сети — Angarika</title>');
+    expect(html).toContain('href="/docs"');
+    expect(offline.headers.get('cache-control')).toBe('public, max-age=0, must-revalidate');
+    for (const path of ['/', '/docs', '/docs/getting-started', '/offline']) {
+      const response = await app.fetch(new Request(`http://localhost${path}`));
+      expect(response.headers.get('cache-control'), path).toBe(
+        'public, max-age=0, must-revalidate',
+      );
+    }
+    for (const path of ['/docs/search?q=очередь', '/no-such-page']) {
+      const response = await app.fetch(new Request(`http://localhost${path}`));
+      expect(response.headers.get('cache-control'), path).toBe('no-store');
+    }
+  });
+
+  it('служебная /offline не попадает в поисковый индекс', () => {
+    const index = JSON.parse(
+      readFileSync(join(PROJECT_ROOT, '.angarika', 'pages', 'search-index.json'), 'utf8'),
+    ) as { pages: { route: string }[] };
+
+    expect(index.pages.map((page) => page.route)).not.toContain('/offline');
+    expect(index.pages).toHaveLength(9);
+  });
+
   it('ставит security-заголовки на страницы и 404', async () => {
     for (const path of ['/', '/no-such-page']) {
       const response = await app.fetch(new Request(`http://localhost${path}`));
@@ -169,7 +272,7 @@ describe('docs-site server', () => {
     }
   });
 
-  it('/docs/search — SSR-форма и результаты, без клиентского JS', async () => {
+  it('/docs/search — SSR-форма и результаты; клиентский JS только регистрирует SW', async () => {
     const response = await app.fetch(new Request('http://localhost/docs/search?q=очередь'));
     const html = await response.text();
 
@@ -177,7 +280,9 @@ describe('docs-site server', () => {
     expect(html).toContain('Поиск по документации');
     expect(html).toContain('action="/docs/search"');
     expect(html).toContain('href="/docs/queue');
-    expect(html).not.toContain('<script');
+    const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gu)];
+    expect(scripts).toHaveLength(1);
+    expect(scripts[0]?.[1]).toContain("navigator.serviceWorker.register('/sw.js')");
   });
 });
 

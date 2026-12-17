@@ -35,10 +35,16 @@ describe('docs-site scripts и структура', () => {
     expect(manifest.scripts?.typecheck).toBe('tsc --noEmit');
   });
 
-  it('зависимости: node, render-react, react, react-dom', () => {
+  it('зависимости: node, pwa, render-react, react, react-dom', () => {
     const dependencies = manifest.dependencies ?? {};
 
-    for (const name of ['@angarika/node', '@angarika/render-react', 'react', 'react-dom']) {
+    for (const name of [
+      '@angarika/node',
+      '@angarika/pwa',
+      '@angarika/render-react',
+      'react',
+      'react-dom',
+    ]) {
       expect(dependencies[name], name).toBeDefined();
     }
   });
@@ -57,8 +63,11 @@ describe('docs-site scripts и структура', () => {
       'app/docs/deployment/page.md',
       'app/docs/faq/page.md',
       'app/docs/search/page.tsx',
+      'app/offline/page.md',
       'scripts/search-index.mjs',
       'public/style.css',
+      'public/icons/icon-192.png',
+      'public/icons/icon-512.png',
       'server.ts',
       'tsconfig.build.json',
     ]) {

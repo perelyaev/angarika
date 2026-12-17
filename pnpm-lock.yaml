@@ -163,6 +163,9 @@ importers:
       '@angarika/node':
         specifier: workspace:*
         version: link:../packages/backend/node
+      '@angarika/pwa':
+        specifier: workspace:*
+        version: link:../packages/frontend/pwa
       '@angarika/render-react':
         specifier: workspace:*
         version: link:../packages/frontend/render-react

@@ -13,7 +13,9 @@ const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 const pages = [];
 
 for (const entry of manifest.pages) {
-  if (entry.kind !== 'markdown' || entry.route === '/docs/search') continue;
+  if (entry.kind !== 'markdown' || entry.route === '/docs/search' || entry.route === '/offline') {
+    continue;
+  }
   if (typeof entry.route !== 'string') {
     throw new Error(`search-index: markdown ${entry.file} без route`);
   }
