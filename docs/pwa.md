@@ -124,3 +124,13 @@ const result = await queue.replay();
   Шкаф может быть вытеснен браузером (Safari — после 7 дней вне Home Screen).
 - Ошибка открытия IndexedDB возвращает `null`; `onblocked` не подвешивает
   приложение, `onversionchange` закрывает старую вкладку.
+
+## Живой потребитель уровня А
+
+`docs-site` (angarika.ru) генерирует `/manifest.webmanifest` и `/sw.js` через
+`buildManifest`/`buildServiceWorker`. Публичные HTML (`/`, `/docs/*`,
+`/offline`) отдаются с `public, max-age=0, must-revalidate`; precache включает
+`/`, `/docs`, `/offline`, `/style.css?v=<ASSET_VERSION>`, `/favicon.svg` и
+PNG-иконки 192/512. `/docs/search`, `/healthz`, `/sw.js` и manifest —
+network-only. `/offline` исключена из поискового индекса, версия SW следует
+`manifest.hash` сборки страниц.
