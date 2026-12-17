@@ -1,9 +1,13 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createMemoryPaymentProvider } from './memory.js';
 import { createPaymentWebhookEndpoint } from './endpoint.js';
 import { signWebhook } from './webhook.js';
-import type { PaymentProvider } from './ports.js';
-import { createApp } from '@angarika/core';
+import type { PaymentEvent, PaymentProvider } from './ports.js';
+import { createApp, type QueuePort } from '@angarika/core';
+import { createSqliteQueue } from '@angarika/queue-sqlite';
 import { createPaymentWebhookRoute } from './route.js';
 
 function body(): string {
@@ -29,7 +33,9 @@ describe('Payment webhook endpoint', () => {
       type: 'payment.succeeded',
       paymentId: payment.paymentId,
     });
-    const endpoint = createPaymentWebhookEndpoint(provider);
+    const endpoint = createPaymentWebhookEndpoint(provider, {
+      onEvent: () => Promise.resolve(),
+    });
     const response = await endpoint({
       rawBody: raw,
       headers: { 'x-payment-signature': signWebhook(raw, 'test-webhook-secret-123') },
@@ -121,7 +127,7 @@ describe('Payment webhook endpoint', () => {
     });
     const app = createApp();
     app.post('/payments/webhook', {
-      handler: createPaymentWebhookRoute(provider),
+      handler: createPaymentWebhookRoute(provider, { onEvent: () => Promise.resolve() }),
       rawBody: true,
     });
 
@@ -142,4 +148,94 @@ describe('Payment webhook endpoint', () => {
       status: 'succeeded',
     });
   });
+
+  it('ошибка durable enqueue → 500, а не 200', async () => {
+    const provider = createMemoryPaymentProvider({ secret: 'test-webhook-secret-123' });
+    const payment = await provider.createPayment({
+      amount: 100,
+      currency: 'RUB',
+      description: 'queue-fail',
+      returnUrl: '/',
+      idempotencyKey: 'queue-fail',
+    });
+    const raw = JSON.stringify({
+      id: 'evt_fail',
+      type: 'payment.succeeded',
+      paymentId: payment.paymentId,
+    });
+    const failingQueue: QueuePort = {
+      enqueue: () => Promise.reject(new Error('queue down')),
+      consume: () => Promise.resolve(),
+      close: () => Promise.resolve(),
+    };
+    const errors: string[] = [];
+    const endpoint = createPaymentWebhookEndpoint(provider, {
+      queue: failingQueue,
+      onError: (_error, requestId) => {
+        errors.push(requestId);
+      },
+    });
+
+    const response = await endpoint({
+      rawBody: raw,
+      headers: { 'x-payment-signature': signWebhook(raw, 'test-webhook-secret-123') },
+      requestId: 'rq-fail',
+    });
+
+    expect(response.status).toBe(500);
+    expect(errors).toEqual(['rq-fail']);
+  });
+
+  it('route → durable queue → consumer: событие доходит один раз', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'angarika-payments-route-'));
+    const filename = join(directory, 'queue.sqlite');
+    const queue = createSqliteQueue({ filename, pollIntervalMs: 5, drainTimeoutMs: 100 });
+    const provider = createMemoryPaymentProvider({ secret: 'test-webhook-secret-123' });
+    const payment = await provider.createPayment({
+      amount: 100,
+      currency: 'RUB',
+      description: 'route-queue',
+      returnUrl: '/',
+      idempotencyKey: 'route-queue',
+    });
+    const raw = JSON.stringify({
+      id: 'evt_route_queue',
+      type: 'payment.succeeded',
+      paymentId: payment.paymentId,
+    });
+    const seen = new Map<string, number>();
+    const consumer = {
+      apply(event: PaymentEvent) {
+        const next = (seen.get(event.id) ?? 0) + 1;
+        seen.set(event.id, next);
+        return Promise.resolve(next === 1 ? ('applied' as const) : ('duplicate' as const));
+      },
+    };
+    const consuming = queue.consume(async (task) => {
+      if (task.name === 'payment.event') await consumer.apply(task.payload as PaymentEvent);
+    });
+    const app = createApp().post('/payments/webhook', {
+      handler: createPaymentWebhookRoute(provider, { queue }),
+      rawBody: true,
+    });
+
+    try {
+      const response = await app.fetch(
+        new Request('http://localhost/payments/webhook', {
+          method: 'POST',
+          headers: { 'x-payment-signature': signWebhook(raw, 'test-webhook-secret-123') },
+          body: raw,
+        }),
+      );
+      expect(response.status).toBe(200);
+      for (let index = 0; index < 100 && !seen.has('evt_route_queue'); index += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(seen.get('evt_route_queue')).toBe(1);
+    } finally {
+      await queue.close();
+      await consuming;
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }, 20_000);
 });

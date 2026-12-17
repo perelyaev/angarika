@@ -12,13 +12,16 @@ export interface ServiceWorkerOptions {
   readonly shell?: readonly string[];
   /** Пути без кэша: /api, /auth, вебхуки, мутации. */
   readonly networkOnly?: readonly string[];
+  /** Максимум записей кэша; по умолчанию 100. */
+  readonly maxCacheEntries?: number;
 }
 
 export const DEFAULT_NETWORK_ONLY = ['/api', '/auth'] as const;
+const DEFAULT_MAX_CACHE_ENTRIES = 100;
 
 /**
  * Генерирует service worker: force-cache → stale-while-revalidate,
- * no-store → network-only с fallback на offline-страницу.
+ * no-store → network-only с fallback на offline-страницу (только navigate).
  */
 export function buildServiceWorker(options: ServiceWorkerOptions): string {
   if (options.version.trim() === '') throw new TypeError('sw: version обязателен');
@@ -28,6 +31,7 @@ export function buildServiceWorker(options: ServiceWorkerOptions): string {
   ]);
   const shell = JSON.stringify(options.shell ?? ['/']);
   const offline = JSON.stringify(options.offlineUrl ?? '/offline');
+  const maxEntries = options.maxCacheEntries ?? DEFAULT_MAX_CACHE_ENTRIES;
 
   return `const VERSION = ${JSON.stringify(options.version)};
 const CACHE = 'angarika-' + VERSION;
@@ -35,11 +39,12 @@ const ROUTES = ${routes};
 const NETWORK_ONLY = ${networkOnly};
 const SHELL = ${shell};
 const OFFLINE = ${offline};
+const MAX_CACHE_ENTRIES = ${String(maxEntries)};
 
 self.addEventListener('install', (event) => {
-    event.waitUntil(
-      caches.open(CACHE).then((cache) => cache.addAll([...new Set([...SHELL, OFFLINE])])),
-    );
+  event.waitUntil(
+    caches.open(CACHE).then((cache) => cache.addAll([...new Set([...SHELL, OFFLINE])])),
+  );
   self.skipWaiting();
 });
 
@@ -53,26 +58,55 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-async function networkOrOffline(request) {
-  try {
-    return await fetch(request);
-  } catch {
-    return (await caches.match(OFFLINE)) || Response.error();
-  }
-}
-
 function matchesPrefix(pathname, prefix) {
   return pathname === prefix || pathname.startsWith(prefix + '/');
 }
 
-async function staleWhileRevalidate(request) {
+function isCacheable(response) {
+  if (!response.ok || response.redirected) return false;
+  if (response.headers.has('set-cookie')) return false;
+  const cacheControl = response.headers.get('cache-control') || '';
+  return !/no-store|private/i.test(cacheControl);
+}
+
+async function trimCache(cache) {
+  const keys = await cache.keys();
+  let excess = keys.length - MAX_CACHE_ENTRIES;
+  for (const key of keys) {
+    if (excess <= 0) break;
+    await cache.delete(key);
+    excess -= 1;
+  }
+}
+
+async function offlineFallback(request) {
+  if (request.mode !== 'navigate') return Response.error();
+  return (await caches.match(OFFLINE)) || Response.error();
+}
+
+async function networkOrOffline(request) {
+  try {
+    return await fetch(request);
+  } catch {
+    return offlineFallback(request);
+  }
+}
+
+async function staleWhileRevalidate(event, request) {
   const cache = await caches.open(CACHE);
   const cached = await cache.match(request);
-  const network = fetch(request).then((response) => {
-    if (response.ok) cache.put(request, response.clone());
+  const network = fetch(request).then(async (response) => {
+    if (isCacheable(response)) {
+      await cache.put(request, response.clone());
+      await trimCache(cache);
+    }
     return response;
   }).catch(() => undefined);
-  return cached || (await network) || (await caches.match(OFFLINE)) || Response.error();
+  if (cached) {
+    event.waitUntil(network.then(() => undefined));
+    return cached;
+  }
+  return (await network) || (await offlineFallback(request));
 }
 
 self.addEventListener('fetch', (event) => {
@@ -87,7 +121,7 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     route.mode === 'force-cache'
-      ? staleWhileRevalidate(request)
+      ? staleWhileRevalidate(event, request)
       : networkOrOffline(request),
   );
 });

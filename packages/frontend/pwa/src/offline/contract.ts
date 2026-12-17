@@ -20,6 +20,8 @@ export interface OfflineMutationInput {
   readonly body?: string | Uint8Array;
   readonly idempotencyKey?: string;
   readonly requestId?: string;
+  /** Логический владелец очереди (например, id пользователя). */
+  readonly scope?: string;
 }
 
 export interface OfflineMutationRecord {
@@ -32,6 +34,7 @@ export interface OfflineMutationRecord {
   readonly body: string | Uint8Array;
   readonly requestId: string;
   readonly idempotencyKey: string;
+  readonly scope: string;
   /** Внутренний ключ клиентского дедупа: method + url + idempotencyKey. */
   readonly dedupeKey?: string;
   attempts: number;
@@ -63,6 +66,16 @@ export interface OfflineQueueOptions {
   readonly capDelayMs?: number;
   readonly requestIdFactory?: () => string;
   readonly random?: () => number;
+  /** Scope по умолчанию для новых записей. */
+  readonly scope?: string;
+  /** Не останавливать replay на первой непройденной записи. */
+  readonly continueOnFailures?: boolean;
+  /** Свежие auth-заголовки на момент отправки; не сохраняются. */
+  readonly authHeaders?: () =>
+    Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>;
+  readonly requestTimeoutMs?: number;
+  readonly lockWaitMs?: number;
+  readonly retentionMs?: number;
 }
 
 export function generateRequestId(seq: number): string {
@@ -108,9 +121,8 @@ export interface RetryAfter {
 
 export function classifyResponse(status: number): RetryAfter {
   if (status >= 200 && status < 300) return { status, reason: '', retry: false };
-  if (status === 0 || (status >= 300 && status < 400)) {
-    return { status, reason: 'unauthorized', retry: false };
-  }
+  if (status === 0) return { status, reason: 'unauthorized', retry: false };
+  if (status >= 300 && status < 400) return { status, reason: 'redirect', retry: false };
   if (status === 401 || status === 403) {
     return { status, reason: 'unauthorized', retry: false };
   }

@@ -9,10 +9,15 @@ describe('payments: реальный Node-транспорт', () => {
   it('вебхук читает сырые байты (invalid UTF-8 → 400, не 403)', async () => {
     const provider = createMemoryPaymentProvider({ secret: SECRET });
     const app = createApp().post('/payments/webhook', {
-      handler: createPaymentWebhookRoute(provider),
+      handler: createPaymentWebhookRoute(provider, { onEvent: () => Promise.resolve() }),
       rawBody: true,
     });
-    const handle = serve(app, { port: 0, host: '127.0.0.1', shutdownTimeout: 500 });
+    const handle = serve(app, {
+      port: 0,
+      host: '127.0.0.1',
+      shutdownTimeout: 500,
+      fast: true,
+    });
     await handle.ready();
 
     try {
@@ -45,10 +50,15 @@ describe('payments: реальный Node-транспорт', () => {
       paymentId: payment.paymentId,
     });
     const app = createApp().post('/payments/webhook', {
-      handler: createPaymentWebhookRoute(provider),
+      handler: createPaymentWebhookRoute(provider, { onEvent: () => Promise.resolve() }),
       rawBody: true,
     });
-    const handle = serve(app, { port: 0, host: '127.0.0.1', shutdownTimeout: 500 });
+    const handle = serve(app, {
+      port: 0,
+      host: '127.0.0.1',
+      shutdownTimeout: 500,
+      fast: true,
+    });
     await handle.ready();
 
     try {

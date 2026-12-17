@@ -65,6 +65,10 @@ const result = await queue.replay();
   `idempotency-key`). Клиентский дедуп — по `(method, url, idempotencyKey)`:
   повторный `enqueue` с тем же ключом возвращает существующую запись, а не
   создаёт вторую. Индекс `dedupeKey` уникальный, пустой ключ не индексируется.
+  Если ключ не передан, им становится `requestId` (дефолт 1.18). Тот же ключ
+  с другим телом — `TypeError`, а не тихий возврат старой записи; повторный
+  `enqueue` поверх `failed` возвращает ту же запись, для новой попытки —
+  `retry(id)` или новый ключ.
 - Ответы: `2xx` → `sent`; network/5xx/408/429 → backoff и повтор до
   `maxAttempts`; прочие `4xx` → `failed` сразу, с `reason`, `statusCode` и
   фрагментом тела; `401/403` → `unauthorized`, `409` → `conflict`.
@@ -81,6 +85,8 @@ const result = await queue.replay();
 - Fallback без Web Locks — claim-запись в IndexedDB: TTL 30 с, heartbeat 5 с;
   без Web Locks гарантия «один replay» слабее и зависит от TTL.
 - `needsAuth` не ретраится автоматически; `retry(id)` сбрасывает `attempts`.
+- `authHeaders()` вызывается в момент отправки и даёт свежие заголовки без
+  сохранения в IndexedDB; `needsAuth`-записи отправляются, когда он задан.
 - `fetch` идёт с `credentials: 'same-origin'`; при ошибке store в `replay`
   вызывается `onError`, наружу исключение не выбрасывается, возвращается
   частичный результат. `now` переснимается на каждой записи цикла.
@@ -89,3 +95,17 @@ const result = await queue.replay();
 - Заголовки `x-request-id` и `Idempotency-Key` (имя из `idempotencyHeader`)
   зарезервированы: на enqueue они вырезаются и не сохраняются, очередь ставит
   их сама; это исключает склейку вида `id-1, <uuid>`.
+- `replay()` по умолчанию останавливается на первой непройденной записи
+  (барьер по `seq`); `replay({ continueOnFailures: true })` или опция
+  `continueOnFailures` продолжают независимые записи.
+- `scope` на записи и очереди: `list()`, `clear(scope)`, `discard(id)`.
+  При выходе пользователя очищайте его scope; записи другого scope не
+  отправляются.
+- `requestTimeoutMs` (30 с) обрывает зависший fetch как network-ошибку;
+  `lockWaitMs` (10 с) ограничивает ожидание лока в `retry`.
+- После `sent` тело очищается; терминальные записи старше `retentionMs`
+  (7 дней) удаляются. IndexedDB имеет индексы `status`/`seq`; при
+  `openOfflineQueue` вызывается `navigator.storage.persist()` (best-effort).
+  Шкаф может быть вытеснен браузером (Safari — после 7 дней вне Home Screen).
+- Ошибка открытия IndexedDB возвращает `null`; `onblocked` не подвешивает
+  приложение, `onversionchange` закрывает старую вкладку.

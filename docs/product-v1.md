@@ -400,3 +400,13 @@ optional peer); webhook secret обязателен и ≥16 символов, m
 PWA: networkOnly объединяется с дефолтами /api и /auth; redirect: manual,
 3xx → unauthorized; зарезервированные x-request-id/Idempotency-Key
 вырезаются на enqueue.
+
+### 1.18.0 — B2 и очередь уровня Б
+
+Webhook endpoint/route: queue/onEvent, 200 после durable enqueue, сквозной
+тест route → queue → consumer. PaymentEvent: amount/currency/metadata,
+ЮKassa через getPayment. Офлайн-очередь: барьер seq/continueOnFailures,
+дефолтный ключ = requestId, scope/list/clear/discard, authHeaders, timeout
+fetch/лока, TTL и очистка sent-тела, дедуп по телу, null при ошибке IDB,
+статусный индекс. SW: waitUntil, navigate-fallback, фильтр кэшируемых
+ответов, лимит кэша, иконка 192.

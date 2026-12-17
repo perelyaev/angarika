@@ -24,6 +24,9 @@ export interface PaymentSnapshot {
   readonly paymentId: string;
   readonly status: PaymentStatus;
   readonly confirmationUrl?: string;
+  readonly amount?: number;
+  readonly currency?: string;
+  readonly metadata?: Readonly<Record<string, string>>;
   /** Сырые данные провайдера; наружу без редактирования не отдавать. */
   readonly raw?: unknown;
 }
@@ -32,6 +35,9 @@ export interface PaymentEvent {
   readonly id: string;
   readonly type: PaymentEventType;
   readonly paymentId: string;
+  readonly amount?: number;
+  readonly currency?: string;
+  readonly metadata?: Readonly<Record<string, string>>;
   readonly raw?: unknown;
 }
 

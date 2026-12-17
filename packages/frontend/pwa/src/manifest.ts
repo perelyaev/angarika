@@ -22,6 +22,9 @@ export function buildManifest(config: PwaManifestConfig): string {
   if (!config.icons.some((icon) => icon.sizes.split(/\s+/u).includes('512x512'))) {
     throw new TypeError('manifest: нужен icon 512x512');
   }
+  if (!config.icons.some((icon) => icon.sizes.split(/\s+/u).includes('192x192'))) {
+    throw new TypeError('manifest: нужен icon 192x192');
+  }
 
   return JSON.stringify(
     {

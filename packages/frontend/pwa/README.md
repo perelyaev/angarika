@@ -5,7 +5,10 @@
 ```ts
 const manifest = buildManifest({
   name: 'Angarika',
-  icons: [{ src: '/icon-512.png', sizes: '512x512', type: 'image/png' }],
+  icons: [
+    { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+    { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+  ],
 });
 
 const sw = buildServiceWorker({
@@ -22,4 +25,5 @@ const sw = buildServiceWorker({
 SW и манифест — шаблоны сборки, не импорт в ядро. Офлайн-очередь мутаций —
 уровень Б (`src/offline/`): `openOfflineQueue`, IndexedDB, `replay()`,
 `retry(id, { headers })`, дедуп по `(method, url, idempotencyKey)`,
-`Idempotency-Key` при отправке. См. `docs/pwa.md`.
+`Idempotency-Key` при отправке, `scope`/`clear`/`discard`/`list`,
+`authHeaders`, барьер `seq` и таймауты. См. `docs/pwa.md`.

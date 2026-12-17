@@ -10,7 +10,10 @@ describe('manifest', () => {
         name: 'Angarika',
         shortName: 'Ang',
         themeColor: '#123456',
-        icons: [{ src: '/icon-512.png', sizes: '512x512', type: 'image/png' }],
+        icons: [
+          { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+        ],
       }),
     ) as Record<string, unknown>;
 
@@ -25,8 +28,17 @@ describe('manifest', () => {
 
   it('требует icon 512x512', () => {
     expect(() =>
-      buildManifest({ name: 'X', icons: [{ src: '/x.png', sizes: '192x192' }] }),
+      buildManifest({
+        name: 'X',
+        icons: [{ src: '/x.png', sizes: '192x192' }],
+      }),
     ).toThrow(/512x512/u);
+  });
+
+  it('требует icon 192x192', () => {
+    expect(() =>
+      buildManifest({ name: 'X', icons: [{ src: '/x.png', sizes: '512x512' }] }),
+    ).toThrow(/192x192/u);
   });
 });
 
@@ -125,7 +137,7 @@ describe('service worker', () => {
 
     for (const path of ['/docs/page', '/account']) {
       const event: FakeEvent = {
-        request: { method: 'GET', url: `https://x${path}` },
+        request: { method: 'GET', url: `https://x${path}`, mode: 'navigate' },
         respondWith: (promise) => {
           event.response = promise;
         },
@@ -134,6 +146,27 @@ describe('service worker', () => {
       const response = (await event.response) as FakeResponse;
       expect(response.url).toBe('/offline');
     }
+
+    const imageEvent: FakeEvent = {
+      request: { method: 'GET', url: 'https://x/docs/image.png', mode: 'cors' },
+      respondWith: (promise) => {
+        imageEvent.response = promise;
+      },
+    };
+    listeners.get('fetch')?.(imageEvent);
+    expect(((await imageEvent.response) as FakeResponse).url).toBe('');
+  });
+
+  it('SW держит ревалидацию через waitUntil, офлайн только navigate и фильтрует кэш', () => {
+    const sw = buildServiceWorker({
+      version: '4',
+      routes: [{ prefix: '/docs', mode: 'force-cache' }],
+    });
+    expect(sw).toContain('event.waitUntil(network');
+    expect(sw).toContain("request.mode !== 'navigate'");
+    expect(sw).toContain('no-store|private');
+    expect(sw).toContain('set-cookie');
+    expect(sw).toContain('MAX_CACHE_ENTRIES');
   });
 });
 
@@ -149,7 +182,7 @@ class FakeResponse {
 }
 
 interface FakeEvent {
-  request?: { method: string; url: string };
+  request?: { method: string; url: string; mode?: string };
   respondWith?: (promise: Promise<unknown>) => void;
   waitUntil?: (promise: Promise<unknown>) => void;
   response?: Promise<unknown>;

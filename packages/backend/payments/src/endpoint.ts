@@ -1,5 +1,6 @@
-import type { PaymentProvider } from './ports.js';
-import { PaymentWebhookError } from './webhook.js';
+import type { QueuePort } from '@angarika/core';
+import type { PaymentEvent, PaymentProvider } from './ports.js';
+import { enqueuePaymentEvent, PaymentWebhookError } from './webhook.js';
 
 export interface PaymentWebhookRequest {
   /** Сырые байты тела; не пере-сериализованный JSON. */
@@ -11,6 +12,10 @@ export interface PaymentWebhookRequest {
 export interface PaymentWebhookEndpointOptions {
   /** Только системные 500; 403/400 — ожидаемые отказы. */
   readonly onError?: (error: unknown, requestId: string) => void;
+  /** Durable-приёмник события: 200 отдаётся только после успешного enqueue. */
+  readonly queue?: QueuePort;
+  /** Альтернатива queue: приложение само сохраняет событие до ответа 200. */
+  readonly onEvent?: (event: PaymentEvent) => Promise<void>;
 }
 
 export interface PaymentWebhookResponse {
@@ -35,6 +40,15 @@ export function createPaymentWebhookEndpoint(
 
     try {
       const result = await provider.handleWebhook(rawBody, headers);
+      if (result.kind === 'event') {
+        if (options.onEvent !== undefined) {
+          await options.onEvent(result.event);
+        } else if (options.queue !== undefined) {
+          await enqueuePaymentEvent(options.queue, result.event);
+        } else {
+          throw new Error('payment webhook: не настроен приём событий (queue или onEvent)');
+        }
+      }
       return {
         status: 200,
         headers: baseHeaders,

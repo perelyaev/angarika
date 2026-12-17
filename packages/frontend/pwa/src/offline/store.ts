@@ -11,14 +11,19 @@ export interface NewMutation {
   readonly dedupeKey?: string;
   readonly needsAuth: boolean;
   readonly enqueuedAt: number;
+  readonly scope?: string;
 }
 
 export interface OfflineStore {
   add(mutation: NewMutation): Promise<OfflineMutationRecord>;
-  listPending(): Promise<OfflineMutationRecord[]>;
+  listPending(scope?: string): Promise<OfflineMutationRecord[]>;
+  listAll(): Promise<OfflineMutationRecord[]>;
+  countPending(scope?: string): Promise<number>;
   get(id: string): Promise<OfflineMutationRecord | undefined>;
   put(record: OfflineMutationRecord): Promise<void>;
-  countPending(): Promise<number>;
+  clear(scope?: string): Promise<number>;
+  discard(id: string): Promise<void>;
+  prune(before: number, statuses: readonly OfflineStatus[]): Promise<number>;
   acquireClaim?(owner: string, now: number, ttlMs: number): Promise<boolean>;
   renewClaim?(owner: string, now: number, ttlMs: number): Promise<void>;
   releaseClaim?(owner: string): Promise<void>;
@@ -28,11 +33,28 @@ const STORE = 'mutations';
 const META = 'meta';
 const SEQ_KEY = 'seq';
 const CLAIM_KEY = 'claim';
+const DB_VERSION = 3;
 
 interface ClaimMeta {
   readonly key: typeof CLAIM_KEY;
   readonly owner: string;
   readonly expiresAt: number;
+}
+
+function sameBody(left: string | Uint8Array, right: string | Uint8Array): boolean {
+  if (typeof left === 'string' || typeof right === 'string') {
+    return typeof left === 'string' && typeof right === 'string' && left === right;
+  }
+  if (left.byteLength !== right.byteLength) return false;
+  for (let index = 0; index < left.byteLength; index += 1) {
+    if (left[index] !== right[index]) return false;
+  }
+  return true;
+}
+
+function normalizeRecord(record: OfflineMutationRecord): OfflineMutationRecord {
+  const scope = (record as unknown as { scope?: string }).scope;
+  return { ...record, scope: scope ?? '' };
 }
 
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
@@ -72,12 +94,20 @@ export function createMemoryOfflineStore(): OfflineStore {
         const existingId = dedupe.get(mutation.dedupeKey);
         if (existingId !== undefined) {
           const existing = records.get(existingId);
-          if (existing !== undefined) return Promise.resolve(existing);
+          if (existing !== undefined) {
+            if (!sameBody(existing.body, mutation.body)) {
+              return Promise.reject(
+                new TypeError('offline: idempotencyKey уже использован с другим телом'),
+              );
+            }
+            return Promise.resolve(existing);
+          }
         }
       }
       seq += 1;
       const record: OfflineMutationRecord = {
         ...mutation,
+        scope: mutation.scope ?? '',
         seq,
         attempts: 0,
         status: 'pending',
@@ -90,24 +120,53 @@ export function createMemoryOfflineStore(): OfflineStore {
       if (mutation.dedupeKey !== undefined) dedupe.set(mutation.dedupeKey, record.id);
       return Promise.resolve(record);
     },
-    listPending() {
+    listPending(scope) {
       return Promise.resolve(
         [...records.values()]
-          .filter((record) => record.status === 'pending')
+          .filter(
+            (record) =>
+              record.status === 'pending' && (scope === undefined || record.scope === scope),
+          )
           .sort((left, right) => left.seq - right.seq),
       );
     },
+    listAll() {
+      return Promise.resolve([...records.values()].sort((left, right) => left.seq - right.seq));
+    },
+    countPending(scope) {
+      return this.listPending(scope).then((records) => records.length);
+    },
     get(id) {
-      return Promise.resolve(records.get(id));
+      const record = records.get(id);
+      return Promise.resolve(record === undefined ? undefined : normalizeRecord(record));
     },
     put(record) {
-      records.set(record.id, record);
+      records.set(record.id, normalizeRecord(record));
       return Promise.resolve();
     },
-    countPending() {
-      return Promise.resolve(
-        [...records.values()].filter((record) => record.status === 'pending').length,
-      );
+    clear(scope) {
+      let removed = 0;
+      for (const [id, record] of records) {
+        if (scope === undefined || record.scope === scope) {
+          records.delete(id);
+          removed += 1;
+        }
+      }
+      return Promise.resolve(removed);
+    },
+    discard(id) {
+      records.delete(id);
+      return Promise.resolve();
+    },
+    prune(before, statuses) {
+      let removed = 0;
+      for (const [id, record] of records) {
+        if (statuses.includes(record.status) && record.enqueuedAt < before) {
+          records.delete(id);
+          removed += 1;
+        }
+      }
+      return Promise.resolve(removed);
     },
     acquireClaim(owner, now, ttlMs) {
       if (claim !== undefined) {
@@ -137,7 +196,7 @@ export async function openIndexedDbOfflineStore(
 ): Promise<OfflineStore | null> {
   if (factory === undefined) return null;
 
-  const open = factory.open(name, 2);
+  const open = factory.open(name, DB_VERSION);
   const database = await new Promise<IDBDatabase>((resolve, reject) => {
     open.onupgradeneeded = () => {
       const db = open.result;
@@ -148,18 +207,30 @@ export async function openIndexedDbOfflineStore(
       } else if (open.transaction !== null) {
         mutations = open.transaction.objectStore(STORE);
       }
-      if (mutations !== undefined && !mutations.indexNames.contains('dedupeKey')) {
-        mutations.createIndex('dedupeKey', 'dedupeKey', { unique: true });
+      if (mutations !== undefined) {
+        if (!mutations.indexNames.contains('dedupeKey')) {
+          mutations.createIndex('dedupeKey', 'dedupeKey', { unique: true });
+        }
+        if (!mutations.indexNames.contains('status')) {
+          mutations.createIndex('status', 'status');
+        }
       }
       if (!db.objectStoreNames.contains(META)) {
         db.createObjectStore(META, { keyPath: 'key' });
       }
     };
     open.onsuccess = () => {
-      resolve(open.result);
+      const db = open.result;
+      db.onversionchange = () => {
+        db.close();
+      };
+      resolve(db);
     };
     open.onerror = () => {
       reject(open.error ?? new Error('indexedDB open failed'));
+    };
+    open.onblocked = () => {
+      reject(new Error('indexedDB open blocked: закройте старые вкладки'));
     };
   });
 
@@ -170,6 +241,7 @@ export async function openIndexedDbOfflineStore(
         const meta = tx.objectStore(META);
         const mutations = tx.objectStore(STORE);
         let record: OfflineMutationRecord | undefined;
+        let failure: Error | undefined;
 
         const insert = (): void => {
           const seqRequest = meta.get(SEQ_KEY);
@@ -180,6 +252,7 @@ export async function openIndexedDbOfflineStore(
             meta.put({ key: SEQ_KEY, value: next });
             record = {
               ...mutation,
+              scope: mutation.scope ?? '',
               seq: next,
               attempts: 0,
               status: 'pending',
@@ -198,8 +271,11 @@ export async function openIndexedDbOfflineStore(
             const existing = lookup.result as OfflineMutationRecord | undefined;
             if (existing === undefined) {
               insert();
+            } else if (!sameBody(existing.body, mutation.body)) {
+              failure = new TypeError('offline: idempotencyKey уже использован с другим телом');
+              tx.abort();
             } else {
-              record = existing;
+              record = normalizeRecord(existing);
             }
           };
         } else {
@@ -214,35 +290,79 @@ export async function openIndexedDbOfflineStore(
           }
         };
         tx.onerror = () => {
-          reject(tx.error ?? new Error('indexedDB add failed'));
+          reject(failure ?? tx.error ?? new Error('indexedDB add failed'));
         };
         tx.onabort = () => {
-          reject(tx.error ?? new Error('indexedDB add aborted'));
+          reject(failure ?? tx.error ?? new Error('indexedDB add aborted'));
         };
       });
     },
-    async listPending() {
+    async listPending(scope) {
       const tx = database.transaction(STORE, 'readonly');
       const records = await requestResult(
-        tx.objectStore(STORE).index('seq').getAll() as IDBRequest<OfflineMutationRecord[]>,
+        tx.objectStore(STORE).index('status').getAll('pending') as IDBRequest<
+          OfflineMutationRecord[]
+        >,
       );
       return records
-        .filter((record) => record.status === 'pending')
+        .map(normalizeRecord)
+        .filter((record) => scope === undefined || record.scope === scope)
         .sort((left, right) => left.seq - right.seq);
+    },
+    async listAll() {
+      const tx = database.transaction(STORE, 'readonly');
+      const records = await requestResult(
+        tx.objectStore(STORE).getAll() as IDBRequest<OfflineMutationRecord[]>,
+      );
+      return records.map(normalizeRecord).sort((left, right) => left.seq - right.seq);
+    },
+    async countPending(scope) {
+      return (await store.listPending(scope)).length;
     },
     async get(id) {
       const tx = database.transaction(STORE, 'readonly');
-      return requestResult(
+      const record = await requestResult(
         tx.objectStore(STORE).get(id) as IDBRequest<OfflineMutationRecord | undefined>,
       );
+      return record === undefined ? undefined : normalizeRecord(record);
     },
     async put(record) {
       const tx = database.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).put(record);
+      tx.objectStore(STORE).put(normalizeRecord(record));
       await transactionDone(tx);
     },
-    async countPending() {
-      return (await store.listPending()).length;
+    async clear(scope) {
+      const tx = database.transaction(STORE, 'readwrite');
+      const mutations = tx.objectStore(STORE);
+      const all = await requestResult(mutations.getAll() as IDBRequest<OfflineMutationRecord[]>);
+      let removed = 0;
+      for (const record of all) {
+        if (scope === undefined || normalizeRecord(record).scope === scope) {
+          mutations.delete(record.id);
+          removed += 1;
+        }
+      }
+      await transactionDone(tx);
+      return removed;
+    },
+    async discard(id) {
+      const tx = database.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).delete(id);
+      await transactionDone(tx);
+    },
+    async prune(before, statuses) {
+      const tx = database.transaction(STORE, 'readwrite');
+      const mutations = tx.objectStore(STORE);
+      const all = await requestResult(mutations.getAll() as IDBRequest<OfflineMutationRecord[]>);
+      let removed = 0;
+      for (const record of all) {
+        if (statuses.includes(record.status) && record.enqueuedAt < before) {
+          mutations.delete(record.id);
+          removed += 1;
+        }
+      }
+      await transactionDone(tx);
+      return removed;
     },
     async acquireClaim(owner, now, ttlMs) {
       const tx = database.transaction(META, 'readwrite');

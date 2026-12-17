@@ -14,6 +14,9 @@
   `PaymentEventConsumer.apply` с `UNIQUE(event_id)`;
 - без провайдера — `503 payments_unavailable`;
 - ЮKassa: `Idempotence-Key` из `idempotencyKey`, сырой ответ в `raw`.
+- `PaymentEvent` несёт `amount`, `currency`, `metadata` (если есть); ЮKassa
+  после разбора вебхука перечитывает платёж через `getPayment` — событие
+  считается подсказкой, а не истиной.
 
 Тело вебхука читается как сырые байты до парсинга и не модифицируется.
 Вебхук-маршрут публичный: аутентификация — подпись, не сессия. Ошибки:
@@ -32,7 +35,7 @@ subpath `@angarika/payments/testing` (vitest — optional peer); основно�
 
 ```ts
 app.post('/payments/webhook', {
-  handler: createPaymentWebhookRoute(provider),
+  handler: createPaymentWebhookRoute(provider, { queue }),
   rawBody: true, // ядро не парсит тело
 });
 ```
@@ -40,6 +43,10 @@ app.post('/payments/webhook', {
 `rawBody: true` обязателен: без него ядро распарсит JSON до проверки подписи.
 Неизвестный тип события принимается как `200 {ok:true,ignored:true}` и не
 попадает в очередь.
+
+`queue` или `onEvent` обязателен для события: `200` отдаётся только после
+успешного durable-приёма; ошибка enqueue → `500`, а не потеря события.
+Без настроенного приёмника событие тоже даёт `500`.
 
 Маршрут читает `arrayBuffer()` (fallback — UTF-8 text) и передаёт все
 заголовки; HMAC считается по исходным байтам.

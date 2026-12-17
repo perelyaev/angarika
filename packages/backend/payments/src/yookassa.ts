@@ -1,5 +1,6 @@
 import type {
   CreatePaymentInput,
+  PaymentEvent,
   PaymentProvider,
   PaymentSnapshot,
   PaymentStatus,
@@ -68,13 +69,44 @@ export function createYooKassaProvider(options: YooKassaOptions): PaymentProvide
       typeof confirmation.confirmation_url === 'string'
         ? confirmation.confirmation_url
         : undefined;
+    let amount: number | undefined;
+    let currency: string | undefined;
+    const rawAmount = raw.amount;
+    if (typeof rawAmount === 'object' && rawAmount !== null) {
+      const value =
+        'value' in rawAmount && typeof rawAmount.value === 'string' ? rawAmount.value : undefined;
+      const rawCurrency =
+        'currency' in rawAmount && typeof rawAmount.currency === 'string'
+          ? rawAmount.currency
+          : undefined;
+      if (value !== undefined && rawCurrency === 'RUB') {
+        const minor = Math.round(Number(value) * 100);
+        if (Number.isSafeInteger(minor) && minor > 0) {
+          amount = minor;
+          currency = rawCurrency;
+        }
+      }
+    }
+    const rawMetadata = raw.metadata;
+    const metadata =
+      typeof rawMetadata === 'object' &&
+      rawMetadata !== null &&
+      Object.values(rawMetadata).every((value) => typeof value === 'string')
+        ? (rawMetadata as Record<string, string>)
+        : undefined;
     return {
       paymentId: id,
       status: mapYooKassaStatus(status),
       ...(url === undefined ? {} : { confirmationUrl: url }),
+      ...(amount === undefined ? {} : { amount }),
+      ...(currency === undefined ? {} : { currency }),
+      ...(metadata === undefined ? {} : { metadata }),
       raw,
     };
   }
+
+  const getPayment = async (paymentId: string): Promise<PaymentSnapshot> =>
+    snapshot(await call(`/payments/${encodeURIComponent(paymentId)}`, { method: 'GET' }));
 
   return {
     async createPayment(input: CreatePaymentInput): Promise<PaymentSnapshot> {
@@ -95,15 +127,36 @@ export function createYooKassaProvider(options: YooKassaOptions): PaymentProvide
       return snapshot(raw);
     },
 
-    async getPayment(paymentId: string): Promise<PaymentSnapshot> {
-      return snapshot(await call(`/payments/${encodeURIComponent(paymentId)}`, { method: 'GET' }));
-    },
+    getPayment,
 
-    handleWebhook(
+    async handleWebhook(
       rawBody: string | Uint8Array,
       headers: Readonly<Record<string, string>>,
     ): Promise<PaymentWebhookResult> {
-      return Promise.resolve(parseWebhook(rawBody, headers, options.webhookSecret));
+      const parsed = parseWebhook(rawBody, headers, options.webhookSecret);
+      if (parsed.kind === 'ignored') return parsed;
+      // Событие — подсказка; истину перечитываем через API провайдера.
+      const verified = await getPayment(parsed.event.paymentId);
+      const type: PaymentEvent['type'] =
+        verified.status === 'succeeded'
+          ? 'payment.succeeded'
+          : verified.status === 'canceled'
+            ? 'payment.canceled'
+            : verified.status === 'awaiting_capture'
+              ? 'payment.awaiting_capture'
+              : verified.status === 'failed'
+                ? 'payment.failed'
+                : 'payment.pending';
+      return {
+        kind: 'event',
+        event: {
+          ...parsed.event,
+          type,
+          ...(verified.amount === undefined ? {} : { amount: verified.amount }),
+          ...(verified.currency === undefined ? {} : { currency: verified.currency }),
+          ...(verified.metadata === undefined ? {} : { metadata: verified.metadata }),
+        },
+      };
     },
   };
 }

@@ -41,6 +41,9 @@ export class MemoryPaymentProvider implements PaymentProvider {
       paymentId,
       status: 'pending',
       confirmationUrl: `/payments/mock/${paymentId}`,
+      amount: input.amount,
+      currency: input.currency,
+      ...(input.metadata === undefined ? {} : { metadata: input.metadata }),
     };
     this.#payments.set(paymentId, snapshot);
     this.#idempotency.set(input.idempotencyKey, paymentId);

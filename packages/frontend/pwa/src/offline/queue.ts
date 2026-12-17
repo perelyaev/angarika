@@ -8,6 +8,7 @@ import {
   type OfflineMutationInput,
   type OfflineMutationRecord,
   type OfflineQueueOptions,
+  type OfflineStatus,
   type ReplayResult,
 } from './contract.js';
 import { openIndexedDbOfflineStore, type OfflineStore } from './store.js';
@@ -15,7 +16,7 @@ import { openIndexedDbOfflineStore, type OfflineStore } from './store.js';
 export interface LockManagerLike {
   request(
     name: string,
-    options: { ifAvailable: boolean },
+    options: { ifAvailable: boolean; signal?: AbortSignal },
     callback: (lock: unknown) => Promise<unknown>,
   ): Promise<unknown>;
 }
@@ -39,14 +40,21 @@ export interface OfflineQueueRuntimeOptions extends OfflineQueueOptions {
   readonly idempotencyHeader?: string;
 }
 
+export interface OfflineListOptions {
+  readonly status?: OfflineStatus | 'all';
+}
+
 export interface OfflineQueue {
   enqueue(input: OfflineMutationInput): Promise<OfflineMutationRecord>;
-  replay(): Promise<ReplayResult>;
+  replay(options?: { readonly continueOnFailures?: boolean }): Promise<ReplayResult>;
   retry(
     id: string,
     options?: { readonly headers?: Readonly<Record<string, string>> },
   ): Promise<OfflineMutationRecord>;
   get(id: string): Promise<OfflineMutationRecord | undefined>;
+  list(options?: OfflineListOptions): Promise<OfflineMutationRecord[]>;
+  clear(scope?: string): Promise<number>;
+  discard(id: string): Promise<void>;
 }
 
 interface Runtime {
@@ -61,9 +69,18 @@ interface Runtime {
   readonly blockedHeaders: readonly string[];
   readonly requestIdFactory: (seq: number) => string;
   readonly idempotencyHeader: string;
+  readonly scope: string;
+  readonly continueOnFailures: boolean;
+  readonly authHeaders:
+    | (() => Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>)
+    | undefined;
+  readonly requestTimeoutMs: number;
+  readonly lockWaitMs: number;
+  readonly retentionMs: number;
 }
 
 const OPENED = Symbol('opened');
+const DEFAULT_RETENTION_MS = 7 * 24 * 60 * 60 * 1_000;
 
 function newId(): string {
   return `mut-${generateRequestId(0)}`;
@@ -93,6 +110,12 @@ function createRuntime(options: OfflineQueueRuntimeOptions): Runtime {
     blockedHeaders: options.blockedHeaders ?? [],
     requestIdFactory: options.requestIdFactory ?? generateRequestId,
     idempotencyHeader: options.idempotencyHeader ?? 'idempotency-key',
+    scope: options.scope ?? '',
+    continueOnFailures: options.continueOnFailures === true,
+    authHeaders: options.authHeaders,
+    requestTimeoutMs: options.requestTimeoutMs ?? 30_000,
+    lockWaitMs: options.lockWaitMs ?? 10_000,
+    retentionMs: options.retentionMs ?? DEFAULT_RETENTION_MS,
   };
 }
 
@@ -137,11 +160,16 @@ async function attempt(
 
   let response: Response | undefined;
   try {
+    const signal =
+      runtime.requestTimeoutMs > 0 && typeof AbortSignal !== 'undefined'
+        ? AbortSignal.timeout(runtime.requestTimeoutMs)
+        : undefined;
     response = await runtime.fetchFn(record.url, {
       method: record.method,
       headers,
       credentials: 'same-origin',
       redirect: 'manual',
+      ...(signal === undefined ? {} : { signal }),
       ...(record.body === '' ? {} : { body: record.body as BodyInit }),
     });
   } catch {
@@ -190,6 +218,8 @@ async function attempt(
       statusCode: response.status,
       responseBody: body,
       nextAttemptAt: 0,
+      // После успеха тело больше не нужно и может содержать PII.
+      body: '',
     };
   }
 
@@ -265,13 +295,17 @@ export function createOfflineQueue(options: OfflineQueueRuntimeOptions): Offline
   };
 
   const lockedResult = async (): Promise<ReplayResult> => {
-    const pending = await runtime.store.countPending();
+    const pending = await runtime.store.countPending(runtime.scope);
     scheduleLockedRetry();
     return { processed: pending, sent: 0, failed: 0, skipped: pending };
   };
 
-  const runReplay = async (): Promise<ReplayResult> => {
-    const pending = await runtime.store.listPending();
+  const runReplay = async (continueOnFailures: boolean): Promise<ReplayResult> => {
+    const now = runtime.now();
+    if (runtime.retentionMs > 0) {
+      await runtime.store.prune(now - runtime.retentionMs, ['sent', 'failed']).catch(() => 0);
+    }
+    const pending = await runtime.store.listPending(runtime.scope);
 
     if (!runtime.online()) {
       return { processed: pending.length, sent: 0, failed: 0, skipped: pending.length };
@@ -280,19 +314,49 @@ export function createOfflineQueue(options: OfflineQueueRuntimeOptions): Offline
     let sent = 0;
     let failed = 0;
     let skipped = 0;
+    let barrier = false;
 
     for (const record of pending) {
-      const now = runtime.now();
-      if (record.needsAuth || record.nextAttemptAt > now) {
+      if (barrier) {
         skipped += 1;
         continue;
       }
+      const currentNow = runtime.now();
+      if (record.nextAttemptAt > currentNow) {
+        skipped += 1;
+        if (!continueOnFailures) barrier = true;
+        continue;
+      }
 
-      const updated = await attempt(record, record.headers, runtime);
+      let headersForSend: Readonly<Record<string, string>> = record.headers;
+      let transientAuth = false;
+      if (record.needsAuth) {
+        if (runtime.authHeaders === undefined) {
+          skipped += 1;
+          if (!continueOnFailures) barrier = true;
+          continue;
+        }
+        try {
+          const fresh = await runtime.authHeaders();
+          headersForSend = mergeHeaders(record.headers, fresh);
+          transientAuth = true;
+        } catch {
+          skipped += 1;
+          if (!continueOnFailures) barrier = true;
+          continue;
+        }
+      }
+
+      const attempted = await attempt(record, headersForSend, runtime);
+      const updated: OfflineMutationRecord =
+        transientAuth && attempted.status === 'sent'
+          ? { ...attempted, needsAuth: false }
+          : attempted;
       await runtime.store.put(updated);
       if (updated.status === 'sent') sent += 1;
       else if (updated.status === 'failed') failed += 1;
       else skipped += 1;
+      if (updated.status !== 'sent' && !continueOnFailures) barrier = true;
     }
 
     return { processed: sent + failed + skipped, sent, failed, skipped };
@@ -300,18 +364,42 @@ export function createOfflineQueue(options: OfflineQueueRuntimeOptions): Offline
 
   const withLock = async <T>(wait: boolean, run: () => Promise<T>): Promise<T | typeof OPENED> => {
     if (locks !== undefined) {
-      const result = (await locks.request(lockName, { ifAvailable: !wait }, async (lock) => {
-        if (lock === null || lock === undefined) return OPENED;
-        return run();
-      })) as T | typeof OPENED;
-      return result;
+      if (!wait) {
+        const result = (await locks.request(lockName, { ifAvailable: true }, async (lock) => {
+          if (lock === null || lock === undefined) return OPENED;
+          return run();
+        })) as T | typeof OPENED;
+        return result;
+      }
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => {
+        controller.abort();
+      }, runtime.lockWaitMs);
+      try {
+        const result = (await locks.request(
+          lockName,
+          { ifAvailable: false, signal: controller.signal },
+          async (lock) => {
+            if (lock === null || lock === undefined) return OPENED;
+            return run();
+          },
+        )) as T | typeof OPENED;
+        return result;
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') return OPENED;
+        throw error;
+      } finally {
+        clearTimeout(timer);
+      }
     }
 
     if (runtime.store.acquireClaim !== undefined) {
       const owner = newId();
       let acquired = await runtime.store.acquireClaim(owner, runtime.now(), ttlMs);
       if (!acquired && wait) {
-        for (let index = 0; index < 60 && !acquired; index += 1) {
+        const attempts = Math.max(1, Math.ceil(runtime.lockWaitMs / lockRetryMs));
+        for (let index = 0; index < attempts && !acquired; index += 1) {
           await sleep(lockRetryMs);
           acquired = await runtime.store.acquireClaim(owner, runtime.now(), ttlMs);
         }
@@ -345,9 +433,11 @@ export function createOfflineQueue(options: OfflineQueueRuntimeOptions): Offline
         input.requestId !== undefined && REQUEST_ID_PATTERN.test(input.requestId)
           ? input.requestId
           : runtime.requestIdFactory(0);
-      const idempotencyKey = input.idempotencyKey ?? '';
-      const dedupeKey =
-        idempotencyKey === '' ? undefined : `${input.method} ${input.url} ${idempotencyKey}`;
+      const idempotencyKey =
+        input.idempotencyKey !== undefined && input.idempotencyKey !== ''
+          ? input.idempotencyKey
+          : requestId;
+      const dedupeKey = `${input.method} ${input.url} ${idempotencyKey}`;
       const record = await runtime.store.add({
         id: newId(),
         method: input.method,
@@ -356,9 +446,10 @@ export function createOfflineQueue(options: OfflineQueueRuntimeOptions): Offline
         body: input.body ?? '',
         requestId,
         idempotencyKey,
-        ...(dedupeKey === undefined ? {} : { dedupeKey }),
+        dedupeKey,
         needsAuth: filtered.blocked.length > 0,
         enqueuedAt: runtime.now(),
+        scope: input.scope ?? runtime.scope,
       });
       return record;
     },
@@ -367,14 +458,34 @@ export function createOfflineQueue(options: OfflineQueueRuntimeOptions): Offline
       return runtime.store.get(id);
     },
 
-    async replay() {
+    async list(listOptions = {}) {
+      const all = await runtime.store.listAll();
+      return all.filter(
+        (record) =>
+          record.scope === runtime.scope &&
+          (listOptions.status === undefined ||
+            listOptions.status === 'all' ||
+            record.status === listOptions.status),
+      );
+    },
+
+    async clear(scope) {
+      return runtime.store.clear(scope ?? runtime.scope);
+    },
+
+    async discard(id) {
+      await runtime.store.discard(id);
+    },
+
+    async replay(replayOptions = {}) {
       try {
-        const result = await withLock(false, runReplay);
+        const continueOnFailures = replayOptions.continueOnFailures ?? runtime.continueOnFailures;
+        const result = await withLock(false, () => runReplay(continueOnFailures));
         if (result === OPENED) return await lockedResult();
         return result;
       } catch (error) {
         options.onError?.(error);
-        const pending = await runtime.store.countPending().catch(() => 0);
+        const pending = await runtime.store.countPending(runtime.scope).catch(() => 0);
         return { processed: pending, sent: 0, failed: 0, skipped: pending };
       }
     },
@@ -420,12 +531,23 @@ export interface OpenOfflineQueueOptions extends Omit<OfflineQueueRuntimeOptions
   readonly factory?: IDBFactory;
 }
 
-/** null — IndexedDB недоступна (private mode/старый браузер): уровень А. */
+/** null — IndexedDB недоступна (private mode/старый браузер/ошибка): уровень А. */
 export async function openOfflineQueue(
   options: OpenOfflineQueueOptions,
 ): Promise<OfflineQueue | null> {
   const factory = options.factory ?? (typeof indexedDB === 'undefined' ? undefined : indexedDB);
-  const store = await openIndexedDbOfflineStore(factory, options.dbName);
-  if (store === null) return null;
-  return createOfflineQueue({ ...options, store });
+  try {
+    const store = await openIndexedDbOfflineStore(factory, options.dbName);
+    if (store === null) return null;
+    if (typeof navigator !== 'undefined') {
+      const storage = (navigator as unknown as { storage?: { persist?: () => Promise<boolean> } })
+        .storage;
+      if (typeof storage?.persist === 'function') {
+        void storage.persist().catch(() => undefined);
+      }
+    }
+    return createOfflineQueue({ ...options, store });
+  } catch {
+    return null;
+  }
 }

@@ -46,4 +46,11 @@ nextAttemptAt, enqueuedAt }`. Порядок — `seq`, выдаваемый в 
 - Заголовки `x-request-id` и `Idempotency-Key` (включая настраиваемое имя)
   зарезервированы: на enqueue вырезаются из входа и не сохраняются.
 - `fetch` идёт с `redirect: 'manual'`; `3xx`/`opaqueredirect` — `failed`
-  с причиной `unauthorized`, а не `sent`.
+  с причиной `redirect` (у `opaqueredirect` — `unauthorized`), а не `sent`.
+- Дефолтный `idempotencyKey` — `requestId`; тело участвует в проверке дедупа
+  (расхождение → `TypeError`), failed-запись возвращается как есть.
+- `replay` — барьер по `seq` по умолчанию, `continueOnFailures` — opt-in.
+  `authHeaders()` даёт заголовки на момент отправки; `requestTimeoutMs`,
+  `lockWaitMs`, `retentionMs` ограничивают ожидание и хранение.
+- `scope`, `list`, `clear`, `discard`; sent-тело очищается; статусный индекс
+  и best-effort `storage.persist()`.

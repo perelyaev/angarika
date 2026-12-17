@@ -87,12 +87,36 @@ export function parseWebhook(
     return { kind: 'ignored', providerType: parsed.type, raw: parsed };
   }
 
+  const amount =
+    'amount' in parsed &&
+    typeof parsed.amount === 'number' &&
+    Number.isSafeInteger(parsed.amount) &&
+    parsed.amount > 0
+      ? parsed.amount
+      : undefined;
+  const currency =
+    'currency' in parsed &&
+    typeof parsed.currency === 'string' &&
+    /^[A-Z]{3}$/u.test(parsed.currency)
+      ? parsed.currency
+      : undefined;
+  const metadata =
+    'metadata' in parsed &&
+    typeof parsed.metadata === 'object' &&
+    parsed.metadata !== null &&
+    Object.values(parsed.metadata).every((value) => typeof value === 'string')
+      ? (parsed.metadata as Record<string, string>)
+      : undefined;
+
   return {
     kind: 'event',
     event: {
       id: parsed.id,
       type: parsed.type as PaymentEvent['type'],
       paymentId: parsed.paymentId,
+      ...(amount === undefined ? {} : { amount }),
+      ...(currency === undefined ? {} : { currency }),
+      ...(metadata === undefined ? {} : { metadata }),
       raw: parsed,
     },
   };

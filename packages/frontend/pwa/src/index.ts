@@ -25,6 +25,7 @@ export {
   createOfflineQueue,
   openOfflineQueue,
   type LockManagerLike,
+  type OfflineListOptions,
   type OfflineQueue,
   type OfflineQueueRuntimeOptions,
   type OpenOfflineQueueOptions,
