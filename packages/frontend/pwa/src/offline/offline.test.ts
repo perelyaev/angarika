@@ -835,6 +835,90 @@ describe('offline concurrency and persistence', () => {
     ).rejects.toBeInstanceOf(TypeError);
   });
 
+  it('IndexedDB: legacy pending/failed с пустым телом получает bodyHash и после sent сверяет тело', async () => {
+    const factory = new IDBFactory();
+    const store = await openIndexedDbOfflineStore(factory, 'offline-legacy-empty');
+    expect(store).not.toBeNull();
+    if (store === null) return;
+    const recordBase = {
+      headers: {},
+      body: '',
+      requestId: 'legacy-empty-request',
+      idempotencyKey: 'empty-key',
+      scope: '',
+      attempts: 0,
+      reason: '',
+      statusCode: 0,
+      responseBody: '',
+      needsAuth: false,
+      nextAttemptAt: 0,
+      enqueuedAt: 1,
+    };
+    await store.put({
+      ...recordBase,
+      id: 'legacy-empty-pending',
+      seq: 100,
+      method: 'DELETE',
+      url: '/api/empty-pending',
+      dedupeKey: 'DELETE /api/empty-pending empty-pending-key',
+      requestId: 'legacy-empty-pending-request',
+      idempotencyKey: 'empty-pending-key',
+      status: 'pending',
+    });
+    await store.put({
+      ...recordBase,
+      id: 'legacy-empty-failed',
+      seq: 101,
+      method: 'DELETE',
+      url: '/api/empty-failed',
+      dedupeKey: 'DELETE /api/empty-failed empty-failed-key',
+      requestId: 'legacy-empty-failed-request',
+      idempotencyKey: 'empty-failed-key',
+      status: 'failed',
+    });
+    const queue = createOfflineQueue({
+      store,
+      fetch: () => Promise.resolve(response(200)),
+      now: () => 2,
+    });
+
+    const pending = await queue.enqueue({
+      method: 'DELETE',
+      url: '/api/empty-pending',
+      body: '',
+      idempotencyKey: 'empty-pending-key',
+    });
+    expect(pending.id).toBe('legacy-empty-pending');
+    await queue.replay();
+    expect((await store.get('legacy-empty-pending'))?.status).toBe('sent');
+    await expect(
+      queue.enqueue({
+        method: 'DELETE',
+        url: '/api/empty-pending',
+        body: '{"different":1}',
+        idempotencyKey: 'empty-pending-key',
+      }),
+    ).rejects.toBeInstanceOf(TypeError);
+
+    const failed = await queue.enqueue({
+      method: 'DELETE',
+      url: '/api/empty-failed',
+      body: '',
+      idempotencyKey: 'empty-failed-key',
+    });
+    expect(failed.id).toBe('legacy-empty-failed');
+    await queue.retry(failed.id);
+    expect((await store.get('legacy-empty-failed'))?.status).toBe('sent');
+    await expect(
+      queue.enqueue({
+        method: 'DELETE',
+        url: '/api/empty-failed',
+        body: '{"different":1}',
+        idempotencyKey: 'empty-failed-key',
+      }),
+    ).rejects.toBeInstanceOf(TypeError);
+  });
+
   it('без IndexedDB очередь недоступна (уровень А, не падение)', async () => {
     await expect(openIndexedDbOfflineStore(undefined)).resolves.toBeNull();
     const broken = {

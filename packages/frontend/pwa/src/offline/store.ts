@@ -70,7 +70,7 @@ function migrateExisting(
   return {
     ...normalizeRecord(existing),
     ...(mutation.dedupeKey === undefined ? {} : { dedupeKey: mutation.dedupeKey }),
-    ...(storedHash === undefined && existing.body !== ''
+    ...(storedHash === undefined && hasVerifiableBody(existing)
       ? { bodyHash: hashBody(existing.body) }
       : {}),
   };
