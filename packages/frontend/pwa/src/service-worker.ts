@@ -32,6 +32,11 @@ export function buildServiceWorker(options: ServiceWorkerOptions): string {
   const shell = JSON.stringify(options.shell ?? ['/']);
   const offline = JSON.stringify(options.offlineUrl ?? '/offline');
   const maxEntries = options.maxCacheEntries ?? DEFAULT_MAX_CACHE_ENTRIES;
+  if (!Number.isInteger(maxEntries) || maxEntries < 1) {
+    throw new TypeError('sw: maxCacheEntries должен быть целым >= 1');
+  }
+  const precache = [...new Set([...(options.shell ?? ['/']), options.offlineUrl ?? '/offline'])];
+  const precachePaths = precache.map((entry) => new URL(entry, 'https://placeholder').pathname);
 
   return `const VERSION = ${JSON.stringify(options.version)};
 const CACHE = 'angarika-' + VERSION;
@@ -39,11 +44,13 @@ const ROUTES = ${routes};
 const NETWORK_ONLY = ${networkOnly};
 const SHELL = ${shell};
 const OFFLINE = ${offline};
+const PRECACHE = ${JSON.stringify(precache)};
+const PRECACHE_PATHS = new Set(${JSON.stringify(precachePaths)});
 const MAX_CACHE_ENTRIES = ${String(maxEntries)};
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll([...new Set([...SHELL, OFFLINE])])),
+    caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)),
   );
   self.skipWaiting();
 });
@@ -74,6 +81,7 @@ async function trimCache(cache) {
   let excess = keys.length - MAX_CACHE_ENTRIES;
   for (const key of keys) {
     if (excess <= 0) break;
+    if (PRECACHE_PATHS.has(new URL(key.url).pathname)) continue;
     await cache.delete(key);
     excess -= 1;
   }
@@ -97,8 +105,12 @@ async function staleWhileRevalidate(event, request) {
   const cached = await cache.match(request);
   const network = fetch(request).then(async (response) => {
     if (isCacheable(response)) {
-      await cache.put(request, response.clone());
-      await trimCache(cache);
+      try {
+        await cache.put(request, response.clone());
+        await trimCache(cache);
+      } catch {
+        // Кэширование — best effort: сетевой ответ не теряем из-за Cache API.
+      }
     }
     return response;
   }).catch(() => undefined);

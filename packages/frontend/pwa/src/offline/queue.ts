@@ -285,18 +285,20 @@ export function createOfflineQueue(options: OfflineQueueRuntimeOptions): Offline
 
   let lockedTimer: unknown;
 
-  const scheduleLockedRetry = (): void => {
+  const scheduleLockedRetry = (replayOptions: { readonly continueOnFailures?: boolean }): void => {
     if (options.autoRetry === false) return;
     if (lockedTimer !== undefined) return;
     lockedTimer = schedule(() => {
       lockedTimer = undefined;
-      void queue.replay();
+      void queue.replay(replayOptions);
     }, lockRetryMs);
   };
 
-  const lockedResult = async (): Promise<ReplayResult> => {
+  const lockedResult = async (replayOptions: {
+    readonly continueOnFailures?: boolean;
+  }): Promise<ReplayResult> => {
     const pending = await runtime.store.countPending(runtime.scope);
-    scheduleLockedRetry();
+    scheduleLockedRetry(replayOptions);
     return { processed: pending, sent: 0, failed: 0, skipped: pending };
   };
 
@@ -437,7 +439,8 @@ export function createOfflineQueue(options: OfflineQueueRuntimeOptions): Offline
         input.idempotencyKey !== undefined && input.idempotencyKey !== ''
           ? input.idempotencyKey
           : requestId;
-      const dedupeKey = `${input.method} ${input.url} ${idempotencyKey}`;
+      const scope = input.scope ?? runtime.scope;
+      const dedupeKey = JSON.stringify([scope, input.method, input.url, idempotencyKey]);
       const record = await runtime.store.add({
         id: newId(),
         method: input.method,
@@ -449,13 +452,14 @@ export function createOfflineQueue(options: OfflineQueueRuntimeOptions): Offline
         dedupeKey,
         needsAuth: filtered.blocked.length > 0,
         enqueuedAt: runtime.now(),
-        scope: input.scope ?? runtime.scope,
+        scope,
       });
       return record;
     },
 
     async get(id) {
-      return runtime.store.get(id);
+      const record = await runtime.store.get(id);
+      return record?.scope === runtime.scope ? record : undefined;
     },
 
     async list(listOptions = {}) {
@@ -470,10 +474,15 @@ export function createOfflineQueue(options: OfflineQueueRuntimeOptions): Offline
     },
 
     async clear(scope) {
-      return runtime.store.clear(scope ?? runtime.scope);
+      if (scope !== undefined && scope !== runtime.scope) {
+        throw new RangeError('offline: clear другого scope запрещён');
+      }
+      return runtime.store.clear(runtime.scope);
     },
 
     async discard(id) {
+      const record = await runtime.store.get(id);
+      if (record?.scope !== runtime.scope) return;
       await runtime.store.discard(id);
     },
 
@@ -481,7 +490,7 @@ export function createOfflineQueue(options: OfflineQueueRuntimeOptions): Offline
       try {
         const continueOnFailures = replayOptions.continueOnFailures ?? runtime.continueOnFailures;
         const result = await withLock(false, () => runReplay(continueOnFailures));
-        if (result === OPENED) return await lockedResult();
+        if (result === OPENED) return await lockedResult(replayOptions);
         return result;
       } catch (error) {
         options.onError?.(error);
@@ -493,19 +502,25 @@ export function createOfflineQueue(options: OfflineQueueRuntimeOptions): Offline
     async retry(id, retryOptions = {}) {
       const result = await withLock(true, async () => {
         const record = await runtime.store.get(id);
-        if (record === undefined) throw new RangeError(`offline: запись ${id} не найдена`);
-        if (record.status === 'sent') return record;
+        const scoped = record?.scope === runtime.scope ? record : undefined;
+        if (scoped === undefined) {
+          throw new RangeError(`offline: запись ${id} не найдена в текущем scope`);
+        }
+        if (scoped.status === 'sent') return scoped;
 
         // Свежие заголовки используются только для этой попытки и не сохраняются.
-        const merged = mergeHeaders(record.headers, retryOptions.headers);
+        let merged = mergeHeaders(scoped.headers, retryOptions.headers);
+        if (scoped.needsAuth && runtime.authHeaders !== undefined) {
+          merged = mergeHeaders(merged, await runtime.authHeaders());
+        }
         const updated = await attempt(
-          { ...record, attempts: 0, nextAttemptAt: 0, status: 'pending' },
+          { ...scoped, attempts: 0, nextAttemptAt: 0, status: 'pending' },
           merged,
           runtime,
         );
         const next: OfflineMutationRecord = {
           ...updated,
-          needsAuth: updated.status === 'sent' ? false : record.needsAuth,
+          needsAuth: updated.status === 'sent' ? false : scoped.needsAuth,
         };
         await runtime.store.put(next);
         return next;

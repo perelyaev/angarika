@@ -20,6 +20,11 @@ const payment = await payments.createPayment({
 `PaymentEventConsumer.apply` с `UNIQUE(event_id)` у приложения.
 Подпись считается по байтам тела, не по повторно сериализованному JSON.
 
+Для ЮKassa поддержан реальный конверт уведомления
+`{type:"notification", event, object}` без HMAC: истина перечитывается через
+`getPayment`, обязательна IP-фильтрация на маршруте. 404 от `getPayment`
+возвращает событие без непроверенных `amount/currency/metadata`.
+
 ЮKassa `Idempotence-Key` передаётся в нижнем регистре (`idempotence-key`) —
 HTTP-заголовки регистронезависимы; в спеке провайдера имя в нижнем регистре.
 

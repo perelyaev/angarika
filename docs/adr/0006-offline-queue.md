@@ -12,12 +12,14 @@
 attempts, status, reason, statusCode, responseBody, needsAuth,
 nextAttemptAt, enqueuedAt }`. Порядок — `seq`, выдаваемый в той же
   транзакции, что и вставка.
-- `idempotencyKey` — не мёртвое поле: при отправке уходит заголовком
-  `Idempotency-Key` (имя настраивается `idempotencyHeader`, по умолчанию
-  `idempotency-key`). Клиентский дедуп — по `(method, url, idempotencyKey)`
-  через уникальный индекс `dedupeKey` (IndexedDB) / map (memory); повторный
-  `enqueue` с тем же ключом возвращает существующую запись. Пустой ключ не
-  дедуплицируется.
+- `idempotencyKey` уходит заголовком `Idempotency-Key` (имя настраивается
+  `idempotencyHeader`, по умолчанию `idempotency-key`). Если ключ не передан,
+  им становится `requestId`. Клиентский дедуп — по
+  `(scope, method, url, idempotencyKey)` через уникальный индекс `dedupeKey`
+  (IndexedDB) / map (memory); повторный `enqueue` с тем же ключом и телом
+  возвращает существующую запись (включая `sent`/`failed`). Другое тело —
+  `TypeError`. Двойной клик дедуплицируется только при явном ключе: авто-ключ
+  уникален для каждого enqueue.
 - `requestId` — маска ядра `[A-Za-z0-9._-]{8,128}`; константа сверяется
   тестом с `@angarika/core`.
 - Deny-list заголовков: `authorization`, `cookie`, `proxy-authorization`,
@@ -48,9 +50,12 @@ nextAttemptAt, enqueuedAt }`. Порядок — `seq`, выдаваемый в 
 - `fetch` идёт с `redirect: 'manual'`; `3xx`/`opaqueredirect` — `failed`
   с причиной `redirect` (у `opaqueredirect` — `unauthorized`), а не `sent`.
 - Дефолтный `idempotencyKey` — `requestId`; тело участвует в проверке дедупа
-  (расхождение → `TypeError`), failed-запись возвращается как есть.
+  через `bodyHash` (расхождение → `TypeError`); после `sent` тело очищается,
+  хэш остаётся. Failed-запись возвращается как есть.
 - `replay` — барьер по `seq` по умолчанию, `continueOnFailures` — opt-in.
   `authHeaders()` даёт заголовки на момент отправки; `requestTimeoutMs`,
   `lockWaitMs`, `retentionMs` ограничивают ожидание и хранение.
-- `scope`, `list`, `clear`, `discard`; sent-тело очищается; статусный индекс
-  и best-effort `storage.persist()`.
+- `scope`, `list`, `clear`, `discard`; `get/discard/retry/clear` ограничены
+  текущим scope; sent-тело очищается; статусный индекс и best-effort
+  `storage.persist()`. `failed` видны до `retentionMs` (7 дней), затем
+  удаляются.

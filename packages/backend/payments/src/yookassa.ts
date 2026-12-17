@@ -6,7 +6,7 @@ import type {
   PaymentStatus,
   PaymentWebhookResult,
 } from './ports.js';
-import { assertWebhookSecret, parseWebhook } from './webhook.js';
+import { assertWebhookSecret, parseWebhook, PaymentWebhookError } from './webhook.js';
 
 export interface YooKassaOptions {
   readonly shopId: string;
@@ -14,6 +14,95 @@ export interface YooKassaOptions {
   readonly webhookSecret: string;
   /** По умолчанию https://api.yookassa.ru/v3. */
   readonly baseUrl?: string;
+}
+
+class YooKassaHttpError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'YooKassaHttpError';
+    this.status = status;
+  }
+}
+
+function paymentEventTypeOf(status: PaymentStatus): PaymentEvent['type'] {
+  switch (status) {
+    case 'succeeded':
+      return 'payment.succeeded';
+    case 'canceled':
+      return 'payment.canceled';
+    case 'awaiting_capture':
+      return 'payment.awaiting_capture';
+    case 'failed':
+      return 'payment.failed';
+    case 'pending':
+      return 'payment.pending';
+  }
+}
+
+function parseYooKassaNotification(
+  rawBody: string | Uint8Array,
+  headers: Readonly<Record<string, string>>,
+  secret: string,
+): PaymentWebhookResult {
+  const normalized = Object.fromEntries(
+    Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]),
+  );
+  const signature = normalized['x-payment-signature'];
+  if (signature !== undefined && signature !== '') {
+    return parseWebhook(rawBody, headers, secret);
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(
+      typeof rawBody === 'string' ? rawBody : Buffer.from(rawBody).toString('utf8'),
+    );
+  } catch {
+    throw new PaymentWebhookError('malformed_webhook', 'тело не JSON');
+  }
+  if (typeof parsed !== 'object' || parsed === null) {
+    throw new PaymentWebhookError('malformed_webhook', 'тело не JSON-объект');
+  }
+  const envelope = parsed as Record<string, unknown>;
+  const providerObject = envelope.object;
+  if (
+    envelope.type !== 'notification' ||
+    typeof envelope.event !== 'string' ||
+    typeof providerObject !== 'object' ||
+    providerObject === null
+  ) {
+    throw new PaymentWebhookError('invalid_signature', 'нет x-payment-signature');
+  }
+  const payment = providerObject as Record<string, unknown>;
+  const paymentId = payment.id;
+  if (typeof paymentId !== 'string' || paymentId === '') {
+    throw new PaymentWebhookError('malformed_webhook', 'object.id отсутствует');
+  }
+  const allowed = new Set([
+    'payment.succeeded',
+    'payment.pending',
+    'payment.waiting_for_capture',
+    'payment.canceled',
+    'payment.failed',
+  ]);
+  if (!allowed.has(envelope.event)) {
+    return { kind: 'ignored', providerType: envelope.event, raw: parsed };
+  }
+  return {
+    kind: 'event',
+    event: {
+      id: `${paymentId}:${envelope.event}`,
+      type: paymentEventTypeOf(
+        envelope.event === 'payment.waiting_for_capture'
+          ? 'awaiting_capture'
+          : (envelope.event.slice('payment.'.length) as PaymentStatus),
+      ),
+      paymentId,
+      raw: parsed,
+    },
+  };
 }
 
 /** ЮKassa status → закрытый контракт; неизвестное не становится succeeded. */
@@ -50,7 +139,11 @@ export function createYooKassaProvider(options: YooKassaOptions): PaymentProvide
       headers,
     });
     if (!response.ok) {
-      throw new Error(`ЮKassa ${path}: HTTP ${String(response.status)}`);
+      const errorBody = await response.text().catch(() => '');
+      throw new YooKassaHttpError(
+        `ЮKassa ${path}: HTTP ${String(response.status)}${errorBody === '' ? '' : `: ${errorBody.slice(0, 200)}`}`,
+        response.status,
+      );
     }
     return (await response.json()) as Record<string, unknown>;
   }
@@ -91,6 +184,7 @@ export function createYooKassaProvider(options: YooKassaOptions): PaymentProvide
     const metadata =
       typeof rawMetadata === 'object' &&
       rawMetadata !== null &&
+      !Array.isArray(rawMetadata) &&
       Object.values(rawMetadata).every((value) => typeof value === 'string')
         ? (rawMetadata as Record<string, string>)
         : undefined;
@@ -133,25 +227,29 @@ export function createYooKassaProvider(options: YooKassaOptions): PaymentProvide
       rawBody: string | Uint8Array,
       headers: Readonly<Record<string, string>>,
     ): Promise<PaymentWebhookResult> {
-      const parsed = parseWebhook(rawBody, headers, options.webhookSecret);
+      const parsed = parseYooKassaNotification(rawBody, headers, options.webhookSecret);
       if (parsed.kind === 'ignored') return parsed;
       // Событие — подсказка; истину перечитываем через API провайдера.
-      const verified = await getPayment(parsed.event.paymentId);
-      const type: PaymentEvent['type'] =
-        verified.status === 'succeeded'
-          ? 'payment.succeeded'
-          : verified.status === 'canceled'
-            ? 'payment.canceled'
-            : verified.status === 'awaiting_capture'
-              ? 'payment.awaiting_capture'
-              : verified.status === 'failed'
-                ? 'payment.failed'
-                : 'payment.pending';
+      const baseEvent: PaymentEvent = {
+        id: parsed.event.id,
+        type: parsed.event.type,
+        paymentId: parsed.event.paymentId,
+        ...(parsed.event.raw === undefined ? {} : { raw: parsed.event.raw }),
+      };
+      let verified: PaymentSnapshot;
+      try {
+        verified = await getPayment(parsed.event.paymentId);
+      } catch (error) {
+        if (error instanceof YooKassaHttpError && error.status === 404) {
+          return { kind: 'event', event: baseEvent };
+        }
+        throw error;
+      }
       return {
         kind: 'event',
         event: {
-          ...parsed.event,
-          type,
+          ...baseEvent,
+          type: paymentEventTypeOf(verified.status),
           ...(verified.amount === undefined ? {} : { amount: verified.amount }),
           ...(verified.currency === undefined ? {} : { currency: verified.currency }),
           ...(verified.metadata === undefined ? {} : { metadata: verified.metadata }),

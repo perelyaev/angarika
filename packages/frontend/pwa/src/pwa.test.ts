@@ -168,6 +168,53 @@ describe('service worker', () => {
     expect(sw).toContain('set-cookie');
     expect(sw).toContain('MAX_CACHE_ENTRIES');
   });
+
+  it('trimCache сохраняет precache OFFLINE и офлайн-навигация остаётся рабочей', async () => {
+    const harness = createSwHarness(
+      buildServiceWorker({
+        version: 'trim',
+        routes: [{ prefix: '/docs', mode: 'force-cache' }],
+        maxCacheEntries: 3,
+      }),
+    );
+    await harness.install();
+    harness.setOnline();
+    await harness.fetchEvent('/docs/a');
+    await harness.fetchEvent('/docs/b');
+
+    expect(harness.keys()).toContain('/offline');
+    expect(harness.keys()).not.toContain('/docs/a');
+
+    harness.setOffline();
+    const fallback = await harness.fetchEvent('/docs/missing');
+    expect(await fallback.text()).toBe('precache');
+  });
+
+  it('ошибка cache.put не ломает успешный сетевой ответ', async () => {
+    const harness = createSwHarness(
+      buildServiceWorker({
+        version: 'quota',
+        routes: [{ prefix: '/docs', mode: 'force-cache' }],
+      }),
+      { putRejects: true },
+    );
+    await harness.install();
+    harness.setOnline();
+    const response = await harness.fetchEvent('/docs/page');
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('online');
+  });
+
+  it('отклоняет невалидный maxCacheEntries', () => {
+    expect(() =>
+      buildServiceWorker({
+        version: 'bad',
+        routes: [],
+        maxCacheEntries: 0,
+      }),
+    ).toThrow(/maxCacheEntries/u);
+  });
 });
 
 class FakeResponse {
@@ -186,4 +233,94 @@ interface FakeEvent {
   respondWith?: (promise: Promise<unknown>) => void;
   waitUntil?: (promise: Promise<unknown>) => void;
   response?: Promise<unknown>;
+}
+
+interface SwHarness {
+  install: () => Promise<void>;
+  fetchEvent: (path: string, mode?: string) => Promise<Response>;
+  setOnline: () => void;
+  setOffline: () => void;
+  keys: () => string[];
+}
+
+function createSwHarness(sw: string, options: { putRejects?: boolean } = {}): SwHarness {
+  const listeners = new Map<string, (event: FakeEvent) => void>();
+  const store = new Map<string, Response>();
+  let online = false;
+  const keyOf = (key: string | { url: string }): string => {
+    const raw = typeof key === 'string' ? key : key.url;
+    return new URL(raw, 'https://x').pathname;
+  };
+  const cache = {
+    addAll: (urls: string[]) => {
+      for (const url of urls)
+        store.set(new URL(url, 'https://x').pathname, new Response('precache'));
+      return Promise.resolve();
+    },
+    match: (key: string | { url: string }) => Promise.resolve(store.get(keyOf(key))),
+    put: (key: string | { url: string }, value: Response) => {
+      if (options.putRejects) return Promise.reject(new Error('quota'));
+      store.set(keyOf(key), value);
+      return Promise.resolve();
+    },
+    keys: () => Promise.resolve([...store.keys()].map((path) => ({ url: `https://x${path}` }))),
+    delete: (key: string | { url: string }) => {
+      store.delete(keyOf(key));
+      return Promise.resolve(true);
+    },
+  };
+  const caches = {
+    open: () => Promise.resolve(cache),
+    keys: () => Promise.resolve(['angarika-test']),
+    delete: () => Promise.resolve(true),
+    match: (key: string | { url: string }) => Promise.resolve(store.get(keyOf(key))),
+  };
+  const sandbox = {
+    self: {
+      addEventListener: (type: string, listener: (event: FakeEvent) => void) => {
+        listeners.set(type, listener);
+      },
+      skipWaiting: () => undefined,
+      clients: { claim: () => undefined },
+    },
+    caches,
+    fetch: () =>
+      online
+        ? Promise.resolve(new Response('online', { status: 200 }))
+        : Promise.reject(new Error('offline')),
+    Response,
+    Headers,
+    URL,
+  };
+  runInNewContext(sw, sandbox);
+
+  return {
+    install: async () => {
+      let pending: Promise<unknown> | undefined;
+      listeners.get('install')?.({
+        waitUntil: (promise) => {
+          pending = promise;
+        },
+      });
+      await pending;
+    },
+    fetchEvent: async (path: string, mode = 'navigate') => {
+      const event: FakeEvent = {
+        request: { method: 'GET', url: `https://x${path}`, mode },
+        waitUntil: () => undefined,
+        respondWith: (promise) => {
+          event.response = promise;
+        },
+      };
+      listeners.get('fetch')?.(event);
+      return (await event.response) as Response;
+    },
+    setOnline: () => {
+      online = true;
+    },
+    setOffline: () => {
+      online = false;
+    },
+    keys: () => [...store.keys()],
+  };
 }

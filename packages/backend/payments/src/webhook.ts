@@ -104,6 +104,7 @@ export function parseWebhook(
     'metadata' in parsed &&
     typeof parsed.metadata === 'object' &&
     parsed.metadata !== null &&
+    !Array.isArray(parsed.metadata) &&
     Object.values(parsed.metadata).every((value) => typeof value === 'string')
       ? (parsed.metadata as Record<string, string>)
       : undefined;

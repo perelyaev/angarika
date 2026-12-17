@@ -1,4 +1,5 @@
 import type { OfflineMethod, OfflineMutationRecord, OfflineStatus } from './contract.js';
+import { hashBody } from './contract.js';
 
 export interface NewMutation {
   readonly id: string;
@@ -12,6 +13,7 @@ export interface NewMutation {
   readonly needsAuth: boolean;
   readonly enqueuedAt: number;
   readonly scope?: string;
+  readonly bodyHash?: string;
 }
 
 export interface OfflineStore {
@@ -41,15 +43,9 @@ interface ClaimMeta {
   readonly expiresAt: number;
 }
 
-function sameBody(left: string | Uint8Array, right: string | Uint8Array): boolean {
-  if (typeof left === 'string' || typeof right === 'string') {
-    return typeof left === 'string' && typeof right === 'string' && left === right;
-  }
-  if (left.byteLength !== right.byteLength) return false;
-  for (let index = 0; index < left.byteLength; index += 1) {
-    if (left[index] !== right[index]) return false;
-  }
-  return true;
+function recordBodyHash(record: OfflineMutationRecord): string {
+  const stored = (record as unknown as { bodyHash?: string }).bodyHash;
+  return stored ?? hashBody(record.body);
 }
 
 function normalizeRecord(record: OfflineMutationRecord): OfflineMutationRecord {
@@ -95,7 +91,7 @@ export function createMemoryOfflineStore(): OfflineStore {
         if (existingId !== undefined) {
           const existing = records.get(existingId);
           if (existing !== undefined) {
-            if (!sameBody(existing.body, mutation.body)) {
+            if (recordBodyHash(existing) !== hashBody(mutation.body)) {
               return Promise.reject(
                 new TypeError('offline: idempotencyKey уже использован с другим телом'),
               );
@@ -107,6 +103,7 @@ export function createMemoryOfflineStore(): OfflineStore {
       seq += 1;
       const record: OfflineMutationRecord = {
         ...mutation,
+        bodyHash: mutation.bodyHash ?? hashBody(mutation.body),
         scope: mutation.scope ?? '',
         seq,
         attempts: 0,
@@ -197,6 +194,7 @@ export async function openIndexedDbOfflineStore(
   if (factory === undefined) return null;
 
   const open = factory.open(name, DB_VERSION);
+  let blocked = false;
   const database = await new Promise<IDBDatabase>((resolve, reject) => {
     open.onupgradeneeded = () => {
       const db = open.result;
@@ -221,6 +219,10 @@ export async function openIndexedDbOfflineStore(
     };
     open.onsuccess = () => {
       const db = open.result;
+      if (blocked) {
+        db.close();
+        return;
+      }
       db.onversionchange = () => {
         db.close();
       };
@@ -230,6 +232,7 @@ export async function openIndexedDbOfflineStore(
       reject(open.error ?? new Error('indexedDB open failed'));
     };
     open.onblocked = () => {
+      blocked = true;
       reject(new Error('indexedDB open blocked: закройте старые вкладки'));
     };
   });
@@ -252,6 +255,7 @@ export async function openIndexedDbOfflineStore(
             meta.put({ key: SEQ_KEY, value: next });
             record = {
               ...mutation,
+              bodyHash: mutation.bodyHash ?? hashBody(mutation.body),
               scope: mutation.scope ?? '',
               seq: next,
               attempts: 0,
@@ -271,7 +275,7 @@ export async function openIndexedDbOfflineStore(
             const existing = lookup.result as OfflineMutationRecord | undefined;
             if (existing === undefined) {
               insert();
-            } else if (!sameBody(existing.body, mutation.body)) {
+            } else if (recordBodyHash(existing) !== hashBody(mutation.body)) {
               failure = new TypeError('offline: idempotencyKey уже использован с другим телом');
               tx.abort();
             } else {

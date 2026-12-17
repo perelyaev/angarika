@@ -21,6 +21,8 @@ const sw = buildServiceWorker({
 - `force-cache` → stale-while-revalidate;
 - `no-store` → network-only, офлайн → offline-страница;
 - `/api`, auth и мутации — network-only; офлайн-очередь — отдельный opt-in.
+  `force-cache` — только для публичных страниц: `Set-Cookie` в браузере не
+  виден, персонализированный ответ должен сам отдавать `no-store`/`private`.
 
 SW и манифест — шаблоны сборки, не импорт в ядро. Офлайн-очередь мутаций —
 уровень Б (`src/offline/`): `openOfflineQueue`, IndexedDB, `replay()`,

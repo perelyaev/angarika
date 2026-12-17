@@ -35,6 +35,8 @@ export interface OfflineMutationRecord {
   readonly requestId: string;
   readonly idempotencyKey: string;
   readonly scope: string;
+  /** Хэш исходного тела: сохраняется после очистки тела у sent-записи. */
+  readonly bodyHash?: string;
   /** Внутренний ключ клиентского дедупа: method + url + idempotencyKey. */
   readonly dedupeKey?: string;
   attempts: number;
@@ -84,6 +86,18 @@ export function generateRequestId(seq: number): string {
       ? crypto.randomUUID()
       : `off-${Date.now().toString(36)}-${String(seq)}`;
   return REQUEST_ID_PATTERN.test(uuid) ? uuid : `off-${Date.now().toString(36)}-${String(seq)}`;
+}
+
+/** Быстрый детерминированный FNV-1a 64-bit по байтам тела. */
+export function hashBody(body: string | Uint8Array): string {
+  const bytes = typeof body === 'string' ? new TextEncoder().encode(body) : body;
+  let hash = 0xcbf29ce484222325n;
+  const prime = 0x100000001b3n;
+  for (const byte of bytes) {
+    hash ^= BigInt(byte);
+    hash = (hash * prime) & 0xffffffffffffffffn;
+  }
+  return hash.toString(16).padStart(16, '0');
 }
 
 export function filterHeaders(

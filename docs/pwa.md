@@ -5,7 +5,13 @@
 без `openOfflineQueue` поведение — только уровень А.
 
 ```ts
-buildManifest({ name, icons: [{ src: '/icon-512.png', sizes: '512x512' }] });
+buildManifest({
+  name,
+  icons: [
+    { src: '/icon-192.png', sizes: '192x192' },
+    { src: '/icon-512.png', sizes: '512x512' },
+  ],
+});
 buildServiceWorker({
   version: '1',
   routes: [{ prefix: '/docs', mode: 'force-cache' }],
@@ -21,6 +27,10 @@ buildServiceWorker({
   а не заменяет их.
 
 Кэшируется готовый HTML по URL, не данные для hydration.
+`force-cache` допустим только для публичных/неперсонализированных страниц:
+`Set-Cookie` не виден браузерному `Headers`, поэтому персонализированный ответ
+обязан сам отдавать `Cache-Control: no-store|private`; SW не кладёт такие
+ответы в кэш.
 
 `SHELL` должен ссылаться на реально существующие ответы: `install` падает
 целиком, если хотя бы один URL отдаёт 404. Офлайн-страница прекашируется
@@ -60,15 +70,15 @@ const result = await queue.replay();
   хранения; переданные на retry заголовки в IndexedDB не попадают.)
   `retry` берёт тот же Web Lock с ожиданием, поэтому не обгоняет активный
   `replay()` и не ломает порядок `seq`.
-- `idempotencyKey` при непустом значении уходит заголовком
-  `Idempotency-Key` (имя задаётся `idempotencyHeader`, по умолчанию
-  `idempotency-key`). Клиентский дедуп — по `(method, url, idempotencyKey)`:
-  повторный `enqueue` с тем же ключом возвращает существующую запись, а не
-  создаёт вторую. Индекс `dedupeKey` уникальный, пустой ключ не индексируется.
-  Если ключ не передан, им становится `requestId` (дефолт 1.18). Тот же ключ
-  с другим телом — `TypeError`, а не тихий возврат старой записи; повторный
-  `enqueue` поверх `failed` возвращает ту же запись, для новой попытки —
-  `retry(id)` или новый ключ.
+- `idempotencyKey` уходит заголовком `Idempotency-Key` (имя задаётся
+  `idempotencyHeader`, по умолчанию `idempotency-key`). Если ключ не передан,
+  им становится `requestId` (дефолт 1.18). Клиентский дедуп — по
+  `(scope, method, url, idempotencyKey)`: **дедуп двойного клика работает
+  только с явным `idempotencyKey`**; авто-ключ уникален для каждого enqueue.
+  Повторный `enqueue` с тем же ключом и тем же телом возвращает существующую
+  запись (включая `sent`/`failed`); другое тело — `TypeError`. После `sent`
+  тело очищается, но хэш тела сохраняется для дедупа. Для `failed` новая
+  попытка — `retry(id)` или новый ключ.
 - Ответы: `2xx` → `sent`; network/5xx/408/429 → backoff и повтор до
   `maxAttempts`; прочие `4xx` → `failed` сразу, с `reason`, `statusCode` и
   фрагментом тела; `401/403` → `unauthorized`, `409` → `conflict`.
@@ -91,7 +101,8 @@ const result = await queue.replay();
   вызывается `onError`, наружу исключение не выбрасывается, возвращается
   частичный результат. `now` переснимается на каждой записи цикла.
 - `fetch` идёт с `redirect: 'manual'`: `3xx`/`opaqueredirect` → `failed`
-  с причиной `unauthorized`, а не `sent` по HTML-странице логина.
+  с причиной `redirect` (`opaqueredirect` — `unauthorized`), а не `sent` по
+  HTML-странице логина.
 - Заголовки `x-request-id` и `Idempotency-Key` (имя из `idempotencyHeader`)
   зарезервированы: на enqueue они вырезаются и не сохраняются, очередь ставит
   их сама; это исключает склейку вида `id-1, <uuid>`.
@@ -99,12 +110,13 @@ const result = await queue.replay();
   (барьер по `seq`); `replay({ continueOnFailures: true })` или опция
   `continueOnFailures` продолжают независимые записи.
 - `scope` на записи и очереди: `list()`, `clear(scope)`, `discard(id)`.
-  При выходе пользователя очищайте его scope; записи другого scope не
-  отправляются.
+  `get/discard/retry/clear` ограничены текущим scope (`clear` с другим scope
+  → `RangeError`); записи другого scope не видны и не отправляются. При
+  выходе пользователя создайте очередь с его scope и вызовите `clear()`.
 - `requestTimeoutMs` (30 с) обрывает зависший fetch как network-ошибку;
   `lockWaitMs` (10 с) ограничивает ожидание лока в `retry`.
 - После `sent` тело очищается; терминальные записи старше `retentionMs`
-  (7 дней) удаляются. IndexedDB имеет индексы `status`/`seq`; при
+  (7 дней, включая `failed`) удаляются. IndexedDB имеет индексы `status`/`seq`; при
   `openOfflineQueue` вызывается `navigator.storage.persist()` (best-effort).
   Шкаф может быть вытеснен браузером (Safari — после 7 дней вне Home Screen).
 - Ошибка открытия IndexedDB возвращает `null`; `onblocked` не подвешивает

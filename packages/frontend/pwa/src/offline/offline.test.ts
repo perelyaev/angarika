@@ -278,6 +278,41 @@ describe('offline contract', () => {
     await expect(userA.get(a.id)).resolves.toBeUndefined();
   });
 
+  it('дедуп учитывает scope: одинаковый ключ у разных пользователей — разные записи', async () => {
+    const store = createMemoryOfflineStore();
+    const userA = createOfflineQueue({
+      store,
+      scope: 'user-a',
+      fetch: () => Promise.resolve(response(200)),
+    });
+    const userB = createOfflineQueue({
+      store,
+      scope: 'user-b',
+      fetch: () => Promise.resolve(response(200)),
+    });
+    const a = await userA.enqueue({
+      method: 'POST',
+      url: '/api/orders',
+      body: '{"order":1}',
+      idempotencyKey: 'order-1',
+    });
+    const b = await userB.enqueue({
+      method: 'POST',
+      url: '/api/orders',
+      body: '{"order":1}',
+      idempotencyKey: 'order-1',
+    });
+
+    expect(b.id).not.toBe(a.id);
+    expect(b.scope).toBe('user-b');
+    expect(await userB.list()).toHaveLength(1);
+    await expect(userA.clear('user-b')).rejects.toBeInstanceOf(RangeError);
+    await expect(userB.retry(a.id)).rejects.toBeInstanceOf(RangeError);
+    await expect(userB.get(a.id)).resolves.toBeUndefined();
+    await userA.discard(a.id);
+    await expect(userA.get(a.id)).resolves.toBeUndefined();
+  });
+
   it('authHeaders подставляет свежий токен при отправке и не сохраняет его', async () => {
     const calls: FetchCall[] = [];
     const store = createMemoryOfflineStore();
@@ -332,6 +367,56 @@ describe('offline contract', () => {
         idempotencyKey: 'same',
       }),
     ).rejects.toBeInstanceOf(TypeError);
+  });
+
+  it('после sent повтор с тем же ключом и телом возвращает sent-запись, а не TypeError', async () => {
+    const store = createMemoryOfflineStore();
+    const queue = createOfflineQueue({
+      store,
+      fetch: () => Promise.resolve(response(200)),
+    });
+    const record = await queue.enqueue({
+      method: 'POST',
+      url: '/api/x',
+      body: '{"a":1}',
+      idempotencyKey: 'sent-key',
+    });
+    await queue.replay();
+
+    const repeated = await queue.enqueue({
+      method: 'POST',
+      url: '/api/x',
+      body: '{"a":1}',
+      idempotencyKey: 'sent-key',
+    });
+
+    expect(repeated.id).toBe(record.id);
+    expect(repeated.status).toBe('sent');
+  });
+
+  it('retry использует authHeaders для needsAuth-записи', async () => {
+    const calls: FetchCall[] = [];
+    const queue = createOfflineQueue({
+      store: createMemoryOfflineStore(),
+      authHeaders: () => Promise.resolve({ authorization: 'Bearer fresh' }),
+      fetch: (url, init) => {
+        calls.push({ url: requestUrl(url), init: init ?? {} });
+        return Promise.resolve(response(200, 'ok'));
+      },
+    });
+    const record = await queue.enqueue({
+      method: 'POST',
+      url: '/api/x',
+      headers: { Authorization: 'Bearer old' },
+      body: '{}',
+    });
+    expect(record.needsAuth).toBe(true);
+
+    const updated = await queue.retry(record.id);
+
+    expect(updated.status).toBe('sent');
+    expect(calls[0]?.init.headers).toMatchObject({ authorization: 'Bearer fresh' });
+    expect(record.headers).not.toHaveProperty('Authorization');
   });
 
   it('после sent тело очищается; TTL удаляет терминальные записи', async () => {

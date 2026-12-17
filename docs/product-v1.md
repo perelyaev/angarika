@@ -410,3 +410,17 @@ Webhook endpoint/route: queue/onEvent, 200 после durable enqueue, скво�
 fetch/лока, TTL и очистка sent-тела, дедуп по телу, null при ошибке IDB,
 статусный индекс. SW: waitUntil, navigate-fallback, фильтр кэшируемых
 ответов, лимит кэша, иконка 192.
+
+### 1.18.1 — hotfix после зондового ревью
+
+Дедуп учитывает scope; get/discard/retry/clear ограничены текущим scope.
+Тело sent-записи очищается, но `bodyHash` сохраняется — повтор того же ключа
+и тела возвращает sent-запись; расхождение тела → TypeError. `retry`
+использует `authHeaders()`. SW не удаляет precache при trim и не теряет
+сетевой ответ при ошибке Cache API; `maxCacheEntries` валидируется.
+ЮKassa: реальный конверт notification, поля берутся только из getPayment,
+404 → событие без непроверенных полей, ошибки API сохраняют тело ответа.
+
+Совместимость 1.18.0: endpoint без queue/onEvent уже отвечает 500 на валидное
+событие; `OfflineStore`/`OfflineQueue` получили новые обязательные методы;
+`buildManifest` требует иконки 192 и 512.
