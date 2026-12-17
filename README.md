@@ -12,6 +12,8 @@ touches the outside world — storage, queues, mail, WebSockets.
 Website: **https://angarika.ru** · Demo: **https://demo.angarika.ru** ·
 Repository: **https://github.com/perelyaev/angarika**
 
+Canonical ecosystem and framework plan (Russian): [ROADMAP.md](./ROADMAP.md)
+
 ![Angarika contact form: schema validation, email via SmtpMail](docs/assets/demo.png)
 
 ## Why Angarika
@@ -77,17 +79,20 @@ process.on('SIGTERM', () => {
 | `@angarika/react`            | React hooks: provider, `useQuery`, `useMutation`, `useSubscription` with AbortSignal   |
 | `@angarika/render-react`     | SSR pages: `createPageHandler`, layouts, markdown, esbuild build                       |
 | `@angarika/vue`              | Vue composables: plugin, `useQuery`, `useMutation`, `useSubscription` with AbortSignal |
+| `@angarika/pwa`              | PWA manifest, service worker and offline mutation queue                                |
 | `@angarika/testing`          | `MemoryTransport` + contract suites for storage, rate-limit and queue                  |
 | `@angarika/mail`             | `MailPort` and SMTP submission client                                                  |
 | `@angarika/storage`          | `StoragePort` + in-memory adapter with TTL and prefixes                                |
 | `@angarika/storage-sqlite`   | Persistent `StoragePort` on `node:sqlite` (WAL, TTL)                                   |
+| `@angarika/migrations`       | SQL migrations and seeds: strict order, checksum, rollback                             |
 | `@angarika/rate-limit`       | `RateLimitPort` + in-memory fixed-window adapter                                       |
 | `@angarika/queue`            | `QueuePort` + in-memory queue: at-most-once, delay, graceful close                     |
 | `@angarika/queue-sqlite`     | Durable `QueuePort` on `node:sqlite`: at-least-once, visibility, retry/DLQ             |
+| `@angarika/payments`         | `PaymentProvider`: contract, memory and YooKassa, HMAC webhooks, durable events        |
 | `create-angarika`            | Project scaffolder (`npm create angarika`)                                             |
 | `@angarika/cli`              | `angarika` CLI: IR, `make:*`, `generate:*`, `add render`, doctor, dev/build/start      |
 
-The release pipeline has **24** packages: 23 under `@angarika/*` plus
+The release pipeline has **26** packages: 25 under `@angarika/*` plus
 `create-angarika`, which is unscoped.
 
 ## Routes and validation
