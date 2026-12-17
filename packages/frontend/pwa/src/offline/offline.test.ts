@@ -1,0 +1,284 @@
+import { IDBFactory } from 'fake-indexeddb';
+import { describe, expect, it } from 'vitest';
+import { REQUEST_ID_PATTERN as CORE_REQUEST_ID_PATTERN } from '@angarika/core';
+import { REQUEST_ID_PATTERN, classifyResponse, parseRetryAfter } from './contract.js';
+import { createOfflineQueue, type LockManagerLike } from './queue.js';
+import { createMemoryOfflineStore, openIndexedDbOfflineStore } from './store.js';
+
+interface FetchCall {
+  readonly url: string;
+  readonly init: RequestInit;
+}
+
+function response(status: number, body = '', headers: Record<string, string> = {}): Response {
+  return new Response(body, { status, headers });
+}
+
+function requestUrl(url: RequestInfo | URL): string {
+  if (typeof url === 'string') return url;
+  return url instanceof URL ? url.href : url.url;
+}
+
+describe('offline contract', () => {
+  it('маска requestId совпадает с ядром', () => {
+    expect(REQUEST_ID_PATTERN.source).toBe(CORE_REQUEST_ID_PATTERN.source);
+    expect(REQUEST_ID_PATTERN.flags).toBe(CORE_REQUEST_ID_PATTERN.flags);
+  });
+
+  it('deny-list сравнивает заголовки без учёта регистра и помечает needsAuth', async () => {
+    const store = createMemoryOfflineStore();
+    const queue = createOfflineQueue({
+      store,
+      blockedHeaders: ['X-Api-Key'],
+      fetch: () => Promise.resolve(response(200)),
+      now: () => 1_000,
+    });
+
+    const record = await queue.enqueue({
+      method: 'POST',
+      url: '/api/bookings',
+      headers: {
+        Authorization: 'Bearer secret',
+        'x-api-key': 'k',
+        'X-Custom': 'ok',
+      },
+      body: '{"a":1}',
+    });
+
+    expect(record.needsAuth).toBe(true);
+    expect(record.headers).toEqual({ 'X-Custom': 'ok' });
+    expect(record.headers).not.toHaveProperty('Authorization');
+    expect(record.requestId).toMatch(REQUEST_ID_PATTERN);
+    expect(record.idempotencyKey).toBe('');
+
+    const skipped = await queue.replay();
+    expect(skipped).toEqual({ processed: 1, sent: 0, failed: 0, skipped: 1 });
+  });
+
+  it('retry(id, {headers}) отправляет свежий токен, но не сохраняет его', async () => {
+    const store = createMemoryOfflineStore();
+    const calls: FetchCall[] = [];
+    const queue = createOfflineQueue({
+      store,
+      fetch: (url, init) => {
+        calls.push({ url: requestUrl(url), init: init ?? {} });
+        return Promise.resolve(response(200, '{"ok":true}'));
+      },
+      now: () => 2_000,
+    });
+    const record = await queue.enqueue({
+      method: 'PATCH',
+      url: '/api/bookings/1',
+      headers: { Authorization: 'Bearer old' },
+      body: '{"x":1}',
+      idempotencyKey: 'booking-1',
+    });
+    expect(record.needsAuth).toBe(true);
+
+    const updated = await queue.retry(record.id, {
+      headers: { authorization: 'Bearer fresh' },
+    });
+
+    expect(updated.status).toBe('sent');
+    expect(updated.needsAuth).toBe(false);
+    expect(updated.headers).not.toHaveProperty('Authorization');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.init.headers).toMatchObject({ authorization: 'Bearer fresh' });
+    expect(calls[0]?.init.headers).toMatchObject({
+      'x-request-id': record.requestId,
+    });
+  });
+
+  it('4xx → failed сразу с причиной и куском тела; 409 → conflict', async () => {
+    const store = createMemoryOfflineStore();
+    const queue = createOfflineQueue({
+      store,
+      fetch: () => Promise.resolve(response(409, '{"error":"stale"}')),
+    });
+    const record = await queue.enqueue({
+      method: 'PUT',
+      url: '/api/bookings/1',
+      body: '{}',
+    });
+
+    await queue.replay();
+    const failed = await queue.get(record.id);
+
+    expect(failed).toMatchObject({
+      status: 'failed',
+      reason: 'conflict',
+      statusCode: 409,
+      attempts: 1,
+      responseBody: '{"error":"stale"}',
+    });
+    expect(classifyResponse(401)).toMatchObject({ reason: 'unauthorized', retry: false });
+    expect(classifyResponse(503)).toMatchObject({ retry: true });
+  });
+
+  it('network/5xx → backoff; Retry-After обеих форм; лимит → failed', async () => {
+    expect(parseRetryAfter('120', 0)).toBe(120_000);
+    expect(parseRetryAfter('Thu, 01 Jan 1970 00:01:00 GMT', 0)).toBe(60_000);
+    expect(parseRetryAfter('garbage', 0)).toBeUndefined();
+
+    const store = createMemoryOfflineStore();
+    let now = 10_000;
+    let status = 503;
+    const queue = createOfflineQueue({
+      store,
+      fetch: () =>
+        Promise.resolve(
+          status === 503 ? response(503, 'down', { 'retry-after': '5' }) : response(200, 'ok'),
+        ),
+      now: () => now,
+      random: () => 0,
+      maxAttempts: 2,
+    });
+    const record = await queue.enqueue({
+      method: 'POST',
+      url: '/api/x',
+      body: '{}',
+    });
+
+    await queue.replay();
+    let current = await queue.get(record.id);
+    expect(current).toMatchObject({
+      status: 'pending',
+      attempts: 1,
+      nextAttemptAt: 15_000,
+      reason: 'retry',
+    });
+
+    now = 15_000;
+    status = 200;
+    await queue.replay();
+    current = await queue.get(record.id);
+    expect(current).toMatchObject({ status: 'sent', attempts: 2 });
+
+    const failing = createOfflineQueue({
+      store: createMemoryOfflineStore(),
+      fetch: () => Promise.reject(new Error('offline')),
+      maxAttempts: 1,
+    });
+    const failedRecord = await failing.enqueue({
+      method: 'DELETE',
+      url: '/api/x',
+    });
+    await failing.replay();
+    await expect(failing.get(failedRecord.id)).resolves.toMatchObject({
+      status: 'failed',
+      reason: 'network',
+    });
+  });
+});
+
+describe('offline concurrency and persistence', () => {
+  it('второй replay не стартует, пока лок занят', async () => {
+    let busy = false;
+    const locks: LockManagerLike = {
+      request(_name, _options, callback) {
+        if (busy) return Promise.resolve(callback(null));
+        busy = true;
+        return Promise.resolve(callback({})).finally(() => {
+          busy = false;
+        });
+      },
+    };
+
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let calls = 0;
+    const store = createMemoryOfflineStore();
+    const makeQueue = (): ReturnType<typeof createOfflineQueue> =>
+      createOfflineQueue({
+        store,
+        locks,
+        autoRetry: false,
+        fetch: () => {
+          calls += 1;
+          return gate.then(() => response(200, 'ok'));
+        },
+      });
+    const first = makeQueue();
+    const second = makeQueue();
+    const record = await first.enqueue({ method: 'POST', url: '/api/x', body: '{}' });
+
+    const firstRun = first.replay();
+    await Promise.resolve();
+    const secondRun = await second.replay();
+    expect(secondRun).toEqual({ processed: 1, sent: 0, failed: 0, skipped: 1 });
+    expect(calls).toBe(1);
+
+    release();
+    await expect(firstRun).resolves.toMatchObject({ sent: 1 });
+    await expect(first.get(record.id)).resolves.toMatchObject({ status: 'sent' });
+  });
+
+  it('занятый лок планирует повторную попытку', async () => {
+    const locks: LockManagerLike = {
+      request: (_name, _options, callback) => Promise.resolve(callback(null)),
+    };
+    const scheduled: number[] = [];
+    const queue = createOfflineQueue({
+      store: createMemoryOfflineStore(),
+      locks,
+      fetch: () => Promise.resolve(response(200)),
+      schedule: (_callback, ms) => {
+        scheduled.push(ms);
+        return 0;
+      },
+    });
+    await queue.enqueue({ method: 'POST', url: '/api/x', body: '{}' });
+    await queue.replay();
+    expect(scheduled).toEqual([2_000]);
+  });
+
+  it('IndexedDB: seq+insert в транзакции и сохранение между «рестартами»', async () => {
+    const factory = new IDBFactory();
+    const store = await openIndexedDbOfflineStore(factory, 'offline-test');
+    expect(store).not.toBeNull();
+    if (store === null) return;
+
+    const calls: FetchCall[] = [];
+    const makeQueue = (target: NonNullable<typeof store>): ReturnType<typeof createOfflineQueue> =>
+      createOfflineQueue({
+        store: target,
+        fetch: (url, init) => {
+          calls.push({ url: requestUrl(url), init: init ?? {} });
+          return Promise.resolve(response(200, 'ok'));
+        },
+      });
+
+    const first = makeQueue(store);
+    const one = await first.enqueue({ method: 'POST', url: '/api/1', body: '{}' });
+    const two = await first.enqueue({
+      method: 'PUT',
+      url: '/api/2',
+      body: '{}',
+      headers: { Authorization: 'x' },
+    });
+    expect([one.seq, two.seq]).toEqual([1, 2]);
+
+    const reopened = await openIndexedDbOfflineStore(factory, 'offline-test');
+    expect(reopened).not.toBeNull();
+    if (reopened === null) return;
+    const second = makeQueue(reopened);
+    const pending = await reopened.listPending();
+    expect(pending.map((item) => item.seq)).toEqual([1, 2]);
+
+    const result = await second.replay();
+    expect(result).toMatchObject({ sent: 1, skipped: 1 });
+    expect(calls).toHaveLength(1);
+
+    const three = await second.enqueue({ method: 'DELETE', url: '/api/3' });
+    expect(three.seq).toBe(3);
+    await expect(second.get(one.id)).resolves.toMatchObject({ status: 'sent' });
+    const storedAuth = pending.find((item) => item.id === two.id);
+    expect(storedAuth?.headers).not.toHaveProperty('Authorization');
+  });
+
+  it('без IndexedDB очередь недоступна (уровень А, не падение)', async () => {
+    await expect(openIndexedDbOfflineStore(undefined)).resolves.toBeNull();
+  });
+});

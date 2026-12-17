@@ -9,6 +9,7 @@ describe('публичный API core', () => {
         "AsyncSchemaError",
         "Context",
         "HttpError",
+        "REQUEST_ID_PATTERN",
         "Router",
         "SEND_BACKPRESSURED",
         "SEND_CLOSED",

@@ -713,7 +713,8 @@ function nextRequestId(): string {
   return `${REQUEST_PREFIX}-${String(requestCounter)}`;
 }
 
-const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{8,128}$/u;
+/** Маска входящего x-request-id; общая с клиентскими генераторами. */
+export const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{8,128}$/u;
 
 /**
  * Входящий x-request-id принимаем только в безопасном ASCII-диапазоне.

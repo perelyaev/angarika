@@ -1,7 +1,8 @@
 # PWA
 
-`@angarika/pwa` — уровень А: webmanifest и service worker. Сайт без SW
-остаётся обычным сайтом; офлайн-очередь мутаций — отдельный уровень Б.
+`@angarika/pwa` — webmanifest, service worker (уровень А) и opt-in
+офлайн-очередь мутаций (уровень Б). Сайт без SW остаётся обычным сайтом;
+без `openOfflineQueue` поведение — только уровень А.
 
 ```ts
 buildManifest({ name, icons: [{ src: '/icon-512.png', sizes: '512x512' }] });
@@ -17,9 +18,56 @@ buildServiceWorker({
 - `no-store` → network-only; офлайн → `/offline`;
 - `/api`, auth, вебхуки, мутации → network-only.
 
-Кэшируется готовый HTML по URL, не данные для hydration. `x-request-id` в
-офлайн-очередь мутаций попадёт на уровне Б.
+Кэшируется готовый HTML по URL, не данные для hydration.
 
 `SHELL` должен ссылаться на реально существующие ответы: `install` падает
 целиком, если хотя бы один URL отдаёт 404. Офлайн-страница прекашируется
 автоматически вместе с shell.
+
+## Уровень Б: офлайн-очередь мутаций
+
+Это не `QueuePort`: отдельный узкий контракт `OfflineQueue` в IndexedDB.
+Только `POST`/`PUT`/`PATCH`/`DELETE`; файлы, стримы, вебхуки вне скоупа.
+
+```ts
+const queue = await openOfflineQueue({ baseDelayMs: 1_000, maxAttempts: 5 });
+// null — IndexedDB недоступна: очередь отсутствует, поведение уровня А
+
+await queue.enqueue({
+  method: 'POST',
+  url: '/api/bookings',
+  headers: { 'content-type': 'application/json' }, // Authorization не сохраняется
+  body: '{"room":1}',
+  idempotencyKey: 'booking-1',
+});
+const result = await queue.replay();
+// { processed, sent, failed, skipped }
+```
+
+- `requestId` генерируется при enqueue по той же маске
+  `[A-Za-z0-9._-]{8,128}`, что и сервер (1.13.1), сохраняется в записи и
+  ставится заголовком `x-request-id` при отправке.
+- Порядок — монотонный `seq` (транзакция `seq + insert` в IndexedDB), а не
+  `enqueuedAt`; `enqueuedAt` — только для UI.
+- Заголовки `authorization`, `cookie`, `proxy-authorization`, `set-cookie` не
+  сохраняются; запись получает `needsAuth: true` и replay её пропускает.
+  Заголовки нестандартных схем (`x-api-key` и т.п.) нужно добавить явно в
+  `blockedHeaders`.
+- `retry(id, { headers })` использует свежие заголовки для одной отправки и не
+  сохраняет их; после перелогина UI передаёт сюда токен. (Deny-list — политика
+  хранения; переданные на retry заголовки в IndexedDB не попадают.)
+- Ответы: `2xx` → `sent`; network/5xx/408/429 → backoff и повтор до
+  `maxAttempts`; прочие `4xx` → `failed` сразу, с `reason`, `statusCode` и
+  фрагментом тела; `401/403` → `unauthorized`, `409` → `conflict`.
+  `Retry-After` понимает секунды и HTTP-дату. Backoff ограничен
+  `capDelayMs` (по умолчанию 30 с) и имеет джиттер.
+- `replay()` не ждёт backoff-задержек: запись с будущим `nextAttemptAt`
+  пропускается (`skipped`), управление возвращается сразу.
+- `replay()` живёт в окне: берёт Web Lock `angarika-offline-replay`; при
+  `ifAvailable: false` (лок занят) планирует повторную попытку через
+  `lockRetryMs` (2 с), подписка на `online` остаётся за приложением. В
+  service worker `navigator.locks` нет, поэтому replay туда не переносится.
+  Закрытие последней вкладки завершает replay вместе с локом.
+- Fallback без Web Locks — claim-запись в IndexedDB: TTL 30 с, heartbeat 5 с;
+  без Web Locks гарантия «один replay» слабее и зависит от TTL.
+- `needsAuth` не ретраится автоматически; `retry(id)` сбрасывает `attempts`.

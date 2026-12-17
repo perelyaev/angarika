@@ -17,7 +17,8 @@ const sw = buildServiceWorker({
 
 - `force-cache` → stale-while-revalidate;
 - `no-store` → network-only, офлайн → offline-страница;
-- `/api`, auth, вебхуки и мутации — network-only без исключений.
+- `/api`, auth и мутации — network-only; офлайн-очередь — отдельный opt-in.
 
 SW и манифест — шаблоны сборки, не импорт в ядро. Офлайн-очередь мутаций —
-уровень Б, отдельный релиз.
+уровень Б (`src/offline/`): `openOfflineQueue`, IndexedDB, `replay()`,
+`retry(id, { headers })`. См. `docs/pwa.md`.

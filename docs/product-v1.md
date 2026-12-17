@@ -377,3 +377,10 @@ route читает arrayBuffer и передаёт все заголовки; о
 
 @angarika/pwa: buildManifest и buildServiceWorker; force-cache →
 stale-while-revalidate, no-store → network/offline; SW вне ядра.
+
+### 1.17.0 — PWA уровень Б
+
+OfflineQueue: IndexedDB-очередь мутаций, транзакция seq+insert, requestId по
+маске ядра, deny-list заголовков с needsAuth, retry с transient headers,
+классификация 2xx/4xx/5xx, Retry-After, backoff с cap/джиттером, Web Locks
+и claim-fallback, ReplayResult.

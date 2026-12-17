@@ -1,0 +1,383 @@
+import {
+  REQUEST_ID_PATTERN,
+  classifyResponse,
+  computeBackoff,
+  filterHeaders,
+  generateRequestId,
+  parseRetryAfter,
+  type OfflineMutationInput,
+  type OfflineMutationRecord,
+  type OfflineQueueOptions,
+  type ReplayResult,
+} from './contract.js';
+import { openIndexedDbOfflineStore, type OfflineStore } from './store.js';
+
+export interface LockManagerLike {
+  request(
+    name: string,
+    options: { ifAvailable: boolean },
+    callback: (lock: unknown) => Promise<unknown>,
+  ): Promise<unknown>;
+}
+
+export interface OfflineQueueRuntimeOptions extends OfflineQueueOptions {
+  readonly store: OfflineStore;
+  readonly lockName?: string;
+  readonly lockRetryMs?: number;
+  readonly heartbeatMs?: number;
+  readonly ttlMs?: number;
+  readonly now?: () => number;
+  readonly fetch?: typeof fetch;
+  readonly isOnline?: () => boolean;
+  /** false — не планировать повторную попытку взять лок (для тестов/SSR). */
+  readonly autoRetry?: boolean;
+  readonly locks?: LockManagerLike;
+  readonly schedule?: (callback: () => void, ms: number) => unknown;
+}
+
+export interface OfflineQueue {
+  enqueue(input: OfflineMutationInput): Promise<OfflineMutationRecord>;
+  replay(): Promise<ReplayResult>;
+  retry(
+    id: string,
+    options?: { readonly headers?: Readonly<Record<string, string>> },
+  ): Promise<OfflineMutationRecord>;
+  get(id: string): Promise<OfflineMutationRecord | undefined>;
+}
+
+interface Runtime {
+  readonly store: OfflineStore;
+  readonly now: () => number;
+  readonly fetchFn: typeof fetch;
+  readonly online: () => boolean;
+  readonly maxAttempts: number;
+  readonly baseDelayMs: number;
+  readonly capDelayMs: number;
+  readonly random: () => number;
+  readonly blockedHeaders: readonly string[];
+  readonly requestIdFactory: (seq: number) => string;
+}
+
+const OPENED = Symbol('opened');
+
+function newId(): string {
+  return `mut-${generateRequestId(0)}`;
+}
+
+function createRuntime(options: OfflineQueueRuntimeOptions): Runtime {
+  const fetchFn = options.fetch ?? globalThis.fetch;
+  if (typeof fetchFn !== 'function') {
+    throw new TypeError('offline queue: fetch недоступен');
+  }
+
+  return {
+    store: options.store,
+    now: options.now ?? (() => Date.now()),
+    fetchFn,
+    online:
+      options.isOnline ??
+      (() => {
+        if (typeof navigator === 'undefined') return true;
+        const onLine = (navigator as unknown as { onLine?: boolean }).onLine;
+        return onLine ?? true;
+      }),
+    maxAttempts: options.maxAttempts ?? 5,
+    baseDelayMs: options.baseDelayMs ?? 1_000,
+    capDelayMs: options.capDelayMs ?? 30_000,
+    random: options.random ?? Math.random,
+    blockedHeaders: options.blockedHeaders ?? [],
+    requestIdFactory: options.requestIdFactory ?? generateRequestId,
+  };
+}
+
+function mergeHeaders(
+  stored: Readonly<Record<string, string>>,
+  transient: Readonly<Record<string, string>> | undefined,
+): Record<string, string> {
+  const merged: Record<string, string> = {};
+  for (const [name, value] of Object.entries(stored)) {
+    merged[name.toLowerCase()] = value;
+  }
+  for (const [name, value] of Object.entries(transient ?? {})) {
+    merged[name.toLowerCase()] = value;
+  }
+  return merged;
+}
+
+function responseSnippet(text: string): string {
+  return text.slice(0, 2_048);
+}
+
+async function attempt(
+  record: OfflineMutationRecord,
+  headersForSend: Readonly<Record<string, string>>,
+  runtime: Runtime,
+): Promise<OfflineMutationRecord> {
+  const attempts = record.attempts + 1;
+  const now = runtime.now();
+  const headers: Record<string, string> = { ...headersForSend };
+  headers['x-request-id'] = record.requestId;
+
+  let response: Response | undefined;
+  try {
+    response = await runtime.fetchFn(record.url, {
+      method: record.method,
+      headers,
+      ...(record.body === '' ? {} : { body: record.body as BodyInit }),
+    });
+  } catch {
+    response = undefined;
+  }
+
+  if (response === undefined) {
+    if (attempts >= runtime.maxAttempts) {
+      return {
+        ...record,
+        attempts,
+        status: 'failed',
+        reason: 'network',
+        statusCode: 0,
+        responseBody: '',
+        nextAttemptAt: 0,
+      };
+    }
+    return {
+      ...record,
+      attempts,
+      status: 'pending',
+      reason: 'network',
+      statusCode: 0,
+      responseBody: '',
+      nextAttemptAt:
+        now +
+        computeBackoff(attempts, {
+          baseDelayMs: runtime.baseDelayMs,
+          capDelayMs: runtime.capDelayMs,
+          random: runtime.random,
+        }),
+    };
+  }
+
+  const text = await response.text().catch(() => '');
+  const body = responseSnippet(text);
+  const classification = classifyResponse(response.status);
+
+  if (classification.status >= 200 && classification.status < 300) {
+    return {
+      ...record,
+      attempts,
+      status: 'sent',
+      reason: '',
+      statusCode: response.status,
+      responseBody: body,
+      nextAttemptAt: 0,
+    };
+  }
+
+  if (!classification.retry) {
+    return {
+      ...record,
+      attempts,
+      status: 'failed',
+      reason: classification.reason,
+      statusCode: response.status,
+      responseBody: body,
+      nextAttemptAt: 0,
+    };
+  }
+
+  const retryAfter =
+    parseRetryAfter(response.headers.get('retry-after'), now) === undefined
+      ? undefined
+      : parseRetryAfter(response.headers.get('retry-after'), now);
+  const baseDelay =
+    retryAfter ??
+    computeBackoff(attempts, {
+      baseDelayMs: runtime.baseDelayMs,
+      capDelayMs: runtime.capDelayMs,
+      random: runtime.random,
+    });
+  const delay = Math.min(baseDelay, runtime.capDelayMs);
+
+  if (attempts >= runtime.maxAttempts) {
+    return {
+      ...record,
+      attempts,
+      status: 'failed',
+      reason: 'max-attempts',
+      statusCode: response.status,
+      responseBody: body,
+      nextAttemptAt: 0,
+    };
+  }
+
+  return {
+    ...record,
+    attempts,
+    status: 'pending',
+    reason: 'retry',
+    statusCode: response.status,
+    responseBody: body,
+    nextAttemptAt: now + delay,
+  };
+}
+
+export function createOfflineQueue(options: OfflineQueueRuntimeOptions): OfflineQueue {
+  const runtime = createRuntime(options);
+  const locks = options.locks ?? defaultLocks();
+  const lockName = options.lockName ?? 'angarika-offline-replay';
+  const lockRetryMs = options.lockRetryMs ?? 2_000;
+  const heartbeatMs = options.heartbeatMs ?? 5_000;
+  const ttlMs = options.ttlMs ?? 30_000;
+  const schedule = options.schedule ?? ((callback, ms) => setTimeout(callback, ms));
+
+  let lockedTimer: unknown;
+
+  const scheduleLockedRetry = (): void => {
+    if (options.autoRetry === false) return;
+    if (lockedTimer !== undefined) return;
+    lockedTimer = schedule(() => {
+      lockedTimer = undefined;
+      void queue.replay();
+    }, lockRetryMs);
+  };
+
+  const lockedResult = async (): Promise<ReplayResult> => {
+    const pending = await runtime.store.countPending();
+    scheduleLockedRetry();
+    return { processed: pending, sent: 0, failed: 0, skipped: pending };
+  };
+
+  const runReplay = async (): Promise<ReplayResult> => {
+    const now = runtime.now();
+    const pending = await runtime.store.listPending();
+
+    if (!runtime.online()) {
+      return { processed: pending.length, sent: 0, failed: 0, skipped: pending.length };
+    }
+
+    let sent = 0;
+    let failed = 0;
+    let skipped = 0;
+
+    for (const record of pending) {
+      if (record.needsAuth || record.nextAttemptAt > now) {
+        skipped += 1;
+        continue;
+      }
+
+      const updated = await attempt(record, record.headers, runtime);
+      await runtime.store.put(updated);
+      if (updated.status === 'sent') sent += 1;
+      else if (updated.status === 'failed') failed += 1;
+      else skipped += 1;
+    }
+
+    return { processed: sent + failed + skipped, sent, failed, skipped };
+  };
+
+  const queue: OfflineQueue = {
+    async enqueue(input) {
+      const filtered = filterHeaders(input.headers, runtime.blockedHeaders);
+      const requestId =
+        input.requestId !== undefined && REQUEST_ID_PATTERN.test(input.requestId)
+          ? input.requestId
+          : runtime.requestIdFactory(0);
+      const record = await runtime.store.add({
+        id: newId(),
+        method: input.method,
+        url: input.url,
+        headers: filtered.stored,
+        body: input.body ?? '',
+        requestId,
+        idempotencyKey: input.idempotencyKey ?? '',
+        needsAuth: filtered.blocked.length > 0,
+        enqueuedAt: runtime.now(),
+      });
+      return record;
+    },
+
+    async get(id) {
+      return runtime.store.get(id);
+    },
+
+    async replay() {
+      const run = async (): Promise<ReplayResult | typeof OPENED> => {
+        if (locks !== undefined) {
+          const result = (await locks.request(lockName, { ifAvailable: true }, async (lock) => {
+            if (lock === null || lock === undefined) return OPENED;
+            return runReplay();
+          })) as ReplayResult | typeof OPENED;
+          return result;
+        }
+
+        if (runtime.store.acquireClaim !== undefined) {
+          const owner = newId();
+          const acquired = await runtime.store.acquireClaim(owner, runtime.now(), ttlMs);
+          if (!acquired) return OPENED;
+          const heartbeat =
+            runtime.store.renewClaim === undefined
+              ? undefined
+              : setInterval(() => {
+                  void runtime.store.renewClaim?.(owner, runtime.now(), ttlMs);
+                }, heartbeatMs);
+          try {
+            return await runReplay();
+          } finally {
+            if (heartbeat !== undefined) clearInterval(heartbeat);
+            await runtime.store.releaseClaim?.(owner);
+          }
+        }
+
+        return runReplay();
+      };
+
+      const result = await run();
+      if (result === OPENED) return lockedResult();
+      return result;
+    },
+
+    async retry(id, retryOptions = {}) {
+      const record = await runtime.store.get(id);
+      if (record === undefined) throw new RangeError(`offline: запись ${id} не найдена`);
+      if (record.status === 'sent') return record;
+
+      // Свежие заголовки используются только для этой попытки и не сохраняются.
+      const merged = mergeHeaders(record.headers, retryOptions.headers);
+      const updated = await attempt(
+        { ...record, attempts: 0, nextAttemptAt: 0, status: 'pending' },
+        merged,
+        runtime,
+      );
+      const next: OfflineMutationRecord = {
+        ...updated,
+        needsAuth: updated.status === 'sent' ? false : record.needsAuth,
+      };
+      await runtime.store.put(next);
+      return next;
+    },
+  };
+
+  return queue;
+}
+
+function defaultLocks(): LockManagerLike | undefined {
+  if (typeof navigator === 'undefined') return undefined;
+  const candidate = (navigator as unknown as { locks?: LockManagerLike }).locks;
+  return candidate;
+}
+
+export interface OpenOfflineQueueOptions extends Omit<OfflineQueueRuntimeOptions, 'store'> {
+  readonly dbName?: string;
+  readonly factory?: IDBFactory;
+}
+
+/** null — IndexedDB недоступна (private mode/старый браузер): уровень А. */
+export async function openOfflineQueue(
+  options: OpenOfflineQueueOptions,
+): Promise<OfflineQueue | null> {
+  const factory = options.factory ?? (typeof indexedDB === 'undefined' ? undefined : indexedDB);
+  const store = await openIndexedDbOfflineStore(factory, options.dbName);
+  if (store === null) return null;
+  return createOfflineQueue({ ...options, store });
+}
