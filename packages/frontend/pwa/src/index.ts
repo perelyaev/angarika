@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-deprecated -- root-экспорт внутренних helper'ов сохранён для 1.x совместимости */
 export { buildManifest, type PwaIcon, type PwaManifestConfig } from './manifest.js';
 export {
   buildServiceWorker,

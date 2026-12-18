@@ -4,6 +4,24 @@
 офлайн-очередь мутаций (уровень Б). Сайт без SW остаётся обычным сайтом;
 без `openOfflineQueue` поведение — только уровень А.
 
+## Публичный контракт и semver
+
+Поддерживаемый вход — только root-export `@angarika/pwa` (`package.json`
+`exports` блокирует deep-import из `dist`). Стабильные runtime-экспорты:
+`buildManifest`, `buildServiceWorker`, `DEFAULT_NETWORK_ONLY`,
+`createOfflineQueue`, `openOfflineQueue`, `createMemoryOfflineStore`,
+`openIndexedDbOfflineStore`, а также константы
+`DEFAULT_BLOCKED_HEADERS`/`REQUEST_ID_PATTERN` и public-типы.
+
+`computeBackoff`, `classifyResponse`, `filterHeaders`, `parseRetryAfter` и
+`generateRequestId` — внутренние helper'ы очереди. Они остаются в
+root-экспортах 1.x ради совместимости, помечены `@deprecated` и не являются
+поддерживаемым контрактом; в `2.0.0` будут удалены. Использующие их
+приложения должны перейти на `openOfflineQueue`/`createOfflineQueue` и
+`requestIdFactory`; см. [design/pwa-semver-audit.md](design/pwa-semver-audit.md).
+Golden-тест `src/public-api.test.ts` фиксирует runtime-экспорты и
+`exports`-карту, чтобы изменение контракта было видно в diff.
+
 ```ts
 buildManifest({
   name,

@@ -29,3 +29,12 @@ SW и манифест — шаблоны сборки, не импорт в я�
 `retry(id, { headers })`, дедуп по `(method, url, idempotencyKey)`,
 `Idempotency-Key` при отправке, `scope`/`clear`/`discard`/`list`,
 `authHeaders`, барьер `seq` и таймауты. См. `docs/pwa.md`.
+
+## Публичный API
+
+Поддерживается только root-export `@angarika/pwa`; `exports` блокирует
+deep-import из `dist`. `computeBackoff`, `classifyResponse`, `filterHeaders`,
+`parseRetryAfter` и `generateRequestId` — внутренние helper'ы, помеченные
+`@deprecated`: в 1.x они остаются для совместимости, в 2.0.0 будут удалены.
+Границы контракта и semver-политика:
+[`docs/design/pwa-semver-audit.md`](../../../docs/design/pwa-semver-audit.md).

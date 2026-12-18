@@ -80,6 +80,10 @@ export interface OfflineQueueOptions {
   readonly retentionMs?: number;
 }
 
+/**
+ * @deprecated Внутренний helper очереди; не входит в поддерживаемый контракт
+ * и будет удалён из root-экспортов в 2.0.0. Используйте `requestId`/`requestIdFactory`.
+ */
 export function generateRequestId(seq: number): string {
   const uuid =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -100,6 +104,10 @@ export function hashBody(body: string | Uint8Array): string {
   return hash.toString(16).padStart(16, '0');
 }
 
+/**
+ * @deprecated Внутренний helper очереди; не входит в поддерживаемый контракт
+ * и будет удалён из root-экспортов в 2.0.0. Используйте `openOfflineQueue`.
+ */
 export function filterHeaders(
   headers: Readonly<Record<string, string>> | undefined,
   extraBlocked: readonly string[] = [],
@@ -133,6 +141,10 @@ export interface RetryAfter {
   readonly retry: boolean;
 }
 
+/**
+ * @deprecated Внутренний helper очереди; не входит в поддерживаемый контракт
+ * и будет удалён из root-экспортов в 2.0.0. Используйте `openOfflineQueue`.
+ */
 export function classifyResponse(status: number): RetryAfter {
   if (status >= 200 && status < 300) return { status, reason: '', retry: false };
   if (status === 0) return { status, reason: 'unauthorized', retry: false };
@@ -149,7 +161,12 @@ export function classifyResponse(status: number): RetryAfter {
   return { status, reason: 'http', retry: false };
 }
 
-/** Retry-After: секунды или HTTP-дата; иначе undefined. */
+/**
+ * Retry-After: секунды или HTTP-дата; иначе undefined.
+ *
+ * @deprecated Внутренний helper очереди; не входит в поддерживаемый контракт
+ * и будет удалён из root-экспортов в 2.0.0. Используйте `openOfflineQueue`.
+ */
 export function parseRetryAfter(value: string | null, nowMs: number): number | undefined {
   if (value === null) return undefined;
   const trimmed = value.trim();
@@ -160,6 +177,10 @@ export function parseRetryAfter(value: string | null, nowMs: number): number | u
   return Math.max(0, date - nowMs);
 }
 
+/**
+ * @deprecated Внутренний helper очереди; не входит в поддерживаемый контракт
+ * и будет удалён из root-экспортов в 2.0.0. Используйте `openOfflineQueue`.
+ */
 export function computeBackoff(
   attempts: number,
   options: { baseDelayMs?: number; capDelayMs?: number; random?: () => number } = {},
