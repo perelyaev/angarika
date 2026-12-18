@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.19.0] - 2026-12-18
+
+### feat
+
+- **cli**: add angarika add pwa recipe (5809946)
+
+### fix
+
+- **cli**: close add pwa patch edge cases (622404b)
+- **cli**: make add pwa app patcher conservative (e89011b)
+- **cli**: harden add pwa wiring and safe defaults (0b53150)
+
+### docs
+
+- capture architecture review and priorities (4bf160e)
+- record docs-site PWA design and live verification (45dc052)
+- add canonical ecosystem roadmap (d3c62ea)
+
+### other
+
+- docs-site: add PWA with offline docs (docs-only) (da7193b)
+
 ## [1.18.1] - 2026-12-17
 
 ### fix
