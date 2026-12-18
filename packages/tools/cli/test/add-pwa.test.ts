@@ -131,6 +131,7 @@ describe('add pwa', () => {
     expect(pwa).toContain("app.get('/manifest.webmanifest'");
     expect(pwa).toContain("app.get('/sw.js'");
     expect(pwa).toContain("app.get('/pwa-register.js'");
+    expect(pwa).toContain('export default registerPwa;');
     expect(pwa).toContain("app.get('/offline'");
     expect(pwa).toContain('app.get(src');
     expect(pwa).toContain('buildServiceWorker');
@@ -188,6 +189,32 @@ describe('add pwa', () => {
       'FAIL app wiring: src/app.ts импортирует и вызывает registerPwa',
     );
     expect(`${String(checked.stdout)}${String(checked.stderr)}`).toContain('pwa-check:');
+  });
+
+  it('pwa:check не путает type-only import и чужой registerPwa с подключением', async () => {
+    const directory = await createTempDir();
+    await writePwaProject(directory);
+    expect((await runIn(directory, ['add', 'pwa'])).code).toBe(0);
+    await linkWorkspacePackages(directory);
+    await writeFileIn(
+      directory,
+      'src/app.ts',
+      [
+        "import type { PwaOptions } from './pwa.js';",
+        "import { registerPwa } from './other.js';",
+        'const app = { opts: {} as PwaOptions };',
+        'registerPwa(app);',
+        'export const value = 1;',
+        '',
+      ].join('\n'),
+    );
+
+    const checked = runPwaCheck(directory);
+
+    expect(checked.status).not.toBe(0);
+    expect(checked.stdout).toContain(
+      'FAIL app wiring: src/app.ts импортирует и вызывает registerPwa',
+    );
   });
 
   it('повторный запуск идемпотентен: файлы, package.json и app.ts не меняются', async () => {
@@ -473,6 +500,7 @@ describe('patchPwaApp', () => {
       [...base, 'if (process.env.PORT)', '  serve(app);', ''].join('\n'),
       [...base, 'const start = () =>', '  serve(app);', ''].join('\n'),
       [...base, 'const server = {', '  start: () => serve(app),', '};', ''].join('\n'),
+      [...base, 'if (process.env.PORT)', '  var handle = serve(app);', ''].join('\n'),
     ];
     for (const source of cases) {
       const patched = patchPwaApp(source);
@@ -498,5 +526,23 @@ describe('patchPwaApp', () => {
     expect(patched.changed).toBe(true);
     expect(patched.content.match(/from '\.\/pwa\.js'/gu)).toHaveLength(1);
     expect(patched.content).toContain('registerPwa(app);');
+  });
+
+  it('default-импорт registerPwa из ./pwa.js не считается named-binding: добавляется alias', () => {
+    const source = [
+      "import registerPwa from './pwa.js';",
+      "import { createApp } from '@angarika/core';",
+      'const app = createApp();',
+      'export default app;',
+      '',
+    ].join('\n');
+    const patched = patchPwaApp(source);
+    expect(patched.changed).toBe(true);
+    expect(patched.mounted).toBe(true);
+    expect(patched.content).toContain(
+      "import { registerPwa as registerAngarikaPwa } from './pwa.js';",
+    );
+    expect(patched.content).toContain('registerAngarikaPwa(app);');
+    expect(patched.content).toContain("import registerPwa from './pwa.js';");
   });
 });

@@ -205,6 +205,7 @@ export function registerPwa(app: App, options: PwaOptions = {}): App {
 export function createPwaApp(options: PwaOptions = {}): App {
   return registerPwa(createApp(), options);
 }
+export default registerPwa;
 `;
 
 export const PWA_CHECK_TEMPLATE = `/**
@@ -304,7 +305,7 @@ function scanAppCode(source: string): { readonly noComments: string; readonly co
   }
   return { noComments, codeOnly };
 }
-function hasPwaCall(code: string): boolean {
+function hasPwaCall(code: string, names: readonly string[]): boolean {
   let index = 0;
   while (index < code.length) {
     const char = code[index] ?? '';
@@ -315,7 +316,7 @@ function hasPwaCall(code: string): boolean {
     let end = index + 1;
     while (end < code.length && /[A-Za-z0-9_$]/u.test(code[end] ?? '')) end += 1;
     const name = code.slice(index, end);
-    if (name === 'registerPwa' || name.startsWith('registerAngarikaPwa')) {
+    if (names.includes(name)) {
       let cursor = end;
       while (cursor < code.length && /\\s/u.test(code[cursor] ?? '')) cursor += 1;
       if (code[cursor] === '(') {
@@ -328,14 +329,29 @@ function hasPwaCall(code: string): boolean {
   return false;
 }
 const scannedApp = scanAppCode(appSource);
-const pwaImportPresent =
-  scannedApp.codeOnly.includes('import ') &&
-  scannedApp.codeOnly.includes('registerPwa') &&
-  (scannedApp.noComments.includes("from './pwa.js'") ||
-    scannedApp.noComments.includes('from "./pwa.js"'));
+const pwaBindings: string[] = [];
+const importPattern = /\\bimport\\s+([\\s\\S]*?)\\s+from\\s+['"]([^'"]*)['"]/gu;
+let importMatch: RegExpExecArray | null;
+while ((importMatch = importPattern.exec(scannedApp.noComments)) !== null) {
+  const rawClause = (importMatch[1] ?? '').trim();
+  const modulePath = importMatch[2] ?? '';
+  if (modulePath !== './pwa.js' || /^type\\s/u.test(rawClause)) continue;
+  const open = rawClause.indexOf('{');
+  const close = rawClause.lastIndexOf('}');
+  if (open === -1 || close <= open) continue;
+  for (const rawSpecifier of rawClause.slice(open + 1, close).split(',')) {
+    const specifier = rawSpecifier.trim();
+    if (specifier === '' || /^type\\s/u.test(specifier)) continue;
+    const parts = specifier.split(/\\s+as\\s+/u);
+    if ((parts[0] ?? '').trim() === 'registerPwa') {
+      const local = (parts[1] ?? parts[0] ?? '').trim();
+      if (local !== '') pwaBindings.push(local);
+    }
+  }
+}
 check(
   'app wiring: src/app.ts импортирует и вызывает registerPwa',
-  pwaImportPresent && hasPwaCall(scannedApp.codeOnly),
+  pwaBindings.some((local) => hasPwaCall(scannedApp.codeOnly, [local])),
 );
 let idempotent = false;
 try {
@@ -705,8 +721,18 @@ function findPwaImportBindings(source: string, masked: string): PwaImportBinding
       .trim();
     if (clause === '' || /^type\s/u.test(clause)) continue;
     const moduleSpecifier = declaration[2] ?? '';
-    const cleaned = clause.replace(/[{}]/gu, ',');
-    for (const rawSpecifier of cleaned.split(',')) {
+    const open = clause.indexOf('{');
+    const close = clause.lastIndexOf('}');
+    const outside = open === -1 ? clause : clause.slice(0, open) + ',' + clause.slice(close + 1);
+    for (const rawSpecifier of outside.split(',')) {
+      const specifier = rawSpecifier.trim();
+      if (specifier === '') continue;
+      const parts = specifier.split(/\s+as\s+/u);
+      const local = (parts[1] ?? parts[0] ?? '').trim();
+      if (local === 'registerPwa') occupied = true;
+    }
+    if (open === -1 || close <= open) continue;
+    for (const rawSpecifier of clause.slice(open + 1, close).split(',')) {
       let specifier = rawSpecifier.trim();
       if (specifier === '') continue;
       const typeOnly = /^type\s/u.test(specifier);
@@ -772,8 +798,17 @@ function findSafeServeLine(masked: string, appVariable: string): number | undefi
     const line = lineAt(masked, match.index);
     const trimmed = line.text.trim();
     const declaration =
-      /^(?:export\s+)?(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*(?:await\s+)?serve\s*\(/u;
-    if (declaration.test(trimmed)) return line.start;
+      /^(?:export\s+)?(const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*(?:await\s+)?serve\s*\(/u.exec(
+        trimmed,
+      );
+    if (declaration !== null) {
+      if (
+        declaration[1] !== 'var' ||
+        ['', '{', '}', ';'].includes(previousCodeChar(masked, line.start))
+      ) {
+        return line.start;
+      }
+    }
     if (/^(?:await\s+)?serve\s*\(/u.test(trimmed)) {
       if (['', '{', '}', ';'].includes(previousCodeChar(masked, line.start))) return line.start;
     }
