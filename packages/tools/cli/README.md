@@ -1,7 +1,7 @@
 # @angarika/cli
 
 Command-line tooling for Angarika projects: inspect the IR, scaffold routes and
-middleware, add a frontend, generate artifacts from the IR, diagnose the
+middleware, add a frontend or PWA, generate artifacts from the IR, diagnose the
 project, and delegate `dev`/`build`/`start` to the project's own scripts.
 
 Public contract: `contractVersion = 1`.
@@ -44,6 +44,7 @@ config module). Without a config, commands that need one exit with code `3`.
 | `make:middleware`     | Create `src/middleware/<name>.ts` from a template                 |
 | `doctor`              | Node/engines, strict TS, app loading, versions, WS, generators    |
 | `add render`          | Add a React/Vue frontend as a separate `web/` package             |
+| `add pwa`             | Add manifest/SW/offline routes, icons and a `pwa:check` smoke     |
 | `new`                 | Delegate project scaffolding to `create-angarika`                 |
 | `dev`/`build`/`start` | Run the project's scripts, with safe fallbacks                    |
 | `dev --web`           | Run backend and `web/` (Vite) in parallel, shared signals         |

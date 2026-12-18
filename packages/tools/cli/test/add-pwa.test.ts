@@ -1,0 +1,288 @@
+import { spawnSync } from 'node:child_process';
+import { mkdir, symlink } from 'node:fs/promises';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { readCliManifest } from '../src/manifest.js';
+import {
+  CLI_PACKAGE_DIR,
+  createTempDir,
+  pathExists,
+  readFileIn,
+  removeTempDirs,
+  runIn,
+  writeFileIn,
+} from './helpers.js';
+
+afterEach(removeTempDirs);
+
+const cliVersion = readCliManifest().version;
+
+async function writePwaProject(directory: string): Promise<void> {
+  await writeFileIn(
+    directory,
+    'package.json',
+    JSON.stringify(
+      {
+        name: 'fixture-pwa',
+        private: true,
+        version: '0.1.0',
+        type: 'module',
+        scripts: { dev: 'tsx src/app.ts', start: 'tsx src/app.ts', typecheck: 'tsc --noEmit' },
+        dependencies: { '@angarika/core': '^1.0.1', '@angarika/node': '^1.0.1' },
+        devDependencies: { tsx: '^4.23.15', typescript: '5.9.3' },
+      },
+      null,
+      2,
+    ) + '\n',
+  );
+  await writeFileIn(
+    directory,
+    'src/app.ts',
+    [
+      "import { createApp } from '@angarika/core';",
+      "import { serve } from '@angarika/node';",
+      '',
+      'const app = createApp()',
+      "  .get('/', () => ({ ok: true, service: 'fixture-pwa' }));",
+      '',
+      "const handle = serve(app, { port: 3000, host: '127.0.0.1' });",
+      'await handle.ready();',
+      '',
+    ].join('\n'),
+  );
+}
+
+async function linkWorkspacePackages(directory: string): Promise<void> {
+  const scope = join(directory, 'node_modules', '@angarika');
+  await mkdir(scope, { recursive: true });
+  const type = process.platform === 'win32' ? 'junction' : 'dir';
+  const packages = join(CLI_PACKAGE_DIR, '..', '..');
+  await symlink(join(packages, 'backend', 'core'), join(scope, 'core'), type);
+  await symlink(join(packages, 'frontend', 'pwa'), join(scope, 'pwa'), type);
+}
+
+function runPwaCheck(directory: string): ReturnType<typeof spawnSync> {
+  const bin = join(
+    CLI_PACKAGE_DIR,
+    'node_modules',
+    '.bin',
+    process.platform === 'win32' ? 'tsx.CMD' : 'tsx',
+  );
+  return spawnSync(bin, ['scripts/pwa-check.ts'], {
+    cwd: directory,
+    encoding: 'utf8',
+    timeout: 60_000,
+    shell: process.platform === 'win32',
+    env: { ...process.env, NO_COLOR: '1' },
+  });
+}
+
+interface PwaPayload {
+  readonly command: string;
+  readonly target: string;
+  readonly dryRun: boolean;
+  readonly files: readonly { readonly path: string; readonly action: string }[];
+  readonly package: { readonly changed: boolean; readonly actions: readonly string[] };
+  readonly app: { readonly path: string; readonly action: string; readonly reason: string };
+  readonly next: readonly string[];
+}
+
+describe('add pwa', () => {
+  it('создаёт маршруты/иконки/offline, добавляет зависимость и подключает registerPwa', async () => {
+    const directory = await createTempDir();
+    await writePwaProject(directory);
+    const appBefore = await readFileIn(directory, 'src/app.ts');
+
+    const result = await runIn(directory, ['add', 'pwa']);
+
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toContain('added pwa');
+    expect(result.stdout).toContain('modified src/app.ts');
+    expect(result.stdout).toContain('next: npm install && npm run pwa:check');
+
+    for (const relative of [
+      'src/pwa.ts',
+      'scripts/pwa-check.ts',
+      'pwa/offline.html',
+      'pwa/icons/icon-192.png',
+      'pwa/icons/icon-512.png',
+    ]) {
+      expect(await pathExists(directory, relative), relative).toBe(true);
+    }
+
+    const manifest = JSON.parse(await readFileIn(directory, 'package.json')) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+      scripts?: Record<string, string>;
+    };
+    expect(manifest.dependencies?.['@angarika/pwa']).toBe(`^${cliVersion}`);
+    expect(manifest.scripts?.['pwa:check']).toBe('tsx scripts/pwa-check.ts');
+    expect(manifest.devDependencies?.tsx).toBe('^4.23.15');
+
+    const appAfter = await readFileIn(directory, 'src/app.ts');
+    expect(appAfter).toContain("import { registerPwa } from './pwa.js';");
+    expect(appAfter).toContain('registerPwa(app);');
+    expect(appAfter.indexOf('registerPwa(app);')).toBeLessThan(appAfter.indexOf('serve(app'));
+    expect(appAfter).not.toBe(appBefore);
+
+    const pwa = await readFileIn(directory, 'src/pwa.ts');
+    expect(pwa).toContain("app.get('/manifest.webmanifest'");
+    expect(pwa).toContain("app.get('/sw.js'");
+    expect(pwa).toContain("app.get('/pwa-register.js'");
+    expect(pwa).toContain("app.get('/offline'");
+    expect(pwa).toContain('app.get(src');
+    expect(pwa).toContain('buildServiceWorker');
+    expect(pwa).toContain("new URL('../pwa/icons/'");
+
+    const offline = await readFileIn(directory, 'pwa/offline.html');
+    expect(offline).toContain('Нет сети');
+    expect(await pathExists(directory, 'pwa/icons/icon-192.png')).toBe(true);
+  });
+
+  it('сгенерированный pwa:check проходит контракт manifest/sw/icons/offline', async () => {
+    const directory = await createTempDir();
+    await writePwaProject(directory);
+    expect((await runIn(directory, ['add', 'pwa'])).code).toBe(0);
+    await linkWorkspacePackages(directory);
+
+    const checked = runPwaCheck(directory);
+
+    expect(checked.status, `${String(checked.stdout)}${String(checked.stderr)}`).toBe(0);
+    expect(checked.stdout).toContain('PASS manifest: 200, application/manifest+json');
+    expect(checked.stdout).toContain('PASS /icons/icon-192.png: PNG 192x192, image/png');
+    expect(checked.stdout).toContain('PASS /icons/icon-512.png: PNG 512x512, image/png');
+    expect(checked.stdout).toContain('PASS pwa-register.js: JS-клиент регистрирует /sw.js');
+    expect(checked.stdout).toContain('PASS offline: 200, HTML, public max-age=0');
+    expect(checked.stdout).toContain('pwa-check: OK');
+  });
+
+  it('повторный запуск идемпотентен: файлы, package.json и app.ts не меняются', async () => {
+    const directory = await createTempDir();
+    await writePwaProject(directory);
+    expect((await runIn(directory, ['add', 'pwa'])).code).toBe(0);
+    const snapshot = async (): Promise<string[]> => {
+      const paths = [
+        'package.json',
+        'src/app.ts',
+        'src/pwa.ts',
+        'scripts/pwa-check.ts',
+        'pwa/offline.html',
+      ];
+      return Promise.all(paths.map((path) => readFileIn(directory, path)));
+    };
+    const before = await snapshot();
+
+    const second = await runIn(directory, ['add', 'pwa']);
+    const after = await snapshot();
+
+    expect(second.code).toBe(0);
+    expect(second.stderr).toBe('');
+    expect(second.stdout).toContain('pwa already configured');
+    expect(second.stdout).toContain('src/app.ts — registerPwa уже подключён');
+    expect(after).toEqual(before);
+    expect(after[1]?.match(/registerPwa\(app\)/gu)).toHaveLength(1);
+  });
+
+  it('--dry-run показывает план и ничего не пишет; --json отдаёт структуру', async () => {
+    const directory = await createTempDir();
+    await writePwaProject(directory);
+    const packageBefore = await readFileIn(directory, 'package.json');
+    const appBefore = await readFileIn(directory, 'src/app.ts');
+
+    const dry = await runIn(directory, ['add', 'pwa', '--dry-run', '--json']);
+    const payload = JSON.parse(dry.stdout) as PwaPayload;
+
+    expect(dry.code).toBe(0);
+    expect(payload.command).toBe('add');
+    expect(payload.target).toBe('pwa');
+    expect(payload.dryRun).toBe(true);
+    expect(payload.files).toContainEqual({ path: 'src/pwa.ts', action: 'create' });
+    expect(payload.files).toContainEqual({ path: 'pwa/icons/icon-512.png', action: 'create' });
+    expect(payload.package.changed).toBe(true);
+    expect(payload.package.actions).toContain(`add dependency @angarika/pwa@^${cliVersion}`);
+    expect(payload.app.action).toBe('modify');
+    expect(payload.next).toEqual(['npm install', 'npm run pwa:check']);
+    expect(await readFileIn(directory, 'package.json')).toBe(packageBefore);
+    expect(await readFileIn(directory, 'src/app.ts')).toBe(appBefore);
+    expect(await pathExists(directory, 'src/pwa.ts')).toBe(false);
+    expect(await pathExists(directory, 'pwa/icons/icon-192.png')).toBe(false);
+  });
+
+  it('конфликт файла без --force — exit 1 и ничего не меняет; --force перезаписывает', async () => {
+    const directory = await createTempDir();
+    await writePwaProject(directory);
+    await writeFileIn(directory, 'src/pwa.ts', '// мой файл\n');
+    const packageBefore = await readFileIn(directory, 'package.json');
+    const appBefore = await readFileIn(directory, 'src/app.ts');
+
+    const blocked = await runIn(directory, ['add', 'pwa']);
+
+    expect(blocked.code).toBe(1);
+    expect(blocked.stderr).toContain('уже существует и отличается');
+    expect(await readFileIn(directory, 'src/pwa.ts')).toBe('// мой файл\n');
+    expect(await readFileIn(directory, 'package.json')).toBe(packageBefore);
+    expect(await readFileIn(directory, 'src/app.ts')).toBe(appBefore);
+    expect(await pathExists(directory, 'scripts/pwa-check.ts')).toBe(false);
+
+    const forced = await runIn(directory, ['add', 'pwa', '--force']);
+    expect(forced.code).toBe(0);
+    expect(await readFileIn(directory, 'src/pwa.ts')).toContain('registerPwa');
+    expect(await pathExists(directory, 'scripts/pwa-check.ts')).toBe(true);
+  });
+
+  it('чужой скрипт pwa:check без --force — конфликт; --force заменяет', async () => {
+    const directory = await createTempDir();
+    await writePwaProject(directory);
+    const parsed = JSON.parse(await readFileIn(directory, 'package.json')) as {
+      scripts: Record<string, string>;
+    };
+    parsed.scripts['pwa:check'] = 'node my-check.js';
+    await writeFileIn(directory, 'package.json', `${JSON.stringify(parsed, null, 2)}\n`);
+
+    const blocked = await runIn(directory, ['add', 'pwa']);
+    expect(blocked.code).toBe(1);
+    expect(blocked.stderr).toContain('pwa:check');
+    expect(await pathExists(directory, 'src/pwa.ts')).toBe(false);
+
+    expect((await runIn(directory, ['add', 'pwa', '--force'])).code).toBe(0);
+    const after = JSON.parse(await readFileIn(directory, 'package.json')) as {
+      scripts: Record<string, string>;
+    };
+    expect(after.scripts['pwa:check']).toBe('tsx scripts/pwa-check.ts');
+  });
+
+  it('нестандартный app.ts: файлы созданы, но подключение остаётся ручным', async () => {
+    const directory = await createTempDir();
+    await writePwaProject(directory);
+    await writeFileIn(directory, 'src/app.ts', 'export const value = 1;\n');
+
+    const result = await runIn(directory, ['add', 'pwa']);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('manual: src/app.ts');
+    expect(await readFileIn(directory, 'src/app.ts')).toBe('export const value = 1;\n');
+    expect(await pathExists(directory, 'src/pwa.ts')).toBe(true);
+  });
+
+  it('без tsx в проекте добавляет devDependency; без package.json — exit 1', async () => {
+    const directory = await createTempDir();
+    await writePwaProject(directory);
+    const parsed = JSON.parse(await readFileIn(directory, 'package.json')) as {
+      devDependencies: Record<string, string>;
+    };
+    delete parsed.devDependencies.tsx;
+    await writeFileIn(directory, 'package.json', `${JSON.stringify(parsed, null, 2)}\n`);
+
+    expect((await runIn(directory, ['add', 'pwa'])).code).toBe(0);
+    const after = JSON.parse(await readFileIn(directory, 'package.json')) as {
+      devDependencies: Record<string, string>;
+    };
+    expect(after.devDependencies.tsx).toBe('^4.23.15');
+
+    const empty = await createTempDir();
+    const missing = await runIn(empty, ['add', 'pwa']);
+    expect(missing.code).toBe(1);
+    expect(missing.stderr).toContain('package.json не найден');
+  });
+});

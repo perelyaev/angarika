@@ -2,7 +2,7 @@
 
 `@angarika/cli` — одна команда `angarika` для проекта на Angarika: посмотреть
 IR-маршруты, создать файл роута или middleware, добавить фронтенд
-(`add render`), сгенерировать артефакты из IR (`generate:*`), применить
+(`add render`) или PWA (`add pwa`), сгенерировать артефакты из IR (`generate:*`), применить
 SQL-миграции (`db:*`), обработать durable-очередь (`queue:work`), проверить
 проект (`doctor`) и запустить `dev`/`build`/`start` через скрипты проекта.
 
@@ -103,7 +103,7 @@ await handle.ready();
 | `make:route`       | Создать `src/routes/<name>.ts` по шаблону `register<Name>Route`           |
 | `make:middleware`  | Создать `src/middleware/<name>.ts` по шаблону `<name>Middleware`          |
 | `doctor`           | Диагностика проекта: Node, strict TS, app, версии, WS, генераторы         |
-| `add`              | Добавить интеграцию: `add render react/vue` (пакет `web/`)                |
+| `add`              | Добавить интеграцию: `add render react/vue` (пакет `web/`), `add pwa`     |
 | `new`              | Создать проект через `create-angarika` (runtime-зависимость)              |
 | `dev`              | `script "dev"` или `node --watch`; `--web` — ещё и Vite из `web/`         |
 | `build`            | `script "build"` проекта или fallback `tsc -p tsconfig.json`              |
@@ -320,6 +320,94 @@ web/src/api/client.ts # плейсхолдер клиента, уже с AbortSi
 - Зависимости не устанавливаются: следующий шаг — `cd web && npm install && npm run dev`.
 
 Подробности и SSR: [`frontend.md`](frontend.md).
+
+## `add pwa`
+
+```bash
+angarika add pwa
+angarika add pwa --dry-run
+angarika add pwa --dry-run --json
+angarika add pwa --force
+```
+
+Команда добавляет уровень А `@angarika/pwa` в существующий TypeScript-проект
+Angarika. В отличие от `add render`, она меняет корневой `package.json`:
+добавляет зависимость `@angarika/pwa@^<версия CLI>`, при необходимости
+`tsx` в `devDependencies` и скрипт `pwa:check`.
+
+Что создаётся:
+
+```text
+src/pwa.ts                 # registerPwa(app, options) + createPwaApp(); /pwa-register.js
+scripts/pwa-check.ts       # контрактный smoke: manifest/sw/icons/offline
+pwa/offline.html           # офлайн-страница «Нет сети» (можно заменить)
+pwa/icons/icon-192.png     # дефолтные иконки манифеста
+pwa/icons/icon-512.png
+```
+
+и автоматически подключается в `src/app.ts`:
+
+```ts
+import { registerPwa } from './pwa.js';
+
+registerPwa(app);
+
+const handle = serve(app, ...);
+```
+
+В свои HTML-страницы (например, в layout `render-react`) добавьте две строки:
+
+```html
+<link rel="manifest" href="/manifest.webmanifest" />
+<script src="/pwa-register.js" defer></script>
+```
+
+`registerPwa` отдаёт `/pwa-register.js` — крошечный клиент, который вызывает
+`navigator.serviceWorker.register('/sw.js')`; HTML-разметку произвольного
+приложения CLI не переписывает.
+
+Поведение:
+
+- генерируемые файлы сравниваются побайтно: совпадающие — `unchanged`,
+  отличающиеся без `--force` — ошибка exit `1` **до любой записи**; с
+  `--force` перезаписываются;
+- `--force` также заменяет чужой `scripts["pwa:check"]`; без флага это
+  конфликт;
+- `src/app.ts` патчится консервативно: только при наличии
+  `const app = createApp(...)` и `serve(app)`/`export default app`. Если
+  приложение уже вызывает `registerPwa`, файл не меняется. Нестандартный
+  `app.ts` не ломается: CLI печатает `manual` и оставляет подключение
+  пользователю;
+- `--dry-run` показывает `would create/overwrite/keep`, действия с
+  `package.json`, `would modify src/app.ts` или `manual` и ничего не пишет;
+  `--json` отдаёт `{ command, target, dryRun, files, package, app, next }`;
+- повторный запуск идемпотентен: `pwa already configured`, байты файлов,
+  `package.json` и `app.ts` не меняются;
+- вне проекта без `package.json` — exit `1`.
+
+После установки зависимостей:
+
+```bash
+npm install
+npm run pwa:check
+```
+
+`pwa:check` поднимает `createPwaApp()` in-process и проверяет: MIME и
+`cache-control` manifest/SW, `Service-Worker-Allowed`, `/pwa-register.js`,
+иконки 192/512 как настоящие PNG, `/offline` как HTML с публичным
+cache-control, наличие версии/offline/иконок в precache и `/api` + `/auth` в network-only. Браузерный
+E2E (установка SW, офлайн-навигация, trim-стресс, обновление версии)
+остаётся отдельным уровнем приёмки; в `pwa:check` нет Playwright.
+
+Дефолты `src/pwa.ts`: `force-cache` для `/`, `/docs`, `/offline`, `/icons`;
+network-only дополнительно к `/api`,`/auth` — `/healthz`, `/sw.js`,
+`/manifest.webmanifest`; precache — `/offline` и обе иконки. Свои страницы
+добавляются через `registerPwa(app, { routes: [...], shell: [...],
+networkOnly: [...] })` или правкой констант. Версия SW берётся из
+`package.json` `version`; меняйте её (или передайте `version`) при изменении
+precached-контента. `registerPwa` безопасен для повторного вызова и
+подключается после ваших маршрутов; не переопределяйте `/offline`,
+`/sw.js`, `/manifest.webmanifest` и `/icons/*`.
 
 ## `generate:client|openapi|mcp`
 
@@ -568,8 +656,10 @@ const registry = new CommandRegistry().register(hello);
   схем для маршрутов со схемами (zod или `generators.toJsonSchema`); CLI не
   устанавливает их сам и не подставляет схемы в обход валидатора.
 - `add render` только пишет `web/` и не ставит зависимости и не создаёт
-  workspace: следующий шаг — `cd web && npm install`. Других целей у `add`
-  пока нет.
+  workspace: следующий шаг — `cd web && npm install`.
+- `add pwa` ставит маршруты уровня А и `pwa:check`, но не ставит зависимости
+  и не запускает проверку автоматически: следующий шаг — `npm install &&
+npm run pwa:check`. Офлайн-очередь уровня Б в рецепт не входит.
 - Запрет top-level `listen`/`serve` — эвристика по исходнику (комментарии,
   строки и глубина скобок учитываются); вызов внутри функции или `if` на
   верхнем уровне не блокируется.

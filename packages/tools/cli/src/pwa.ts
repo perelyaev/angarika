@@ -1,0 +1,402 @@
+/**
+ * Рецепт `angarika add pwa`: маршруты manifest/sw/offline/icons, их
+ * контрактный smoke-скрипт и безопасное подключение в `src/app.ts`.
+ *
+ * Генерация runtime-маршрутов не требует сборки: `@angarika/pwa` остаётся
+ * зависимостью проекта, а не CLI. Иконки/offline-страница лежат в `pwa/`.
+ */
+import { readCliManifest } from './manifest.js';
+import { PWA_ICON_192_BASE64, PWA_ICON_512_BASE64 } from './pwa-icons.js';
+
+export const PWA_DEPENDENCY_RANGE = `^${readCliManifest().version}`;
+export const PWA_TSX_RANGE = '^4.23.15';
+export const PWA_CHECK_SCRIPT = 'tsx scripts/pwa-check.ts';
+
+export const PWA_OFFLINE_HTML = `<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <title>Нет сети</title>
+  <style>
+    :root { color-scheme: light; font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f7f8fb; color: #18202f; }
+    main { width: min(34rem, calc(100% - 2rem)); padding: 2rem; background: #fff; border: 1px solid #e3e7ef; border-radius: 12px; }
+    h1 { margin-top: 0; font-size: 1.6rem; }
+    p { line-height: 1.55; color: #5a6577; }
+    a { color: #2457d6; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Нет сети</h1>
+    <p>Страница недоступна без подключения к интернету. Ранее открытые страницы остаются доступны.</p>
+    <a href="/">Повторить</a>
+  </main>
+</body>
+</html>
+`;
+
+export const PWA_MODULE_TEMPLATE = `/**
+ * PWA-маршруты Angarika. Сгенерировано командой angarika add pwa.
+ *
+ * registerPwa(app) подключает manifest.webmanifest, sw.js, /offline и иконки.
+ * version берётся из package.json: меняйте его при изменении precached-контента.
+ * Маршруты для кэша можно переопределить через options.routes.
+ */
+import { readFileSync } from 'node:fs';
+import { createApp, type App } from '@angarika/core';
+import {
+  buildManifest,
+  buildServiceWorker,
+  type CacheRoute,
+  type PwaIcon,
+} from '@angarika/pwa';
+
+export interface PwaOptions {
+  readonly name?: string;
+  readonly shortName?: string;
+  readonly description?: string;
+  readonly startUrl?: string;
+  readonly version?: string;
+  readonly routes?: readonly CacheRoute[];
+  readonly networkOnly?: readonly string[];
+  readonly shell?: readonly string[];
+  readonly offlineHtml?: string;
+}
+
+const DEFAULT_NAME = 'Angarika app';
+const DEFAULT_VERSION = '1';
+const ICONS: readonly PwaIcon[] = [
+  { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+  { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+];
+const DEFAULT_ROUTES: readonly CacheRoute[] = [
+  { prefix: '/', mode: 'force-cache' },
+  { prefix: '/docs', mode: 'force-cache' },
+  { prefix: '/offline', mode: 'force-cache' },
+  { prefix: '/icons', mode: 'force-cache' },
+];
+const DEFAULT_NETWORK_ONLY = ['/healthz', '/sw.js', '/manifest.webmanifest'];
+const DEFAULT_SHELL = ['/offline', '/icons/icon-192.png', '/icons/icon-512.png'];
+const REGISTER_SCRIPT = [
+  "if ('serviceWorker' in navigator) {",
+  "  window.addEventListener('load', function () {",
+  "    navigator.serviceWorker.register('/sw.js').catch(function () {});",
+  '  });',
+  '}',
+].join('\\n');
+
+function packageField(field: 'name' | 'version'): string | undefined {
+  try {
+    const raw: unknown = JSON.parse(
+      readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+    );
+    if (typeof raw !== 'object' || raw === null) return undefined;
+    const value = (raw as Record<string, unknown>)[field];
+    return typeof value === 'string' && value !== '' ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function readPng(name: string): Uint8Array<ArrayBuffer> {
+  const file = readFileSync(new URL('../pwa/icons/' + name, import.meta.url));
+  const bytes = new Uint8Array(file.byteLength);
+  bytes.set(file);
+  return bytes;
+}
+
+export function registerPwa(app: App, options: PwaOptions = {}): App {
+  const name = options.name ?? packageField('name') ?? DEFAULT_NAME;
+  const version = options.version ?? packageField('version') ?? DEFAULT_VERSION;
+  const manifest = buildManifest({
+    name,
+    ...(options.shortName === undefined ? {} : { shortName: options.shortName }),
+    ...(options.description === undefined ? {} : { description: options.description }),
+    ...(options.startUrl === undefined ? {} : { startUrl: options.startUrl }),
+    display: 'standalone',
+    themeColor: '#0f172a',
+    backgroundColor: '#ffffff',
+    icons: ICONS,
+  });
+  const serviceWorker = buildServiceWorker({
+    version,
+    routes: options.routes ?? DEFAULT_ROUTES,
+    shell: options.shell ?? DEFAULT_SHELL,
+    offlineUrl: '/offline',
+    networkOnly: [...DEFAULT_NETWORK_ONLY, ...(options.networkOnly ?? [])],
+  });
+  const offlineHtml =
+    options.offlineHtml ??
+    readFileSync(new URL('../pwa/offline.html', import.meta.url), 'utf8');
+  const icon192 = readPng('icon-192.png');
+  const icon512 = readPng('icon-512.png');
+
+  app.get('/manifest.webmanifest', () =>
+    new Response(manifest, {
+      status: 200,
+      headers: {
+        'content-type': 'application/manifest+json; charset=utf-8',
+        'cache-control': 'no-cache',
+      },
+    }),
+  );
+  app.get('/sw.js', () =>
+    new Response(serviceWorker, {
+      status: 200,
+      headers: {
+        'content-type': 'text/javascript; charset=utf-8',
+        'cache-control': 'no-cache',
+        'service-worker-allowed': '/',
+      },
+    }),
+  );
+  app.get('/pwa-register.js', () =>
+    new Response(REGISTER_SCRIPT, {
+      status: 200,
+      headers: {
+        'content-type': 'text/javascript; charset=utf-8',
+        'cache-control': 'public, max-age=86400',
+      },
+    }),
+  );
+  app.get('/offline', () =>
+    new Response(offlineHtml, {
+      status: 200,
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'public, max-age=0, must-revalidate',
+      },
+    }),
+  );
+  for (const [src, body] of [
+    ['/icons/icon-192.png', icon192],
+    ['/icons/icon-512.png', icon512],
+  ] as const) {
+    app.get(src, () =>
+      new Response(body, {
+        status: 200,
+        headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' },
+      }),
+    );
+  }
+  return app;
+}
+
+export function createPwaApp(options: PwaOptions = {}): App {
+  return registerPwa(createApp(), options);
+}
+`;
+
+export const PWA_CHECK_TEMPLATE = `/**
+ * Smoke-проверка PWA-контракта. Сгенерировано командой angarika add pwa.
+ * Запуск: npm run pwa:check (или pnpm pwa:check) после установки зависимостей.
+ */
+import { createPwaApp } from '../src/pwa.js';
+
+const app = createPwaApp({ version: 'pwa-check' });
+let failures = 0;
+
+function check(name: string, ok: boolean): void {
+  console.log((ok ? 'PASS ' : 'FAIL ') + name);
+  if (!ok) failures += 1;
+}
+
+async function get(path: string): Promise<Response> {
+  return app.fetch(new Request('http://localhost' + path));
+}
+
+function pngSize(bytes: Uint8Array): { readonly width: number; readonly height: number } {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return { width: view.getUint32(16), height: view.getUint32(20) };
+}
+
+const manifestResponse = await get('/manifest.webmanifest');
+const manifestText = await manifestResponse.text();
+let manifest: {
+  readonly name?: string;
+  readonly start_url?: string;
+  readonly display?: string;
+  readonly icons?: readonly { readonly src?: string; readonly sizes?: string }[];
+} = {};
+try {
+  manifest = JSON.parse(manifestText) as typeof manifest;
+} catch {
+  manifest = {};
+}
+check(
+  'manifest: 200, application/manifest+json',
+  manifestResponse.status === 200 &&
+    manifestResponse.headers.get('content-type') === 'application/manifest+json; charset=utf-8',
+);
+check('manifest: cache-control no-cache', manifestResponse.headers.get('cache-control') === 'no-cache');
+const manifestIcons = Array.isArray(manifest.icons) ? manifest.icons : [];
+check(
+  'manifest: icons 192/512',
+  manifestIcons.some((icon) => icon.sizes === '192x192') &&
+    manifestIcons.some((icon) => icon.sizes === '512x512'),
+);
+check('manifest: standalone', manifest.display === 'standalone');
+
+const swResponse = await get('/sw.js');
+const sw = await swResponse.text();
+check(
+  'sw.js: 200, text/javascript, Service-Worker-Allowed',
+  swResponse.status === 200 &&
+    swResponse.headers.get('content-type') === 'text/javascript; charset=utf-8' &&
+    swResponse.headers.get('service-worker-allowed') === '/',
+);
+check('sw.js: cache-control no-cache', swResponse.headers.get('cache-control') === 'no-cache');
+check(
+  'sw.js: version, offline и precache иконок',
+  sw.includes('const VERSION = "pwa-check";') &&
+    sw.includes('const OFFLINE = "/offline";') &&
+    sw.includes('"/icons/icon-192.png"') &&
+    sw.includes('"/icons/icon-512.png"'),
+);
+check(
+  'sw.js: /api и /auth остаются network-only',
+  sw.includes('"/api"') && sw.includes('"/auth"'),
+);
+
+const registerResponse = await get('/pwa-register.js');
+const registerScript = await registerResponse.text();
+check(
+  'pwa-register.js: JS-клиент регистрирует /sw.js',
+  registerResponse.status === 200 &&
+    registerResponse.headers.get('content-type') === 'text/javascript; charset=utf-8' &&
+    registerScript.includes("navigator.serviceWorker.register('/sw.js')"),
+);
+
+for (const icon of [
+  { path: '/icons/icon-192.png', size: 192 },
+  { path: '/icons/icon-512.png', size: 512 },
+]) {
+  const response = await get(icon.path);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const dimensions = pngSize(bytes);
+  check(
+    icon.path + ': PNG ' + icon.size + 'x' + icon.size + ', image/png',
+    response.status === 200 &&
+      response.headers.get('content-type') === 'image/png' &&
+      bytes[0] === 137 &&
+      bytes[1] === 80 &&
+      bytes[2] === 78 &&
+      bytes[3] === 71 &&
+      dimensions.width === icon.size &&
+      dimensions.height === icon.size,
+  );
+}
+
+const offlineResponse = await get('/offline');
+const offlineHtml = await offlineResponse.text();
+check(
+  'offline: 200, HTML, public max-age=0',
+  offlineResponse.status === 200 &&
+    offlineResponse.headers.get('content-type') === 'text/html; charset=utf-8' &&
+    offlineResponse.headers.get('cache-control') === 'public, max-age=0, must-revalidate' &&
+    offlineHtml.length > 0,
+);
+
+if (failures > 0) {
+  console.error('pwa-check: ' + String(failures) + ' FAIL');
+  process.exitCode = 1;
+} else {
+  console.log('pwa-check: OK');
+}
+`;
+
+const PWA_TEXT_FILES: Readonly<Record<string, string>> = {
+  'src/pwa.ts': PWA_MODULE_TEMPLATE,
+  'scripts/pwa-check.ts': PWA_CHECK_TEMPLATE,
+  'pwa/offline.html': PWA_OFFLINE_HTML,
+};
+
+export function pwaFiles(): Readonly<Record<string, string | Uint8Array>> {
+  return {
+    ...PWA_TEXT_FILES,
+    'pwa/icons/icon-192.png': new Uint8Array(Buffer.from(PWA_ICON_192_BASE64, 'base64')),
+    'pwa/icons/icon-512.png': new Uint8Array(Buffer.from(PWA_ICON_512_BASE64, 'base64')),
+  };
+}
+
+export interface PwaAppPatch {
+  readonly content: string;
+  readonly changed: boolean;
+  readonly mounted: boolean;
+  readonly reason: string;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+}
+
+/**
+ * Добавляет import и registerPwa(app) перед serve(app) или export default app.
+ * Если приложение уже вызывает registerPwa — ничего не меняет.
+ */
+export function patchPwaApp(source: string): PwaAppPatch {
+  if (/\bregisterPwa\s*\(/u.test(source)) {
+    return { content: source, changed: false, mounted: true, reason: 'registerPwa уже подключён' };
+  }
+
+  const appMatch = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*createApp\s*\(/u.exec(source);
+  if (appMatch?.[1] === undefined) {
+    return {
+      content: source,
+      changed: false,
+      mounted: false,
+      reason: 'не найден const app = createApp(...)',
+    };
+  }
+  const appVariable = appMatch[1];
+  const servePattern = new RegExp(
+    '^.*\\bserve\\s*\\(\\s*' + escapeRegExp(appVariable) + '\\b.*$',
+    'mu',
+  );
+  const exportPattern = new RegExp(
+    '^.*\\bexport\\s+default\\s+' + escapeRegExp(appVariable) + '\\b.*$',
+    'mu',
+  );
+  const match = servePattern.exec(source) ?? exportPattern.exec(source);
+  if (match?.index === undefined) {
+    return {
+      content: source,
+      changed: false,
+      mounted: false,
+      reason: 'не найдено место подключения (serve(app) или export default app)',
+    };
+  }
+
+  const importLine = "import { registerPwa } from './pwa.js';\n";
+  const hasImport = /\bfrom\s+['"]\.\/pwa\.js['"]/u.test(source);
+  let content = source;
+  let insertionIndex = match.index;
+  if (!hasImport) {
+    if (content.startsWith('#!')) {
+      const newline = content.indexOf('\n');
+      content =
+        newline === -1
+          ? content + '\n' + importLine
+          : content.slice(0, newline + 1) + importLine + content.slice(newline + 1);
+    } else {
+      content = importLine + content;
+    }
+    insertionIndex += importLine.length;
+  }
+  content =
+    content.slice(0, insertionIndex) +
+    'registerPwa(' +
+    appVariable +
+    ');\n\n' +
+    content.slice(insertionIndex);
+
+  return {
+    content,
+    changed: true,
+    mounted: true,
+    reason: 'registerPwa(' + appVariable + ') вставлен перед serve/export',
+  };
+}

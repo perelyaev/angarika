@@ -134,3 +134,18 @@ const result = await queue.replay();
 PNG-иконки 192/512. `/docs/search`, `/healthz`, `/sw.js` и manifest —
 network-only. `/offline` исключена из поискового индекса, версия SW следует
 `manifest.hash` сборки страниц.
+
+## CLI-рецепт `angarika add pwa`
+
+Для существующего TypeScript-проекта Angarika команда создаёт уровень А:
+`src/pwa.ts` (`registerPwa`/`createPwaApp`, `/pwa-register.js`), `pwa/offline.html`,
+PNG-иконки 192/512, `scripts/pwa-check.ts`; добавляет `@angarika/pwa`,
+`tsx` при необходимости и скрипт `pwa:check`; подключает `registerPwa(app)`
+перед `serve(app)` в типовом стартере. Файлы сравниваются побайтно,
+повторный запуск идемпотентен, чужое без `--force` не перезаписывается.
+После `npm install && npm run pwa:check` проверяются MIME и cache headers
+manifest/sw, `Service-Worker-Allowed`, PNG-иконки, `/offline`, precache и
+network-only `/api`/`/auth` и наличие `/pwa-register.js`. В HTML-layout
+добавьте `<link rel="manifest" href="/manifest.webmanifest">` и
+`<script src="/pwa-register.js" defer></script>`; произвольную разметку CLI не
+переписывает. Браузерный E2E остаётся отдельной приёмкой.

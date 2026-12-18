@@ -438,3 +438,14 @@ docs-site подключил `@angarika/pwa`: `server.ts` генерирует
 `/docs/search`, `/sw.js` и manifest остаются network-only. `/offline` —
 markdown-страница, исключённая из поискового индекса. Nginx отдаёт `/icons/`
 из `dist/public`. Публичные пакеты и версия монорепы не менялись (1.18.1).
+
+### 1.19.0 — angarika add pwa
+
+CLI получил цель `add pwa`: идемпотентный рецепт с `--dry-run`/`--json`/
+`--force`, генерирует `src/pwa.ts` (`registerPwa`/`createPwaApp`),
+`pwa/offline.html`, PNG-иконки 192/512 и `scripts/pwa-check.ts`; добавляет
+`@angarika/pwa`, `tsx` при необходимости и скрипт `pwa:check`; консервативно
+подключает `registerPwa(app)` в `src/app.ts`. Smoke проверяет MIME и
+cache-control manifest/sw, `Service-Worker-Allowed`, PNG-иконки, `/offline`,
+precache и network-only `/api`/`/auth`. Браузерный E2E остаётся отдельной
+приёмкой.
