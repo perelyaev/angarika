@@ -142,10 +142,18 @@ network-only. `/offline` исключена из поискового индек
 PNG-иконки 192/512, `scripts/pwa-check.ts`; добавляет `@angarika/pwa`,
 `tsx` при необходимости и скрипт `pwa:check`; подключает `registerPwa(app)`
 перед `serve(app)` в типовом стартере. Файлы сравниваются побайтно,
-повторный запуск идемпотентен, чужое без `--force` не перезаписывается.
+повторный запуск идемпотентен, чужое без `--force` не перезаписывается;
+`--dry-run` при конфликте показывает `conflict` и не падает.
 После `npm install && npm run pwa:check` проверяются MIME и cache headers
 manifest/sw, `Service-Worker-Allowed`, PNG-иконки, `/offline`, precache и
-network-only `/api`/`/auth` и наличие `/pwa-register.js`. В HTML-layout
+network-only `/api`/`/auth`, `/pwa-register.js`, идемпотентность
+`registerPwa` и подключение в `src/app.ts`. В HTML-layout
 добавьте `<link rel="manifest" href="/manifest.webmanifest">` и
 `<script src="/pwa-register.js" defer></script>`; произвольную разметку CLI не
 переписывает. Браузерный E2E остаётся отдельной приёмкой.
+
+Дефолты рецепта безопасные: `force-cache` только для собственных
+`/offline`, `/icons`, `/pwa-register.js`; `/` и `/docs` — `no-store`
+(офлайн-фолбэк работает, но пользовательский HTML не кэшируется). Публичные
+страницы включаются явно через `options.routes` с `mode: 'force-cache'`;
+кэшировать персонализированные ответы нельзя. `startUrl` по умолчанию `/`.

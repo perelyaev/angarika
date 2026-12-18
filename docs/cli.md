@@ -340,7 +340,7 @@ Angarika. В отличие от `add render`, она меняет корнев�
 ```text
 src/pwa.ts                 # registerPwa(app, options) + createPwaApp(); /pwa-register.js
 scripts/pwa-check.ts       # контрактный smoke: manifest/sw/icons/offline
-pwa/offline.html           # офлайн-страница «Нет сети» (можно заменить)
+pwa/offline.html           # офлайн-страница «Нет сети» (можно заменить; --force вернёт дефолт)
 pwa/icons/icon-192.png     # дефолтные иконки манифеста
 pwa/icons/icon-512.png
 ```
@@ -370,17 +370,26 @@ const handle = serve(app, ...);
 
 - генерируемые файлы сравниваются побайтно: совпадающие — `unchanged`,
   отличающиеся без `--force` — ошибка exit `1` **до любой записи**; с
-  `--force` перезаписываются;
+  `--force` перезаписываются. В `--dry-run` конфликт показывается как
+  `action: "conflict"` / `conflict <path>` и план завершается exit `0`, ничего
+  не меняя;
 - `--force` также заменяет чужой `scripts["pwa:check"]`; без флага это
   конфликт;
-- `src/app.ts` патчится консервативно: только при наличии
-  `const app = createApp(...)` и `serve(app)`/`export default app`. Если
-  приложение уже вызывает `registerPwa`, файл не меняется. Нестандартный
+- `@angarika/pwa` при необходимости переносится из `devDependencies` в
+  `dependencies` без дубля; отсутствующий `tsx` добавляется в
+  `devDependencies`;
+- `src/app.ts` патчится консервативно: лексер игнорирует комментарии, строки,
+  шаблоны и regex; ищутся реальные `const app = createApp(...)` и
+  `serve(app)`/`export default app`. Если приложение уже вызывает
+  `registerPwa`, файл не меняется. Существующий `import type` или side-effect
+  import из `./pwa.js` не считается импортом `registerPwa`; недостающий
+  value-import добавляется, существующий не дублируется. Нестандартный
   `app.ts` не ломается: CLI печатает `manual` и оставляет подключение
   пользователю;
-- `--dry-run` показывает `would create/overwrite/keep`, действия с
-  `package.json`, `would modify src/app.ts` или `manual` и ничего не пишет;
-  `--json` отдаёт `{ command, target, dryRun, files, package, app, next }`;
+- `--dry-run` показывает `would create/overwrite/keep`, `conflict`,
+  действия с `package.json`, `would modify src/app.ts` или `manual` и ничего
+  не пишет; `--json` отдаёт `{ command, target, dryRun, files, package, app,
+next }` (`package` содержит `changed`, `actions`, `conflicts`);
 - повторный запуск идемпотентен: `pwa already configured`, байты файлов,
   `package.json` и `app.ts` не меняются;
 - вне проекта без `package.json` — exit `1`.
@@ -395,19 +404,36 @@ npm run pwa:check
 `pwa:check` поднимает `createPwaApp()` in-process и проверяет: MIME и
 `cache-control` manifest/SW, `Service-Worker-Allowed`, `/pwa-register.js`,
 иконки 192/512 как настоящие PNG, `/offline` как HTML с публичным
-cache-control, наличие версии/offline/иконок в precache и `/api` + `/auth` в network-only. Браузерный
-E2E (установка SW, офлайн-навигация, trim-стресс, обновление версии)
-остаётся отдельным уровнем приёмки; в `pwa:check` нет Playwright.
+cache-control, наличие версии/offline/иконок в precache, `/api` + `/auth` в
+network-only, безопасный дефолт без `force-cache` для `/`/`/docs`,
+идемпотентность `registerPwa` и реальное подключение `registerPwa` в
+`src/app.ts`. Браузерный E2E (установка SW, офлайн-навигация, trim-стресс,
+обновление версии) остаётся отдельным уровнем приёмки; в `pwa:check` нет
+Playwright, и наличие manifest-ссылки/скрипта в вашем HTML он не проверяет.
+Поэтому зелёный smoke без HTML-сниппета не означает, что браузер уже
+зарегистрировал SW.
 
-Дефолты `src/pwa.ts`: `force-cache` для `/`, `/docs`, `/offline`, `/icons`;
-network-only дополнительно к `/api`,`/auth` — `/healthz`, `/sw.js`,
-`/manifest.webmanifest`; precache — `/offline` и обе иконки. Свои страницы
-добавляются через `registerPwa(app, { routes: [...], shell: [...],
-networkOnly: [...] })` или правкой констант. Версия SW берётся из
-`package.json` `version`; меняйте её (или передайте `version`) при изменении
-precached-контента. `registerPwa` безопасен для повторного вызова и
-подключается после ваших маршрутов; не переопределяйте `/offline`,
-`/sw.js`, `/manifest.webmanifest` и `/icons/*`.
+Дефолты `src/pwa.ts` безопасные: `force-cache` только для собственных
+`/offline`, `/icons`, `/pwa-register.js`; `/` и `/docs` — `no-store` (офлайн
+навигация отдаст `/offline`, но содержимое не кэшируется, пока вы явно не
+включите публичные маршруты с `mode: 'force-cache'`). network-only
+дополнительно к `/api`,`/auth` — `/healthz`, `/sw.js`,
+`/manifest.webmanifest`; precache — `/offline`, `/pwa-register.js` и обе
+иконки. Свои публичные страницы добавляются через
+`registerPwa(app, { routes: [...], shell: [...], networkOnly: [...] })` или
+правкой констант; кэшируйте только публичные/неперсонализированные HTML,
+персонализированные ответы должны иметь `no-store`/`private`. `startUrl`
+по умолчанию `/`; если корня нет — передайте существующий `startUrl`.
+Версия SW берётся из `package.json` `version`; меняйте её (или передайте
+`version`) при изменении precached-контента.
+
+Повторный вызов `registerPwa(app)` идемпотентен (WeakSet, первый вызов
+побеждает), но подключается после ваших маршрутов; не переопределяйте
+`/offline`, `/sw.js`, `/manifest.webmanifest`, `/pwa-register.js` и
+`/icons/*` — дубликат маршрута ядро отвергает. Ассеты (`pwa/icons/*`,
+`pwa/offline.html`) и `package.json` ищутся рядом с `src/pwa.ts`/`dist/pwa.js`,
+с fallback от `process.cwd()`; при нестандартной эмиссии (например,
+`dist/src/pwa.js`) запускайте сервер из корня проекта или поправьте пути.
 
 ## `generate:client|openapi|mcp`
 

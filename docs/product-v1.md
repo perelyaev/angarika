@@ -442,10 +442,16 @@ markdown-страница, исключённая из поискового ин
 ### 1.19.0 — angarika add pwa
 
 CLI получил цель `add pwa`: идемпотентный рецепт с `--dry-run`/`--json`/
-`--force`, генерирует `src/pwa.ts` (`registerPwa`/`createPwaApp`),
-`pwa/offline.html`, PNG-иконки 192/512 и `scripts/pwa-check.ts`; добавляет
-`@angarika/pwa`, `tsx` при необходимости и скрипт `pwa:check`; консервативно
-подключает `registerPwa(app)` в `src/app.ts`. Smoke проверяет MIME и
-cache-control manifest/sw, `Service-Worker-Allowed`, PNG-иконки, `/offline`,
-precache и network-only `/api`/`/auth`. Браузерный E2E остаётся отдельной
+`--force`, генерирует `src/pwa.ts` (`registerPwa`/`createPwaApp`,
+`/pwa-register.js`), `pwa/offline.html`, PNG-иконки 192/512 и
+`scripts/pwa-check.ts`; добавляет `@angarika/pwa`, `tsx` при необходимости и
+скрипт `pwa:check`; консервативно подключает `registerPwa(app)` в
+`src/app.ts` (лексер игнорирует комментарии/строки/шаблоны/regex; import
+type не подавляет value-import). `--dry-run` при конфликте показывает
+`conflict` без записи. Smoke проверяет MIME и cache-control manifest/sw,
+`Service-Worker-Allowed`, `/pwa-register.js`, PNG-иконки, `/offline`,
+precache, network-only `/api`/`/auth`, идемпотентность `registerPwa` и
+подключение в `src/app.ts`. Дефолт безопасный: `force-cache` только для
+`/offline`, `/icons`, `/pwa-register.js`; `/` и `/docs` — `no-store`, пока
+публичные маршруты не включены явно. Браузерный E2E остаётся отдельной
 приёмкой.

@@ -90,7 +90,7 @@ process.on('SIGTERM', () => {
 | `@angarika/queue-sqlite`     | Durable `QueuePort` on `node:sqlite`: at-least-once, visibility, retry/DLQ             |
 | `@angarika/payments`         | `PaymentProvider`: contract, memory and YooKassa, HMAC webhooks, durable events        |
 | `create-angarika`            | Project scaffolder (`npm create angarika`)                                             |
-| `@angarika/cli`              | `angarika` CLI: IR, `make:*`, `generate:*`, `add render`, doctor, dev/build/start      |
+| `@angarika/cli`              | `angarika` CLI: IR, `make:*`, `generate:*`, `add render                                | pwa`, doctor, dev/build/start |
 
 The release pipeline has **26** packages: 25 under `@angarika/*` plus
 `create-angarika`, which is unscoped.
@@ -189,6 +189,13 @@ function Users() {
 `angarika add render react|vue` scaffolds a separate `web/` package (Vite dev
 proxy to the backend) without touching the backend `package.json`.
 Details and SSR notes: [`docs/frontend.md`](docs/frontend.md).
+
+`angarika add pwa` adds level-A PWA routes (`src/pwa.ts`: manifest, service
+worker, `/offline`, icons and `/pwa-register.js`), `pwa/` assets and a
+`pwa:check` smoke script; it adds `@angarika/pwa` and wires `registerPwa(app)`
+into the standard `src/app.ts` starter. Run `npm install && npm run pwa:check`
+after adding the manifest link and `/pwa-register.js` script to your HTML layout.
+Details: [`docs/cli.md`](docs/cli.md#add-pwa).
 
 ### Server-rendered pages
 

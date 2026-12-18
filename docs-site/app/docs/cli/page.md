@@ -17,6 +17,7 @@ npx angarika help route:list
 | `doctor`                                               | Node, strict TS, app-модуль, зависимости, генераторы         |
 | `new my-app`                                           | создать проект через `create-angarika` (`--dir`)             |
 | `add render react\|vue`                                | добавить `web/` и Vite-интеграцию                            |
+| `add pwa`                                              | manifest, service worker, `/offline`, иконки и `pwa:check`   |
 | `dev`                                                  | `scripts.dev` проекта; `--web` — ещё и Vite; `--port/--host` |
 | `build`                                                | `scripts.build` или fallback `tsc -p tsconfig.json`          |
 | `start`                                                | `scripts.start` или `node dist/server.js`                    |

@@ -3,6 +3,7 @@ import { mkdir, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readCliManifest } from '../src/manifest.js';
+import { patchPwaApp } from '../src/pwa.js';
 import {
   CLI_PACKAGE_DIR,
   createTempDir,
@@ -133,7 +134,7 @@ describe('add pwa', () => {
     expect(pwa).toContain("app.get('/offline'");
     expect(pwa).toContain('app.get(src');
     expect(pwa).toContain('buildServiceWorker');
-    expect(pwa).toContain("new URL('../pwa/icons/'");
+    expect(pwa).toContain("projectFile('pwa/icons/'");
 
     const offline = await readFileIn(directory, 'pwa/offline.html');
     expect(offline).toContain('Нет сети');
@@ -153,6 +154,13 @@ describe('add pwa', () => {
     expect(checked.stdout).toContain('PASS /icons/icon-192.png: PNG 192x192, image/png');
     expect(checked.stdout).toContain('PASS /icons/icon-512.png: PNG 512x512, image/png');
     expect(checked.stdout).toContain('PASS pwa-register.js: JS-клиент регистрирует /sw.js');
+    expect(checked.stdout).toContain(
+      'PASS app wiring: src/app.ts импортирует и вызывает registerPwa',
+    );
+    expect(checked.stdout).toContain('PASS registerPwa идемпотентен на том же app');
+    expect(checked.stdout).toContain(
+      'PASS sw.js: безопасный дефолт — HTML не кэшируется как force-cache',
+    );
     expect(checked.stdout).toContain('PASS offline: 200, HTML, public max-age=0');
     expect(checked.stdout).toContain('pwa-check: OK');
   });
@@ -209,6 +217,34 @@ describe('add pwa', () => {
     expect(await pathExists(directory, 'pwa/icons/icon-192.png')).toBe(false);
   });
 
+  it('--dry-run при конфликте показывает conflict и не падает, не меняя файлы', async () => {
+    const directory = await createTempDir();
+    await writePwaProject(directory);
+    expect((await runIn(directory, ['add', 'pwa'])).code).toBe(0);
+    await writeFileIn(directory, 'pwa/offline.html', '<h1>мой офлайн</h1>\n');
+
+    const dry = await runIn(directory, ['add', 'pwa', '--dry-run', '--json']);
+    const payload = JSON.parse(dry.stdout) as PwaPayload;
+
+    expect(dry.code).toBe(0);
+    expect(payload.files).toContainEqual({ path: 'pwa/offline.html', action: 'conflict' });
+    expect(await readFileIn(directory, 'pwa/offline.html')).toBe('<h1>мой офлайн</h1>\n');
+
+    const blocked = await runIn(directory, ['add', 'pwa']);
+    expect(blocked.code).toBe(1);
+    expect(blocked.stderr).toContain('--force');
+    expect(blocked.stderr).not.toContain('--dry-run, чтобы увидеть план');
+
+    const forcedDry = await runIn(directory, ['add', 'pwa', '--dry-run', '--force', '--json']);
+    const forcedPayload = JSON.parse(forcedDry.stdout) as PwaPayload;
+    expect(forcedDry.code).toBe(0);
+    expect(forcedPayload.files).toContainEqual({
+      path: 'pwa/offline.html',
+      action: 'overwrite',
+    });
+    expect(await readFileIn(directory, 'pwa/offline.html')).toBe('<h1>мой офлайн</h1>\n');
+  });
+
   it('конфликт файла без --force — exit 1 и ничего не меняет; --force перезаписывает', async () => {
     const directory = await createTempDir();
     await writePwaProject(directory);
@@ -252,6 +288,28 @@ describe('add pwa', () => {
     expect(after.scripts['pwa:check']).toBe('tsx scripts/pwa-check.ts');
   });
 
+  it('@angarika/pwa из devDependencies переносится в dependencies без дубля', async () => {
+    const directory = await createTempDir();
+    await writePwaProject(directory);
+    const parsed = JSON.parse(await readFileIn(directory, 'package.json')) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    parsed.devDependencies['@angarika/pwa'] = '^1.18.0';
+    await writeFileIn(directory, 'package.json', `${JSON.stringify(parsed, null, 2)}\n`);
+
+    const result = await runIn(directory, ['add', 'pwa']);
+
+    expect(result.code).toBe(0);
+    const after = JSON.parse(await readFileIn(directory, 'package.json')) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    expect(after.dependencies['@angarika/pwa']).toBe('^1.18.0');
+    expect(after.devDependencies['@angarika/pwa']).toBeUndefined();
+    expect(result.stdout).toContain('added pwa');
+  });
+
   it('нестандартный app.ts: файлы созданы, но подключение остаётся ручным', async () => {
     const directory = await createTempDir();
     await writePwaProject(directory);
@@ -284,5 +342,85 @@ describe('add pwa', () => {
     const missing = await runIn(empty, ['add', 'pwa']);
     expect(missing.code).toBe(1);
     expect(missing.stderr).toContain('package.json не найден');
+  });
+});
+
+describe('patchPwaApp', () => {
+  it('игнорирует serve(app) и registerPwa(app) в комментариях и строках', () => {
+    const comments = [
+      "import { createApp } from '@angarika/core';",
+      'const app = createApp();',
+      '/** TODO: registerPwa(app) before serve(app) */',
+      'const note = "serve(app) and registerPwa(app)";',
+      'export default app;',
+      '',
+    ].join('\n');
+    const patched = patchPwaApp(comments);
+    expect(patched.changed).toBe(true);
+    expect(patched.mounted).toBe(true);
+    expect(patched.content).toContain("import { registerPwa } from './pwa.js';");
+    expect(patched.content).toContain('registerPwa(app);\n\nexport default app;');
+    expect(patched.content.indexOf('registerPwa(app);')).toBeGreaterThan(
+      patched.content.indexOf('export default app') - 100,
+    );
+    expect(patched.content.indexOf('registerPwa(app);\n\nexport default app;')).toBeGreaterThan(
+      patched.content.indexOf('*/'),
+    );
+  });
+
+  it('игнорирует template literal с serve(app)', () => {
+    const source = [
+      "import { createApp } from '@angarika/core';",
+      'const app = createApp();',
+      'const text = `use serve(app) here`;',
+      'const handle = serve(app);',
+      '',
+    ].join('\n');
+    const patched = patchPwaApp(source);
+    expect(patched.changed).toBe(true);
+    const callIndex = patched.content.lastIndexOf('registerPwa(app);');
+    expect(callIndex).toBeGreaterThan(patched.content.indexOf('`'));
+  });
+
+  it('существующий import type из ./pwa.js не подавляет value-import registerPwa', () => {
+    const source = [
+      "import type { PwaOptions } from './pwa.js';",
+      "import { createApp } from '@angarika/core';",
+      'const app = createApp();',
+      'const handle = serve(app);',
+      '',
+    ].join('\n');
+    const patched = patchPwaApp(source);
+    expect(patched.changed).toBe(true);
+    expect(patched.content).toContain(
+      "import { registerPwa } from './pwa.js';\nimport type { PwaOptions } from './pwa.js';",
+    );
+    expect(patched.content).toContain('registerPwa(app);');
+  });
+
+  it('не дублирует value-import, если registerPwa уже импортирован', () => {
+    const source = [
+      "import { registerPwa } from './pwa.js';",
+      "import { createApp } from '@angarika/core';",
+      'const app = createApp();',
+      'const handle = serve(app);',
+      '',
+    ].join('\n');
+    const patched = patchPwaApp(source);
+    expect(patched.changed).toBe(true);
+    expect(patched.content.match(/from '\.\/pwa\.js'/gu)).toHaveLength(1);
+  });
+
+  it('реальный комментарий с registerPwa не считается вызовом', () => {
+    const source = [
+      '// TODO: registerPwa(app) before serve',
+      "import { createApp } from '@angarika/core';",
+      'const app = createApp();',
+      'const handle = serve(app);',
+      '',
+    ].join('\n');
+    const patched = patchPwaApp(source);
+    expect(patched.changed).toBe(true);
+    expect(patched.content).toContain('registerPwa(app);');
   });
 });

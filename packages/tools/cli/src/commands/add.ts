@@ -44,7 +44,7 @@ function parseFramework(value: string | undefined): WebFramework {
   return framework;
 }
 
-type PwaFileAction = 'create' | 'overwrite' | 'unchanged';
+type PwaFileAction = 'create' | 'overwrite' | 'unchanged' | 'conflict';
 type PwaAppAction = 'modify' | 'unchanged' | 'manual';
 
 interface PwaFilePlan {
@@ -87,15 +87,21 @@ function planPwaPackage(manifest: Record<string, unknown>, force: boolean): PwaP
     return raw;
   };
 
-  const pwaRange =
-    typeof dependencies['@angarika/pwa'] === 'string'
-      ? dependencies['@angarika/pwa']
-      : typeof devDependencies['@angarika/pwa'] === 'string'
-        ? devDependencies['@angarika/pwa']
-        : PWA_DEPENDENCY_RANGE;
-  if (typeof dependencies['@angarika/pwa'] !== 'string') {
+  const pwaInDependencies = typeof dependencies['@angarika/pwa'] === 'string';
+  const pwaInDevDependencies = typeof devDependencies['@angarika/pwa'] === 'string';
+  const pwaRange = pwaInDependencies
+    ? (dependencies['@angarika/pwa'] as string)
+    : pwaInDevDependencies
+      ? (devDependencies['@angarika/pwa'] as string)
+      : PWA_DEPENDENCY_RANGE;
+  if (!pwaInDependencies) {
     ensure('dependencies')['@angarika/pwa'] = pwaRange;
-    actions.push(`add dependency @angarika/pwa@${pwaRange}`);
+    if (pwaInDevDependencies) {
+      delete devDependencies['@angarika/pwa'];
+      actions.push(`move @angarika/pwa@${pwaRange} from devDependencies to dependencies`);
+    } else {
+      actions.push(`add dependency @angarika/pwa@${pwaRange}`);
+    }
     changed = true;
   }
 
@@ -158,8 +164,8 @@ async function runAddPwa(context: CommandContext, project: ProjectManifest): Pro
     else if (existing.equals(expected)) action = 'unchanged';
     else if (force) action = 'overwrite';
     else {
-      action = 'unchanged';
-      conflictMessage ??= `файл уже существует и отличается: ${displayPath(path, context.cwd)}. Используйте --force, чтобы перезаписать, или --dry-run, чтобы увидеть план.`;
+      action = 'conflict';
+      conflictMessage ??= `файл уже существует и отличается: ${displayPath(path, context.cwd)}. Используйте --force, чтобы перезаписать.`;
     }
     planned.push({ relative, path, action, content });
   }
@@ -168,7 +174,7 @@ async function runAddPwa(context: CommandContext, project: ProjectManifest): Pro
   if (conflictMessage === undefined && packagePlan.conflicts.length > 0) {
     conflictMessage = `package.json: ${packagePlan.conflicts[0] ?? 'конфликт скрипта'}`;
   }
-  if (conflictMessage !== undefined && !force) {
+  if (conflictMessage !== undefined && !force && !dryRun) {
     throw new CliError(`add pwa: ${conflictMessage}`);
   }
 
@@ -200,17 +206,28 @@ async function runAddPwa(context: CommandContext, project: ProjectManifest): Pro
         target: 'pwa',
         dryRun: true,
         files: planned.map((file) => ({ path: file.relative, action: file.action })),
-        package: { changed: packagePlan.changed, actions: packagePlan.actions },
+        package: {
+          changed: packagePlan.changed,
+          actions: packagePlan.actions,
+          conflicts: packagePlan.conflicts,
+        },
         app: { path: 'src/app.ts', action: appAction, reason: appReason },
         next: nextSteps,
       });
     } else {
       for (const file of planned) {
-        context.io.out(
-          `would ${file.action === 'create' ? 'create' : file.action === 'overwrite' ? 'overwrite' : 'keep'} ${file.relative}`,
-        );
+        if (file.action === 'conflict') {
+          context.io.out(`conflict ${file.relative} — would overwrite only with --force`);
+        } else {
+          context.io.out(
+            `would ${file.action === 'create' ? 'create' : file.action === 'overwrite' ? 'overwrite' : 'keep'} ${file.relative}`,
+          );
+        }
       }
       for (const action of packagePlan.actions) context.io.out(`would ${action}`);
+      for (const conflict of packagePlan.conflicts) {
+        context.io.out(`conflict package.json: ${conflict}`);
+      }
       if (appAction === 'modify') context.io.out(`would modify src/app.ts — ${appReason}`);
       else if (appAction === 'manual') context.io.out(`manual: src/app.ts — ${appReason}`);
       context.io.out('would add pwa → manifest.webmanifest, sw.js, /offline, /icons/*');
@@ -240,7 +257,11 @@ async function runAddPwa(context: CommandContext, project: ProjectManifest): Pro
       target: 'pwa',
       dryRun: false,
       files: planned.map((file) => ({ path: file.relative, action: file.action })),
-      package: { changed: packagePlan.changed, actions: packagePlan.actions },
+      package: {
+        changed: packagePlan.changed,
+        actions: packagePlan.actions,
+        conflicts: packagePlan.conflicts,
+      },
       app: { path: 'src/app.ts', action: appAction, reason: appReason },
       next: nextSteps,
     });

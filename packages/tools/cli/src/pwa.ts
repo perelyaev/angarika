@@ -41,11 +41,14 @@ export const PWA_OFFLINE_HTML = `<!doctype html>
 export const PWA_MODULE_TEMPLATE = `/**
  * PWA-маршруты Angarika. Сгенерировано командой angarika add pwa.
  *
- * registerPwa(app) подключает manifest.webmanifest, sw.js, /offline и иконки.
- * version берётся из package.json: меняйте его при изменении precached-контента.
- * Маршруты для кэша можно переопределить через options.routes.
+ * registerPwa(app) подключает manifest.webmanifest, sw.js, /pwa-register.js,
+ * /offline и иконки. version берётся из package.json: меняйте его при
+ * изменении precached-контента. HTML-страницы должны подключить
+ * <link rel="manifest" href="/manifest.webmanifest"> и
+ * <script src="/pwa-register.js" defer></script>.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createApp, type App } from '@angarika/core';
 import {
   buildManifest,
@@ -73,13 +76,17 @@ const ICONS: readonly PwaIcon[] = [
   { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
 ];
 const DEFAULT_ROUTES: readonly CacheRoute[] = [
-  { prefix: '/', mode: 'force-cache' },
-  { prefix: '/docs', mode: 'force-cache' },
   { prefix: '/offline', mode: 'force-cache' },
   { prefix: '/icons', mode: 'force-cache' },
+  { prefix: '/pwa-register.js', mode: 'force-cache' },
+  // Безопасный дефолт: офлайн-фолбэк для корня и /docs, но без кэширования
+  // пользовательского HTML. Публичные разделы включите в options.routes
+  // с mode: 'force-cache' (только для публичных/неперсонализированных страниц).
+  { prefix: '/', mode: 'no-store' },
+  { prefix: '/docs', mode: 'no-store' },
 ];
 const DEFAULT_NETWORK_ONLY = ['/healthz', '/sw.js', '/manifest.webmanifest'];
-const DEFAULT_SHELL = ['/offline', '/icons/icon-192.png', '/icons/icon-512.png'];
+const DEFAULT_SHELL = ['/offline', '/icons/icon-192.png', '/icons/icon-512.png', '/pwa-register.js'];
 const REGISTER_SCRIPT = [
   "if ('serviceWorker' in navigator) {",
   "  window.addEventListener('load', function () {",
@@ -88,10 +95,16 @@ const REGISTER_SCRIPT = [
   '}',
 ].join('\\n');
 
+function projectFile(relative: string): string | URL {
+  const nearModule = new URL('../' + relative, import.meta.url);
+  if (existsSync(nearModule)) return nearModule;
+  return resolve(process.cwd(), relative);
+}
+
 function packageField(field: 'name' | 'version'): string | undefined {
   try {
     const raw: unknown = JSON.parse(
-      readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+      readFileSync(projectFile('package.json'), 'utf8'),
     );
     if (typeof raw !== 'object' || raw === null) return undefined;
     const value = (raw as Record<string, unknown>)[field];
@@ -102,13 +115,16 @@ function packageField(field: 'name' | 'version'): string | undefined {
 }
 
 function readPng(name: string): Uint8Array<ArrayBuffer> {
-  const file = readFileSync(new URL('../pwa/icons/' + name, import.meta.url));
+  const file = readFileSync(projectFile('pwa/icons/' + name));
   const bytes = new Uint8Array(file.byteLength);
   bytes.set(file);
   return bytes;
 }
 
+const registeredApps = new WeakSet<App>();
+
 export function registerPwa(app: App, options: PwaOptions = {}): App {
+  if (registeredApps.has(app)) return app;
   const name = options.name ?? packageField('name') ?? DEFAULT_NAME;
   const version = options.version ?? packageField('version') ?? DEFAULT_VERSION;
   const manifest = buildManifest({
@@ -130,7 +146,7 @@ export function registerPwa(app: App, options: PwaOptions = {}): App {
   });
   const offlineHtml =
     options.offlineHtml ??
-    readFileSync(new URL('../pwa/offline.html', import.meta.url), 'utf8');
+    readFileSync(projectFile('pwa/offline.html'), 'utf8');
   const icon192 = readPng('icon-192.png');
   const icon512 = readPng('icon-512.png');
 
@@ -182,6 +198,7 @@ export function registerPwa(app: App, options: PwaOptions = {}): App {
       }),
     );
   }
+  registeredApps.add(app);
   return app;
 }
 
@@ -194,7 +211,8 @@ export const PWA_CHECK_TEMPLATE = `/**
  * Smoke-проверка PWA-контракта. Сгенерировано командой angarika add pwa.
  * Запуск: npm run pwa:check (или pnpm pwa:check) после установки зависимостей.
  */
-import { createPwaApp } from '../src/pwa.js';
+import { readFileSync } from 'node:fs';
+import { createPwaApp, registerPwa } from '../src/pwa.js';
 
 const app = createPwaApp({ version: 'pwa-check' });
 let failures = 0;
@@ -212,6 +230,25 @@ function pngSize(bytes: Uint8Array): { readonly width: number; readonly height: 
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   return { width: view.getUint32(16), height: view.getUint32(20) };
 }
+
+let appSource = '';
+try {
+  appSource = readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8');
+} catch {
+  appSource = '';
+}
+check(
+  'app wiring: src/app.ts импортирует и вызывает registerPwa',
+  /\\bregisterPwa\\s*\\(/u.test(appSource) && /\\bfrom\\s+['"]\\.\\/pwa\\.js['"]/u.test(appSource),
+);
+let idempotent = false;
+try {
+  registerPwa(app);
+  idempotent = true;
+} catch {
+  idempotent = false;
+}
+check('registerPwa идемпотентен на том же app', idempotent);
 
 const manifestResponse = await get('/manifest.webmanifest');
 const manifestText = await manifestResponse.text();
@@ -254,11 +291,17 @@ check(
   sw.includes('const VERSION = "pwa-check";') &&
     sw.includes('const OFFLINE = "/offline";') &&
     sw.includes('"/icons/icon-192.png"') &&
-    sw.includes('"/icons/icon-512.png"'),
+    sw.includes('"/icons/icon-512.png"') &&
+    sw.includes('"/pwa-register.js"'),
 );
 check(
   'sw.js: /api и /auth остаются network-only',
   sw.includes('"/api"') && sw.includes('"/auth"'),
+);
+check(
+  'sw.js: безопасный дефолт — HTML не кэшируется как force-cache',
+  !sw.includes('"prefix":"/","mode":"force-cache"') &&
+    !sw.includes('"prefix":"/docs","mode":"force-cache"'),
 );
 
 const registerResponse = await get('/pwa-register.js');
@@ -306,6 +349,9 @@ if (failures > 0) {
 } else {
   console.log('pwa-check: OK');
 }
+console.log(
+  'NOTE: проверен PWA-модуль; manifest-ссылка и /pwa-register.js в HTML проверяются браузерной приёмкой.',
+);
 `;
 
 const PWA_TEXT_FILES: Readonly<Record<string, string>> = {
@@ -333,16 +379,258 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 }
 
+function scanQuoted(source: string, start: number, quote: string): number {
+  let index = start + 1;
+  while (index < source.length) {
+    const char = source[index];
+    if (char === '\\') {
+      index += 2;
+      continue;
+    }
+    if (char === quote) return index + 1;
+    if (char === '\n' || char === '\r') return index;
+    index += 1;
+  }
+  return source.length;
+}
+
+function scanTemplate(source: string, start: number): number {
+  let index = start + 1;
+  while (index < source.length) {
+    const char = source[index];
+    if (char === '\\') {
+      index += 2;
+      continue;
+    }
+    if (char === '`') return index + 1;
+    if (char === '$' && source[index + 1] === '{') {
+      index = scanTemplateExpression(source, index + 2);
+      continue;
+    }
+    index += 1;
+  }
+  return source.length;
+}
+
+function scanTemplateExpression(source: string, start: number): number {
+  let index = start;
+  let depth = 1;
+  while (index < source.length) {
+    const char = source[index];
+    const next = source[index + 1];
+    if (char === "'" || char === '"') {
+      index = scanQuoted(source, index, char);
+      continue;
+    }
+    if (char === '`') {
+      index = scanTemplate(source, index);
+      continue;
+    }
+    if (char === '/' && next === '/') {
+      const newline = source.indexOf('\n', index + 2);
+      index = newline === -1 ? source.length : newline;
+      continue;
+    }
+    if (char === '/' && next === '*') {
+      const end = source.indexOf('*/', index + 2);
+      index = end === -1 ? source.length : end + 2;
+      continue;
+    }
+    if (char === '{') {
+      depth += 1;
+      index += 1;
+      continue;
+    }
+    if (char === '}') {
+      depth -= 1;
+      index += 1;
+      if (depth === 0) return index;
+      continue;
+    }
+    index += 1;
+  }
+  return source.length;
+}
+
+function scanRegex(source: string, start: number): number {
+  let index = start + 1;
+  let inClass = false;
+  while (index < source.length) {
+    const char = source[index];
+    if (char === '\\') {
+      index += 2;
+      continue;
+    }
+    if (char === '\n' || char === '\r') return start;
+    if (char === '[') inClass = true;
+    else if (char === ']') inClass = false;
+    else if (char === '/' && !inClass) {
+      index += 1;
+      while (index < source.length && /[A-Za-z]/u.test(source[index] ?? '')) index += 1;
+      return index;
+    }
+    index += 1;
+  }
+  return start;
+}
+
+const REGEX_PREFIX_CHARS = new Set([
+  '',
+  '(',
+  '[',
+  '{',
+  ',',
+  ';',
+  ':',
+  '=',
+  '!',
+  '?',
+  '&',
+  '|',
+  '+',
+  '-',
+  '*',
+  '%',
+  '^',
+  '~',
+  '<',
+  '>',
+]);
+const REGEX_PREFIX_WORDS = new Set([
+  'return',
+  'typeof',
+  'instanceof',
+  'in',
+  'of',
+  'new',
+  'delete',
+  'void',
+  'throw',
+  'case',
+  'do',
+  'else',
+  'yield',
+  'await',
+]);
+
+/** Заменяет комментарии, строки, шаблоны и regex на пробелы, сохраняя позиции. */
+export function maskNonCode(source: string): string {
+  const chars = source.split('');
+  const mask = (start: number, end: number): void => {
+    for (let index = start; index < end; index += 1) {
+      if (chars[index] !== '\n' && chars[index] !== '\r') chars[index] = ' ';
+    }
+  };
+  let index = 0;
+  let lastChar = '';
+  let lastWord = '';
+  while (index < source.length) {
+    const char = source[index] ?? '';
+    const next = source[index + 1];
+    if (char === '/' && next === '/') {
+      const newline = source.indexOf('\n', index + 2);
+      const end = newline === -1 ? source.length : newline;
+      mask(index, end);
+      index = end;
+      continue;
+    }
+    if (char === '/' && next === '*') {
+      const end = source.indexOf('*/', index + 2);
+      const stop = end === -1 ? source.length : end + 2;
+      mask(index, stop);
+      index = stop;
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      const end = scanQuoted(source, index, char);
+      mask(index, end);
+      index = end;
+      lastChar = 'x';
+      lastWord = '';
+      continue;
+    }
+    if (char === '`') {
+      const end = scanTemplate(source, index);
+      mask(index, end);
+      index = end;
+      lastChar = 'x';
+      lastWord = '';
+      continue;
+    }
+    if (char === '/' && (REGEX_PREFIX_CHARS.has(lastChar) || REGEX_PREFIX_WORDS.has(lastWord))) {
+      const end = scanRegex(source, index);
+      if (end > index + 1) {
+        mask(index, end);
+        index = end;
+        lastChar = 'x';
+        lastWord = '';
+        continue;
+      }
+    }
+    if (/[A-Za-z_$]/u.test(char)) {
+      let end = index + 1;
+      while (end < source.length && /[\w$]/u.test(source[end] ?? '')) end += 1;
+      lastWord = source.slice(index, end);
+      lastChar = lastWord.at(-1) ?? '';
+      index = end;
+      continue;
+    }
+    if (!/\s/u.test(char)) {
+      lastChar = char;
+      lastWord = '';
+    }
+    index += 1;
+  }
+  return chars.join('');
+}
+
+function hasRegisterPwaBinding(source: string, masked: string): boolean {
+  const importPattern = /\bimport\b/gu;
+  let match: RegExpExecArray | null;
+  while ((match = importPattern.exec(masked)) !== null) {
+    const rest = masked.slice(match.index + 6).trimStart();
+    if (rest.startsWith('(') || rest.startsWith('.')) continue;
+    const declaration = /^import\s+([\s\S]*?)\s+from\s+['"][^'"]*['"]/u.exec(
+      source.slice(match.index),
+    );
+    if (declaration?.[1] === undefined) continue;
+    const clause = declaration[1].trim();
+    if (/^type\s/u.test(clause)) continue;
+    const cleaned = clause.replace(/[{}]/gu, ',');
+    for (const rawSpecifier of cleaned.split(',')) {
+      const specifier = rawSpecifier.trim();
+      if (specifier === '' || /^type\s/u.test(specifier)) continue;
+      const parts = specifier.split(/\s+as\s+/u);
+      const local = (parts[1] ?? parts[0] ?? '').trim();
+      if (local === 'registerPwa') return true;
+    }
+  }
+  return false;
+}
+
+function hasRegisterPwaCall(masked: string): boolean {
+  const pattern = /\bregisterPwa\s*\(/gu;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(masked)) !== null) {
+    const before = masked.slice(Math.max(0, match.index - 20), match.index);
+    if (/\bfunction\s*$/u.test(before)) continue;
+    return true;
+  }
+  return false;
+}
+
 /**
  * Добавляет import и registerPwa(app) перед serve(app) или export default app.
  * Если приложение уже вызывает registerPwa — ничего не меняет.
  */
 export function patchPwaApp(source: string): PwaAppPatch {
-  if (/\bregisterPwa\s*\(/u.test(source)) {
+  const masked = maskNonCode(source);
+  if (hasRegisterPwaCall(masked)) {
     return { content: source, changed: false, mounted: true, reason: 'registerPwa уже подключён' };
   }
 
-  const appMatch = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*createApp\s*\(/u.exec(source);
+  const appMatch =
+    /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;\n]+)?=\s*createApp\s*\(/u.exec(masked);
   if (appMatch?.[1] === undefined) {
     return {
       content: source,
@@ -352,15 +640,12 @@ export function patchPwaApp(source: string): PwaAppPatch {
     };
   }
   const appVariable = appMatch[1];
-  const servePattern = new RegExp(
-    '^.*\\bserve\\s*\\(\\s*' + escapeRegExp(appVariable) + '\\b.*$',
-    'mu',
-  );
+  const servePattern = new RegExp('\\bserve\\s*\\(\\s*' + escapeRegExp(appVariable) + '\\b', 'u');
   const exportPattern = new RegExp(
-    '^.*\\bexport\\s+default\\s+' + escapeRegExp(appVariable) + '\\b.*$',
-    'mu',
+    '\\bexport\\s+default\\s+' + escapeRegExp(appVariable) + '\\b',
+    'u',
   );
-  const match = servePattern.exec(source) ?? exportPattern.exec(source);
+  const match = servePattern.exec(masked) ?? exportPattern.exec(masked);
   if (match?.index === undefined) {
     return {
       content: source,
@@ -369,11 +654,12 @@ export function patchPwaApp(source: string): PwaAppPatch {
       reason: 'не найдено место подключения (serve(app) или export default app)',
     };
   }
+  const lineStart = source.lastIndexOf('\n', match.index) + 1;
 
   const importLine = "import { registerPwa } from './pwa.js';\n";
-  const hasImport = /\bfrom\s+['"]\.\/pwa\.js['"]/u.test(source);
+  const hasImport = hasRegisterPwaBinding(source, masked);
   let content = source;
-  let insertionIndex = match.index;
+  let insertionIndex = lineStart;
   if (!hasImport) {
     if (content.startsWith('#!')) {
       const newline = content.indexOf('\n');
