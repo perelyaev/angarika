@@ -379,13 +379,17 @@ const handle = serve(app, ...);
   `dependencies` без дубля; отсутствующий `tsx` добавляется в
   `devDependencies`;
 - `src/app.ts` патчится консервативно: лексер игнорирует комментарии, строки,
-  шаблоны и regex; ищутся реальные `const app = createApp(...)` и
-  `serve(app)`/`export default app`. Если приложение уже вызывает
-  `registerPwa`, файл не меняется. Существующий `import type` или side-effect
-  import из `./pwa.js` не считается импортом `registerPwa`; недостающий
-  value-import добавляется, существующий не дублируется. Нестандартный
-  `app.ts` не ломается: CLI печатает `manual` и оставляет подключение
-  пользователю;
+  шаблоны и regex. Ищется реальный `const app = createApp(...)` и безопасная
+  граница оператора: объявление `const|let|var … = (await) serve(app)` или
+  самостоятельный `serve(app)`/`await serve(app)` после `{`/`}`/`;`, либо
+  `export default app`. Brace-less `if`, многострочный arrow-body, object
+  literal и другие неоднозначные контексты не патчатся — CLI печатает
+  `manual` и оставляет подключение пользователю.
+- Если `./pwa.js` уже импортирует и вызывает `registerPwa` — файл не
+  меняется. `import type`, side-effect import или `registerPwa` из другого
+  модуля не считаются нашим: value-import из `./pwa.js` добавляется (при
+  конфликте имени — как `registerPwa as registerAngarikaPwaN`), дубли не
+  создаются. Комментарии внутри import specifiers учитываются;
 - `--dry-run` показывает `would create/overwrite/keep`, `conflict`,
   действия с `package.json`, `would modify src/app.ts` или `manual` и ничего
   не пишет; `--json` отдаёт `{ command, target, dryRun, files, package, app,

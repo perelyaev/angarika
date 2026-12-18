@@ -237,9 +237,105 @@ try {
 } catch {
   appSource = '';
 }
+function scanAppCode(source: string): { readonly noComments: string; readonly codeOnly: string } {
+  let noComments = '';
+  let codeOnly = '';
+  let index = 0;
+  const slash = String.fromCharCode(47);
+  const star = String.fromCharCode(42);
+  const backslash = String.fromCharCode(92);
+  const newline = String.fromCharCode(10);
+  while (index < source.length) {
+    const char = source[index] ?? '';
+    const next = source[index + 1] ?? '';
+    if (char === slash && next === slash) {
+      while (index < source.length && source[index] !== newline) {
+        noComments += ' ';
+        codeOnly += ' ';
+        index += 1;
+      }
+      continue;
+    }
+    if (char === slash && next === star) {
+      noComments += '  ';
+      codeOnly += '  ';
+      index += 2;
+      while (index < source.length && !(source[index] === star && source[index + 1] === slash)) {
+        const printed = source[index] === newline ? newline : ' ';
+        noComments += printed;
+        codeOnly += printed;
+        index += 1;
+      }
+      if (index < source.length) {
+        noComments += '  ';
+        codeOnly += '  ';
+        index += 2;
+      }
+      continue;
+    }
+    if (char === "'" || char === '"' || char === String.fromCharCode(96)) {
+      const quote = char;
+      noComments += char;
+      codeOnly += ' ';
+      index += 1;
+      while (index < source.length) {
+        const inner = source[index] ?? '';
+        if (inner === backslash) {
+          noComments += inner + (source[index + 1] ?? '');
+          codeOnly += '  ';
+          index += 2;
+          continue;
+        }
+        if (inner === quote) {
+          noComments += inner;
+          codeOnly += ' ';
+          index += 1;
+          break;
+        }
+        noComments += inner;
+        codeOnly += inner === newline ? newline : ' ';
+        index += 1;
+      }
+      continue;
+    }
+    noComments += char;
+    codeOnly += char;
+    index += 1;
+  }
+  return { noComments, codeOnly };
+}
+function hasPwaCall(code: string): boolean {
+  let index = 0;
+  while (index < code.length) {
+    const char = code[index] ?? '';
+    if (!/[A-Za-z_$]/u.test(char)) {
+      index += 1;
+      continue;
+    }
+    let end = index + 1;
+    while (end < code.length && /[A-Za-z0-9_$]/u.test(code[end] ?? '')) end += 1;
+    const name = code.slice(index, end);
+    if (name === 'registerPwa' || name.startsWith('registerAngarikaPwa')) {
+      let cursor = end;
+      while (cursor < code.length && /\\s/u.test(code[cursor] ?? '')) cursor += 1;
+      if (code[cursor] === '(') {
+        const before = code.slice(Math.max(0, index - 20), index).trimEnd();
+        if (!before.endsWith('function')) return true;
+      }
+    }
+    index = end;
+  }
+  return false;
+}
+const scannedApp = scanAppCode(appSource);
+const pwaImportPresent =
+  scannedApp.codeOnly.includes('import ') &&
+  scannedApp.codeOnly.includes('registerPwa') &&
+  (scannedApp.noComments.includes("from './pwa.js'") ||
+    scannedApp.noComments.includes('from "./pwa.js"'));
 check(
   'app wiring: src/app.ts импортирует и вызывает registerPwa',
-  /\\bregisterPwa\\s*\\(/u.test(appSource) && /\\bfrom\\s+['"]\\.\\/pwa\\.js['"]/u.test(appSource),
+  pwaImportPresent && hasPwaCall(scannedApp.codeOnly),
 );
 let idempotent = false;
 try {
@@ -584,32 +680,117 @@ export function maskNonCode(source: string): string {
   return chars.join('');
 }
 
-function hasRegisterPwaBinding(source: string, masked: string): boolean {
+interface PwaImportBindings {
+  /** Локальные имена named-импорта registerPwa именно из ./pwa.js. */
+  readonly ours: readonly string[];
+  /** Локальное имя registerPwa уже занято импортом (в т.ч. type-only). */
+  readonly occupied: boolean;
+}
+
+function findPwaImportBindings(source: string, masked: string): PwaImportBindings {
+  const ours: string[] = [];
+  let occupied = false;
   const importPattern = /\bimport\b/gu;
   let match: RegExpExecArray | null;
   while ((match = importPattern.exec(masked)) !== null) {
     const rest = masked.slice(match.index + 6).trimStart();
     if (rest.startsWith('(') || rest.startsWith('.')) continue;
-    const declaration = /^import\s+([\s\S]*?)\s+from\s+['"][^'"]*['"]/u.exec(
-      source.slice(match.index),
-    );
+    const slice = source.slice(match.index);
+    const declaration = /^import\s+([\s\S]*?)\s+from\s+['"]([^'"]*)['"]/u.exec(slice);
     if (declaration?.[1] === undefined) continue;
-    const clause = declaration[1].trim();
-    if (/^type\s/u.test(clause)) continue;
+    const clauseRaw = declaration[1];
+    const clauseOffset = declaration[0].indexOf(clauseRaw);
+    const clause = masked
+      .slice(match.index + clauseOffset, match.index + clauseOffset + clauseRaw.length)
+      .trim();
+    if (clause === '' || /^type\s/u.test(clause)) continue;
+    const moduleSpecifier = declaration[2] ?? '';
     const cleaned = clause.replace(/[{}]/gu, ',');
     for (const rawSpecifier of cleaned.split(',')) {
-      const specifier = rawSpecifier.trim();
-      if (specifier === '' || /^type\s/u.test(specifier)) continue;
+      let specifier = rawSpecifier.trim();
+      if (specifier === '') continue;
+      const typeOnly = /^type\s/u.test(specifier);
+      if (typeOnly) specifier = specifier.replace(/^type\s+/u, '');
       const parts = specifier.split(/\s+as\s+/u);
+      const imported = (parts[0] ?? '').trim();
       const local = (parts[1] ?? parts[0] ?? '').trim();
-      if (local === 'registerPwa') return true;
+      if (local === 'registerPwa') occupied = true;
+      if (
+        imported === 'registerPwa' &&
+        local !== '' &&
+        !typeOnly &&
+        moduleSpecifier === './pwa.js'
+      ) {
+        ours.push(local);
+      }
     }
   }
-  return false;
+  return { ours, occupied };
 }
 
-function hasRegisterPwaCall(masked: string): boolean {
-  const pattern = /\bregisterPwa\s*\(/gu;
+function choosePwaCallName(
+  bindings: PwaImportBindings,
+  masked: string,
+): { readonly callName: string; readonly importLine: string | undefined } {
+  const existing = bindings.ours[0];
+  if (existing !== undefined) return { callName: existing, importLine: undefined };
+
+  let local = 'registerPwa';
+  if (bindings.occupied || /\bregisterPwa\b/u.test(masked)) {
+    local = 'registerAngarikaPwa';
+    let suffix = 2;
+    while (new RegExp('\\b' + local + '\\b', 'u').test(masked)) {
+      local = 'registerAngarikaPwa' + String(suffix);
+      suffix += 1;
+    }
+  }
+  const specifier = local === 'registerPwa' ? 'registerPwa' : `registerPwa as ${local}`;
+  return {
+    callName: local,
+    importLine: `import { ${specifier} } from './pwa.js';\n`,
+  };
+}
+
+function previousCodeChar(masked: string, index: number): string {
+  for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
+    const char = masked[cursor] ?? '';
+    if (!/\s/u.test(char)) return char;
+  }
+  return '';
+}
+
+function lineAt(masked: string, index: number): { readonly start: number; readonly text: string } {
+  const start = masked.lastIndexOf('\n', index) + 1;
+  const end = masked.indexOf('\n', index);
+  return { start, text: masked.slice(start, end === -1 ? masked.length : end) };
+}
+
+function findSafeServeLine(masked: string, appVariable: string): number | undefined {
+  const pattern = new RegExp('\\bserve\\s*\\(\\s*' + escapeRegExp(appVariable) + '\\b', 'gu');
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(masked)) !== null) {
+    const line = lineAt(masked, match.index);
+    const trimmed = line.text.trim();
+    const declaration =
+      /^(?:export\s+)?(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*(?:await\s+)?serve\s*\(/u;
+    if (declaration.test(trimmed)) return line.start;
+    if (/^(?:await\s+)?serve\s*\(/u.test(trimmed)) {
+      if (['', '{', '}', ';'].includes(previousCodeChar(masked, line.start))) return line.start;
+    }
+  }
+  return undefined;
+}
+
+function findSafeExportLine(masked: string, appVariable: string): number | undefined {
+  const pattern = new RegExp('\\bexport\\s+default\\s+' + escapeRegExp(appVariable) + '\\b', 'u');
+  const match = pattern.exec(masked);
+  if (match === null) return undefined;
+  const line = lineAt(masked, match.index);
+  return /^export\s+default\s+/u.test(line.text.trim()) ? line.start : undefined;
+}
+
+function hasLocalCall(masked: string, localName: string): boolean {
+  const pattern = new RegExp('\\b' + escapeRegExp(localName) + '\\s*\\(', 'gu');
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(masked)) !== null) {
     const before = masked.slice(Math.max(0, match.index - 20), match.index);
@@ -620,13 +801,21 @@ function hasRegisterPwaCall(masked: string): boolean {
 }
 
 /**
- * Добавляет import и registerPwa(app) перед serve(app) или export default app.
- * Если приложение уже вызывает registerPwa — ничего не меняет.
+ * Добавляет import и вызов registerPwa(app) перед безопасной границей
+ * оператора serve(app) или export default app. Если ./pwa.js уже импортирован
+ * и вызывается — не меняет файл. Неоднозначные места остаются manual.
  */
 export function patchPwaApp(source: string): PwaAppPatch {
   const masked = maskNonCode(source);
-  if (hasRegisterPwaCall(masked)) {
-    return { content: source, changed: false, mounted: true, reason: 'registerPwa уже подключён' };
+  const bindings = findPwaImportBindings(source, masked);
+  const call = choosePwaCallName(bindings, masked);
+  if (hasLocalCall(masked, call.callName)) {
+    return {
+      content: source,
+      changed: false,
+      mounted: true,
+      reason: call.callName + ' уже подключён',
+    };
   }
 
   const appMatch =
@@ -640,49 +829,38 @@ export function patchPwaApp(source: string): PwaAppPatch {
     };
   }
   const appVariable = appMatch[1];
-  const servePattern = new RegExp('\\bserve\\s*\\(\\s*' + escapeRegExp(appVariable) + '\\b', 'u');
-  const exportPattern = new RegExp(
-    '\\bexport\\s+default\\s+' + escapeRegExp(appVariable) + '\\b',
-    'u',
-  );
-  const match = servePattern.exec(masked) ?? exportPattern.exec(masked);
-  if (match?.index === undefined) {
+  const insertionIndex =
+    findSafeServeLine(masked, appVariable) ?? findSafeExportLine(masked, appVariable);
+  if (insertionIndex === undefined) {
     return {
       content: source,
       changed: false,
       mounted: false,
-      reason: 'не найдено место подключения (serve(app) или export default app)',
+      reason: 'не найдено безопасное место подключения (serve(app) или export default app)',
     };
   }
-  const lineStart = source.lastIndexOf('\n', match.index) + 1;
 
-  const importLine = "import { registerPwa } from './pwa.js';\n";
-  const hasImport = hasRegisterPwaBinding(source, masked);
   let content = source;
-  let insertionIndex = lineStart;
-  if (!hasImport) {
+  let offset = insertionIndex;
+  if (call.importLine !== undefined) {
     if (content.startsWith('#!')) {
       const newline = content.indexOf('\n');
       content =
         newline === -1
-          ? content + '\n' + importLine
-          : content.slice(0, newline + 1) + importLine + content.slice(newline + 1);
+          ? content + '\n' + call.importLine
+          : content.slice(0, newline + 1) + call.importLine + content.slice(newline + 1);
     } else {
-      content = importLine + content;
+      content = call.importLine + content;
     }
-    insertionIndex += importLine.length;
+    offset += call.importLine.length;
   }
   content =
-    content.slice(0, insertionIndex) +
-    'registerPwa(' +
-    appVariable +
-    ');\n\n' +
-    content.slice(insertionIndex);
+    content.slice(0, offset) + call.callName + '(' + appVariable + ');\n\n' + content.slice(offset);
 
   return {
     content,
     changed: true,
     mounted: true,
-    reason: 'registerPwa(' + appVariable + ') вставлен перед serve/export',
+    reason: call.callName + '(' + appVariable + ') вставлен перед serve/export',
   };
 }

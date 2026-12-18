@@ -98,6 +98,7 @@ function planPwaPackage(manifest: Record<string, unknown>, force: boolean): PwaP
     ensure('dependencies')['@angarika/pwa'] = pwaRange;
     if (pwaInDevDependencies) {
       delete devDependencies['@angarika/pwa'];
+      if (Object.keys(devDependencies).length === 0) delete updated.devDependencies;
       actions.push(`move @angarika/pwa@${pwaRange} from devDependencies to dependencies`);
     } else {
       actions.push(`add dependency @angarika/pwa@${pwaRange}`);

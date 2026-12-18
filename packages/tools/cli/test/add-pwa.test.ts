@@ -165,6 +165,31 @@ describe('add pwa', () => {
     expect(checked.stdout).toContain('pwa-check: OK');
   });
 
+  it('pwa:check не считает закомментированные import/вызов подключением', async () => {
+    const directory = await createTempDir();
+    await writePwaProject(directory);
+    expect((await runIn(directory, ['add', 'pwa'])).code).toBe(0);
+    await linkWorkspacePackages(directory);
+    await writeFileIn(
+      directory,
+      'src/app.ts',
+      [
+        "// import { registerPwa } from './pwa.js';",
+        '// registerPwa(app);',
+        'export const value = 1;',
+        '',
+      ].join('\n'),
+    );
+
+    const checked = runPwaCheck(directory);
+
+    expect(checked.status).not.toBe(0);
+    expect(checked.stdout).toContain(
+      'FAIL app wiring: src/app.ts импортирует и вызывает registerPwa',
+    );
+    expect(`${String(checked.stdout)}${String(checked.stderr)}`).toContain('pwa-check:');
+  });
+
   it('повторный запуск идемпотентен: файлы, package.json и app.ts не меняются', async () => {
     const directory = await createTempDir();
     await writePwaProject(directory);
@@ -421,6 +446,57 @@ describe('patchPwaApp', () => {
     ].join('\n');
     const patched = patchPwaApp(source);
     expect(patched.changed).toBe(true);
+    expect(patched.content).toContain('registerPwa(app);');
+  });
+
+  it('registerPwa из другого модуля не считается нашим: берётся alias из ./pwa.js', () => {
+    const source = [
+      "import { registerPwa } from './other.js';",
+      "import { createApp } from '@angarika/core';",
+      'const app = createApp();',
+      'export default app;',
+      '',
+    ].join('\n');
+    const patched = patchPwaApp(source);
+    expect(patched.changed).toBe(true);
+    expect(patched.mounted).toBe(true);
+    expect(patched.content).toContain(
+      "import { registerPwa as registerAngarikaPwa } from './pwa.js';",
+    );
+    expect(patched.content).toContain('registerAngarikaPwa(app);');
+    expect(patched.content).toContain("import { registerPwa } from './other.js';");
+  });
+
+  it('неоднозначные контексты serve(app) остаются manual: brace-less if, arrow, object literal', () => {
+    const base = ["import { createApp } from '@angarika/core';", 'const app = createApp();'];
+    const cases = [
+      [...base, 'if (process.env.PORT)', '  serve(app);', ''].join('\n'),
+      [...base, 'const start = () =>', '  serve(app);', ''].join('\n'),
+      [...base, 'const server = {', '  start: () => serve(app),', '};', ''].join('\n'),
+    ];
+    for (const source of cases) {
+      const patched = patchPwaApp(source);
+      expect(patched.changed).toBe(false);
+      expect(patched.mounted).toBe(false);
+      expect(patched.content).toBe(source);
+      expect(patched.reason).toContain('безопасное место');
+    }
+  });
+
+  it('комментарий внутри import specifiers не ломает распознавание value-import', () => {
+    const source = [
+      'import {',
+      '  // pwa helper',
+      '  registerPwa',
+      "} from './pwa.js';",
+      "import { createApp } from '@angarika/core';",
+      'const app = createApp();',
+      'const handle = serve(app);',
+      '',
+    ].join('\n');
+    const patched = patchPwaApp(source);
+    expect(patched.changed).toBe(true);
+    expect(patched.content.match(/from '\.\/pwa\.js'/gu)).toHaveLength(1);
     expect(patched.content).toContain('registerPwa(app);');
   });
 });
