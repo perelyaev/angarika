@@ -14,6 +14,9 @@
 
 Канонический план экосистемы и фреймворка: [ROADMAP.md](./ROADMAP.md)
 
+Публичные точки входа: [docs/api-reference.md](./docs/api-reference.md) ·
+гарантии адаптеров: [docs/adapter-matrix.md](./docs/adapter-matrix.md)
+
 ![Контактная форма Angarika: валидация по схеме, письмо через SmtpMail](docs/assets/demo.png)
 
 ## Зачем Angarika

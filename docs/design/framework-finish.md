@@ -42,18 +42,18 @@ deploy-check` проходит с нуля. **Windows проверяется л�
 
 ### Должно быть закрыто в финише 1.x
 
-| Пункт                                                                                        | Решение / место                                                            | Статус                                                                                                                              |
-| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `defineFeature` + `mount`, lifecycle/start/stop/health                                       | ADR 0008 (пилоты — billing + payments-webhook)                             | реализовано, 2026-12-19                                                                                                             |
-| Golden path `create → build → doctor → add pwa → deploy-check`; Windows локально, CI Linux   | критерий 1                                                                 | запланировано                                                                                                                       |
-| Автономные корни, контрактные профили и проверка замены без ядра                             | критерий 6; [composable-architecture.md](composable-architecture.md)       | частично: queue, queue-sqlite, billing, payments, testing; tarball-smoke автоматизирован (`scripts/smoke-tarballs.mjs`), 2026-12-19 |
-| Feature-пилоты: billing, payments-webhook, queue-worker, hub                                 | критерий 2                                                                 | готовы все четыре; совместный тест в одном приложении, 2026-12-19                                                                   |
-| Semver-аудит оставшихся пакетов: exports + golden `public-api`                               | критерий 3; exports-карты уже есть у 27 пакетов                            | частично                                                                                                                            |
-| API-reference и матрица адаптеров                                                            | критерий 4                                                                 | запланировано                                                                                                                       |
-| Release-группы/независимые версии                                                            | после стабилизации `defineFeature`; зависит от финальной структуры пакетов | запланировано                                                                                                                       |
-| Наблюдаемость воркеров/outbox: health/metrics/readiness                                      | критерий 2/4                                                               | запланировано                                                                                                                       |
-| Billing: разделить provider-сбой (502) и storage-сбой (500) с общим `retryWithSameAttemptId` | отложено из ревью 1.21.0; теперь входит в финиш                            | запланировано                                                                                                                       |
-| Cursor-пагинация `listInbox`/`listLedger`/`listDead`                                         | ограничение среза; входит в финиш, форма ответа станет страницей           | запланировано                                                                                                                       |
+| Пункт                                                                                        | Решение / место                                                            | Статус                                                                                                                                         |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defineFeature` + `mount`, lifecycle/start/stop/health                                       | ADR 0008 (пилоты — billing, payments-webhook, queue-worker, hub)           | реализовано, 2026-12-19                                                                                                                        |
+| Golden path `create → build → doctor → add pwa → deploy-check`; Windows локально, CI Linux   | критерий 1                                                                 | пройден локально на Windows: create → npm install → build → doctor → add pwa → pwa:check → deploy-check, 2026-12-19                            |
+| Автономные корни, контрактные профили и проверка замены без ядра                             | критерий 6; [composable-architecture.md](composable-architecture.md)       | частично: queue, queue-sqlite, billing, payments, testing; tarball-smoke автоматизирован (`scripts/smoke-tarballs.mjs`), 2026-12-19            |
+| Feature-пилоты: billing, payments-webhook, queue-worker, hub                                 | критерий 2                                                                 | готовы все четыре; совместный тест в одном приложении, 2026-12-19                                                                              |
+| Semver-аудит оставшихся пакетов: exports + golden `public-api`                               | критерий 3; exports-карты уже есть у 27 пакетов                            | готово: golden 27 пакетов (`scripts/public-api.golden.json`, `check:public-api` в `pnpm verify`), 2026-12-19                                   |
+| API-reference и матрица адаптеров                                                            | критерий 4                                                                 | готово: [api-reference.md](../api-reference.md) и [adapter-matrix.md](../adapter-matrix.md), ссылки из README, 2026-12-19                      |
+| Release-группы/независимые версии                                                            | после стабилизации `defineFeature`; зависит от финальной структуры пакетов | решение: одна группа до внешнего потребителя с независимым темпом; границы держат `check:public-api`/`check:tarballs`                          |
+| Наблюдаемость воркеров/outbox: health/metrics/readiness                                      | критерий 2/4                                                               | готово: feature health (consumer/poll/deadOutbox), queue-worker отдаёт `stats` и `degraded` при dead>0, readiness = `app.health()`, 2026-12-19 |
+| Billing: разделить provider-сбой (502) и storage-сбой (500) с общим `retryWithSameAttemptId` | отложено из ревью 1.21.0; теперь входит в финиш                            | готово: `payment_provider_unavailable`/502 против `billing_internal_error`/500, 2026-12-19                                                     |
+| Cursor-пагинация `listInbox`/`listLedger`/`listDead`                                         | ограничение среза; входит в финиш, форма ответа станет страницей           | готово: `list*Page` + `nextCursor` в обоих store, admin HTTP отдаёт `x-next-cursor`, 2026-12-19                                                |
 
 ### Ранние пункты, которые уже живые (не остаток)
 
@@ -78,8 +78,15 @@ deploy-check` проходит с нуля. **Windows проверяется л�
 
 ## Порядок
 
-`defineFeature` (ADR 0008) → CLI golden path → release-группы →
-наблюдаемость/справочник/матрица.
+`defineFeature` (ADR 0008) → feature-пилоты → CLI golden path →
+семвер-аудит → справочник/матрица → наблюдаемость → release-группы.
+
+Все шесть критериев закрыты 2026-12-19: golden path пройден локально на
+Windows, четыре пилота монтируются в одном приложении, `check:public-api`
+держит границу 27 пакетов, справочник и матрица лежат в `docs/`, отложенные
+пункты имеют строки, автономность и заменяемость проверяются tarball-smoke и
+контрактными сьютами. Release-группы свёрнуты в одну до внешнего потребителя
+с независимым темпом (см. `composable-architecture.md`, раздел 8).
 
 Release-группы не трогаем до стабилизации `defineFeature`: фича-пилоты могут
 изменить структуру пакетов/точек входа, а значит и границы релизных групп.

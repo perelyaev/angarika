@@ -14,6 +14,9 @@ Repository: **https://github.com/perelyaev/angarika**
 
 Canonical ecosystem and framework plan (Russian): [ROADMAP.md](./ROADMAP.md)
 
+Public API entry points: [docs/api-reference.md](./docs/api-reference.md) ·
+adapter guarantees: [docs/adapter-matrix.md](./docs/adapter-matrix.md)
+
 ![Angarika contact form: schema validation, email via SmtpMail](docs/assets/demo.png)
 
 ## Why Angarika
