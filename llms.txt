@@ -49,6 +49,7 @@
 ## Packages
 
 - [@angarika/auth](https://www.npmjs.com/package/@angarika/auth): JWT HS256 и AuthPort для Angarika
+- [@angarika/billing](https://www.npmjs.com/package/@angarika/billing): Биллинг Angarika: счета, платежи, ledger, inbox/outbox на SQLite
 - [@angarika/cli](https://www.npmjs.com/package/@angarika/cli): CLI Angarika: маршруты, генерация, doctor и запуск проекта
 - [@angarika/client-generator](https://www.npmjs.com/package/@angarika/client-generator): Генератор клиента из IR: client.ts, types.ts, errors.ts, ws.ts
 - [@angarika/core](https://www.npmjs.com/package/@angarika/core): Ядро Angarika: Fetch API, роутер, middleware, контекст. Без зависимостей от Node

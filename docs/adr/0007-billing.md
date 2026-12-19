@@ -1,0 +1,186 @@
+# ADR 0007: @angarika/billing — счета, ledger и надёжные эффекты
+
+Статус: принято; старт реализации — ADR и миграция `002_billing_schema`.
+
+## Контекст
+
+`@angarika/payments` заканчивается на `PaymentProvider` и `PaymentEvent`.
+Приложению нужны счета, попытки оплаты и ledger, а также гарантия, что
+бизнес-эффект и подтверждение платёжного события не разъедутся при падении
+или повторной доставке. Очередь сама по себе этого не решает: она даёт
+at-least-once доставку, но не транзакционную идемпотентность эффекта.
+
+## Решение
+
+### Отдельный продуктовый пакет
+
+- `@angarika/billing` — отдельный продуктовый пакет поверх
+  `@angarika/payments`. Счета, попытки оплаты, ledger, inbox/outbox не
+  протекают в платёжный коннектор.
+- `customerId` — строка из хост-приложения; биллинг не зависит от
+  `@angarika/auth` и не знает, как устроены пользователи.
+- Транзакционные домены получают собственный SQLite-адаптер
+  (`node:sqlite`), а не `StoragePort`: `StoragePort` остаётся для
+  нетранзакционных данных (кэш, сессии, заметки). Это закрепляет прецедент
+  `queue-sqlite` как общий принцип.
+- Миграции — через `@angarika/migrations` с checksum и строгим порядком.
+  Идентификатор `002_billing_schema` выбран после `001_queue_schema`, чтобы
+  биллинг можно было добавлять в уже мигрированную БД очереди.
+
+### Два слоя семантики
+
+1. **Доставка (очередь):** at-least-once. Событие может прийти повторно
+   после падения воркера или между enqueue и apply.
+2. **Применение (inbox биллинга):** exactly-once на уровне результата.
+   `UNIQUE` по провайдер-префиксному `event_id` среди разрешённых исходов
+   не даёт применить событие дважды; повтор гасится как `duplicate`.
+
+Это complementary-слои: очередь отвечает за доставку, inbox — за
+идемпотентность бизнес-эффекта. Биллинг-консьюмер обязан пройти
+`describePaymentEventConsumerContract` из `@angarika/payments/testing`;
+он становится первым внешним потребителем этого контракт-сьюта.
+
+### Связка PaymentEvent ↔ invoice
+
+При `startPayment` биллинг передаёт провайдеру собственные метаданные:
+
+- `billingInvoiceId` — id счёта;
+- `billingAttemptId` — id попытки оплаты, выбранный вызывающим.
+
+Для ЮKassa метаданные верифицируются через `getPayment` (тот же принцип
+«метаданные только из API, поля вебхука не протекают»). Входящее событие
+сопоставляется с `billing_payment_attempts` по `attemptId` и проверяется
+тройное совпадение валюты (`invoice.currency === attempt.currency ===
+event.currency`) и суммы (`event.amount === attempt.amount`). Событие без
+указания на существующий invoice/attempt, с неизвестным id или с
+расхождением — это `mismatch`, а не повод применять эффект вслепую.
+
+### Ack-цепочка
+
+Термины «ack провайдера» и «ack очереди» различаются:
+
+1. HTTP-провайдер получает `200` после durable enqueue в очередь
+   (поведение payments B2).
+2. Очередь считает сообщение обработанным только после commit транзакции
+   биллинга.
+3. Падение между enqueue и apply → очередь redelivers; inbox гасит
+   повтор по `event_id`.
+4. Падение после commit эффекта, но до ack очереди → redelivery, снова
+   `duplicate`; эффект уже в ledger.
+
+### startPayment и сетевые вызовы
+
+- Владелец `attemptId` — вызывающий (как `idempotencyKey` в
+  `createPayment`), не автоинкремент. Ретрай клиента после сетевого сбоя
+  должен передать тот же `attemptId`.
+- Идемпотентный ключ платежа детерминированно выводится из invoice и
+  attempt; повторный `startPayment` с тем же `attemptId` возвращает
+  существующий платёж.
+- Сетевые вызовы — вне транзакций:
+  `txn₁ (invoice + pending attempt) → commit → provider.createPayment →
+txn₂ (сохранить provider payment id и paymentUrl)`.
+  Падение между `createPayment` и `txn₂` оставляет attempt в `pending` без
+  provider-id; повторный `startPayment` с тем же attemptId вызывает
+  провайдера с тем же idempotency key и получает тот же платёж.
+  Это обязательный тест: сбой между вызовом и `txn₂` → повтор возвращает
+  существующий провайдер-платёж.
+
+### Inbox — наблюдаемая очередь разбора
+
+`billing_inbox_events` — журнал исходов, а не только таблица дедупа. Строка
+несёт `event_id` (префикс провайдера: `<provider>:<provider_event_id>`),
+провайдера, исходный `provider_event_id`, тип, `payment_id`, ссылки
+`invoice_id`/`attempt_id`, `status`, `reason`, `raw_body`, время получения
+и обработки.
+
+Статусы закрытого union:
+
+- `applied` — эффект и ledger закоммичены;
+- `duplicate` — событие с уже разрешённым `event_id` пришло повторно;
+  пишется отдельная наблюдаемая строка, применённый результат не меняется;
+- `mismatch` — нет/metadata не указывает на invoice, сумма/валюта/провайдер
+  не сошлись и т.п.;
+- `failed` — терминальная ошибка применения после успешной валидации.
+
+Partial unique index `billing_inbox_one_resolution` по `event_id` для
+`status IN ('applied', 'mismatch', 'failed')` гарантирует единственное
+разрешение события; строки `duplicate` не участвуют в индексе и служат
+аудитом повторных доставок. `mismatch` и `failed` — terminal-pending:
+провайдер уже получил 200 после enqueue, автоматического ретрая не будет;
+строка ждёт человека. Для разбора предусмотрена сервисная функция
+`listInbox({ status })`.
+
+Транзиентная ошибка хранилища → транзакция откатывается, строка не
+фиксируется, очередь redelivers. Исходы `applied/mismatch/failed` коммитятся
+в отдельных транзакциях без частичного применения.
+
+### Outbox — надёжные side effects
+
+- Ключ идемпотентности эффекта — `effect_key`, например
+  `${eventId}:${effectType}`; он уникален. Повторная доставка не дублирует
+  письмо/вебхук (например, `Message-Id` письма).
+- Обработка — в порядке вставки per-invoice (`ORDER BY id` при выборке),
+  SQLite даёт это дёшево; следующий эффект счёта не обгоняет предыдущий.
+- Воркер — собственная функция `poll` у `createBilling`, не новый порт:
+  интервала/второй реализации для порта нет. Биллинг-эффекты не зависят от
+  того, запустил ли хост `queue:work`.
+- Доставка at-least-once; эффект обязан быть идемпотентным по
+  `effect_key`. В строке есть `status` (`pending|delivered|dead`),
+  `attempts`, `next_attempt_at`, `last_error`, `delivered_at`.
+
+### Ledger — иммутабельность и traceability
+
+`billing_ledger_entries` — append-only. SQLite-триггеры `BEFORE UPDATE` и
+`BEFORE DELETE` делают `RAISE(ABORT, ...)`; тест «attempt UPDATE/DELETE
+падает» пиннингует это физически. Каждая проводка несёт `invoice_id`,
+`attempt_id`, `inbox_id` (applied-строку), `event_id`, `entry_type`,
+знаковую сумму и валюту. Положительная сумма — начисление, отрицательная —
+компенсирующая проводка (возвраты в следующем срезе). Invoice statuses
+закрыты: `open | partially_paid | paid | partially_refunded | refunded |
+void`; refund-статусы зарезервированы под компенсирующие проводки.
+`UNIQUE(inbox_id, entry_type)` и `UNIQUE(event_id, entry_type)` — вторая
+линия защиты от дубля ledger.
+
+## Схема `002_billing_schema`
+
+Таблицы (полные DDL и CHECK-ограничения — в
+`packages/backend/billing/src/migrations.ts`):
+
+- `billing_invoices` — строковый `customer_id`, closed `status`, `currency`
+  (ISO 4217, заглавные), `total_minor`. `total_minor` равен сумме
+  `billing_invoice_items.amount_minor`; сервис проверяет и пишет итог в той же
+  транзакции, что и строки счёта.
+- `billing_invoice_items` — строки счёта с `quantity`,
+  `unit_amount_minor`, `amount_minor = quantity * unit_amount_minor` и
+  позицией.
+- `billing_payment_attempts` — вызывающий задаёт `id`; провайдер,
+  детерминированный `idempotency_key`, сумма/валюта, closed `status`,
+  nullable `provider_payment_id`/`payment_url` до `txn₂`;
+  `UNIQUE(provider, idempotency_key)` и partial unique по
+  `(provider, provider_payment_id)`.
+- `billing_inbox_events` — журнал исходов с provider-префиксным `event_id`,
+  `status`, `reason`, `raw_body`, ссылками и partial unique
+  `billing_inbox_one_resolution`.
+- `billing_ledger_entries` — append-only, `event_id`/`attempt_id`/`inbox_id`,
+  signed `amount_minor`, triggers на UPDATE/DELETE.
+- `billing_outbox` — `effect_key UNIQUE`, `invoice_id`, `inbox_id`,
+  `effect_type`, `payload_json`, статус/попытки/ошибка.
+
+`down` удаляет триггеры и таблицы в обратном порядке; миграция применяется
+раннером `@angarika/migrations` одной транзакцией и проверяется checksum.
+
+## Вне первого среза
+
+Подписки, автосписания, возвраты как API, налоги, скидки, dunning,
+многоскладская/многовалютная бухгалтерия, UI/админка. Ledger уже допускает
+компенсирующие проводки и refund-статусы, чтобы не перерезать этот путь.
+
+## Последствия
+
+- Новый публичный пакет; публикация после `payments`/`migrations`/
+  `storage-sqlite` по `PUBLISH_ORDER`.
+- Биллинг использует собственный SQLite-adapter и транзакции, а не
+  `StoragePort`; это осознанный прецедент для других транзакционных доменов.
+- Гарантия exactly-once относится к результату применения и ledger;
+  доставка/побочные эффекты остаются at-least-once и требуют идемпотентных
+  получателей.

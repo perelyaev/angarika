@@ -1,0 +1,56 @@
+{
+  "name": "@angarika/billing",
+  "version": "1.20.0",
+  "private": false,
+  "description": "Биллинг Angarika: счета, платежи, ledger, inbox/outbox на SQLite",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@angarika/migrations": "workspace:^",
+    "@angarika/payments": "workspace:^",
+    "@angarika/storage-sqlite": "workspace:^"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/perelyaev/angarika.git",
+    "directory": "packages/backend/billing"
+  },
+  "homepage": "https://angarika.ru",
+  "bugs": {
+    "url": "https://github.com/perelyaev/angarika/issues"
+  },
+  "keywords": [
+    "angarika",
+    "billing",
+    "invoices",
+    "ledger",
+    "inbox",
+    "outbox",
+    "sqlite"
+  ]
+}

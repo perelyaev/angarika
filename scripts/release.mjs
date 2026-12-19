@@ -56,6 +56,8 @@ const PUBLISH_ORDER = [
   '@angarika/queue-sqlite',
   '@angarika/node',
   '@angarika/payments',
+  // Биллинг строится поверх payments, migrations и storage-sqlite.
+  '@angarika/billing',
   '@angarika/auth',
   '@angarika/openapi',
   '@angarika/mcp',

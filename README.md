@@ -89,10 +89,11 @@ process.on('SIGTERM', () => {
 | `@angarika/queue`            | `QueuePort` + in-memory queue: at-most-once, delay, graceful close                            |
 | `@angarika/queue-sqlite`     | Durable `QueuePort` on `node:sqlite`: at-least-once, visibility, retry/DLQ                    |
 | `@angarika/payments`         | `PaymentProvider`: contract, memory and YooKassa, HMAC webhooks, durable events               |
+| `@angarika/billing`          | Invoices, payment attempts, append-only ledger and SQLite inbox/outbox                        |
 | `create-angarika`            | Project scaffolder (`npm create angarika`)                                                    |
 | `@angarika/cli`              | `angarika` CLI: IR, `make:*`, `generate:*`, `add render` / `add pwa`, doctor, dev/build/start |
 
-The release pipeline has **26** packages: 25 under `@angarika/*` plus
+The release pipeline has **27** packages: 26 under `@angarika/*` plus
 `create-angarika`, which is unscoped.
 
 ## Routes and validation
