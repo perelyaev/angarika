@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Metrics } from './index.js';
+import { Metrics } from './prometheus.js';
 
 describe('Metrics', () => {
   it('рендерит счётчик и гистограмму детерминированно', () => {

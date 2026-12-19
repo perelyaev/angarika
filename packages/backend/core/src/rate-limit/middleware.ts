@@ -1,4 +1,7 @@
-import { HttpError, type Context, type Middleware, type RateLimitPort } from '@angarika/core';
+import type { Context } from '../context.js';
+import { HttpError } from '../errors.js';
+import type { Middleware } from '../middleware.js';
+import type { RateLimitPort } from '../ports.js';
 
 export interface RateLimitMiddlewareOptions {
   limit: number;

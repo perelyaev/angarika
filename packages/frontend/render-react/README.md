@@ -209,4 +209,4 @@ ISR/revalidate, `loading.tsx`/`error.tsx`, layout data, RSC or Server Actions.
 Layouts are markup-only chains. One React render per request; data caching is
 `data()`'s responsibility.
 
-Security headers remain the transport's job (`@angarika/cors` / Node adapter).
+Security headers remain the transport's job (`@angarika/core` / Node adapter).

@@ -2,7 +2,7 @@
   "name": "@angarika/core",
   "version": "1.22.1",
   "private": false,
-  "description": "Ядро Angarika: Fetch API, роутер, middleware, контекст. Без зависимостей от Node",
+  "description": "Ядро Angarika: Fetch API, роутер, middleware, контекст, CORS, rate-limit и метрики. Без зависимостей от Node",
   "license": "MIT",
   "type": "module",
   "main": "dist/index.js",

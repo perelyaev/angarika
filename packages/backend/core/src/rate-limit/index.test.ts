@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createApp, type RequestLike } from '@angarika/core';
+import { createApp } from '../app.js';
+import type { RequestLike } from '../http.js';
 import { createMemoryRateLimit } from './memory.js';
 import { rateLimit } from './middleware.js';
 

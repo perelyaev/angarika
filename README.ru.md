@@ -69,9 +69,7 @@ process.on('SIGTERM', () => {
 
 | Пакет                        | Что делает                                                                           |
 | ---------------------------- | ------------------------------------------------------------------------------------ |
-| `@angarika/core`             | App, роутер, контекст, валидация, порты. Без `node:*`                                |
-| `@angarika/cors`             | CORS-middleware с явной политикой origin                                             |
-| `@angarika/metrics`          | Prometheus-метрики без зависимостей                                                  |
+| `@angarika/core`             | App, роутер, контекст, валидация, CORS, rate-limit, Prometheus-метрики; без `node:*` |
 | `@angarika/node`             | Адаптер `node:http`, статика с Range/ETag, graceful shutdown, fast-mode по умолчанию |
 | `@angarika/websocket`        | WebSocket-транспорт для Node (`ws`)                                                  |
 | `@angarika/auth`             | JWT HS256, `AuthPort`, guards `requireAuth`/`requireRole`                            |
@@ -87,13 +85,12 @@ process.on('SIGTERM', () => {
 | `@angarika/mail`             | `MailPort` и SMTP-клиент через submission-релей                                      |
 | `@angarika/storage`          | `StoragePort` + in-memory адаптер с TTL и префиксами                                 |
 | `@angarika/migrations`       | SQL-миграции и сиды: строгий порядок, checksum, rollback                             |
-| `@angarika/rate-limit`       | `RateLimitPort` + in-memory fixed-window адаптер                                     |
 | `@angarika/queue`            | `QueuePort` + in-memory очередь: at-most-once, delay, graceful close                 |
 | `@angarika/sqlite`           | SQLite-адаптеры на `node:sqlite`: очередь, KV-хранилище, миграции                    |
 | `create-angarika`            | Шаблон проекта (`npm create angarika`)                                               |
 | `@angarika/cli`              | CLI `angarika`: IR, `make:*`, `generate:*`, `add render`, doctor, dev/build/start    |
 
-В релизном конвейере **23** пакета: 22 под `@angarika/*` плюс
+В релизном конвейере **20** пакетов: 19 под `@angarika/*` плюс
 `create-angarika` — он вне скоупа.
 
 ## Роуты и валидация

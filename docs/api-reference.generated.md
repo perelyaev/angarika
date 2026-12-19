@@ -26,13 +26,7 @@
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `App`, `AsyncSchemaError`, `Context`, `HttpError`, `REQUEST_ID_PATTERN`, `Router`, `SEND_BACKPRESSURED`, `SEND_CLOSED`, `SEND_OK`, `SchemaIssuesError`, `VERSION`, `createApp`, `createRequestId`, `decodeBase64Url`, `defaultMessages`, `defineFeature`, `encodeBase64Url`, `errorCodes`, `isLogLevel`, `isValidCloseCode`, `logLevelWeight`, `nullLogger`, `operationIdOf`, `requireAuth`, `requireRole`, `runMiddleware`, `schemaIssuesError`, `toErrorResponse`, `toRawErrorResponse` | `AuthPort`, `CloseCode`, `CryptoPort`, `ErrorCode`, `FeatureDefinition`, `FeatureHealth`, `FeatureHealthStatus`, `FeatureHttpRoute`, `FeatureInstance`, `FeatureMigration`, `FeatureRoute`, `FeatureWebSocketRoute`, `Guard`, `GuardInfo`, `Handler`, `Handshake`, `HeadersLike`, `JsonSchema`, `LogFields`, `LogLevel`, `LoggerPort`, `MailMessage`, `MailPort`, `Match`, `Messages`, `MessagesOverride`, `Middleware`, `Next`, `Params`, `Principal`, `QueueConsumeOptions`, `QueueErrorHandler`, `QueueHandler`, `QueuePort`, `QueueTask`, `RateLimitOptions`, `RateLimitPort`, `RateLimitResult`, `RawBody`, `RawResponse`, `RedirectStatus`, `RequestLike`, `RequestMetricsPort`, `RouteInfo`, `RouteMethod`, `RouteOptions`, `RouteSchemas`, `SchemaIssues`, `SendStatus`, `SocketHandler`, `SocketLike`, `StandardSchemaV1`, `StoragePort`, `StorageSetOptions`, `TypedRouteContext`, `UpgradeAccept`, `UpgradeDecision`, `UpgradeReject`, `ValidatorPort`, `WebSocketMessageSchemas`, `WebSocketPort` |
-
-## @angarika/cors
-
-| Подпуть | Runtime | Типы |
-| --- | --- | --- |
-| `.` | `cors`, `installCors` | `CorsOptions` |
+| `.` | `App`, `AsyncSchemaError`, `Context`, `HttpError`, `MemoryRateLimit`, `Metrics`, `REQUEST_ID_PATTERN`, `Router`, `SEND_BACKPRESSURED`, `SEND_CLOSED`, `SEND_OK`, `SchemaIssuesError`, `VERSION`, `cors`, `createApp`, `createMemoryRateLimit`, `createRequestId`, `decodeBase64Url`, `defaultMessages`, `defineFeature`, `encodeBase64Url`, `errorCodes`, `installCors`, `isLogLevel`, `isValidCloseCode`, `logLevelWeight`, `nullLogger`, `operationIdOf`, `rateLimit`, `requireAuth`, `requireRole`, `runMiddleware`, `schemaIssuesError`, `toErrorResponse`, `toRawErrorResponse` | `AuthPort`, `CloseCode`, `CorsOptions`, `CryptoPort`, `ErrorCode`, `FeatureDefinition`, `FeatureHealth`, `FeatureHealthStatus`, `FeatureHttpRoute`, `FeatureInstance`, `FeatureMigration`, `FeatureRoute`, `FeatureWebSocketRoute`, `Guard`, `GuardInfo`, `Handler`, `Handshake`, `HeadersLike`, `JsonSchema`, `LogFields`, `LogLevel`, `LoggerPort`, `MailMessage`, `MailPort`, `Match`, `MemoryRateLimitOptions`, `Messages`, `MessagesOverride`, `Middleware`, `Next`, `Params`, `Principal`, `QueueConsumeOptions`, `QueueErrorHandler`, `QueueHandler`, `QueuePort`, `QueueTask`, `RateLimitMiddlewareOptions`, `RateLimitOptions`, `RateLimitPort`, `RateLimitResult`, `RawBody`, `RawResponse`, `RedirectStatus`, `RequestLike`, `RequestMetricsPort`, `RouteInfo`, `RouteMethod`, `RouteOptions`, `RouteSchemas`, `SchemaIssues`, `SendStatus`, `SocketHandler`, `SocketLike`, `StandardSchemaV1`, `StoragePort`, `StorageSetOptions`, `TypedRouteContext`, `UpgradeAccept`, `UpgradeDecision`, `UpgradeReject`, `ValidatorPort`, `WebSocketMessageSchemas`, `WebSocketPort` |
 
 ## @angarika/hub
 
@@ -53,12 +47,6 @@
 | --- | --- | --- |
 | `.` | `MCP_PROTOCOL_VERSION`, `RpcError`, `createMcpServer`, `generateTools`, `serveStdio` | `JsonSchema`, `McpOptions`, `McpServer`, `McpServerOptions`, `ToolDefinition` |
 
-## @angarika/metrics
-
-| Подпуть | Runtime | Типы |
-| --- | --- | --- |
-| `.` | `Metrics`, `startMetricsServer` | `MetricsServer` |
-
 ## @angarika/migrations
 
 | Подпуть | Runtime | Типы |
@@ -69,7 +57,7 @@
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `listen`, `nodeCrypto`, `resolvePath`, `serve`, `serveStatic`, `stderrLogger` | `HealthOptions`, `ListenHandle`, `ListenOptions`, `ListenStats`, `ResolveResult`, `ServeStaticOptions`, `ShutdownOptions`, `ShutdownResult`, `SocketState`, `StderrLoggerOptions`, `UpgradeContext`, `UpgradeListener` |
+| `.` | `listen`, `nodeCrypto`, `resolvePath`, `serve`, `serveStatic`, `startMetricsServer`, `stderrLogger` | `HealthOptions`, `ListenHandle`, `ListenOptions`, `ListenStats`, `MetricsServer`, `ResolveResult`, `ServeStaticOptions`, `ShutdownOptions`, `ShutdownResult`, `SocketState`, `StderrLoggerOptions`, `UpgradeContext`, `UpgradeListener` |
 
 ## @angarika/openapi
 
@@ -89,12 +77,6 @@
 | --- | --- | --- |
 | `.` | `MemoryQueue`, `createMemoryQueue` | `AtLeastOnceQueuePort`, `DeadLetter`, `DeadLetterListOptions`, `DeadLetterPage`, `DeadLetterQueuePort`, `MemoryQueueOptions`, `QueueConsumeOptions`, `QueueConsumer`, `QueueEnqueueOptions`, `QueueErrorHandler`, `QueueHandler`, `QueuePort`, `QueueProducerPort`, `QueueStats`, `QueueTask` |
 | `./feature` | `createQueueWorkerFeature` | `QueueWorkerFeatureDeps` |
-
-## @angarika/rate-limit
-
-| Подпуть | Runtime | Типы |
-| --- | --- | --- |
-| `.` | `MemoryRateLimit`, `createMemoryRateLimit`, `rateLimit` | `MemoryRateLimitOptions`, `RateLimitMiddlewareOptions` |
 
 ## @angarika/react
 

@@ -295,7 +295,7 @@ const manifest = await buildPages({
 - без MDX и frontmatter;
 - без RSC/Server Actions;
 - один React-рендер на запрос; кэш данных — ответственность `data`;
-- заголовки безопасности остаются в транспорте/`@angarika/cors`.
+- заголовки безопасности остаются в транспорте/`@angarika/core`.
 
 ## Проверка
 

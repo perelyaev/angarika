@@ -1,5 +1,5 @@
 import { createApp } from '@angarika/core';
-import { Metrics } from '@angarika/metrics';
+import { Metrics } from '@angarika/core';
 
 const _app = createApp().get('/x', () => 'ok');
 

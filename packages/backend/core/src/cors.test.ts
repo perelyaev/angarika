@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createApp } from '@angarika/core';
-import { installCors } from './index.js';
+import { createApp } from './app.js';
+import { installCors } from './cors.js';
 
 describe('cors', () => {
   it('preflight отдаёт заголовки и 204', async () => {

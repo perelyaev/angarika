@@ -9,13 +9,11 @@ API (см. `pnpm check:packages`).
 
 ## Core и транспорт
 
-| Пакет                 | Публичные точки входа | Назначение                                                                                                                               |
-| --------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `@angarika/core`      | `.`                   | `createApp`, `App`, `Context`, `HttpError`, `defineFeature`, `FeatureDefinition`, middleware, guards, IR                                 |
-| `@angarika/node`      | `.`                   | `serve`/`listen`, `ListenHandle`; `serveStatic`, `resolvePath`; `ready()` стартует фичи, `shutdown()` дренирует HTTP и вызывает `stop()` |
-| `@angarika/websocket` | `.`                   | WebSocket-транспорт и `websocket(app)` для `serve()`                                                                                     |
-| `@angarika/cors`      | `.`                   | CORS middleware                                                                                                                          |
-| `@angarika/metrics`   | `.`                   | Prometheus-метрики и `startMetricsServer`                                                                                                |
+| Пакет                 | Публичные точки входа | Назначение                                                                                                                                                  |
+| --------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@angarika/core`      | `.`                   | `createApp`, `App`, `Context`, `HttpError`, `defineFeature`, middleware, guards, IR; `cors`, `installCors`, `rateLimit`, `createMemoryRateLimit`, `Metrics` |
+| `@angarika/node`      | `.`                   | `serve`/`listen`, `ListenHandle`, `serveStatic`, `resolvePath`, `startMetricsServer`; `ready()`/`shutdown()`                                                |
+| `@angarika/websocket` | `.`                   | WebSocket-транспорт и `websocket(app)` для `serve()`                                                                                                        |
 
 ## Возможности и адаптеры
 
@@ -25,7 +23,6 @@ API (см. `pnpm check:packages`).
 | `@angarika/storage`    | `.`                   | `StoragePort` и memory KV                                                                           |
 | `@angarika/migrations` | `.`                   | `MigrationRunner`, `Migration`, `MigrationStore`                                                    |
 | `@angarika/sqlite`     | `.`                   | `createQueue`, `createStorage`, `createMigrationStore`; SQLite-адаптеры на `node:sqlite`            |
-| `@angarika/rate-limit` | `.`                   | rate-limit порт и memory-адаптер                                                                    |
 | `@angarika/mail`       | `.`                   | `MailPort` и SMTP-отправка                                                                          |
 | `@angarika/auth`       | `.`                   | `AuthPort`, JWT HS256-провайдер                                                                     |
 

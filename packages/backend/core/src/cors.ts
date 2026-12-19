@@ -1,4 +1,6 @@
-import type { App, Context, Middleware } from '@angarika/core';
+import type { App } from './app.js';
+import type { Context } from './context.js';
+import type { Middleware } from './middleware.js';
 
 export interface CorsOptions {
   origins: string | readonly string[] | ((origin: string) => boolean);

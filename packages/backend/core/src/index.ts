@@ -9,6 +9,7 @@ export {
 } from './app.js';
 export { requireAuth, requireRole, type AuthPort, type Guard, type Principal } from './auth.js';
 export { Context, type Params, type RedirectStatus } from './context.js';
+export { cors, installCors, type CorsOptions } from './cors.js';
 export {
   defineFeature,
   type FeatureDefinition,
@@ -31,6 +32,14 @@ export type { HeadersLike, RawBody, RawResponse, RequestLike } from './http.js';
 export type { MailMessage, MailPort } from './mail.js';
 export { runMiddleware, type Middleware, type Next } from './middleware.js';
 export type { RequestMetricsPort } from './metrics.js';
+export { Metrics } from './prometheus.js';
+export {
+  MemoryRateLimit,
+  createMemoryRateLimit,
+  rateLimit,
+  type MemoryRateLimitOptions,
+  type RateLimitMiddlewareOptions,
+} from './rate-limit/index.js';
 export type {
   CryptoPort,
   JsonSchema,

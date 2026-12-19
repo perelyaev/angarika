@@ -1,4 +1,4 @@
-import type { RateLimitOptions, RateLimitPort, RateLimitResult } from '@angarika/core';
+import type { RateLimitOptions, RateLimitPort, RateLimitResult } from '../ports.js';
 
 export interface MemoryRateLimitOptions {
   /** Частота sweep просроченных ключей (в consume). */

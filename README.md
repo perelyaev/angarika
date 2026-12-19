@@ -68,9 +68,7 @@ process.on('SIGTERM', () => {
 
 | Package                      | What it does                                                                                  |
 | ---------------------------- | --------------------------------------------------------------------------------------------- |
-| `@angarika/core`             | App, router, context, validation, ports. No `node:*` imports                                  |
-| `@angarika/cors`             | CORS middleware with explicit origin policy                                                   |
-| `@angarika/metrics`          | Prometheus text, loopback listener, zero dependencies                                         |
+| `@angarika/core`             | App, router, context, validation, CORS, rate-limit, Prometheus metrics; no `node:*` imports   |
 | `@angarika/node`             | `node:http` adapter, static files with Range/ETag, graceful shutdown, fast mode by default    |
 | `@angarika/websocket`        | WebSocket transport for Node (`ws`)                                                           |
 | `@angarika/auth`             | JWT HS256, `AuthPort`, `requireAuth`/`requireRole` guards                                     |
@@ -86,13 +84,12 @@ process.on('SIGTERM', () => {
 | `@angarika/mail`             | `MailPort` and SMTP submission client                                                         |
 | `@angarika/storage`          | `StoragePort` + in-memory adapter with TTL and prefixes                                       |
 | `@angarika/migrations`       | SQL migrations and seeds: strict order, checksum, rollback                                    |
-| `@angarika/rate-limit`       | `RateLimitPort` + in-memory fixed-window adapter                                              |
 | `@angarika/queue`            | `QueuePort` + in-memory queue: at-most-once, delay, graceful close                            |
 | `@angarika/sqlite`           | SQLite adapters on `node:sqlite`: queue, KV storage, migrations                               |
 | `create-angarika`            | Project scaffolder (`npm create angarika`)                                                    |
 | `@angarika/cli`              | `angarika` CLI: IR, `make:*`, `generate:*`, `add render` / `add pwa`, doctor, dev/build/start |
 
-The release pipeline has **23** packages: 22 under `@angarika/*` plus
+The release pipeline has **20** packages: 19 under `@angarika/*` plus
 `create-angarika`, which is unscoped.
 
 ## Routes and validation

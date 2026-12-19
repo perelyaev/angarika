@@ -22,6 +22,7 @@ import {
 
 export { nodeCrypto } from './crypto.js';
 export { stderrLogger, type StderrLoggerOptions } from './logger.js';
+export { startMetricsServer, type MetricsServer } from './metrics.js';
 export { serveStatic, type ServeStaticOptions } from './static.js';
 export { resolvePath, type ResolveResult } from './resolve.js';
 

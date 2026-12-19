@@ -20,8 +20,8 @@ node scripts/release.mjs minor --publish   # реально: bump + changelog + 
 - **Changelog** — из conventional commits с последнего тега (`git describe
 --tags`); группы `feat/fix/perf/docs/test/bench/...`, хеши и scope.
 - **Порядок публикации** — ядро → надстройщики:
-  `core → cors → metrics → testing → mail → storage →
-migrations → rate-limit → queue → sqlite → node → auth → openapi → mcp →
+  `core → testing → mail → storage →
+migrations → queue → sqlite → node → auth → openapi → mcp →
 hub → websocket → client-generator → react → vue → render-react →
 create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптеры React/Vue едут сразу после
   генератора: они зависят от его контракта (`AbortSignal` в `init`).
