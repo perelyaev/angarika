@@ -27,7 +27,7 @@ app.ws('/chat/:room', {
 История — opt-in: без `storage` `hub.history()` возвращает `[]`.
 
 ```ts
-import { createMemoryStorage } from '@angarika/storage';
+import { createMemoryStorage } from '@angarika/db';
 import { createHub } from '@angarika/hub';
 
 const hub = createHub({

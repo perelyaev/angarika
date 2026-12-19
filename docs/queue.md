@@ -1,7 +1,7 @@
 # Queue: фоновые задачи
 
 `QueuePort` — асинхронная очередь в ядре. Первая реализация —
-`@angarika/queue` (`MemoryQueue`) — живёт в процессе, без брокера.
+`@angarika/db` (`MemoryQueue`) — живёт в процессе, без брокера.
 Durable-вариант для single-node — [`@angarika/sqlite`](queue-sqlite.md)
 на SQLite (at-least-once, visibility timeout, retry/DLQ).
 
@@ -24,7 +24,7 @@ interface QueueTask {
 ```
 
 ```ts
-import { createMemoryQueue } from '@angarika/queue';
+import { createMemoryQueue } from '@angarika/db';
 
 const queue = createMemoryQueue();
 

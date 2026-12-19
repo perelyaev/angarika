@@ -20,15 +20,14 @@ node scripts/release.mjs minor --publish   # реально: bump + changelog + 
 - **Changelog** — из conventional commits с последнего тега (`git describe
 --tags`); группы `feat/fix/perf/docs/test/bench/...`, хеши и scope.
 - **Порядок публикации** — ядро → надстройщики:
-  `core → testing → mail → storage →
-migrations → queue → sqlite → node → auth → openapi → mcp →
+  `core → db → testing → mail → sqlite → node → auth → openapi → mcp →
 hub → websocket → client-generator → react → vue → render-react →
 create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптеры React/Vue едут сразу после
   генератора: они зависят от его контракта (`AbortSignal` в `init`).
   `@angarika/render-react` идёт после них: его runtime зависит только от `core`,
-  а React — peer-зависимость. `@angarika/sqlite` едет после `migrations`,
-  `storage` и `queue`: он реализует их SQLite-адаптеры. Сам пакет миграций
-  не тянет ни одной runtime-зависимости.
+  а React — peer-зависимость. `@angarika/sqlite` едет после `@angarika/db`:
+  он реализует его контракты. У `@angarika/db` нет runtime-зависимостей;
+  `@angarika/core` — только необязательный peer для подпути `./feature`.
 - **По умолчанию dry-run**: без `--publish` ничего не пишется и не
   публикуется.
 - **Bump, сборка и коммит — до публикации; тег — после**. Перед коммитом

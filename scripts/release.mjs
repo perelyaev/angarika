@@ -40,13 +40,11 @@ function runPnpm(args) {
 /** Порядок публикации: ядро → всё, что от него зависит; инструменты — рядом. */
 const PUBLISH_ORDER = [
   '@angarika/core',
+  // Контракты данных и memory-адаптеры; core — только необязательный peer для ./feature.
+  '@angarika/db',
   '@angarika/testing',
   '@angarika/mail',
-  '@angarika/storage',
-  // Миграции: порт и раннер без зависимостей; SQLite-драйвер живёт в sqlite.
-  '@angarika/migrations',
-  '@angarika/queue',
-  // SQLite-адаптеры зависят от migrations, storage и queue.
+  // SQLite-адаптеры зависят от контрактов @angarika/db.
   '@angarika/sqlite',
   '@angarika/node',
   '@angarika/auth',

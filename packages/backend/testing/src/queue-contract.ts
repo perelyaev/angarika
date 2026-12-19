@@ -17,7 +17,7 @@
 import { describe, expect, it } from 'vitest';
 
 /**
- * Структурные копии QueuePort/QueueTask, а не импорт из @angarika/queue:
+ * Структурные копии QueuePort/QueueTask, а не импорт из @angarika/db:
  * сьют должен компилироваться против произвольного адаптера и не тянуть
  * ядро или пакет очереди в runtime. Расхождение с портом ловит typecheck
  * самих адаптеров.

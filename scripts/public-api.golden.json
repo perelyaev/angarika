@@ -52,6 +52,31 @@
         "toRawErrorResponse"
       ]
     },
+    "@angarika/db": {
+      ".": [
+        "ChecksumMismatchError",
+        "DuplicateMigrationError",
+        "MemoryQueue",
+        "MemoryStorage",
+        "MigrationError",
+        "MigrationExecutionError",
+        "MigrationFileError",
+        "MigrationNameError",
+        "MigrationOrderError",
+        "MigrationRunner",
+        "MissingDownMigrationError",
+        "SeedExecutionError",
+        "checksumOf",
+        "createMemoryQueue",
+        "createMemoryStorage",
+        "discoverMigrations",
+        "discoverSeeds",
+        "normalizeSql"
+      ],
+      "./feature": [
+        "createQueueWorkerFeature"
+      ]
+    },
     "@angarika/hub": {
       ".": [
         "createHub",
@@ -74,24 +99,6 @@
         "createMcpServer",
         "generateTools",
         "serveStdio"
-      ]
-    },
-    "@angarika/migrations": {
-      ".": [
-        "ChecksumMismatchError",
-        "DuplicateMigrationError",
-        "MigrationError",
-        "MigrationExecutionError",
-        "MigrationFileError",
-        "MigrationNameError",
-        "MigrationOrderError",
-        "MigrationRunner",
-        "MissingDownMigrationError",
-        "SeedExecutionError",
-        "checksumOf",
-        "discoverMigrations",
-        "discoverSeeds",
-        "normalizeSql"
       ]
     },
     "@angarika/node": {
@@ -117,15 +124,6 @@
         "generateOpenApi"
       ]
     },
-    "@angarika/queue": {
-      ".": [
-        "MemoryQueue",
-        "createMemoryQueue"
-      ],
-      "./feature": [
-        "createQueueWorkerFeature"
-      ]
-    },
     "@angarika/sqlite": {
       ".": [
         "CannotRequeueError",
@@ -137,12 +135,6 @@
         "createMigrationStore",
         "createQueue",
         "createStorage"
-      ]
-    },
-    "@angarika/storage": {
-      ".": [
-        "MemoryStorage",
-        "createMemoryStorage"
       ]
     },
     "@angarika/testing": {
@@ -304,6 +296,47 @@
         "WebSocketPort"
       ]
     },
+    "@angarika/db": {
+      ".": [
+        "AtLeastOnceQueuePort",
+        "DeadLetter",
+        "DeadLetterListOptions",
+        "DeadLetterPage",
+        "DeadLetterQueuePort",
+        "MemoryQueueOptions",
+        "MemoryStorageOptions",
+        "MigrateOptions",
+        "MigrateResult",
+        "Migration",
+        "MigrationDriver",
+        "MigrationRecord",
+        "MigrationRunnerOptions",
+        "MigrationState",
+        "MigrationStatus",
+        "MigrationStatusValue",
+        "MigrationStep",
+        "MigrationStore",
+        "QueueConsumeOptions",
+        "QueueConsumer",
+        "QueueEnqueueOptions",
+        "QueueErrorHandler",
+        "QueueHandler",
+        "QueuePort",
+        "QueueProducerPort",
+        "QueueStats",
+        "QueueTask",
+        "RollbackOptions",
+        "RollbackResult",
+        "Seed",
+        "SeedOptions",
+        "SeedResult",
+        "StoragePort",
+        "StorageSetOptions"
+      ],
+      "./feature": [
+        "QueueWorkerFeatureDeps"
+      ]
+    },
     "@angarika/hub": {
       ".": [
         "BrokerPort",
@@ -328,26 +361,6 @@
         "McpServer",
         "McpServerOptions",
         "ToolDefinition"
-      ]
-    },
-    "@angarika/migrations": {
-      ".": [
-        "MigrateOptions",
-        "MigrateResult",
-        "Migration",
-        "MigrationDriver",
-        "MigrationRecord",
-        "MigrationRunnerOptions",
-        "MigrationState",
-        "MigrationStatus",
-        "MigrationStatusValue",
-        "MigrationStep",
-        "MigrationStore",
-        "RollbackOptions",
-        "RollbackResult",
-        "Seed",
-        "SeedOptions",
-        "SeedResult"
       ]
     },
     "@angarika/node": {
@@ -383,28 +396,6 @@
         "OpenApiServer"
       ]
     },
-    "@angarika/queue": {
-      ".": [
-        "AtLeastOnceQueuePort",
-        "DeadLetter",
-        "DeadLetterListOptions",
-        "DeadLetterPage",
-        "DeadLetterQueuePort",
-        "MemoryQueueOptions",
-        "QueueConsumeOptions",
-        "QueueConsumer",
-        "QueueEnqueueOptions",
-        "QueueErrorHandler",
-        "QueueHandler",
-        "QueuePort",
-        "QueueProducerPort",
-        "QueueStats",
-        "QueueTask"
-      ],
-      "./feature": [
-        "QueueWorkerFeatureDeps"
-      ]
-    },
     "@angarika/sqlite": {
       ".": [
         "DeadLetter",
@@ -414,13 +405,6 @@
         "SqliteQueueOptions",
         "SqliteQueueStats",
         "SqliteStorageOptions"
-      ]
-    },
-    "@angarika/storage": {
-      ".": [
-        "MemoryStorageOptions",
-        "StoragePort",
-        "StorageSetOptions"
       ]
     },
     "@angarika/testing": {

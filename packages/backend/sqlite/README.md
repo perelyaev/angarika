@@ -2,7 +2,7 @@
 
 Официальные адаптеры Angarika на встроенном `node:sqlite` (Node ≥ 24).
 Пакет технологический: контракты очереди и хранилища остаются в
-`@angarika/queue` и `@angarika/storage`, а здесь находятся их SQLite-реализации
+`@angarika/db` и `@angarika/db`, а здесь находятся их SQLite-реализации
 и драйвер миграций.
 
 ```ts
@@ -29,7 +29,7 @@ const migrations = createMigrationStore({
   DLQ, stats, graceful stop потребителя.
 - `createStorage` — JSON key-value с TTL, WAL, `busy_timeout`.
 - `createMigrationStore` — транзакционный `MigrationStore` для
-  `@angarika/migrations`: checksum, строгий порядок, rollback.
+  `@angarika/db`: checksum, строгий порядок, rollback.
 
 SQLite синхронный: операции блокируют event loop. Это официальный выбор для
 локального и single-node развёртывания; для нескольких инстансов и

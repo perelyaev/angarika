@@ -17,14 +17,12 @@ API (см. `pnpm check:packages`).
 
 ## Возможности и адаптеры
 
-| Пакет                  | Публичные точки входа | Назначение                                                                                          |
-| ---------------------- | --------------------- | --------------------------------------------------------------------------------------------------- |
-| `@angarika/queue`      | `.`, `./feature`      | `QueuePort`, профили at-least-once/DLQ, `QueueConsumer`, memory-очередь; `createQueueWorkerFeature` |
-| `@angarika/storage`    | `.`                   | `StoragePort` и memory KV                                                                           |
-| `@angarika/migrations` | `.`                   | `MigrationRunner`, `Migration`, `MigrationStore`                                                    |
-| `@angarika/sqlite`     | `.`                   | `createQueue`, `createStorage`, `createMigrationStore`; SQLite-адаптеры на `node:sqlite`            |
-| `@angarika/mail`       | `.`                   | `MailPort` и SMTP-отправка                                                                          |
-| `@angarika/auth`       | `.`                   | `AuthPort`, JWT HS256-провайдер                                                                     |
+| Пакет              | Публичные точки входа | Назначение                                                                                               |
+| ------------------ | --------------------- | -------------------------------------------------------------------------------------------------------- |
+| `@angarika/db`     | `.`, `./feature`      | `StoragePort`, `QueuePort`, memory-адаптеры, `MigrationRunner`; `./feature` — `createQueueWorkerFeature` |
+| `@angarika/sqlite` | `.`                   | `createQueue`, `createStorage`, `createMigrationStore`; SQLite-адаптеры на `node:sqlite`                 |
+| `@angarika/mail`   | `.`                   | `MailPort` и SMTP-отправка                                                                               |
+| `@angarika/auth`   | `.`                   | `AuthPort`, JWT HS256-провайдер                                                                          |
 
 ## Домены и рендеринг
 

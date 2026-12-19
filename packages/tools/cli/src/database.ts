@@ -4,15 +4,15 @@ import { CliError, ConfigNotFoundError, ExitCode, errorMessage } from './errors.
 import { directoryExists } from './project.js';
 import { importPackageModule, locateProjectPackage } from './packages.js';
 import type { AngarikaConfig, LoadedConfig } from './types.js';
-import type { Migration, MigrationStore, Seed } from '@angarika/migrations';
+import type { Migration, MigrationStore, Seed } from '@angarika/db';
 
 /** Публичная поверхность пакета миграций, которую CLI использует. */
-export type MigrationsModule = typeof import('@angarika/migrations');
+export type MigrationsModule = typeof import('@angarika/db');
 
 /** Публичная поверхность SQLite-пакета: фабрика стора миграций. */
 export type SqliteModule = typeof import('@angarika/sqlite');
 
-export const MIGRATIONS_PACKAGE = '@angarika/migrations';
+export const MIGRATIONS_PACKAGE = '@angarika/db';
 export const SQLITE_PACKAGE = '@angarika/sqlite';
 
 /** Env-переменные: те же настройки, что и `database` в конфиге. */

@@ -36,12 +36,12 @@ importers:
       '@angarika/auth':
         specifier: workspace:*
         version: link:../packages/backend/auth
+      '@angarika/db':
+        specifier: workspace:*
+        version: link:../packages/backend/db
       '@angarika/hub':
         specifier: workspace:*
         version: link:../packages/backend/hub
-      '@angarika/storage':
-        specifier: workspace:*
-        version: link:../packages/backend/storage
       '@angarika/websocket':
         specifier: workspace:*
         version: link:../packages/backend/node-ws
@@ -129,15 +129,33 @@ importers:
         specifier: 3.2.4
         version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
 
+  packages/backend/db:
+    devDependencies:
+      '@angarika/core':
+        specifier: workspace:^
+        version: link:../core
+      '@angarika/testing':
+        specifier: workspace:^
+        version: link:../testing
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 3.2.4
+        version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
+
   packages/backend/hub:
     dependencies:
       '@angarika/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
-      '@angarika/storage':
+      '@angarika/db':
         specifier: workspace:^
-        version: link:../storage
+        version: link:../db
       '@angarika/testing':
         specifier: workspace:^
         version: link:../testing
@@ -169,18 +187,6 @@ importers:
       '@angarika/core':
         specifier: workspace:^
         version: link:../core
-    devDependencies:
-      '@types/node':
-        specifier: ^26.6.11
-        version: 26.6.11
-      typescript:
-        specifier: 5.9.3
-        version: 5.9.3
-      vitest:
-        specifier: 3.2.4
-        version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
-
-  packages/backend/migrations:
     devDependencies:
       '@types/node':
         specifier: ^26.6.11
@@ -249,35 +255,11 @@ importers:
         specifier: 3.2.4
         version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
 
-  packages/backend/queue:
-    devDependencies:
-      '@angarika/core':
-        specifier: workspace:^
-        version: link:../core
-      '@angarika/testing':
-        specifier: workspace:^
-        version: link:../testing
-      '@types/node':
-        specifier: ^26.6.11
-        version: 26.6.11
-      typescript:
-        specifier: 5.9.3
-        version: 5.9.3
-      vitest:
-        specifier: 3.2.4
-        version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
-
   packages/backend/sqlite:
     dependencies:
-      '@angarika/migrations':
+      '@angarika/db':
         specifier: workspace:^
-        version: link:../migrations
-      '@angarika/queue':
-        specifier: workspace:^
-        version: link:../queue
-      '@angarika/storage':
-        specifier: workspace:^
-        version: link:../storage
+        version: link:../db
     devDependencies:
       '@angarika/testing':
         specifier: workspace:^
@@ -288,18 +270,6 @@ importers:
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
-      typescript:
-        specifier: 5.9.3
-        version: 5.9.3
-      vitest:
-        specifier: 3.2.4
-        version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
-
-  packages/backend/storage:
-    devDependencies:
-      '@angarika/testing':
-        specifier: workspace:^
-        version: link:../testing
       typescript:
         specifier: 5.9.3
         version: 5.9.3
@@ -440,9 +410,9 @@ importers:
         specifier: ^4.23.15
         version: 4.23.15
     devDependencies:
-      '@angarika/migrations':
+      '@angarika/db':
         specifier: workspace:^
-        version: link:../../backend/migrations
+        version: link:../../backend/db
       '@angarika/render-react':
         specifier: workspace:^
         version: link:../../frontend/render-react

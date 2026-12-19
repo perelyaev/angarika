@@ -1,4 +1,4 @@
-import type { Migration } from '@angarika/migrations';
+import type { Migration } from '@angarika/db';
 
 /**
  * Идентификатор внутренней миграции схемы очереди.

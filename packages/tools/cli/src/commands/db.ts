@@ -13,7 +13,7 @@ import {
   resolveDatabaseSettings,
   type DatabaseSettings,
 } from '../database.js';
-import type { MigrationRunner } from '@angarika/migrations';
+import type { MigrationRunner } from '@angarika/db';
 
 type DbKind = 'migrate' | 'status' | 'rollback' | 'seed';
 

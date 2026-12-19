@@ -1,4 +1,4 @@
-# 1.8.2 — дизайн `@angarika/queue-sqlite`
+# 1.8.2 — дизайн `@angarika/db-sqlite`
 
 Цель: durable `QueuePort` для single-node. At-least-once, SQLite WAL,
 несколько воркеров-процессов на одном файле. Не реализовано — сначала ревью.
@@ -127,7 +127,7 @@ pollIntervalMs?, batchSize?, drainTimeoutMs?, failedTtlMs?, busyTimeoutMs? })`
   задержка и backoff — одна колонка vailable_at.
 - Порядок доставки не гарантирован: retry/backoff и конкурентные воркеры
   ломают FIFO.
-- Таблицы создаются через @angarika/migrations (внутренняя миграция),
+- Таблицы создаются через @angarika/db (внутренняя миграция),
   не ad-hoc CREATE TABLE IF NOT EXISTS.
 - stats() — точка наблюдаемости: pending/reserved/dead counts.
 - Shutdown-release гонка: если handler завершится после drainTimeout,

@@ -1,6 +1,6 @@
 import { SEND_OK, type SendStatus, type SocketLike } from '@angarika/core';
 import { createHub } from '@angarika/hub';
-import { createMemoryStorage } from '@angarika/storage';
+import { createMemoryStorage } from '@angarika/db';
 
 /**
  * Бенч hub.broadcast: только hub + LocalBroker, без сети и backpressure.

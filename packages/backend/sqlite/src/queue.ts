@@ -7,8 +7,8 @@ import type {
   QueueConsumeOptions,
   QueueHandler,
   QueueTask,
-} from '@angarika/queue';
-import { MigrationExecutionError, MigrationRunner } from '@angarika/migrations';
+} from '@angarika/db';
+import { MigrationExecutionError, MigrationRunner } from '@angarika/db';
 import { createMigrationStore } from './migration-store.js';
 import { queueSchemaMigration } from './queue-migrations.js';
 

@@ -1,6 +1,6 @@
 import { describeQueuePortContract } from '@angarika/testing';
 import { afterEach } from 'vitest';
-import { createMemoryQueue } from './index.js';
+import { createMemoryQueue } from './memory.js';
 
 const opened: ReturnType<typeof createMemoryQueue>[] = [];
 

@@ -8,7 +8,7 @@ import {
   MissingDownMigrationError,
   ChecksumMismatchError,
   type Migration,
-} from '@angarika/migrations';
+} from '@angarika/db';
 import {
   createMigrationStore as createSqliteMigrationStore,
   MIGRATIONS_TABLE,

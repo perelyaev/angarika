@@ -426,8 +426,8 @@ describe('db:*: exit 3 — конфиг, драйвер, каталоги', () =
     const result = await runIn(directory, ['db:migrate']);
 
     expect(result.code).toBe(3);
-    expect(result.stderr).toContain('@angarika/migrations');
-    expect(result.stderr).toContain('npm i @angarika/migrations');
+    expect(result.stderr).toContain('@angarika/db');
+    expect(result.stderr).toContain('npm i @angarika/db');
   });
 });
 

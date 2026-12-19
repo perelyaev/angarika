@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import type { MigrationDriver, MigrationRecord, MigrationStore } from '@angarika/migrations';
+import type { MigrationDriver, MigrationRecord, MigrationStore } from '@angarika/db';
 
 /** Таблица применённых миграций: единственный источник правды о истории. */
 export const MIGRATIONS_TABLE = '_angarika_migrations';

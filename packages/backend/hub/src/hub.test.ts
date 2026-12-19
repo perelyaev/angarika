@@ -10,7 +10,7 @@ import {
   type SendStatus,
   type SocketLike,
 } from '@angarika/core';
-import { createMemoryStorage } from '@angarika/storage';
+import { createMemoryStorage } from '@angarika/db';
 import { MemorySocket, MemoryTransport } from '@angarika/testing';
 import { createLocalBroker } from './broker.js';
 import { createHub, type BackpressureInfo } from './hub.js';

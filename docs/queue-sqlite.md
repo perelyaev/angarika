@@ -47,7 +47,7 @@ await done;
 ## Схема и миграции
 
 Таблицы создаёт внутренняя миграция `001_queue_schema` через
-`@angarika/migrations` и SQLite-драйвер `SqliteMigrationStore` из
+`@angarika/db` и SQLite-драйвер `SqliteMigrationStore` из
 `@angarika/sqlite`; ad-hoc `CREATE TABLE` в runtime нет.
 
 ```sql

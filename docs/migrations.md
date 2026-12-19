@@ -1,12 +1,12 @@
 # Миграции и сиды
 
-`@angarika/migrations` — SQL-миграции с явными контрактами: строгий порядок,
+`@angarika/db` — SQL-миграции с явными контрактами: строгий порядок,
 SHA-256 checksum, транзакция на миграцию, dry-run и откат по шагам. Пакет без
 runtime-зависимостей: файлы читает загрузчик, SQL исполняет драйвер БД за
 портом. SQLite-драйвер живёт в `@angarika/sqlite`.
 
 ```bash
-npm i @angarika/migrations @angarika/sqlite
+npm i @angarika/db @angarika/sqlite
 ```
 
 ## Файлы
@@ -76,7 +76,7 @@ angarika db:seed               # выполнить seeds/*.sql
 ## Программный API
 
 ```ts
-import { MigrationRunner, discoverMigrations, discoverSeeds } from '@angarika/migrations';
+import { MigrationRunner, discoverMigrations, discoverSeeds } from '@angarika/db';
 import { createMigrationStore } from '@angarika/sqlite';
 
 const store = createMigrationStore({ path: './data/app.sqlite' });

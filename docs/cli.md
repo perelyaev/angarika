@@ -13,7 +13,7 @@ SQL-миграции (`db:*`), обработать durable-очередь (`que
   Фронтенд-адаптеры `@angarika/react|vue` CLI не
   тянет: `add render` лишь пишет файлы `web/`. Пакеты-генераторы и конвертер
   схем (`generate:*`) тоже берутся из проекта, а не из зависимостей CLI.
-  Так же и `db:*`: `@angarika/migrations` и драйвер
+  Так же и `db:*`: `@angarika/db` и драйвер
   (`@angarika/sqlite`) резолвятся из `node_modules` проекта.
   `queue:work`: `@angarika/sqlite` — тоже зависимость проекта.
 - **Не запускает сервер**: `route:list` и `doctor` импортируют только
@@ -533,11 +533,11 @@ angarika db:seed
 ```
 
 Миграции — SQL-файлы `<id>.up.sql` / `<id>.down.sql`, сиды — `<name>.sql`.
-Пакеты `@angarika/migrations` (раннер и порт) и `@angarika/sqlite`
+Пакеты `@angarika/db` (раннер и порт) и `@angarika/sqlite`
 (SQLite-драйвер) берутся из зависимостей проекта, как генераторы:
 
 ```bash
-npm i @angarika/migrations @angarika/sqlite
+npm i @angarika/db @angarika/sqlite
 ```
 
 Конфиг (`database` опционален; без него `db:*` завершится exit `3`):

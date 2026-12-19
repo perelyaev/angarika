@@ -52,7 +52,7 @@ storage.close(): void
 ## Драйвер миграций
 
 `@angarika/sqlite` содержит SQLite-реализацию порта
-`MigrationStore` из `@angarika/migrations`:
+`MigrationStore` из `@angarika/db`:
 
 ```ts
 import { createMigrationStore } from '@angarika/sqlite';

@@ -1,7 +1,7 @@
 # Storage: key-value порт
 
 `StoragePort` — асинхронное key-value хранилище в ядре. Реализации:
-`@angarika/storage` (`MemoryStorage`) — в процессе;
+`@angarika/db` (`MemoryStorage`) — в процессе;
 `@angarika/sqlite` — файл SQLite, данные переживают рестарт.
 Оба проходят один контракт-сьют `describeStorageContract` из
 `@angarika/testing`.
@@ -20,7 +20,7 @@ interface StoragePort {
 ```
 
 ```ts
-import { createMemoryStorage } from '@angarika/storage';
+import { createMemoryStorage } from '@angarika/db';
 
 const storage = createMemoryStorage();
 

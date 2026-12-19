@@ -21,17 +21,8 @@ function build(directory: string): void {
 export function setup(): void {
   build(CLI_DIR);
 
-  // sqlite зависит от migrations, queue и storage.
-  for (const name of [
-    'core',
-    'openapi',
-    'client',
-    'mcp',
-    'migrations',
-    'storage',
-    'queue',
-    'sqlite',
-  ]) {
+  // db — контракты данных; sqlite — их SQLite-реализация.
+  for (const name of ['core', 'openapi', 'client', 'mcp', 'db', 'sqlite']) {
     build(join(BACKEND_DIR, name));
   }
 }

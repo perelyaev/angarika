@@ -322,7 +322,7 @@ export async function writeGeneratorProject(
 
 /** Пакеты монорепы, на собранный dist которых ссылаются db-фикстуры. */
 const WORKSPACE_PACKAGES: Readonly<Record<string, string>> = {
-  '@angarika/migrations': 'migrations',
+  '@angarika/db': 'db',
   '@angarika/sqlite': 'sqlite',
 };
 
@@ -393,7 +393,7 @@ export async function writeDbProject(
   }
 
   if (options.packages !== false) {
-    await writeWorkspacePackage(directory, '@angarika/migrations');
+    await writeWorkspacePackage(directory, '@angarika/db');
     await writeWorkspacePackage(directory, '@angarika/sqlite');
   } else {
     // Каталоги нужны всегда: без пакетов ошибка должна быть про пакет.

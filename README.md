@@ -82,14 +82,12 @@ process.on('SIGTERM', () => {
 | `@angarika/pwa`              | PWA manifest, service worker and offline mutation queue                                       |
 | `@angarika/testing`          | `MemoryTransport` + contract suites for storage, rate-limit and queue                         |
 | `@angarika/mail`             | `MailPort` and SMTP submission client                                                         |
-| `@angarika/storage`          | `StoragePort` + in-memory adapter with TTL and prefixes                                       |
-| `@angarika/migrations`       | SQL migrations and seeds: strict order, checksum, rollback                                    |
-| `@angarika/queue`            | `QueuePort` + in-memory queue: at-most-once, delay, graceful close                            |
+| `@angarika/db`               | `StoragePort`, `QueuePort`, memory adapters, migrations; `./feature` for queue-worker binding |
 | `@angarika/sqlite`           | SQLite adapters on `node:sqlite`: queue, KV storage, migrations                               |
 | `create-angarika`            | Project scaffolder (`npm create angarika`)                                                    |
 | `@angarika/cli`              | `angarika` CLI: IR, `make:*`, `generate:*`, `add render` / `add pwa`, doctor, dev/build/start |
 
-The release pipeline has **20** packages: 19 under `@angarika/*` plus
+The release pipeline has **18** packages: 17 under `@angarika/*` plus
 `create-angarika`, which is unscoped.
 
 ## Routes and validation
@@ -219,7 +217,7 @@ export const data = async (ctx) => ({ name: await loadName(ctx.params.id) });
 sites. Values are JSON-compatible; the adapter serializes them.
 
 ```ts
-import { createMemoryStorage } from '@angarika/storage';
+import { createMemoryStorage } from '@angarika/db';
 import { createStorage } from '@angarika/sqlite';
 
 const memory = createMemoryStorage();

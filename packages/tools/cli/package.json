@@ -38,7 +38,7 @@
     "tsx": "^4.23.15"
   },
   "devDependencies": {
-    "@angarika/migrations": "workspace:^",
+    "@angarika/db": "workspace:^",
     "@angarika/render-react": "workspace:^",
     "@angarika/sqlite": "workspace:^",
     "@types/node": "^26.6.11",

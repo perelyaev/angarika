@@ -90,7 +90,7 @@ try {
   smoke(
     'queue-alone',
     `
-import { createMemoryQueue } from '@angarika/queue';
+import { createMemoryQueue } from '@angarika/db';
 ${waitFor}
 const queue = createMemoryQueue();
 const seen = [];
@@ -102,7 +102,7 @@ await consumer.stop();
 await queue.close();
 if (seen[0] !== 'smoke') throw new Error('queue-alone: handle did not receive task');
 `,
-    ['@angarika/queue'],
+    ['@angarika/db'],
   );
 
   smoke(
@@ -119,7 +119,7 @@ await consumer.stop();
 await queue.close();
 if (seen[0] !== 'sqlite-smoke') throw new Error('sqlite: queue consumer failed');
 `,
-    ['@angarika/sqlite', '@angarika/queue', '@angarika/storage', '@angarika/migrations'],
+    ['@angarika/sqlite', '@angarika/db'],
   );
 
   // testing не импортируется без vitest, но его упакованный манифест

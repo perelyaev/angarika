@@ -12,7 +12,7 @@
     "@angarika/auth": "workspace:*",
     "@angarika/hub": "workspace:*",
     "@angarika/websocket": "workspace:*",
-    "@angarika/storage": "workspace:*",
+    "@angarika/db": "workspace:*",
     "@hono/node-server": "^2.1.11",
     "@types/autocannon": "^7.12.7",
     "@types/express": "^5.0.6",

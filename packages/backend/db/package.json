@@ -1,10 +1,13 @@
 {
-  "name": "@angarika/queue",
+  "name": "@angarika/db",
   "version": "1.22.1",
   "private": false,
-  "description": "QueuePort и in-memory очередь задач для Angarika",
+  "description": "Контракты данных Angarika: StoragePort, QueuePort, миграции и memory-адаптеры",
   "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
@@ -21,7 +24,8 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -30,7 +34,7 @@
   },
   "dependencies": {},
   "peerDependencies": {
-    "@angarika/core": "^1.21.0"
+    "@angarika/core": "^1.22.1"
   },
   "peerDependenciesMeta": {
     "@angarika/core": {
@@ -47,7 +51,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/perelyaev/angarika.git",
-    "directory": "packages/backend/queue"
+    "directory": "packages/backend/db"
   },
   "homepage": "https://angarika.ru",
   "bugs": {
@@ -55,8 +59,9 @@
   },
   "keywords": [
     "angarika",
+    "storage",
     "queue",
-    "jobs",
-    "in-memory"
+    "migrations",
+    "db"
   ]
 }

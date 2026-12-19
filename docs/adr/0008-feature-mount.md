@@ -172,7 +172,7 @@ export interface FeatureHealth {
 
 export interface FeatureInstance {
   readonly routes?: readonly FeatureRoute[];
-  /** Только декларации; применение — через @angarika/migrations и адаптер. */
+  /** Только декларации; применение — через @angarika/db и адаптер. */
   readonly migrations?: readonly Migration[];
   start?(): Promise<void>;
   stop?(): Promise<void>;
@@ -227,7 +227,7 @@ lifecycle: start фич до готовности, после HTTP drain — sto
 
 Прежний `QueuePort` не позволял корректно остановить потребителя, не закрыв
 весь адаптер: `consume()` разрешался после `close()`. Теперь
-`@angarika/queue` возвращает handle потребителя через `openConsumer()`:
+`@angarika/db` возвращает handle потребителя через `openConsumer()`:
 у него есть `done` и идемпотентный `stop()`, который прекращает новые
 захваты и дожидается in-flight только этого потребителя. `close()` остаётся
 у владельца адаптера. Старый `consume()` сохранён как deprecated-обёртка
@@ -292,7 +292,7 @@ lifecycle: start фич до готовности, после HTTP drain — sto
 - Приватный payments-модуль использует тот же контракт: один
   `POST /payments/webhook` с `rawBody: true`, без lifecycle. Его код и
   HTTP-привязка не входят в публичный репозиторий.
-- Queue worker: `createQueueWorkerFeature()` из `@angarika/queue/feature`;
+- Queue worker: `createQueueWorkerFeature()` из `@angarika/db/feature`;
   `start()` открывает consumer, `stop()` отпускает только свой handle и ждёт
   in-flight; очередь не закрывается.
 - Hub: `createHubFeature()` из `@angarika/hub/feature`; опционально монтирует

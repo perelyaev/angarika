@@ -83,14 +83,12 @@ process.on('SIGTERM', () => {
 | `@angarika/pwa`              | Манифест, service worker и офлайн-очередь мутаций PWA                                |
 | `@angarika/testing`          | `MemoryTransport` + контракт-сьюты storage, rate-limit и очереди                     |
 | `@angarika/mail`             | `MailPort` и SMTP-клиент через submission-релей                                      |
-| `@angarika/storage`          | `StoragePort` + in-memory адаптер с TTL и префиксами                                 |
-| `@angarika/migrations`       | SQL-миграции и сиды: строгий порядок, checksum, rollback                             |
-| `@angarika/queue`            | `QueuePort` + in-memory очередь: at-most-once, delay, graceful close                 |
+| `@angarika/db`               | `StoragePort`, `QueuePort`, memory-адаптеры, миграции; `./feature` для queue-worker  |
 | `@angarika/sqlite`           | SQLite-адаптеры на `node:sqlite`: очередь, KV-хранилище, миграции                    |
 | `create-angarika`            | Шаблон проекта (`npm create angarika`)                                               |
 | `@angarika/cli`              | CLI `angarika`: IR, `make:*`, `generate:*`, `add render`, doctor, dev/build/start    |
 
-В релизном конвейере **20** пакетов: 19 под `@angarika/*` плюс
+В релизном конвейере **18** пакетов: 17 под `@angarika/*` плюс
 `create-angarika` — он вне скоупа.
 
 ## Роуты и валидация
@@ -213,7 +211,7 @@ export const data = async (ctx) => ({ name: await loadName(ctx.params.id) });
 места вызова. Значения — JSON-совместимые; сериализацию делает адаптер.
 
 ```ts
-import { createMemoryStorage } from '@angarika/storage';
+import { createMemoryStorage } from '@angarika/db';
 import { createStorage } from '@angarika/sqlite';
 
 const memory = createMemoryStorage();
