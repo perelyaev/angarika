@@ -9,6 +9,9 @@
 Архитектурный разбор и приоритетные направления развития:
 [docs/design/architecture-review-1.18.1.md](docs/design/architecture-review-1.18.1.md).
 
+Архитектура полного фреймворка из автономных и заменяемых пакетов:
+[docs/design/composable-architecture.md](docs/design/composable-architecture.md).
+
 Площадки для блога и продвижения:
 [docs/marketing/blog-channels.md](docs/marketing/blog-channels.md).
 
