@@ -15,6 +15,9 @@
 Одна архитектура для бэкенда, фронтенда и full-stack:
 [docs/design/adoption-ladder.md](docs/design/adoption-ladder.md).
 
+Локальная веб-консоль и облачный Angarika Portal:
+[docs/design/admin-and-portal.md](docs/design/admin-and-portal.md).
+
 Площадки для блога и продвижения:
 [docs/marketing/blog-channels.md](docs/marketing/blog-channels.md).
 
