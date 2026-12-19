@@ -49,13 +49,15 @@ API (см. `pnpm check:packages`).
   `BillingWithPages` с `listInboxPage` / `listLedgerPage` / `listDeadPage`.
   Внешние реализации `Billing` продолжают компилироваться.
 - `BillingPage<T>` — `{ items, nextCursor? }`; `nextCursor` отсутствует на
-  последней странице. Inbox/ledger идут по `id`, dead — по `(dead_at, id)`:
-  письмо, умершее после пройденного курсора, не теряется.
+  последней странице. Inbox/ledger идут по `id`, dead — по монотонному
+  `dead_seq`, поэтому письмо, умершее после пройденного курсора или внутри
+  того же batch-а, не теряется.
 - Admin HTTP (`GET /billing/admin/inbox`, `GET /billing/admin/outbox/dead`)
   принимает `?cursor=` и отдаёт следующую страницу телом-массивом плюс
   заголовком `x-next-cursor`. Для кросс-доменного SPA через `@angarika/cors`
   добавьте `exposedHeaders: ['x-next-cursor']` — по умолчанию браузер этот
-  заголовок не видит.
+  заголовок не видит. Маршруты принимают `BillingWithPages` (его возвращает
+  `createBilling`); внешняя реализация только `Billing` для них не подходит.
 - `POST .../payments`: `502 payment_provider_unavailable` — сбой провайдера
   (`PaymentProviderError`: сеть, HTTP, невалидный снимок);
   `500 billing_internal_error` — сбой storage/логики. Оба ответа содержат
@@ -94,7 +96,8 @@ API (см. `pnpm check:packages`).
 `queue-worker` при очереди с DLQ добавляет `details.queue` (`queued`,
 `reserved`, `dead`) и `deadLetters: degraded` при `dead > 0`; сбой `stats()`
 даёт `degraded` и `details.queueError`, а не зелёный статус. Billing-фича
-отдаёт `details.deadOutbox`, `details.poll` и lifecycle-проверки. Readiness —
+отдаёт `checks.poll`, `checks.deadOutbox`, `details.deadOutbox` и
+lifecycle-проверки. Readiness —
 `app.health()`; liveness — `/livez` из `@angarika/node`.
 
 См. [ADR 0008](adr/0008-feature-mount.md) и [составную архитектуру](design/composable-architecture.md).

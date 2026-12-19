@@ -79,6 +79,13 @@ function declarationOf(resolved) {
   return existsSync(path) ? path : null;
 }
 
+/** `export *` не даёт перечислить имена: такой вход нельзя снимать golden-ом. */
+function hasStarExport(resolved) {
+  const path = declarationOf(resolved);
+  if (path === null) return false;
+  return /export\s+\*\s+from/u.test(readFileSync(path, 'utf8'));
+}
+
 /**
  * Runtime-имена из .d.ts: `export declare ...` и `export { ... }` без `type`.
  * Нужен только для входов, которые нельзя импортировать без тест-раннера.
@@ -178,6 +185,12 @@ async function snapshot() {
       const resolved = resolve(packageDir, target);
       if (!existsSync(resolved)) {
         problems.push(`${name}: exports["${subpath}"] не собран: ${target}`);
+        continue;
+      }
+      if (hasStarExport(resolved)) {
+        problems.push(
+          `${name}: exports["${subpath}"] использует export * — golden не может перечислить имена`,
+        );
         continue;
       }
 

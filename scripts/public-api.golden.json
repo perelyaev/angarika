@@ -15,6 +15,7 @@
         "BILLING_SCHEMA_MIGRATION_ID",
         "BillingError",
         "PaymentProviderError",
+        "billingMigrations",
         "billingOutboxDeadAtMigration",
         "billingSchemaMigration",
         "createBilling",

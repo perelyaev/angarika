@@ -32,7 +32,7 @@ start/stop, health) и **payments-webhook** (аддитивные маршрут
 `demo/backend/server.ts`, `packages/backend/billing/src/http.ts`.
 
 - **Руками хоста:** `mkdir` каталогов; `MigrationRunner` +
-  `createSqliteMigrationStore` для `billingSchemaMigration`; открытие
+  `createSqliteMigrationStore` для `billingMigrations` (`002` + `003`); открытие
   `DatabaseSync`; выбор `MemoryPaymentProvider`/секрета; создание
   `createSqliteQueue`; `createBilling`; `queue.consume`; `setInterval` с
   `pollOutbox`; монтирование 5 HTTP-маршрутов и `payments/webhook`;
