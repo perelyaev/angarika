@@ -10,15 +10,6 @@
 | --- | --- | --- |
 | `.` | `jwtAuth`, `signJwt`, `verifyJwt` | `JwtAuthOptions`, `JwtSignOptions`, `JwtVerifyOptions` |
 
-## @angarika/billing
-
-| Подпуть | Runtime | Типы |
-| --- | --- | --- |
-| `.` | `BILLING_METADATA_ATTEMPT_ID`, `BILLING_METADATA_INVOICE_ID`, `BILLING_OUTBOX_DEAD_AT_MIGRATION_ID`, `BILLING_SCHEMA_MIGRATION_ID`, `BillingError`, `PaymentProviderError`, `billingMigrations`, `billingOutboxDeadAtMigration`, `billingSchemaMigration`, `createBilling`, `createMemoryBillingStore` | `ApplyBillingEventInput`, `BeginPaymentRejection`, `BeginPaymentStoreInput`, `BeginPaymentStoreResult`, `Billing`, `BillingErrorCode`, `BillingInboxEvent`, `BillingInboxStatus`, `BillingInvoiceStatus`, `BillingLedgerEntry`, `BillingLedgerEntryType`, `BillingOptions`, `BillingOutboxDeadEffect`, `BillingOutboxEffect`, `BillingOutboxHandler`, `BillingOutboxStatus`, `BillingPage`, `BillingPaymentAttemptStatus`, `BillingStore`, `BillingWithPages`, `CompletePaymentAttemptInput`, `CreateInvoiceInput`, `CreateInvoiceItemInput`, `Invoice`, `InvoiceItem`, `LegacySqliteBillingOptions`, `OutboxMarkFailedInput`, `PaymentAttempt`, `PollOutboxOptions`, `PollOutboxResult`, `StartPaymentInput` |
-| `./http` | `createBillingFeature`, `createInvoiceRoute`, `getInvoiceRoute`, `listDeadRoute`, `listInboxRoute`, `startPaymentRoute` | `BillingAdminRouteOptions`, `BillingCustomerIdResolver`, `BillingCustomerOptions`, `BillingFeatureDeps`, `BillingInvoiceAccess`, `BillingInvoiceRouteOptions` |
-| `./sqlite` | `createSqliteBillingStore` | `SqliteBillingStoreOptions` |
-| `./testing` | `describeBillingStoreContract` | `BillingStoreFactory` |
-
 ## @angarika/cli
 
 | Подпуть | Runtime | Типы |

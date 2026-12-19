@@ -155,7 +155,8 @@ admin-панель, миграции, React-хуки, совместимый д�
 появление необязательных пакетов и адаптеров:
 
 - PostgreSQL-адаптеры для storage, queue и migrations;
-- второй реальный адаптер `BillingStore` — PostgreSQL рядом с SQLite и memory;
+- второй реальный адаптер доменного хранилища (например, `BillingStore`
+  приватного billing-модуля) — PostgreSQL рядом с SQLite и memory;
 - OAuth/OIDC-провайдер, async-сессии и отзыв токенов;
 - multi-tenant policies и изоляция данных;
 - фоновые воркеры, наблюдаемость, outbox в промышленном объёме;

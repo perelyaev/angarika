@@ -123,44 +123,6 @@ if (seen[0] !== 'sqlite-smoke') throw new Error('queue-sqlite: consumer failed')
   );
 
   smoke(
-    'billing-root',
-    `
-import { createBilling, createMemoryBillingStore } from '@angarika/billing';
-const sqliteLoaded = (process.moduleLoadList ?? []).some((entry) =>
-  entry.toLowerCase().includes('sqlite'),
-);
-if (sqliteLoaded) throw new Error('billing root loaded node:sqlite');
-const store = createMemoryBillingStore();
-const provider = {
-  async createPayment(input) {
-    return {
-      paymentId: 'pay_smoke',
-      status: 'pending',
-      amount: input.amount,
-      currency: input.currency,
-      confirmationUrl: '/pay',
-    };
-  },
-  async getPayment() {
-    throw new Error('not used');
-  },
-  async handleWebhook() {
-    return { kind: 'ignored', providerType: 'none', raw: null };
-  },
-};
-const billing = createBilling({ store, provider, providerName: 'memory' });
-const invoice = await billing.createInvoice({
-  id: 'inv_smoke',
-  customerId: 'c',
-  currency: 'RUB',
-  items: [{ description: 'x', quantity: 1, unitAmountMinor: 100 }],
-});
-if (invoice.status !== 'open') throw new Error('billing-root: invoice not created');
-`,
-    ['@angarika/billing', '@angarika/migrations'],
-  );
-
-  smoke(
     'payments-alone',
     `
 import { createMemoryPaymentProvider, PaymentUnavailableError } from '@angarika/payments';

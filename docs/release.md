@@ -1,7 +1,7 @@
 # Релиз и scaffold
 
 > Версии `1.21.0` уже в registry. Изменения после неё (defineFeature, пилоты,
-> golden path, billing `dead_seq`, API-golden) требуют нового минора — минимум
+> golden path, API-golden) требуют нового минора — минимум
 > `1.22.0`: иначе `npm install` шаблона продолжит ставить старый CLI, и
 > golden path «из registry» будет падать не из-за кода.
 
@@ -21,7 +21,7 @@ node scripts/release.mjs minor --publish   # реально: bump + changelog + 
 --tags`); группы `feat/fix/perf/docs/test/bench/...`, хеши и scope.
 - **Порядок публикации** — ядро → надстройщики:
   `core → cors → metrics → testing → mail → storage → storage-sqlite →
-migrations → rate-limit → queue → queue-sqlite → node → payments → billing → auth → openapi → mcp →
+migrations → rate-limit → queue → queue-sqlite → node → payments → auth → openapi → mcp →
 hub → file-server → websocket → client-generator → react → vue → render-react →
 create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптеры React/Vue едут сразу после
   генератора: они зависят от его контракта (`AbortSignal` в `init`).

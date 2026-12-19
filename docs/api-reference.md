@@ -31,38 +31,13 @@ API (см. `pnpm check:packages`).
 | `@angarika/mail`           | `.`                   | `MailPort` и SMTP-отправка                                                                          |
 | `@angarika/auth`           | `.`                   | `AuthPort`, JWT HS256-провайдер                                                                     |
 
-## Платежи и биллинг
+## Платежи
 
-| Пакет                | Публичные точки входа | Назначение                                                                                                                      |
-| -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `@angarika/payments` | `.`                   | `PaymentProvider`, memory- и YooKassa-провайдеры, HMAC-вебхуки; `createPaymentWebhookRoute` (структурный контекст)              |
-| `@angarika/payments` | `./http`              | Angarika-привязка вебхука, `createPaymentWebhookFeature`, `requirePaymentProvider` с `HttpError`                                |
-| `@angarika/payments` | `./testing`           | `describePaymentEventConsumerContract`                                                                                          |
-| `@angarika/billing`  | `.`                   | доменный `createBilling({ store, provider })`, `BillingStore`, `BillingError`, memory-store; compat-обёртка старой SQLite-формы |
-| `@angarika/billing`  | `./sqlite`            | `createSqliteBillingStore`                                                                                                      |
-| `@angarika/billing`  | `./http`              | invoice/payment/admin routes, `createBillingFeature`                                                                            |
-| `@angarika/billing`  | `./testing`           | `describeBillingStoreContract`                                                                                                  |
-
-### Billing: страницы, ошибки и курсоры
-
-- `Billing` (опубликован в 1.21.0) не расширялся: `createBilling` возвращает
-  `BillingWithPages` с `listInboxPage` / `listLedgerPage` / `listDeadPage`.
-  Внешние реализации `Billing` продолжают компилироваться.
-- `BillingPage<T>` — `{ items, nextCursor? }`; `nextCursor` отсутствует на
-  последней странице. Inbox/ledger идут по `id`, dead — по монотонному
-  `dead_seq`, поэтому письмо, умершее после пройденного курсора или внутри
-  того же batch-а, не теряется.
-- Admin HTTP (`GET /billing/admin/inbox`, `GET /billing/admin/outbox/dead`)
-  принимает `?cursor=` и отдаёт следующую страницу телом-массивом плюс
-  заголовком `x-next-cursor`. Для кросс-доменного SPA через `@angarika/cors`
-  добавьте `exposedHeaders: ['x-next-cursor']` — по умолчанию браузер этот
-  заголовок не видит. Маршруты принимают `BillingWithPages` (его возвращает
-  `createBilling`); внешняя реализация только `Billing` для них не подходит.
-- `POST .../payments`: `502 payment_provider_unavailable` — сбой провайдера
-  (`PaymentProviderError`: сеть, HTTP, невалидный снимок);
-  `500 billing_internal_error` — сбой storage/логики. Оба ответа содержат
-  `retryWithSameAttemptId: true`, потому что pending-attempt и `idempotencyKey`
-  уже durable.
+| Пакет                | Публичные точки входа | Назначение                                                                                                         |
+| -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `@angarika/payments` | `.`                   | `PaymentProvider`, memory- и YooKassa-провайдеры, HMAC-вебхуки; `createPaymentWebhookRoute` (структурный контекст) |
+| `@angarika/payments` | `./http`              | Angarika-привязка вебхука, `createPaymentWebhookFeature`, `requirePaymentProvider` с `HttpError`                   |
+| `@angarika/payments` | `./testing`           | `describePaymentEventConsumerContract`                                                                             |
 
 ## Домены и рендеринг
 
@@ -95,9 +70,7 @@ API (см. `pnpm check:packages`).
 Наблюдаемость фич: `health()` возвращает `status`, `checks` и `details`.
 `queue-worker` при очереди с DLQ добавляет `details.queue` (`queued`,
 `reserved`, `dead`) и `deadLetters: degraded` при `dead > 0`; сбой `stats()`
-даёт `degraded` и `details.queueError`, а не зелёный статус. Billing-фича
-отдаёт `checks.poll`, `checks.deadOutbox`, `details.deadOutbox` и
-lifecycle-проверки. Readiness —
+даёт `degraded` и `details.queueError`, а не зелёный статус. Readiness —
 `app.health()`; liveness — `/livez` из `@angarika/node`.
 
 См. [ADR 0008](adr/0008-feature-mount.md) и [составную архитектуру](design/composable-architecture.md).

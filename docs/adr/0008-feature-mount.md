@@ -1,7 +1,8 @@
 # ADR 0008: `defineFeature` + `mount` — контракт фичи из инвентаризации
 
-Статус: принято; контракт `defineFeature`/`mount` и пилоты billing +
-payments-webhook реализованы 2026-12-19.
+Статус: принято; контракт `defineFeature`/`mount` и публичные пилоты
+payments-webhook, queue-worker, hub реализованы 2026-12-19. Billing-пилот
+перенесён в приватный пакет и в публичный репозиторий не входит.
 
 > **Граница документа.** Здесь описана только необязательная привязка
 > автономного модуля к `@angarika/core`. То, как сам модуль используется без
@@ -15,10 +16,10 @@ payments-webhook реализованы 2026-12-19.
 [ADR 0001](0001-ports-second-adapter.md) требует второй реальный адаптер до
 введения порта. Для `defineFeature` это означает: сначала выписать, что уже
 повторяется от приложения к приложению, и только потом проектировать
-интерфейс. Пилоты — **billing** (фоновый lifecycle: poll, queue worker,
-start/stop, health) и **payments-webhook** (аддитивные маршруты, rawBody,
-зависимости без lifecycle). Это два полюса; `hub` проверяет третий профиль
-(дренаж без собственных маршрутов) после стабилизации контракта.
+интерфейс. Исторически пилоты — **billing** (фоновый lifecycle: poll, queue
+worker, start/stop, health; теперь приватный модуль) и **payments-webhook**
+(аддитивные маршруты, rawBody, зависимости без lifecycle). Публичную
+проверку дополняют `queue-worker` и `hub` (дренаж без собственных маршрутов).
 
 ## Инвентаризация точек монтирования
 
@@ -26,10 +27,13 @@ start/stop, health) и **payments-webhook** (аддитивные маршрут
 повторяется и является кандидатом на перенос; что уникально и остаётся у хоста;
 порядок зависимостей/lifecycle; health.
 
-### Billing (demo)
+### Billing (приватный модуль, историческая инвентаризация)
 
 Точки: `demo/backend/billing.ts` `createDemoBillingRuntime`,
 `demo/backend/server.ts`, `packages/backend/billing/src/http.ts`.
+
+Код billing, demo и HTTP-привязка находятся вне публичного репозитория.
+Раздел сохранён как обоснование контракта `defineFeature`.
 
 - **Руками хоста:** `mkdir` каталогов; `MigrationRunner` +
   `createSqliteMigrationStore` для `billingMigrations` (`002` + `003`); открытие
@@ -279,10 +283,10 @@ lifecycle: start фич до готовности, после HTTP drain — sto
   декларации.
 - `@angarika/node`: `handle.ready()` ждёт `app.start()`, а `shutdown()`
   после HTTP drain вызывает `app.stop()`.
-- Billing: `createBillingFeature()` из `@angarika/billing/http`; routes
-  invoices/payments + опциональные admin routes; `start()` открывает свой
-  `queue.openConsumer()` и запускает poll, `stop()` останавливает их и ждёт
-  in-flight; store/queue/provider принадлежат хосту и не закрываются.
+- Приватный billing-модуль использует тот же контракт: `start()` открывает
+  свой `queue.openConsumer()` и запускает poll, `stop()` останавливает их и
+  ждёт in-flight; store/queue/provider принадлежат хосту и не закрываются.
+  Его код и фичевая привязка не входят в публичный репозиторий.
 - Payments: `createPaymentWebhookFeature()` из `@angarika/payments/http`;
   один `POST /payments/webhook` с `rawBody: true`, без lifecycle.
 - Queue worker: `createQueueWorkerFeature()` из `@angarika/queue/feature`;
@@ -291,8 +295,9 @@ lifecycle: start фич до готовности, после HTTP drain — sto
 - Hub: `createHubFeature()` из `@angarika/hub/feature`; опционально монтирует
   WS-маршрут через `webSocket: { path, handler, messages? }`; `stop()` ждёт
   `hub.drainHistory()`. Handler/бизнес-логика и соединения остаются у хоста.
-- Совместный тест четырёх пилотов (billing + payments-webhook + queue-worker +
-  hub) в одном приложении подтверждает критерий 2 `framework-finish.md`.
+- Совместный тест публичных пилотов (payments-webhook + queue-worker + hub)
+  в одном приложении подтверждает критерий 2 `framework-finish.md`;
+  billing-пилот проверяется в приватном репозитории.
 
 ## Semver и последствия
 
@@ -300,8 +305,9 @@ lifecycle: start фич до готовности, после HTTP drain — sto
 1.x; существующие приложения без mount не платят за lifecycle. Release-группы
 не фиксируем до стабилизации контракта (см.
 [`framework-finish.md`](../design/framework-finish.md)): пилоты могут изменить
-структуру точек входа. Пилоты billing + payments-webhook + queue-worker + hub
-прошли; контракт готов к реализации остальных крупных пакетов. Независимые
+структуру точек входа. Публичные пилоты payments-webhook + queue-worker + hub
+и приватный billing-пилот прошли; контракт готов к реализации остальных
+крупных пакетов. Независимые
 версии контрактов и пакетов — цель после этой
 стабилизации, см.
 [составную архитектуру](../design/composable-architecture.md#8-версии-и-полный-набор).

@@ -93,11 +93,10 @@ process.on('SIGTERM', () => {
 | `@angarika/queue`            | `QueuePort` + in-memory очередь: at-most-once, delay, graceful close               |
 | `@angarika/queue-sqlite`     | Durable `QueuePort` на `node:sqlite`: at-least-once, visibility, retry/DLQ         |
 | `@angarika/payments`         | `PaymentProvider`: контракт, memory и ЮKassa, HMAC-вебхуки, durable-события        |
-| `@angarika/billing`          | Счета, попытки оплаты, append-only ledger и SQLite inbox/outbox                    |
 | `create-angarika`            | Шаблон проекта (`npm create angarika`)                                             |
 | `@angarika/cli`              | CLI `angarika`: IR, `make:*`, `generate:*`, `add render`, doctor, dev/build/start  |
 
-В релизном конвейере **27** пакетов: 26 под `@angarika/*` плюс
+В релизном конвейере **26** пакетов: 25 под `@angarika/*` плюс
 `create-angarika` — он вне скоупа.
 
 ## Роуты и валидация
