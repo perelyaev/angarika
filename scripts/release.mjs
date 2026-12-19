@@ -442,7 +442,7 @@ async function main() {
     const publishArgs = ['--filter', name, 'publish', '--access', 'public', '--no-git-checks'];
 
     // 2FA интерактивно: OTP можно передать через NPM_OTP, чтобы серия
-    // из 22 пакетов не упиралась в TTL кода.
+    // из PUBLISH_ORDER не упиралась в TTL кода.
     if (process.env['NPM_OTP'] !== undefined) {
       publishArgs.push('--otp', process.env['NPM_OTP']);
     }

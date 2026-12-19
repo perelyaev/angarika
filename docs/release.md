@@ -18,7 +18,7 @@ node scripts/release.mjs minor --publish   # реально: bump + changelog + 
   `core → cors → metrics → testing → mail → storage → storage-sqlite →
 migrations → rate-limit → queue → queue-sqlite → node → auth → openapi → mcp →
 hub → file-server → websocket → client-generator → react → vue → render-react →
-create-angarika → cli` (24 пакета). Адаптеры React/Vue едут сразу после
+create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптеры React/Vue едут сразу после
   генератора: они зависят от его контракта (`AbortSignal` в `init`).
   `@angarika/render-react` идёт после них: его runtime зависит только от `core`,
   а React — peer-зависимость. `@angarika/migrations` едет
@@ -32,7 +32,7 @@ create-angarika → cli` (24 пакета). Адаптеры React/Vue едут 
   OpenAPI-артефакты не отстали от манифестов.
 - `--skip-tests` — осознанный выход (тесты уже прогнаны вручную); **в CI не
   использовать**: это последнее место, где тесты можно случайно обойти.
-- **2FA**: серия из 24 пакетов может не влезть в TTL одного OTP. Передайте
+- **2FA**: серия пакетов из `PUBLISH_ORDER` может не влезть в TTL одного OTP. Передайте
   код через `NPM_OTP=123456 node scripts/release.mjs 0.1.0 --publish` —
   скрипт добавит `--otp` к каждой публикации. Повторный запуск безопасен:
   уже опубликованная версия пропускается.
@@ -54,7 +54,7 @@ create-angarika → cli` (24 пакета). Адаптеры React/Vue едут 
    подождите ещё; staged-запись финализируется не мгновенно. Повторный
    `pnpm --filter <package> publish --access public --no-git-checks` после
    репликации либо пропустит версию, либо опубликует остаток.
-5. Тег создавайте только после того, как все 24 `latest` показывают нужную
+5. Тег создавайте только после того, как все пакеты из `PUBLISH_ORDER` показывают нужную
    версию; иначе тег будет указывать на неполный релиз.
 
 Публикация требует npm-логина; скрипт не хранит и не запрашивает токены.

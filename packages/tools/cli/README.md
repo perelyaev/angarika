@@ -54,6 +54,10 @@ config module). Without a config, commands that need one exit with code `3`.
 | `db:*`                | SQLite migrations/status/rollback/seeds from the IR contract      |
 | `queue:work`          | Worker for the durable `@angarika/queue-sqlite` queue             |
 
+`add pwa` генерирует `registerPwa(app)` и подключает его в `src/app.ts`;
+повторный вызов на том же `app` игнорируется (first-wins), параметры первого
+вызова сохраняются. После установки зависимостей: `npm run pwa:check`.
+
 Generators are resolved from the project's dependencies; routes with schemas
 need `zod >= 4` (or `generators.toJsonSchema` in the config). `--out` overrides
 the target path, `--check` regenerates in memory and exits `1` on drift,

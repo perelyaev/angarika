@@ -22,8 +22,10 @@ responseBody, needsAuth, nextAttemptAt, enqueuedAt }`. Порядок — `seq`,
   уникален для каждого enqueue. Lazy-совместимость 1.18.0 удалена после
   1.19: IndexedDB `DB_VERSION = 4` при открытой v3 один раз пересчитывает
   `scope`/`dedupeKey`/`bodyHash` всех записей; legacy `sent` без `bodyHash`
-  (тело уже потеряно) удаляется как терминальная запись. Runtime `add`
-  ищет только новый `dedupeKey`.
+  (тело уже потеряно) удаляется как терминальная запись; после этого тот же
+  `(scope, method, url, idempotencyKey)` можно enqueue повторно — защита
+  от дубля остаётся на серверном `Idempotency-Key`. Runtime `add` ищет только
+  новый `dedupeKey`.
 - `requestId` — маска ядра `[A-Za-z0-9._-]{8,128}`; константа сверяется
   тестом с `@angarika/core`.
 - Deny-list заголовков: `authorization`, `cookie`, `proxy-authorization`,

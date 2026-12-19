@@ -45,7 +45,8 @@ export const PWA_MODULE_TEMPLATE = `/**
  * /offline и иконки. version берётся из package.json: меняйте его при
  * изменении precached-контента. HTML-страницы должны подключить
  * <link rel="manifest" href="/manifest.webmanifest"> и
- * <script src="/pwa-register.js" defer></script>.
+ * <script src="/pwa-register.js" defer></script>. Повторный вызов на том же
+ * app игнорируется: побеждает первый вызов (first-wins).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -349,10 +350,13 @@ while ((importMatch = importPattern.exec(scannedApp.noComments)) !== null) {
     }
   }
 }
-check(
-  'app wiring: src/app.ts импортирует и вызывает registerPwa',
-  pwaBindings.some((local) => hasPwaCall(scannedApp.codeOnly, [local])),
-);
+const appWired = pwaBindings.some((local) => hasPwaCall(scannedApp.codeOnly, [local]));
+check('app wiring: src/app.ts импортирует и вызывает registerPwa', appWired);
+if (!appWired) {
+  console.log(
+    'HINT: если registerPwa импортирован как default или namespace — это ложный FAIL; проверьте подключение вручную.',
+  );
+}
 let idempotent = false;
 try {
   registerPwa(app);
