@@ -12,18 +12,22 @@ import { fileURLToPath } from 'node:url';
 
 const TEMPLATE = join(dirname(fileURLToPath(import.meta.url)), '..', 'template');
 
-/** Файлы шаблона, в которых подставляется имя проекта. */
+/**
+ * Пары «файл шаблона → файл проекта». Точка в имени только у gitignore:
+ * npm не кладёт `.gitignore` в tarball, поэтому он хранится как `gitignore`
+ * и разворачивается в `.gitignore` уже в проекте.
+ */
 const FILES = [
-  'package.json',
-  'tsconfig.json',
-  'tsconfig.build.json',
-  'angarika.config.ts',
-  'README.md',
-  'AGENTS.md',
-  '.gitignore',
-  'src/app.ts',
-  'src/server.ts',
-  'src/app.test.ts',
+  ['package.json', 'package.json'],
+  ['tsconfig.json', 'tsconfig.json'],
+  ['tsconfig.build.json', 'tsconfig.build.json'],
+  ['angarika.config.ts', 'angarika.config.ts'],
+  ['README.md', 'README.md'],
+  ['AGENTS.md', 'AGENTS.md'],
+  ['gitignore', '.gitignore'],
+  ['src/app.ts', 'src/app.ts'],
+  ['src/server.ts', 'src/server.ts'],
+  ['src/app.test.ts', 'src/app.test.ts'],
 ];
 
 export async function createProject(name, targetDirectory) {
@@ -47,12 +51,12 @@ export async function createProject(name, targetDirectory) {
   ).version;
   await mkdir(join(target, 'src'), { recursive: true });
 
-  for (const file of FILES) {
-    const source = await readFile(join(TEMPLATE, file), 'utf8');
+  for (const [from, to] of FILES) {
+    const source = await readFile(join(TEMPLATE, from), 'utf8');
     const content = source
       .replaceAll('{{name}}', packageName)
       .replaceAll('{{version}}', String(version));
-    await writeFile(join(target, file), content);
+    await writeFile(join(target, to), content);
   }
 
   return { packageName, target };

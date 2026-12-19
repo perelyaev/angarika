@@ -33,6 +33,8 @@ describe('create-angarika', () => {
     expect(existsSync(join(target, 'angarika.config.ts'))).toBe(true);
     expect(existsSync(join(target, 'tsconfig.build.json'))).toBe(true);
     expect(existsSync(join(target, 'AGENTS.md'))).toBe(true);
+    expect(existsSync(join(target, '.gitignore'))).toBe(true);
+    expect(existsSync(join(target, 'gitignore'))).toBe(false);
     expect(existsSync(join(target, 'README.md'))).toBe(true);
 
     const packageJson = readFileSync(join(target, 'package.json'), 'utf8');
