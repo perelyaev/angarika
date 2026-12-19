@@ -12,6 +12,9 @@
 Архитектура полного фреймворка из автономных и заменяемых пакетов:
 [docs/design/composable-architecture.md](docs/design/composable-architecture.md).
 
+Одна архитектура для бэкенда, фронтенда и full-stack:
+[docs/design/adoption-ladder.md](docs/design/adoption-ladder.md).
+
 Площадки для блога и продвижения:
 [docs/marketing/blog-channels.md](docs/marketing/blog-channels.md).
 
