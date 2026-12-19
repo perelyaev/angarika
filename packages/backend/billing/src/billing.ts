@@ -17,6 +17,23 @@ import {
   type BillingPaymentAttemptStatus,
 } from './types.js';
 
+export type BillingErrorCode = 'invalid' | 'conflict' | 'not_found';
+
+/**
+ * Типизированная ошибка сервиса. Наследует RangeError ради совместимости
+ * существующего поведения; HTTP-адаптер различает исходы по code, а не по
+ * тексту сообщения.
+ */
+export class BillingError extends RangeError {
+  readonly code: BillingErrorCode;
+
+  constructor(code: BillingErrorCode, message: string) {
+    super(message);
+    this.name = 'BillingError';
+    this.code = code;
+  }
+}
+
 export interface CreateInvoiceItemInput {
   readonly id?: string;
   readonly description: string;
@@ -328,21 +345,24 @@ function mapLedger(row: LedgerRow): BillingLedgerEntry {
 
 function normalizeCurrency(currency: string): string {
   if (!/^[A-Z]{3}$/u.test(currency)) {
-    throw new RangeError('billing.currency: ожидается ISO 4217 из трёх заглавных букв');
+    throw new BillingError(
+      'invalid',
+      'billing.currency: ожидается ISO 4217 из трёх заглавных букв',
+    );
   }
   return currency;
 }
 
 function requiredString(value: string, field: string): string {
   if (typeof value !== 'string' || value.trim() === '') {
-    throw new RangeError(`billing.${field}: непустая строка обязательна`);
+    throw new BillingError('invalid', `billing.${field}: непустая строка обязательна`);
   }
   return value;
 }
 
 function safeInteger(value: number, field: string, minimum: number): number {
   if (!Number.isSafeInteger(value) || value < minimum) {
-    throw new RangeError(`billing.${field}: целое >= ${String(minimum)} обязательно`);
+    throw new BillingError('invalid', `billing.${field}: целое >= ${String(minimum)} обязательно`);
   }
   return value;
 }
@@ -432,15 +452,16 @@ export function createBilling(options: BillingOptions): Billing {
       const id = input.id === undefined ? `inv_${randomUUID()}` : requiredString(input.id, 'id');
       const customerId = requiredString(input.customerId, 'customerId');
       const currency = normalizeCurrency(input.currency);
-      if (input.items.length === 0)
-        throw new RangeError('billing.items: нужна хотя бы одна строка');
+      if (input.items.length === 0) {
+        throw new BillingError('invalid', 'billing.items: нужна хотя бы одна строка');
+      }
       const items = input.items.map((item, position) => {
         const description = requiredString(item.description, 'description');
         const quantity = safeInteger(item.quantity, 'quantity', 1);
         const unitAmountMinor = safeInteger(item.unitAmountMinor, 'unitAmountMinor', 0);
         const amountMinor = quantity * unitAmountMinor;
         if (!Number.isSafeInteger(amountMinor)) {
-          throw new RangeError('billing.item.amountMinor: переполнение суммы строки');
+          throw new BillingError('invalid', 'billing.item.amountMinor: переполнение суммы строки');
         }
         return {
           id:
@@ -456,34 +477,45 @@ export function createBilling(options: BillingOptions): Billing {
       });
       const totalMinor = items.reduce((sum, item) => sum + item.amountMinor, 0);
       if (!Number.isSafeInteger(totalMinor) || totalMinor <= 0) {
-        throw new RangeError('billing.totalMinor: итог счёта должен быть положительным целым');
+        throw new BillingError(
+          'invalid',
+          'billing.totalMinor: итог счёта должен быть положительным целым',
+        );
       }
       const at = now();
-      withTransaction(db, () => {
-        if (findInvoiceRow(id) !== undefined) {
-          throw new RangeError(`billing: invoice ${id} уже существует`);
-        }
-        db.prepare(
-          `INSERT INTO billing_invoices
-            (id, customer_id, currency, status, total_minor, created_at, updated_at)
-           VALUES (?, ?, ?, 'open', ?, ?, ?)`,
-        ).run(id, customerId, currency, totalMinor, at, at);
-        for (const item of items) {
+      try {
+        withTransaction(db, () => {
+          if (findInvoiceRow(id) !== undefined) {
+            throw new BillingError('conflict', `billing: invoice ${id} уже существует`);
+          }
           db.prepare(
-            `INSERT INTO billing_invoice_items
-              (id, invoice_id, position, description, quantity, unit_amount_minor, amount_minor)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          ).run(
-            item.id,
-            id,
-            item.position,
-            item.description,
-            item.quantity,
-            item.unitAmountMinor,
-            item.amountMinor,
-          );
+            `INSERT INTO billing_invoices
+              (id, customer_id, currency, status, total_minor, created_at, updated_at)
+             VALUES (?, ?, ?, 'open', ?, ?, ?)`,
+          ).run(id, customerId, currency, totalMinor, at, at);
+          for (const item of items) {
+            db.prepare(
+              `INSERT INTO billing_invoice_items
+                (id, invoice_id, position, description, quantity, unit_amount_minor, amount_minor)
+               VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            ).run(
+              item.id,
+              id,
+              item.position,
+              item.description,
+              item.quantity,
+              item.unitAmountMinor,
+              item.amountMinor,
+            );
+          }
+        });
+      } catch (error) {
+        if (error instanceof BillingError) throw error;
+        if (findInvoiceRow(id) !== undefined) {
+          throw new BillingError('conflict', `billing: invoice ${id} уже существует`);
         }
-      });
+        throw error;
+      }
       const row = findInvoiceRow(id);
       if (row === undefined) throw new Error('billing: счёт не найден после создания');
       return readInvoice(row);
@@ -502,29 +534,41 @@ export function createBilling(options: BillingOptions): Billing {
 
       const prepared = withTransaction(db, () => {
         const invoice = findInvoiceRow(invoiceId);
-        if (invoice === undefined) throw new RangeError(`billing: invoice ${invoiceId} не найден`);
+        if (invoice === undefined) {
+          throw new BillingError('not_found', `billing: invoice ${invoiceId} не найден`);
+        }
         const existing = findAttemptRow(attemptId);
         if (existing !== undefined) {
           if (existing.invoice_id !== invoiceId) {
-            throw new RangeError(`billing: attemptId ${attemptId} уже привязан к другому invoice`);
+            throw new BillingError(
+              'conflict',
+              `billing: attemptId ${attemptId} уже привязан к другому invoice`,
+            );
           }
           if (existing.provider !== providerName) {
-            throw new RangeError(`billing: attemptId ${attemptId} принадлежит другому provider`);
+            throw new BillingError(
+              'conflict',
+              `billing: attemptId ${attemptId} принадлежит другому provider`,
+            );
           }
           if (input.amountMinor !== undefined && input.amountMinor !== existing.amount_minor) {
-            throw new RangeError('billing: amountMinor не совпадает с существующей попыткой');
+            throw new BillingError(
+              'conflict',
+              'billing: amountMinor не совпадает с существующей попыткой',
+            );
           }
           return { attempt: existing, needsProviderCall: existing.provider_payment_id === null };
         }
         if (invoice.status !== 'open' && invoice.status !== 'partially_paid') {
-          throw new RangeError(
+          throw new BillingError(
+            'conflict',
             `billing: invoice ${invoiceId} не принимает оплату (${invoice.status})`,
           );
         }
         const amountMinor = input.amountMinor ?? invoice.total_minor;
         safeInteger(amountMinor, 'amountMinor', 1);
         if (amountMinor > invoice.total_minor) {
-          throw new RangeError('billing: amountMinor больше суммы счёта');
+          throw new BillingError('invalid', 'billing: amountMinor больше суммы счёта');
         }
         const paid = (
           db
@@ -535,7 +579,7 @@ export function createBilling(options: BillingOptions): Billing {
             .get(invoiceId) as { readonly paid: number }
         ).paid;
         if (paid + amountMinor > invoice.total_minor) {
-          throw new RangeError('billing: платёж превышает остаток счёта');
+          throw new BillingError('conflict', 'billing: платёж превышает остаток счёта');
         }
         const at = now();
         const idempotencyKey = `billing:${invoiceId}:${attemptId}`;
@@ -792,7 +836,7 @@ export function createBilling(options: BillingOptions): Billing {
       safeInteger(limit, 'limit', 1);
       const status = listOptions.status;
       if (status !== undefined && !INBOX_STATUSES.includes(status)) {
-        throw new RangeError('billing: неизвестный статус inbox');
+        throw new BillingError('invalid', 'billing: неизвестный статус inbox');
       }
       const rows =
         status === undefined

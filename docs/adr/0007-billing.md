@@ -141,6 +141,16 @@ Partial unique index `billing_inbox_one_resolution` по `event_id` для
 - `pending`-эффект переживает рестарт процесса: после reopen БД
   `pollOutbox` подбирает закоммиченную строку; повторный poll её уже не
   видит. Это отдельный тест от restart-теста inbox/ledger.
+- **`dead` отпускает per-invoice барьер:** после статуса `dead` порядок
+  последующих эффектов этого счёта не гарантируется — следующий эффект может
+  быть доставлен без предыдущего. Это осознанный выбор: dead требует человека,
+  а копить очередь за ним нельзя. Восстановление — ручной разбор через
+  `listDead()`. Не «чинить» это молча ни в сторону блокировки, ни в сторону
+  авто-пропуска.
+- `dead`-payload и `reason` накапливаются осознанно (как DLQ) и пока не имеют
+  retention; при росте объёма нужна та же политика, что у inbox. Backoff
+  экспоненциальный без cap, но ограничен `maxOutboxAttempts`; при появлении
+  сетевых провайдеров эффектов может понадобиться cap/Retry-After.
 
 ### Ledger — иммутабельность и traceability
 
@@ -166,8 +176,8 @@ void`; refund-статусы зарезервированы под компен�
   транзакции, что и строки счёта. `id` — `TEXT PRIMARY KEY` (SQLite создаёт
   для него unique autoindex): invoiceId уникален, повторный/конкурентный
   `createInvoice` с тем же id не создаёт второй счёт; runtime проверяет
-  существующий id до INSERT и отдаёт `RangeError`, а PK остаётся последней
-  защитой при гонке.
+  существующий id до INSERT и отдаёт `BillingError('conflict')` (наследник
+  `RangeError`, для совместимости), а PK остаётся последней защитой при гонке.
 - `billing_invoice_items` — строки счёта с `quantity`,
   `unit_amount_minor`, `amount_minor = quantity * unit_amount_minor` и
   позицией.
@@ -200,10 +210,38 @@ Decimal-строки провайдера (`"100.00"`) не парсятся в 
 
 ## HTTP-маршруты
 
-В этом срезе runtime — сервисный слой `createBilling` (invoices, startPayment,
-inbox consumer, pollOutbox). HTTP-маршруты/роутер для биллинга — следующий
-шаг среза, а не случайное omission: они должны лишь вызвать сервисные методы
-и прокинуть `PaymentEvent` из очереди/вебхука payments.
+HTTP-адаптер живёт в subpath **`@angarika/billing/http`**; корневой импорт
+остаётся сервисным Node-only слоем. Runtime использует типизированный
+`BillingError` с кодами `invalid | conflict | not_found` (наследник
+`RangeError` для обратной совместимости); HTTP маппит по коду: 400/409/404.
+
+- `createInvoiceRoute` / `getInvoiceRoute` / `startPaymentRoute`:
+  `customerId(ctx)` и `canAccessInvoice(ctx, invoice)` — обязательные
+  host-колбэки; нет customerId → 401, чужой/неизвестный invoice → 404.
+  HTTP требует клиентский `invoiceId`: повтор того же содержимого возвращает
+  существующий счёт (`200`), тот же id с другим customer/currency/items — `409`.
+- `startPaymentRoute`: повтор с тем же `attemptId` идемпотентен. Сетевой сбой
+  провайдера/сбой после `createPayment` → `502` с телом
+  `{ "error": "payment_provider_unavailable", "retryWithSameAttemptId": true }`;
+  клиент обязан повторить с тем же `attemptId`, а не генерировать новый.
+  Provider-вызов идёт внутри HTTP-запроса; у ЮKassa default timeout 30 000 мс,
+  клиентский таймаут должен быть больше/уметь ретраить по тому же attemptId.
+- `listInboxRoute` / `listDeadRoute` — только read-only GET и только с
+  обязательным `admin(ctx)`; отсутствие колбэка бросает `TypeError` при
+  монтировании. Лимит по умолчанию маленький (20). Маршруты отдают сырые
+  события (включая `rawBody`/payload), поэтому защита и аудит — целиком на
+  хосте; в публичном demo это `DEMO_TOKEN` с ролью admin.
+- Ошибки 4xx идут штатным JSON ядра; 502 startPayment — явный JSON с
+  `retryWithSameAttemptId`. Сырые provider-ответы наружу не отдаются.
+- Вебхук не дублируется: demo монтирует `createPaymentWebhookRoute(provider,
+{ queue })` с `rawBody: true`; `200` только после durable enqueue, queue
+  worker применяет `billing.apply`, ack очереди — после commit.
+
+Demo (`demo/backend/billing.ts`) — первый живой потребитель:
+`payments webhook → SQLite queue → billing inbox/ledger → outbox poll`, с
+dev-only скриптом `demo/scripts/billing-simulate.mjs` для подписанного
+memory-вебхука. В demo `PAYMENTS_WEBHOOK_SECRET` берётся из env; без него
+генерируется эфемерный секрет и пишется в лог (только memory-provider).
 
 `down` удаляет триггеры и таблицы в обратном порядке; миграция применяется
 раннером `@angarika/migrations` одной транзакцией и проверяется checksum.

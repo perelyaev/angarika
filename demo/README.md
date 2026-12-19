@@ -28,6 +28,42 @@ pnpm --filter angarika-demo start
 # http://127.0.0.1:8790
 ```
 
+## Billing dogfooding
+
+Demo — первый живой потребитель связки `payments → queue → billing`:
+
+- `POST /payments/webhook` (rawBody) отдаёт `200` только после durable
+  enqueue в SQLite-очередь (`BILLING_QUEUE_DB`);
+- queue worker вызывает `billing.apply(event)`; ack очереди — только после
+  commit inbox/ledger/outbox;
+- `POST /billing/invoices`, `GET /billing/invoices/:id`,
+  `POST /billing/invoices/:id/payments` — HTTP-адаптер `@angarika/billing/http`.
+  Нужен `Authorization: Bearer $DEMO_TOKEN` (в demo это `demo-token`);
+- read-only `GET /billing/admin/inbox` и `GET /billing/admin/outbox/dead`
+  доступны только principal с ролью admin. Они отдают сырые события и payload
+  — защита целиком на хосте; это публичное демо, не production-панель;
+- pending outbox-эффекты переживают рестарт, `pollOutbox` доставляет их с
+  `effectKey` для идемпотентного получателя.
+
+Секрет вебхука memory-provider: `PAYMENTS_WEBHOOK_SECRET` из env (минимум 16
+символов). Если не задан, при старте генерируется эфемерный секрет и пишется
+в лог — только для demo; в реальном провайдере секрет не логируется.
+
+Ручной проход цепочки (dev-only, подписанный memory-вебхук; не HTTP-маршрут):
+
+```bash
+PAYMENTS_WEBHOOK_SECRET=change-me-demo-webhook-secret \
+  pnpm --filter angarika-demo start
+
+PAYMENTS_WEBHOOK_SECRET=change-me-demo-webhook-secret \
+  DEMO_URL=http://127.0.0.1:8790 \
+  node demo/scripts/billing-simulate.mjs
+```
+
+Скрипт создаёт счёт, стартует payment attempt, подписывает `payment.succeeded`
+исходным JSON и ждёт перехода счёта в `paid`. В production demo секрет должен
+быть задан в `/etc/angarika-demo/demo.env`, а не в репозитории.
+
 ## Анти-спам
 
 - rate limit по IP: 5 сообщений в час; ключ — `ctx.ip`, транспорт доверяет

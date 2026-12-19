@@ -4,6 +4,7 @@ import { websocket } from '@angarika/websocket';
 import { SmtpMail } from '@angarika/mail';
 import { createMemoryStorage } from '@angarika/storage';
 import { createDemoApp } from './app.js';
+import { createDemoBillingRuntime, mountDemoBilling } from './billing.js';
 
 const smtpHost = process.env.SMTP_HOST;
 const smtpFrom = process.env.SMTP_FROM;
@@ -40,6 +41,12 @@ const app = createDemoApp({
   metrics,
 });
 
+const billingRuntime = await createDemoBillingRuntime({
+  billingPath: process.env.BILLING_DB ?? '.data/billing.sqlite',
+  queuePath: process.env.BILLING_QUEUE_DB ?? '.data/billing-queue.sqlite',
+});
+mountDemoBilling(app, billingRuntime);
+
 const handle = serve(app, {
   port: Number(process.env.PORT ?? 8790),
   host: process.env.HOST ?? '127.0.0.1',
@@ -68,6 +75,7 @@ const stop = async (): Promise<void> => {
   if (stopping) return;
   stopping = true;
   await handle.shutdown();
+  await billingRuntime.close();
   await metricsServer.close();
   process.exit(0);
 };

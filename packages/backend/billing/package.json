@@ -13,7 +13,13 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./http": {
+      "types": "./dist/http.d.ts",
+      "import": "./dist/http.js",
+      "default": "./dist/http.js"
     },
     "./package.json": "./package.json"
   },
@@ -26,11 +32,13 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@angarika/core": "workspace:^",
     "@angarika/migrations": "workspace:^",
     "@angarika/payments": "workspace:^",
     "@angarika/storage-sqlite": "workspace:^"
   },
   "devDependencies": {
+    "@angarika/node": "workspace:^",
     "@types/node": "^26.6.11",
     "typescript": "5.9.3",
     "vitest": "3.2.4"

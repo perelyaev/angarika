@@ -48,6 +48,47 @@ await billing.pollOutbox({ handler: async (effect) => deliver(effect) });
 для идемпотентности. Сетевые вызовы провайдера и обработчик outbox выполняются
 вне SQLite-транзакций.
 
+Ошибки сервиса типизированы: `BillingError` с `code: 'invalid' | 'conflict' |
+'not_found'` (наследник `RangeError` для совместимости). HTTP-адаптер
+маппит их в 400/409/404, не разбирая текст сообщения.
+
+## HTTP-адаптер (`@angarika/billing/http`)
+
+```ts
+import {
+  createInvoiceRoute,
+  getInvoiceRoute,
+  listDeadRoute,
+  listInboxRoute,
+  startPaymentRoute,
+} from '@angarika/billing/http';
+
+const auth = {
+  customerId: (ctx) => ctx.principal?.id, // обязателен
+  canAccessInvoice: (ctx, invoice) => ctx.principal?.id === invoice.customerId, // обязателен
+};
+
+app.post('/billing/invoices', createInvoiceRoute(billing, { customerId: auth.customerId }));
+app.get('/billing/invoices/:id', getInvoiceRoute(billing, auth));
+app.post('/billing/invoices/:id/payments', startPaymentRoute(billing, auth));
+
+// Read-only ops; admin обязателен и проверяется на монтировании.
+const admin = (ctx) => ctx.principal?.roles?.includes('admin') === true;
+app.get('/billing/admin/inbox', listInboxRoute(billing, { admin, limit: 20 }));
+app.get('/billing/admin/outbox/dead', listDeadRoute(billing, { admin, limit: 20 }));
+```
+
+`createInvoice` в HTTP: `invoiceId` — ключ идемпотентности, повтор того же
+содержимого возвращает существующий счёт (`200`), другой content — `409`.
+`startPayment` при сбое возвращает `502` с `retryWithSameAttemptId: true`:
+повторяйте с тем же `attemptId`. У ЮKassa таймаут 30 000 мс внутри запроса;
+клиентский таймаут должен это учитывать. Админские маршруты отдают сырые
+события (включая `rawBody`/payload) — их защита целиком на хосте.
+
+Demo-цепочка (`demo/backend/billing.ts`): payments webhook → SQLite queue →
+billing inbox/ledger → outbox. `demo/scripts/billing-simulate.mjs` — dev-only
+симулятор подписанного вебхука; это не HTTP-маршрут.
+
 Ключевые инварианты: provider-prefixed `event_id` в inbox, metadata
 `billingInvoiceId`/`billingAttemptId` как связка с PaymentEvent, ledger
 защищён SQLite-триггерами от UPDATE/DELETE, outbox с уникальным `effect_key`

@@ -99,6 +99,9 @@ importers:
 
   demo:
     dependencies:
+      '@angarika/billing':
+        specifier: workspace:*
+        version: link:../packages/backend/billing
       '@angarika/core':
         specifier: workspace:*
         version: link:../packages/backend/core
@@ -114,9 +117,18 @@ importers:
       '@angarika/metrics':
         specifier: workspace:*
         version: link:../packages/backend/metrics
+      '@angarika/migrations':
+        specifier: workspace:*
+        version: link:../packages/backend/migrations
       '@angarika/node':
         specifier: workspace:*
         version: link:../packages/backend/node
+      '@angarika/payments':
+        specifier: workspace:*
+        version: link:../packages/backend/payments
+      '@angarika/queue-sqlite':
+        specifier: workspace:*
+        version: link:../packages/backend/queue-sqlite
       '@angarika/rate-limit':
         specifier: workspace:*
         version: link:../packages/backend/rate-limit
@@ -222,6 +234,9 @@ importers:
 
   packages/backend/billing:
     dependencies:
+      '@angarika/core':
+        specifier: workspace:^
+        version: link:../core
       '@angarika/migrations':
         specifier: workspace:^
         version: link:../migrations
@@ -232,6 +247,9 @@ importers:
         specifier: workspace:^
         version: link:../storage-sqlite
     devDependencies:
+      '@angarika/node':
+        specifier: workspace:^
+        version: link:../node
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11

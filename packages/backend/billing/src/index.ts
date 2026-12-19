@@ -9,8 +9,10 @@ export {
 } from './types.js';
 export { BILLING_SCHEMA_MIGRATION_ID, billingSchemaMigration } from './migrations.js';
 export {
+  BillingError,
   createBilling,
   type Billing,
+  type BillingErrorCode,
   type BillingInboxEvent,
   type BillingLedgerEntry,
   type BillingOptions,

@@ -11,11 +11,15 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@angarika/billing": "workspace:*",
     "@angarika/core": "workspace:*",
     "@angarika/hub": "workspace:*",
     "@angarika/mail": "workspace:*",
     "@angarika/metrics": "workspace:*",
+    "@angarika/migrations": "workspace:*",
     "@angarika/node": "workspace:*",
+    "@angarika/payments": "workspace:*",
+    "@angarika/queue-sqlite": "workspace:*",
     "@angarika/websocket": "workspace:*",
     "@angarika/rate-limit": "workspace:*",
     "@angarika/file-server": "workspace:*",
