@@ -119,6 +119,7 @@ describe('add pwa', () => {
     };
     expect(manifest.dependencies?.['@angarika/pwa']).toBe(`^${cliVersion}`);
     expect(manifest.scripts?.['pwa:check']).toBe('tsx scripts/pwa-check.ts');
+    expect(manifest.scripts?.['deploy-check']).toBe('npm run doctor && npm run pwa:check');
     expect(manifest.devDependencies?.tsx).toBe('^4.23.15');
 
     const appAfter = await readFileIn(directory, 'src/app.ts');

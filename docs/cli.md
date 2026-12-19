@@ -6,9 +6,10 @@ IR-маршруты, создать файл роута или middleware, до�
 SQL-миграции (`db:*`), обработать durable-очередь (`queue:work`), проверить
 проект (`doctor`) и запустить `dev`/`build`/`start` через скрипты проекта.
 
-- **Две runtime-зависимости — `create-angarika`** (команда `new`) и `tsx`
+- **Три runtime-зависимости — `create-angarika`** (команда `new`), `tsx`
   (загрузка `angarika.config.ts` и app-модуля с импортами `./x.js` → `./x.ts`,
-  чего Node type-stripping не умеет), остальное — только `node:*`.
+  чего Node type-stripping не умеет) и `@angarika/core` (PWA-рецепт и
+  route-scan), остальное — только `node:*`.
   Фронтенд-адаптеры `@angarika/react|vue` CLI не
   тянет: `add render` лишь пишет файлы `web/`. Пакеты-генераторы и конвертер
   схем (`generate:*`) тоже берутся из проекта, а не из зависимостей CLI.
@@ -412,6 +413,7 @@ next }` (`package` содержит `changed`, `actions`, `conflicts`);
 ```bash
 npm install
 npm run pwa:check
+npm run deploy-check   # doctor + pwa:check; скрипт добавлен вместе с add pwa
 ```
 
 `pwa:check` поднимает `createPwaApp()` in-process и проверяет: MIME и
@@ -696,7 +698,7 @@ const registry = new CommandRegistry().register(hello);
   устанавливает их сам и не подставляет схемы в обход валидатора.
 - `add render` только пишет `web/` и не ставит зависимости и не создаёт
   workspace: следующий шаг — `cd web && npm install`.
-- `add pwa` ставит маршруты уровня А и `pwa:check`, но не ставит зависимости
+- `add pwa` ставит маршруты уровня А, `pwa:check` и `deploy-check`, но не ставит зависимости
   и не запускает проверку автоматически: следующий шаг — `npm install &&
 npm run pwa:check`. Офлайн-очередь уровня Б в рецепт не входит.
 - Запрет top-level `listen`/`serve` — эвристика по исходнику (комментарии,

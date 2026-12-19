@@ -12,14 +12,17 @@ const handle = serve(app, {
 });
 
 await handle.ready();
-console.log(`{{name}}: http://127.0.0.1:${String(handle.port)}`);
+console.log(
+  `{{name}}: http://${String(process.env['HOST'] ?? '127.0.0.1')}:${String(handle.port)}`,
+);
 
 let stopping = false;
 const stop = async (): Promise<void> => {
   if (stopping) return;
   stopping = true;
-  await handle.shutdown();
-  process.exit(0);
+  const outcome = await handle.shutdown();
+  // timeout — часть соединений закрыта принудительно; это не успешный drain.
+  process.exit(outcome === 'timeout' ? 1 : 0);
 };
 
 process.on('SIGTERM', () => void stop());

@@ -12,8 +12,7 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "doctor": "angarika doctor",
-    "deploy-check": "npm run doctor && npm run pwa:check"
+    "doctor": "angarika doctor"
   },
   "dependencies": {
     "@angarika/core": "^{{version}}",

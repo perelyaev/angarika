@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { tsImport } from 'tsx/esm/api';
 import { CliError, ConfigNotFoundError, ExitCode, errorMessage } from './errors.js';
 import { findTopLevelServerStart } from './scan.js';
 import type {
@@ -31,19 +30,44 @@ export const PACKAGE_JSON_FIELD = 'angarika';
 /** Модульный загрузчик подменяем: тесты и встраивание не должны зависеть от Vite. */
 export type ModuleImporter = (url: string) => Promise<Record<string, unknown>>;
 
+const TYPESCRIPT_ENTRY = /\.(?:ts|tsx|mts|cts)$/u;
+
+/**
+ * TS-входы грузятся только через tsx: Node type-stripping не резолвит
+ * `./x.js` → `./x.ts`. Раньше fallback запускался после неудачного нативного
+ * импорта, из-за чего модуль с побочными эффектами исполнялся дважды, а
+ * настоящая ошибка зависимости маскировалась ошибкой резолва.
+ */
 export const defaultModuleImporter: ModuleImporter = async (url) => {
-  try {
-    return (await import(/* @vite-ignore */ url)) as Record<string, unknown>;
-  } catch (error) {
-    // Node type-stripping не резолвит `./x.js` → `./x.ts`; tsx делает это
-    // для app/config, которые импортируют локальные TS-модули.
-    try {
-      return (await tsImport(url, { parentURL: import.meta.url })) as Record<string, unknown>;
-    } catch {
-      throw error;
-    }
+  if (TYPESCRIPT_ENTRY.test(new URL(url).pathname)) {
+    // Ленивый импорт: esbuild нужен только при загрузке TS-входа.
+    const { tsImport } = await import('tsx/esm/api');
+    return unwrapTsxModule(
+      (await tsImport(url, { parentURL: import.meta.url })) as Record<string, unknown>,
+    );
   }
+
+  return (await import(/* @vite-ignore */ url)) as Record<string, unknown>;
 };
+
+/**
+ * tsx отдаёт ESM через CJS-интероп: `export default X` приходит как
+ * `{ default: { default: X } }`. Разворачиваем вложенные default, чтобы
+ * конфиг и app видели тот же модуль, что и при нативном импорте.
+ */
+function unwrapTsxModule(module: Record<string, unknown>): Record<string, unknown> {
+  let current = module;
+
+  for (let depth = 0; depth < 3; depth += 1) {
+    const exported = current.default;
+    if (typeof exported !== 'object' || exported === null) break;
+    const nested = exported as Record<string, unknown>;
+    if (!Object.prototype.hasOwnProperty.call(nested, 'default')) break;
+    current = { ...current, default: nested.default };
+  }
+
+  return current;
+}
 
 export interface ConfigLocation {
   readonly path: string;

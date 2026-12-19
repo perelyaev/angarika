@@ -25,6 +25,61 @@ async function nestedDirectory(root: string, relativePath: string): Promise<stri
 }
 
 describe('discoverConfig', () => {
+  it('TS-конфиг с локальным ./x.js → x.ts грузится через tsx, модуль исполняется один раз', async () => {
+    const root = await createTempDir();
+    await writeFileIn(
+      root,
+      'dep.ts',
+      [
+        "const marker = 'from-dep';",
+        'globalThis.__angarikaTsxEval = ((globalThis as any).__angarikaTsxEval ?? 0) + 1;',
+        'export { marker };',
+        '',
+      ].join('\n'),
+    );
+    await writeFileIn(
+      root,
+      'app.ts',
+      [
+        "import { marker } from './dep.js';",
+        '',
+        'export const app = {',
+        '  routes() {',
+        "    return [{ method: 'GET', path: '/' + marker }];",
+        '  },',
+        '};',
+        '',
+      ].join('\n'),
+    );
+    await writeFileIn(
+      root,
+      'angarika.config.ts',
+      ["import { app } from './app.js';", '', 'export default { app: "./app.ts" };'].join('\n'),
+    );
+
+    const location = await discoverConfig({ cwd: root });
+    const loaded = await loadConfig(location);
+    const app = await loadApp(loaded);
+
+    expect(app.app.routes()).toHaveLength(1);
+    expect((globalThis as { __angarikaTsxEval?: number }).__angarikaTsxEval).toBe(1);
+  });
+
+  it('падение локального TS-модуля отдаёт настоящую ошибку, а не ERR_MODULE_NOT_FOUND', async () => {
+    const root = await createTempDir();
+    await writeFileIn(root, 'dep.ts', "throw new Error('REAL_DEP_ERROR');\n");
+    await writeFileIn(root, 'app.ts', "import './dep.js';\nexport const app = {};\n");
+    await writeFileIn(
+      root,
+      'angarika.config.ts',
+      "import { app } from './app.js';\nexport default { app: './app.ts' };\n",
+    );
+
+    const location = await discoverConfig({ cwd: root });
+    const loaded = await loadConfig(location);
+    await expect(loadApp(loaded)).rejects.toThrow(/REAL_DEP_ERROR/u);
+  });
+
   it('находит angarika.config.ts вверх от cwd', async () => {
     const root = await createTempDir();
     await writeFileIn(root, 'angarika.config.ts', "export default { app: './src/app.mjs' };\n");

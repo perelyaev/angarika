@@ -19,6 +19,7 @@ const FILES = [
   'tsconfig.build.json',
   'angarika.config.ts',
   'README.md',
+  'AGENTS.md',
   '.gitignore',
   'src/app.ts',
   'src/server.ts',

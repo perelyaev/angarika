@@ -19,6 +19,9 @@ import {
   type WebFramework,
 } from '../web.js';
 
+/** Итоговая проверка проекта: doctor + PWA-контракт; появляется вместе с add pwa. */
+const DEPLOY_CHECK_SCRIPT = 'npm run doctor && npm run pwa:check';
+
 interface PlannedFile {
   readonly relative: string;
   readonly path: string;
@@ -127,6 +130,24 @@ function planPwaPackage(manifest: Record<string, unknown>, force: boolean): PwaP
       conflicts.push(
         `scripts["pwa:check"] уже существует: ${JSON.stringify(existingScript)} ` +
           `(ожидается ${JSON.stringify(PWA_CHECK_SCRIPT)})`,
+      );
+    }
+  }
+
+  const existingDeployCheck = scripts['deploy-check'];
+  if (existingDeployCheck === undefined) {
+    ensure('scripts')['deploy-check'] = DEPLOY_CHECK_SCRIPT;
+    actions.push(`add script deploy-check = ${DEPLOY_CHECK_SCRIPT}`);
+    changed = true;
+  } else if (existingDeployCheck !== DEPLOY_CHECK_SCRIPT) {
+    if (force) {
+      ensure('scripts')['deploy-check'] = DEPLOY_CHECK_SCRIPT;
+      actions.push(`replace script deploy-check = ${DEPLOY_CHECK_SCRIPT}`);
+      changed = true;
+    } else {
+      conflicts.push(
+        `scripts["deploy-check"] уже существует: ${JSON.stringify(existingDeployCheck)} ` +
+          `(ожидается ${JSON.stringify(DEPLOY_CHECK_SCRIPT)})`,
       );
     }
   }
