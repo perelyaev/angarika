@@ -1,4 +1,4 @@
-import type { QueuePort } from '@angarika/core';
+import type { QueueProducerPort } from '@angarika/queue';
 import type { PaymentEvent, PaymentProvider } from './ports.js';
 import { enqueuePaymentEvent, PaymentWebhookError } from './webhook.js';
 
@@ -13,7 +13,7 @@ export interface PaymentWebhookEndpointOptions {
   /** Только системные 500; 403/400 — ожидаемые отказы. */
   readonly onError?: (error: unknown, requestId: string) => void;
   /** Durable-приёмник события: 200 отдаётся только после успешного enqueue. */
-  readonly queue?: QueuePort;
+  readonly queue?: QueueProducerPort;
   /** Альтернатива queue: приложение само сохраняет событие до ответа 200. */
   readonly onEvent?: (event: PaymentEvent) => Promise<void>;
 }

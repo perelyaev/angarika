@@ -27,9 +27,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/core": "workspace:^",
     "@angarika/migrations": "workspace:^",
-    "@angarika/storage-sqlite": "workspace:^"
+    "@angarika/queue": "workspace:^"
   },
   "devDependencies": {
     "@angarika/testing": "workspace:^",

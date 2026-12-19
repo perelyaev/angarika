@@ -6,7 +6,9 @@ import { createMemoryPaymentProvider } from './memory.js';
 import { createPaymentWebhookEndpoint } from './endpoint.js';
 import { signWebhook } from './webhook.js';
 import type { PaymentEvent, PaymentProvider } from './ports.js';
-import { createApp, type QueuePort } from '@angarika/core';
+/* eslint-disable @typescript-eslint/no-deprecated -- тесты намеренно проверяют legacy consume() 1.x */
+import { createApp } from '@angarika/core';
+import type { QueueProducerPort } from '@angarika/queue';
 import { createSqliteQueue } from '@angarika/queue-sqlite';
 import { createPaymentWebhookRoute } from './route.js';
 
@@ -163,10 +165,8 @@ describe('Payment webhook endpoint', () => {
       type: 'payment.succeeded',
       paymentId: payment.paymentId,
     });
-    const failingQueue: QueuePort = {
+    const failingQueue: QueueProducerPort = {
       enqueue: () => Promise.reject(new Error('queue down')),
-      consume: () => Promise.resolve(),
-      close: () => Promise.resolve(),
     };
     const errors: string[] = [];
     const endpoint = createPaymentWebhookEndpoint(provider, {

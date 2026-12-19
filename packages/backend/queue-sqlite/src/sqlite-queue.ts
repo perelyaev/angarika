@@ -1,9 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { QueueConsumeOptions, QueueHandler, QueuePort, QueueTask } from '@angarika/core';
+import type {
+  DeadLetterQueuePort,
+  QueueConsumer,
+  QueueConsumeOptions,
+  QueueHandler,
+  QueueTask,
+} from '@angarika/queue';
 import { MigrationExecutionError, MigrationRunner } from '@angarika/migrations';
-import { createSqliteMigrationStore } from '@angarika/storage-sqlite';
+import { createSqliteMigrationStore } from '@angarika/migrations/sqlite';
 import { queueSchemaMigration } from './migrations.js';
 
 const DEFAULT_QUEUE = 'default';
@@ -407,7 +413,9 @@ function deadLetterReason(error: string | null): string {
  * Падение процесса возвращает задачу по истечении окна; дубли возможны и
  * являются частью контракта — обработчик должен быть идемпотентным.
  */
-export class SqliteQueue implements QueuePort {
+export class SqliteQueue implements DeadLetterQueuePort {
+  readonly deliveryGuarantee = 'at-least-once' as const;
+  readonly deadLetterSupport = 'inspectable' as const;
   readonly #filename: string;
   readonly #queue: string;
   readonly #visibilityTimeoutMs: number;
@@ -425,8 +433,7 @@ export class SqliteQueue implements QueuePort {
   #statements: Statements | undefined;
   #closing = false;
   #dbClosed = false;
-  #consumerStarted = false;
-  #consumerDone: Promise<void> | undefined;
+  #consumer: { readonly done: Promise<void>; readonly stopRequested: boolean } | undefined;
   #closePromise: Promise<void> | undefined;
   #wake: (() => void) | undefined;
   #nextDeadCleanupAt = 0;
@@ -526,19 +533,43 @@ export class SqliteQueue implements QueuePort {
     return id;
   }
 
-  async consume(handler: QueueHandler, options: QueueConsumeOptions = {}): Promise<void> {
+  async openConsumer(
+    handler: QueueHandler,
+    options: QueueConsumeOptions = {},
+  ): Promise<QueueConsumer> {
     await this.#ready;
 
-    if (this.#consumerStarted) {
+    if (this.#consumer !== undefined) {
       throw new Error('Queue: у очереди уже есть потребитель');
     }
 
     if (this.#closing) throw new Error('Queue: очередь закрыта');
 
-    this.#consumerStarted = true;
-    this.#consumerDone = this.#run(handler, options);
+    const active = {
+      done: Promise.resolve(),
+      stopRequested: false,
+    };
 
-    return this.#consumerDone;
+    this.#consumer = active;
+    active.done = this.#run(handler, options, active).finally(() => {
+      if (this.#consumer === active) this.#consumer = undefined;
+    });
+
+    return {
+      done: active.done,
+      stop: async () => {
+        if (!active.stopRequested) {
+          active.stopRequested = true;
+          this.#wake?.();
+        }
+        await active.done;
+      },
+    };
+  }
+
+  async consume(handler: QueueHandler, options: QueueConsumeOptions = {}): Promise<void> {
+    const consumer = await this.openConsumer(handler, options);
+    return consumer.done;
   }
 
   async stats(): Promise<SqliteQueueStats> {
@@ -694,7 +725,7 @@ export class SqliteQueue implements QueuePort {
 
     this.#wake?.();
 
-    const consumer = this.#consumerDone;
+    const consumer = this.#consumer?.done;
 
     if (consumer === undefined) {
       this.#closeDatabase();
@@ -744,8 +775,12 @@ export class SqliteQueue implements QueuePort {
     return drained;
   }
 
-  async #run(handler: QueueHandler, options: QueueConsumeOptions): Promise<void> {
-    while (!this.#closing) {
+  async #run(
+    handler: QueueHandler,
+    options: QueueConsumeOptions,
+    active: { readonly stopRequested: boolean },
+  ): Promise<void> {
+    while (!this.#closing && !active.stopRequested) {
       let jobs: readonly ClaimedJob[];
 
       try {

@@ -118,22 +118,22 @@ importers:
 
   packages/backend/billing:
     dependencies:
-      '@angarika/core':
-        specifier: workspace:^
-        version: link:../core
       '@angarika/migrations':
         specifier: workspace:^
         version: link:../migrations
+    devDependencies:
+      '@angarika/core':
+        specifier: workspace:^
+        version: link:../core
+      '@angarika/node':
+        specifier: workspace:^
+        version: link:../node
       '@angarika/payments':
         specifier: workspace:^
         version: link:../payments
       '@angarika/storage-sqlite':
         specifier: workspace:^
         version: link:../storage-sqlite
-    devDependencies:
-      '@angarika/node':
-        specifier: workspace:^
-        version: link:../node
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -326,6 +326,9 @@ importers:
       '@angarika/core':
         specifier: workspace:^
         version: link:../core
+      '@angarika/queue':
+        specifier: workspace:^
+        version: link:../queue
     devDependencies:
       '@angarika/node':
         specifier: workspace:^
@@ -344,10 +347,6 @@ importers:
         version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
 
   packages/backend/queue:
-    dependencies:
-      '@angarika/core':
-        specifier: workspace:^
-        version: link:../core
     devDependencies:
       '@angarika/testing':
         specifier: workspace:^
@@ -364,15 +363,12 @@ importers:
 
   packages/backend/queue-sqlite:
     dependencies:
-      '@angarika/core':
-        specifier: workspace:^
-        version: link:../core
       '@angarika/migrations':
         specifier: workspace:^
         version: link:../migrations
-      '@angarika/storage-sqlite':
+      '@angarika/queue':
         specifier: workspace:^
-        version: link:../storage-sqlite
+        version: link:../queue
     devDependencies:
       '@angarika/testing':
         specifier: workspace:^

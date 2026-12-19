@@ -23,9 +23,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
-  "dependencies": {
-    "@angarika/core": "workspace:^"
-  },
+  "dependencies": {},
   "devDependencies": {
     "@angarika/testing": "workspace:^",
     "@types/node": "^26.6.11",

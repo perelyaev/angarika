@@ -2,7 +2,7 @@
   "name": "@angarika/billing",
   "version": "1.21.0",
   "private": false,
-  "description": "Биллинг Angarika: счета, платежи, ledger, inbox/outbox на SQLite",
+  "description": "Биллинг Angarika: доменный сервис, BillingStore, memory-эталон и SQLite-адаптер",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -21,6 +21,16 @@
       "import": "./dist/http.js",
       "default": "./dist/http.js"
     },
+    "./sqlite": {
+      "types": "./dist/sqlite-store.d.ts",
+      "import": "./dist/sqlite-store.js",
+      "default": "./dist/sqlite-store.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js",
+      "default": "./dist/testing.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -32,13 +42,29 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/core": "workspace:^",
-    "@angarika/migrations": "workspace:^",
-    "@angarika/payments": "workspace:^",
-    "@angarika/storage-sqlite": "workspace:^"
+    "@angarika/migrations": "workspace:^"
+  },
+  "peerDependencies": {
+    "@angarika/core": "^1.21.0",
+    "@angarika/payments": "^1.21.0",
+    "vitest": "^3.2.4"
+  },
+  "peerDependenciesMeta": {
+    "@angarika/core": {
+      "optional": true
+    },
+    "@angarika/payments": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
+    }
   },
   "devDependencies": {
+    "@angarika/core": "workspace:^",
     "@angarika/node": "workspace:^",
+    "@angarika/payments": "workspace:^",
+    "@angarika/storage-sqlite": "workspace:^",
     "@types/node": "^26.6.11",
     "typescript": "5.9.3",
     "vitest": "3.2.4"

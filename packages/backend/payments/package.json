@@ -30,7 +30,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/core": "workspace:^"
+    "@angarika/core": "workspace:^",
+    "@angarika/queue": "workspace:^"
   },
   "devDependencies": {
     "@angarika/node": "workspace:^",

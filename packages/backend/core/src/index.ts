@@ -26,6 +26,7 @@ export type {
   QueueConsumeOptions,
   QueueErrorHandler,
   QueueHandler,
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- переходный реэкспорт 1.x.
   QueuePort,
   QueueTask,
   RateLimitOptions,

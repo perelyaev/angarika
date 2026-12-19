@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import type { QueuePort } from '@angarika/core';
+import type { QueueProducerPort } from '@angarika/queue';
 import type { PaymentEvent, PaymentWebhookResult } from './ports.js';
 
 export class PaymentWebhookError extends Error {
@@ -124,7 +124,10 @@ export function parseWebhook(
 }
 
 /** Best-effort: enqueue → отметка. Корректность — PaymentEventConsumer. */
-export async function enqueuePaymentEvent(queue: QueuePort, event: PaymentEvent): Promise<true> {
+export async function enqueuePaymentEvent(
+  queue: QueueProducerPort,
+  event: PaymentEvent,
+): Promise<true> {
   await queue.enqueue('payment.event', event);
   return true;
 }
@@ -136,7 +139,7 @@ export async function enqueuePaymentEvent(queue: QueuePort, event: PaymentEvent)
  * durable-идемпотентности PaymentEventConsumer.
  */
 export function createPaymentEventHandler(
-  queue: QueuePort,
+  queue: QueueProducerPort,
   maxSeen = 1000,
 ): (event: PaymentEvent) => Promise<boolean> {
   if (!Number.isInteger(maxSeen) || maxSeen < 1) {

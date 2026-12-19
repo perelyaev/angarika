@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+/* eslint-disable @typescript-eslint/no-deprecated -- тесты намеренно проверяют legacy consume() 1.x */
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import type { AtLeastOnceQueuePort, DeadLetterQueuePort } from './contract.js';
 import { createMemoryQueue, MemoryQueue } from './memory.js';
 
 afterEach(() => {
@@ -6,6 +8,15 @@ afterEach(() => {
 });
 
 describe('MemoryQueue', () => {
+  it('не выдаёт себя за durable-профиль: at-least-once и DLQ не заявлены', () => {
+    const queue = createMemoryQueue();
+
+    expectTypeOf(queue).not.toExtend<AtLeastOnceQueuePort>();
+    expectTypeOf(queue).not.toExtend<DeadLetterQueuePort>();
+    expect(queue).not.toHaveProperty('deliveryGuarantee');
+    expect(queue).not.toHaveProperty('deadLetterSupport');
+  });
+
   it('FIFO и graceful close: задачи до close дорабатывают', async () => {
     const queue = createMemoryQueue();
     const seen: string[] = [];

@@ -10,7 +10,10 @@ export {
 export { BILLING_SCHEMA_MIGRATION_ID, billingSchemaMigration } from './migrations.js';
 export {
   BillingError,
-  createBilling,
+  type ApplyBillingEventInput,
+  type BeginPaymentRejection,
+  type BeginPaymentStoreInput,
+  type BeginPaymentStoreResult,
   type Billing,
   type BillingErrorCode,
   type BillingInboxEvent,
@@ -19,12 +22,17 @@ export {
   type BillingOutboxDeadEffect,
   type BillingOutboxEffect,
   type BillingOutboxHandler,
+  type BillingStore,
+  type CompletePaymentAttemptInput,
   type CreateInvoiceInput,
   type CreateInvoiceItemInput,
   type Invoice,
   type InvoiceItem,
+  type OutboxMarkFailedInput,
   type PaymentAttempt,
   type PollOutboxOptions,
   type PollOutboxResult,
   type StartPaymentInput,
 } from './billing.js';
+export { createBilling, type LegacySqliteBillingOptions } from './compat.js';
+export { createMemoryBillingStore } from './memory-store.js';

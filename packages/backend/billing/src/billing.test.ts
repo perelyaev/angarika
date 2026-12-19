@@ -13,6 +13,7 @@ import type {
 } from '@angarika/payments';
 import { createBilling, type Billing } from './billing.js';
 import { billingSchemaMigration } from './migrations.js';
+import { createSqliteBillingStore } from './sqlite-store.js';
 
 const SECRET = 'billing-test-secret-123';
 
@@ -56,7 +57,7 @@ function makeBilling(
   } = {},
 ): Billing {
   return createBilling({
-    db,
+    store: createSqliteBillingStore({ db }),
     provider,
     providerName: 'memory',
     now: options.now ?? (() => 1000),

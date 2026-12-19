@@ -12,6 +12,7 @@ import {
   startPaymentRoute,
 } from './http.js';
 import { billingSchemaMigration } from './migrations.js';
+import { createSqliteBillingStore } from './sqlite-store.js';
 
 const SECRET = 'http-billing-secret-123';
 
@@ -21,7 +22,12 @@ function freshBilling(
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
   db.exec(billingSchemaMigration.up);
-  return createBilling({ db, provider, providerName: 'memory', now: () => 1000 });
+  return createBilling({
+    store: createSqliteBillingStore({ db }),
+    provider,
+    providerName: 'memory',
+    now: () => 1000,
+  });
 }
 
 function customerOf(ctx: { readonly header: (name: string) => string | null }): string | undefined {

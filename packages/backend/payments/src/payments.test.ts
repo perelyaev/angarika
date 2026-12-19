@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { QueuePort, QueueTask } from '@angarika/core';
+import type { QueueProducerPort, QueueTask } from '@angarika/queue';
 import {
   createMemoryPaymentProvider,
   createYooKassaProvider,
@@ -20,7 +20,7 @@ function eventBody(overrides: Record<string, unknown> = {}): string {
   });
 }
 
-function memoryQueue(): QueuePort & { tasks: QueueTask[] } {
+function memoryQueue(): QueueProducerPort & { tasks: QueueTask[] } {
   const tasks: QueueTask[] = [];
   return {
     tasks,
@@ -28,8 +28,6 @@ function memoryQueue(): QueuePort & { tasks: QueueTask[] } {
       tasks.push({ id: `q_${String(tasks.length + 1)}`, name, payload });
       return Promise.resolve(`q_${String(tasks.length)}`);
     },
-    consume: () => Promise.resolve(),
-    close: () => Promise.resolve(),
   };
 }
 

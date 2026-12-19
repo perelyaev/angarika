@@ -4,9 +4,10 @@ import { join } from 'node:path';
 import { afterAll, afterEach } from 'vitest';
 import {
   describeAtLeastOnceQueueContract,
+  describeDeadLetterQueueContract,
   describeQueuePortContract,
   type ClockLike,
-  type QueueHarness,
+  type DeadLetterQueueHarness,
 } from '@angarika/testing';
 import { createSqliteQueue } from './index.js';
 
@@ -54,7 +55,7 @@ const maxAttempts = 5;
 const pollIntervalMs = 100;
 const clock = createClock();
 
-const harness: QueueHarness = {
+const harness: DeadLetterQueueHarness = {
   single(options = {}) {
     const queue = createSqliteQueue({
       filename: databaseFile(),
@@ -88,3 +89,4 @@ const harness: QueueHarness = {
 };
 
 describeAtLeastOnceQueueContract(harness);
+describeDeadLetterQueueContract(harness);

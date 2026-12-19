@@ -2,20 +2,25 @@
  * Контракт-сьют очереди Angarika (1.10). v3 + сверка с адаптерами.
  *
  * Уровни:
- *  - describeQueuePortContract — поверхность QueuePort для любого адаптера.
- *  - describeAtLeastOnceQueueContract — at-least-once, visibility, DLQ;
- *    требует инжектируемые часы и stats() (SQLite).
+ *  - describeQueuePortContract — поверхность QueuePort и consumer handle
+ *    для любого адаптера;
+ *  - describeAtLeastOnceQueueContract — только повторная доставка,
+ *    visibility и рост attempts;
+ *  - describeDeadLetterQueueContract — отдельный профиль DLQ: исчерпание
+ *    попыток, наблюдаемость и остановка доставки.
  *
  * API handler-based: успешный handler — неявный ack, исключение — неявный nack.
- * Явных take/ack/nack нет. consume() резолвится после close().
+ * Явных take/ack/nack нет. openConsumer() возвращает handle с собственным
+ * stop(); legacy consume() остаётся обёрткой до мажора.
  * close() без опций; drainTimeoutMs задаётся при создании.
  */
 import { describe, expect, it } from 'vitest';
 
 /**
- * Структурные копии QueuePort/QueueTask, а не импорт из @angarika/core:
+ * Структурные копии QueuePort/QueueTask, а не импорт из @angarika/queue:
  * сьют должен компилироваться против произвольного адаптера и не тянуть
- * core в runtime. Расхождение с портом ловит typecheck самих адаптеров.
+ * ядро или пакет очереди в runtime. Расхождение с портом ловит typecheck
+ * самих адаптеров.
  */
 export interface QueueTaskLike {
   id: string;
@@ -27,11 +32,20 @@ export interface QueueTaskLike {
 
 export interface QueuePortLike {
   enqueue(name: string, payload: unknown, options?: { delayMs?: number }): Promise<string>;
+  openConsumer(
+    handler: (task: QueueTaskLike) => void | Promise<void>,
+    options?: { onError?: (error: unknown, task: QueueTaskLike) => void },
+  ): Promise<QueueConsumerLike>;
   consume(
     handler: (task: QueueTaskLike) => void | Promise<void>,
     options?: { onError?: (error: unknown, task: QueueTaskLike) => void },
   ): Promise<void>;
   close(): Promise<void>;
+}
+
+export interface QueueConsumerLike {
+  readonly done: Promise<void>;
+  stop(): Promise<void>;
 }
 
 export interface QueueStatsLike {
@@ -43,6 +57,30 @@ export interface QueueStatsLike {
 export type QueueInstance = QueuePortLike & {
   stats: () => Promise<QueueStatsLike>;
 };
+
+export interface AtLeastOnceQueueInstance extends QueueInstance {
+  readonly deliveryGuarantee: 'at-least-once';
+}
+
+export interface DeadLetterEntryLike {
+  readonly id: string;
+  readonly name: string;
+  readonly attempts: number;
+  readonly reason: string;
+}
+
+export interface DeadLetterPageLike {
+  readonly entries: readonly DeadLetterEntryLike[];
+  readonly nextCursor?: string;
+}
+
+export interface DeadLetterQueueInstance extends AtLeastOnceQueueInstance {
+  readonly deadLetterSupport: 'inspectable';
+  dlqList(options?: {
+    readonly limit?: number;
+    readonly cursor?: string;
+  }): Promise<DeadLetterPageLike>;
+}
 
 export interface ClockLike {
   now(): number;
@@ -67,6 +105,16 @@ export interface QueueHarness {
   visibilityMs: number;
   maxAttempts: number;
   pollIntervalMs: number;
+}
+
+export interface AtLeastOnceQueueHarness extends QueueHarness {
+  single(options?: CreateOptions): Promise<AtLeastOnceQueueInstance>;
+  shared(count: number, options?: CreateOptions): Promise<AtLeastOnceQueueInstance[]>;
+}
+
+export interface DeadLetterQueueHarness extends AtLeastOnceQueueHarness {
+  single(options?: CreateOptions): Promise<DeadLetterQueueInstance>;
+  shared(count: number, options?: CreateOptions): Promise<DeadLetterQueueInstance[]>;
 }
 
 async function flush(ticks = 5): Promise<void> {
@@ -220,11 +268,74 @@ export function describeQueuePortContract(factory: QueuePortFactory): void {
 
       expect(finished).toBe(true);
     });
+
+    it('handle: stop() ждёт in-flight, не закрывает очередь и не берёт новые задачи', async () => {
+      const q = factory();
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let started = false;
+      let finished = false;
+      const seen: string[] = [];
+
+      const consumer = await q.openConsumer(async (task) => {
+        seen.push(task.name);
+        if (task.name === 'first') {
+          started = true;
+          await gate;
+          finished = true;
+        }
+      });
+
+      await q.enqueue('first', { n: 1 });
+      await waitFor(() => started);
+
+      let stopped = false;
+      const stopping = consumer.stop().then(() => {
+        stopped = true;
+      });
+      await new Promise<void>((resolve) => setTimeout(resolve, 20));
+      expect(stopped).toBe(false);
+
+      // Задача, появившаяся после stop(), остаётся очереди и не должна
+      // достаться останавливаемому потребителю.
+      await q.enqueue('second', { n: 2 });
+      release();
+      await stopping;
+      await consumer.done;
+
+      expect(finished).toBe(true);
+      expect(stopped).toBe(true);
+      expect(seen).toEqual(['first']);
+
+      const nextSeen: string[] = [];
+      const next = await q.openConsumer((task) => {
+        nextSeen.push(task.name);
+      });
+      await waitFor(() => nextSeen.length >= 1);
+      expect(nextSeen).toEqual(['second']);
+
+      await next.stop();
+      // Повторный stop идемпотентен.
+      await next.stop();
+      await q.close();
+    });
+
+    it('handle: второй активный openConsumer отклоняется', async () => {
+      const q = factory();
+      const consumer = await q.openConsumer(() => undefined);
+
+      await expect(q.openConsumer(() => undefined)).rejects.toBeInstanceOf(Error);
+
+      await consumer.stop();
+      await q.close();
+    });
   });
 }
 
-export function describeAtLeastOnceQueueContract(harness: QueueHarness): void {
-  const { clock, visibilityMs, maxAttempts, pollIntervalMs } = harness;
+export function describeAtLeastOnceQueueContract(harness: AtLeastOnceQueueHarness): void {
+  const { clock, visibilityMs, pollIntervalMs } = harness;
   const tick = () => new Promise<void>((resolve) => setTimeout(resolve, pollIntervalMs + 20));
 
   describe('QueuePort: at-least-once', () => {
@@ -280,9 +391,6 @@ export function describeAtLeastOnceQueueContract(harness: QueueHarness): void {
       await tick();
       expect(delivered.length).toBe(before);
 
-      const stats = await q1.stats();
-      expect(stats.dead).toBe(0);
-
       await q1.close();
       await q2.close();
       await consuming1;
@@ -300,13 +408,15 @@ export function describeAtLeastOnceQueueContract(harness: QueueHarness): void {
       const gate = new Promise<void>((resolve) => {
         release = resolve;
       });
+      let started = false;
 
       await q1.enqueue('held.task', { v: 1 });
       const q2Deliveries: unknown[] = [];
       const consuming1 = q1.consume(async () => {
+        started = true;
         await gate;
       });
-      await untilClock(async () => (await q1.stats()).reserved >= 1, clock, {
+      await untilClock(() => started, clock, {
         stepMs: 50,
         pollIntervalMs,
       });
@@ -325,35 +435,6 @@ export function describeAtLeastOnceQueueContract(harness: QueueHarness): void {
       await consuming1;
       await consuming2;
     });
-
-    it('исчерпание попыток → DLQ, доставка останавливается', async () => {
-      const q = await harness.single({ now: () => clock.now(), maxAttempts });
-      let deliveries = 0;
-      await q.enqueue('poison.task', { n: 1 });
-
-      const consuming = q.consume(() => {
-        deliveries += 1;
-        throw new Error('always fails');
-      });
-      await untilClock(() => deliveries >= maxAttempts, clock, {
-        stepMs: 5_000,
-        maxSteps: 50,
-        pollIntervalMs,
-      });
-
-      const afterDlq = deliveries;
-      clock.advance(visibilityMs * 3);
-      await tick();
-      clock.advance(visibilityMs * 3);
-      await tick();
-      expect(deliveries).toBe(afterDlq);
-
-      const stats = await q.stats();
-      expect(stats.dead).toBe(1);
-
-      await q.close();
-      await consuming;
-    }, 10_000);
 
     it('nack → повторная доставка (без тайминга backoff)', async () => {
       const q = await harness.single({ now: () => clock.now() });
@@ -418,5 +499,46 @@ export function describeAtLeastOnceQueueContract(harness: QueueHarness): void {
       await q.close();
       await consuming;
     });
+  });
+}
+
+export function describeDeadLetterQueueContract(harness: DeadLetterQueueHarness): void {
+  const { clock, visibilityMs, maxAttempts, pollIntervalMs } = harness;
+  const tick = () => new Promise<void>((resolve) => setTimeout(resolve, pollIntervalMs + 20));
+
+  describe('QueuePort: DLQ', () => {
+    it('исчерпание попыток → DLQ, доставка останавливается и запись наблюдаема', async () => {
+      const q = await harness.single({ now: () => clock.now(), maxAttempts });
+      let deliveries = 0;
+      await q.enqueue('poison.task', { n: 1 });
+
+      const consuming = q.consume(() => {
+        deliveries += 1;
+        throw new Error('always fails');
+      });
+      await untilClock(() => deliveries >= maxAttempts, clock, {
+        stepMs: 5_000,
+        maxSteps: 50,
+        pollIntervalMs,
+      });
+
+      const afterDlq = deliveries;
+      clock.advance(visibilityMs * 3);
+      await tick();
+      clock.advance(visibilityMs * 3);
+      await tick();
+      expect(deliveries).toBe(afterDlq);
+
+      const stats = await q.stats();
+      expect(stats.dead).toBe(1);
+
+      const page = await q.dlqList();
+      const entry = page.entries.find((candidate) => candidate.name === 'poison.task');
+      expect(entry).toMatchObject({ attempts: maxAttempts });
+      expect(entry?.reason).not.toBe('');
+
+      await q.close();
+      await consuming;
+    }, 10_000);
   });
 }

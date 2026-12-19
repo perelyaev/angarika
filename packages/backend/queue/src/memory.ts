@@ -1,4 +1,10 @@
-import type { QueueConsumeOptions, QueueHandler, QueuePort, QueueTask } from '@angarika/core';
+import type {
+  QueueConsumer,
+  QueueConsumeOptions,
+  QueueHandler,
+  QueuePort,
+  QueueTask,
+} from './contract.js';
 
 interface InternalTask extends QueueTask {
   dueAt: number;
@@ -23,8 +29,7 @@ export class MemoryQueue implements QueuePort {
   #seq = 0;
   #id = 0;
   #closed = false;
-  #consumerStarted = false;
-  #consumerDone: Promise<void> | undefined;
+  #consumer: { readonly done: Promise<void>; readonly stopRequested: boolean } | undefined;
   #wake: (() => void) | undefined;
 
   constructor(options: MemoryQueueOptions = {}) {
@@ -71,8 +76,8 @@ export class MemoryQueue implements QueuePort {
     return Promise.resolve(id);
   }
 
-  consume(handler: QueueHandler, options: QueueConsumeOptions = {}): Promise<void> {
-    if (this.#consumerStarted) {
+  openConsumer(handler: QueueHandler, options: QueueConsumeOptions = {}): Promise<QueueConsumer> {
+    if (this.#consumer !== undefined) {
       return Promise.reject(new Error('Queue: у очереди уже есть потребитель'));
     }
 
@@ -80,15 +85,40 @@ export class MemoryQueue implements QueuePort {
       return Promise.reject(new Error('Queue: очередь закрыта'));
     }
 
-    this.#consumerStarted = true;
-    this.#consumerDone = this.#run(handler, options);
+    const active = {
+      done: Promise.resolve(),
+      stopRequested: false,
+    };
 
-    return this.#consumerDone;
+    // #run синхронно доходит до первого ожидания, поэтому active публикуется
+    // до запуска: close()/stop() не могут разминуться с регистрацией.
+    this.#consumer = active;
+    active.done = this.#run(handler, options, active).finally(() => {
+      if (this.#consumer === active) this.#consumer = undefined;
+    });
+
+    return Promise.resolve({
+      done: active.done,
+      stop: async () => {
+        if (!active.stopRequested) {
+          active.stopRequested = true;
+          this.#wake?.();
+        }
+        await active.done;
+      },
+    });
+  }
+
+  async consume(handler: QueueHandler, options: QueueConsumeOptions = {}): Promise<void> {
+    const consumer = await this.openConsumer(handler, options);
+    return consumer.done;
   }
 
   async close(): Promise<void> {
+    const consumer = this.#consumer;
+
     if (this.#closed) {
-      await this.#consumerDone;
+      await consumer?.done;
       return;
     }
 
@@ -103,12 +133,16 @@ export class MemoryQueue implements QueuePort {
     }
 
     this.#wake?.();
-    await this.#consumerDone;
+    await consumer?.done;
   }
 
-  async #run(handler: QueueHandler, options: QueueConsumeOptions): Promise<void> {
-    for (;;) {
-      const task = await this.#next();
+  async #run(
+    handler: QueueHandler,
+    options: QueueConsumeOptions,
+    active: { readonly stopRequested: boolean },
+  ): Promise<void> {
+    while (!active.stopRequested) {
+      const task = await this.#next(active);
 
       if (task === undefined) return;
 
@@ -126,12 +160,12 @@ export class MemoryQueue implements QueuePort {
     }
   }
 
-  async #next(): Promise<InternalTask | undefined> {
+  async #next(active: { readonly stopRequested: boolean }): Promise<InternalTask | undefined> {
     for (;;) {
       const task = this.#tasks[0];
 
       if (task === undefined) {
-        if (this.#closed) return undefined;
+        if (this.#closed || active.stopRequested) return undefined;
 
         // Ждём enqueue или close; иначе потребитель завершился бы на пустой
         // очереди до первой задачи.
@@ -144,8 +178,8 @@ export class MemoryQueue implements QueuePort {
         return task;
       }
 
-      // close уже выбросил будущие задачи, но проверка защищает от гонки.
-      if (this.#closed) return undefined;
+      // close уже выбросил будущие задачи, stop() оставляет их очереди.
+      if (this.#closed || active.stopRequested) return undefined;
 
       await this.#sleep(task.dueAt - Date.now());
     }
