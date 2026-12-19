@@ -152,8 +152,9 @@ const result = await queue.replay();
 
 ## Живой потребитель уровня А
 
-`docs-site` (angarika.ru) генерирует `/manifest.webmanifest` и `/sw.js` через
-`buildManifest`/`buildServiceWorker`. Публичные HTML (`/`, `/docs/*`,
+`docs-site` из приватного репозитория `perelyaev/angarika.ru` генерирует
+`/manifest.webmanifest` и `/sw.js` через `buildManifest`/`buildServiceWorker`.
+Публичные HTML (`/`, `/docs/*`,
 `/offline`) отдаются с `public, max-age=0, must-revalidate`; precache включает
 `/`, `/docs`, `/offline`, `/style.css?v=<ASSET_VERSION>`, `/favicon.svg` и
 PNG-иконки 192/512. `/docs/search`, `/healthz`, `/sw.js` и manifest —

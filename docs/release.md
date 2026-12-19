@@ -11,7 +11,7 @@ node scripts/release.mjs minor --publish   # реально: bump + changelog + 
 
 - **Единый источник версии** — `package.json` в корне; все пакеты получают ту
   же версию (синхронные версии, см. api.md). `VERSION` в ядре синхронизируется
-  там же — его читают MCP `serverInfo` и `playground/openapi.json`.
+  там же — его читает MCP `serverInfo`.
 - **Changelog** — из conventional commits с последнего тега (`git describe
 --tags`); группы `feat/fix/perf/docs/test/bench/...`, хеши и scope.
 - **Порядок публикации** — ядро → надстройщики:
@@ -28,8 +28,8 @@ create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптеры React/Vue 
 - **По умолчанию dry-run**: без `--publish` ничего не пишется и не
   публикуется.
 - **Bump, сборка и коммит — до публикации; тег — после**. Перед коммитом
-  пересобираются `dist` и `site/static/playground`, чтобы `VERSION` и
-  OpenAPI-артефакты не отстали от манифестов.
+  пересобираются `dist`, чтобы `VERSION` в публикуемых пакетах не отставал от
+  манифестов.
 - `--skip-tests` — осознанный выход (тесты уже прогнаны вручную); **в CI не
   использовать**: это последнее место, где тесты можно случайно обойти.
 - **2FA**: серия пакетов из `PUBLISH_ORDER` может не влезть в TTL одного OTP. Передайте

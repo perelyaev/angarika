@@ -2,9 +2,6 @@ packages:
   - 'packages/*/*'
   - 'apps/*'
   - 'bench'
-  - 'demo'
-  - 'docs-site'
-  - 'site'
 
 allowBuilds:
   esbuild: true

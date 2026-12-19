@@ -400,12 +400,10 @@ async function main() {
 
   syncCoreVersion(version);
 
-  // VERSION попадает в dist, а playground/openapi.json читает его из ядра:
-  // без пересборки релиз уехал бы со старой версией в артефактах.
+  // VERSION попадает в dist: без пересборки релиз уехал бы со старой версией
+  // в публикуемых пакетах.
   console.log('build...');
   runPnpm(['-r', 'build']);
-  console.log('playground...');
-  runPnpm(['--filter', 'angarika-site', 'generate:playground']);
 
   const changelogPath = join(ROOT, 'CHANGELOG.md');
   const header = '# Changelog\n\n';
