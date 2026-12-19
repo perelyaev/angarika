@@ -33,6 +33,7 @@ describe('публичный API @angarika/pwa', () => {
       '.': {
         types: './dist/index.d.ts',
         import: './dist/index.js',
+        default: './dist/index.js',
       },
       './package.json': './package.json',
     });
