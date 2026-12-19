@@ -104,4 +104,35 @@ describe('createQueueWorkerFeature', () => {
     await app.stop();
     await queue.close();
   });
+
+  it('сбой stats() не даёт ok: degraded и queueError в details', async () => {
+    const base = createMemoryQueue();
+    const queue = Object.assign(base, {
+      deliveryGuarantee: 'at-least-once' as const,
+      deadLetterSupport: 'inspectable' as const,
+      stats: () => Promise.reject(new Error('sqlite busy')),
+      dlqList: () => Promise.resolve({ entries: [] }),
+      dlqRequeue: () => Promise.resolve({ taskId: 'task-1' }),
+    });
+    const app = createApp().mount(createQueueWorkerFeature(), {
+      queue,
+      handler: () => undefined,
+    });
+    await app.start();
+    await expect(app.health()).resolves.toMatchObject({
+      status: 'degraded',
+      checks: { 'queue-worker': 'degraded' },
+      details: {
+        features: {
+          'queue-worker': {
+            status: 'degraded',
+            checks: { lifecycle: 'ok', consumer: 'ok', deadLetters: 'degraded' },
+            details: { queueError: 'sqlite busy' },
+          },
+        },
+      },
+    });
+    await app.stop();
+    await queue.close();
+  });
 });

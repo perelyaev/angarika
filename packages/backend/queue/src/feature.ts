@@ -61,9 +61,14 @@ export function createQueueWorkerFeature(): FeatureDefinition<QueueWorkerFeature
 
           // Наблюдаемость воркера: очередь с DLQ отдаёт глубину и dead-счётчик.
           const stats = await readStats(deps.queue);
-          if (stats !== undefined) {
-            details.queue = stats;
-            checks.deadLetters = stats.dead === 0 ? 'ok' : 'degraded';
+          if (stats.kind === 'ok') {
+            details.queue = stats.stats;
+            checks.deadLetters = stats.stats.dead === 0 ? 'ok' : 'degraded';
+          } else if (stats.kind === 'failed') {
+            // Очередь с DLQ, у которой stats() упал, не должна выглядеть
+            // зелёной: сбой наблюдаемости — это degraded, а не «нет DLQ».
+            details.queueError = stats.message;
+            checks.deadLetters = 'degraded';
           }
 
           return {
@@ -77,13 +82,21 @@ export function createQueueWorkerFeature(): FeatureDefinition<QueueWorkerFeature
   });
 }
 
-async function readStats(queue: QueuePort): Promise<QueueStats | undefined> {
+type StatsRead =
+  | { readonly kind: 'absent' }
+  | { readonly kind: 'ok'; readonly stats: QueueStats }
+  | { readonly kind: 'failed'; readonly message: string };
+
+async function readStats(queue: QueuePort): Promise<StatsRead> {
   const candidate = queue as Partial<DeadLetterQueuePort>;
-  if (typeof candidate.stats !== 'function') return undefined;
+  if (typeof candidate.stats !== 'function') return { kind: 'absent' };
   try {
-    return await candidate.stats.call(queue);
-  } catch {
-    return undefined;
+    return { kind: 'ok', stats: await candidate.stats.call(queue) };
+  } catch (error) {
+    return {
+      kind: 'failed',
+      message: error instanceof Error ? error.message : String(error),
+    };
   }
 }
 
