@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.22.1] - 2026-12-19
+
+### fix
+
+- **create-angarika**: keep template gitignore in packed tarball (3e49143)
+
 ## [1.22.0] - 2026-12-19
 
 ### feat
