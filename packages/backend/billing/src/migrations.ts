@@ -79,21 +79,21 @@ export const billingSchemaMigration: Migration = {
       invoice_id        TEXT REFERENCES billing_invoices(id) ON DELETE RESTRICT,
       attempt_id        TEXT REFERENCES billing_payment_attempts(id) ON DELETE RESTRICT,
       status            TEXT NOT NULL CHECK (status IN (
-        'applied', 'duplicate', 'mismatch', 'failed'
+        'applied', 'duplicate', 'mismatch', 'failed', 'waiting'
       )),
       reason            TEXT NOT NULL DEFAULT '',
       raw_body          TEXT NOT NULL,
       received_at       INTEGER NOT NULL,
       processed_at      INTEGER NOT NULL,
       CHECK (event_id = provider || ':' || provider_event_id),
-      CHECK (status <> 'applied' OR (
+      CHECK (status NOT IN ('applied', 'waiting') OR (
         invoice_id IS NOT NULL AND attempt_id IS NOT NULL AND payment_id IS NOT NULL
       ))
     );
 
     CREATE UNIQUE INDEX billing_inbox_one_resolution
       ON billing_inbox_events(event_id)
-      WHERE status IN ('applied', 'mismatch', 'failed');
+      WHERE status IN ('applied', 'mismatch', 'failed', 'waiting');
 
     CREATE INDEX billing_inbox_status
       ON billing_inbox_events(status, id);

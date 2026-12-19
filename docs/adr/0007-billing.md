@@ -102,9 +102,12 @@ txn₂ (сохранить provider payment id и paymentUrl)`.
 - `mismatch` — нет/metadata не указывает на invoice, сумма/валюта/провайдер
   не сошлись и т.п.;
 - `failed` — терминальная ошибка применения после успешной валидации.
+- `waiting` — не терминальное `payment.pending`/`payment.awaiting_capture`:
+  событие принято и продублировано не будет, но ledger-эффекта ещё нет и
+  человека звать не нужно.
 
 Partial unique index `billing_inbox_one_resolution` по `event_id` для
-`status IN ('applied', 'mismatch', 'failed')` гарантирует единственное
+`status IN ('applied', 'mismatch', 'failed', 'waiting')` гарантирует единственное
 разрешение события; строки `duplicate` не участвуют в индексе и служат
 аудитом повторных доставок. `mismatch` и `failed` — terminal-pending:
 провайдер уже получил 200 после enqueue, автоматического ретрая не будет;
@@ -128,6 +131,8 @@ Partial unique index `billing_inbox_one_resolution` по `event_id` для
 - Доставка at-least-once; эффект обязан быть идемпотентным по
   `effect_key`. В строке есть `status` (`pending|delivered|dead`),
   `attempts`, `next_attempt_at`, `last_error`, `delivered_at`.
+  Мёртвые эффекты наблюдаемы через `listDead()` (id, effect_key, invoice_id,
+  тип, payload, attempts, last_error).
 
 ### Ledger — иммутабельность и traceability
 
@@ -166,6 +171,24 @@ void`; refund-статусы зарезервированы под компен�
   signed `amount_minor`, triggers на UPDATE/DELETE.
 - `billing_outbox` — `effect_key UNIQUE`, `invoice_id`, `inbox_id`,
   `effect_type`, `payload_json`, статус/попытки/ошибка.
+
+## Деньги
+
+Runtime `@angarika/billing` принимает только целые минорные единицы
+(`Number.isSafeInteger`, строго положительные суммы платежей/позитивную
+итоговую сумму; `currency` — три заглавные латинские буквы). Invoice
+`total_minor` равен сумме `line.amount_minor = quantity * unit_amount_minor`.
+Decimal-строки провайдера (`"100.00"`) не парсятся в биллинге: единственная
+точка конверсии — `@angarika/payments` (YooKassa snapshot/getPayment), где
+`Math.round(Number(value) * 100)` уже покрыт тестом. В ledger попадают только
+целые minor units.
+
+## HTTP-маршруты
+
+В этом срезе runtime — сервисный слой `createBilling` (invoices, startPayment,
+inbox consumer, pollOutbox). HTTP-маршруты/роутер для биллинга — следующий
+шаг среза, а не случайное omission: они должны лишь вызвать сервисные методы
+и прокинуть `PaymentEvent` из очереди/вебхука payments.
 
 `down` удаляет триггеры и таблицы в обратном порядке; миграция применяется
 раннером `@angarika/migrations` одной транзакцией и проверяется checksum.

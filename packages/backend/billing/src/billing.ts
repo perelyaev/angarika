@@ -113,6 +113,18 @@ export interface BillingOutboxEffect {
   readonly createdAt: number;
 }
 
+export interface BillingOutboxDeadEffect {
+  readonly id: number;
+  readonly effectKey: string;
+  readonly invoiceId: string;
+  readonly inboxId: number | null;
+  readonly effectType: string;
+  readonly payload: unknown;
+  readonly attempts: number;
+  readonly lastError: string | null;
+  readonly createdAt: number;
+}
+
 export type BillingOutboxHandler = (effect: BillingOutboxEffect) => void | Promise<void>;
 
 export interface PollOutboxOptions {
@@ -148,6 +160,7 @@ export interface Billing extends PaymentEventConsumer {
     readonly limit?: number;
   }): Promise<BillingInboxEvent[]>;
   listLedger(invoiceId?: string): Promise<BillingLedgerEntry[]>;
+  listDead(options?: { readonly limit?: number }): Promise<BillingOutboxDeadEffect[]>;
   pollOutbox(options: PollOutboxOptions): Promise<PollOutboxResult>;
 }
 
@@ -225,11 +238,24 @@ interface OutboxRow {
   readonly next_attempt_at: number;
 }
 
+interface DeadOutboxRow {
+  readonly id: number;
+  readonly effect_key: string;
+  readonly invoice_id: string;
+  readonly inbox_id: number | null;
+  readonly effect_type: string;
+  readonly payload_json: string;
+  readonly attempts: number;
+  readonly last_error: string | null;
+  readonly created_at: number;
+}
+
 const INBOX_STATUSES: readonly BillingInboxStatus[] = [
   'applied',
   'duplicate',
   'mismatch',
   'failed',
+  'waiting',
 ];
 
 function withTransaction<T>(db: DatabaseSync, work: () => T): T {
@@ -570,7 +596,7 @@ export function createBilling(options: BillingOptions): Billing {
         const existing = db
           .prepare(
             `SELECT status FROM billing_inbox_events
-             WHERE event_id = ? AND status IN ('applied', 'mismatch', 'failed')
+             WHERE event_id = ? AND status IN ('applied', 'mismatch', 'failed', 'waiting')
              ORDER BY id LIMIT 1`,
           )
           .get(eventId) as { readonly status: BillingInboxStatus } | undefined;
@@ -719,6 +745,8 @@ export function createBilling(options: BillingOptions): Billing {
           return 'applied';
         }
 
+        const waiting =
+          event.type === 'payment.pending' || event.type === 'payment.awaiting_capture';
         insertInbox(
           {
             eventId,
@@ -727,7 +755,7 @@ export function createBilling(options: BillingOptions): Billing {
             paymentId: event.paymentId,
             invoiceId: invoice.id,
             attemptId: attempt.id,
-            status: 'applied',
+            status: waiting ? 'waiting' : 'applied',
             reason: '',
             rawBody,
           },
@@ -777,6 +805,29 @@ export function createBilling(options: BillingOptions): Billing {
               .prepare('SELECT * FROM billing_ledger_entries WHERE invoice_id = ? ORDER BY id')
               .all(invoiceId) as unknown as readonly LedgerRow[]);
       return rows.map(mapLedger);
+    },
+
+    async listDead(listOptions = {}) {
+      const limit = listOptions.limit ?? 100;
+      safeInteger(limit, 'limit', 1);
+      const rows = db
+        .prepare(
+          `SELECT id, effect_key, invoice_id, inbox_id, effect_type, payload_json,
+                  attempts, last_error, created_at
+           FROM billing_outbox WHERE status = 'dead' ORDER BY id LIMIT ?`,
+        )
+        .all(limit) as unknown as readonly DeadOutboxRow[];
+      return rows.map((row) => ({
+        id: row.id,
+        effectKey: row.effect_key,
+        invoiceId: row.invoice_id,
+        inboxId: row.inbox_id,
+        effectType: row.effect_type,
+        payload: JSON.parse(row.payload_json) as unknown,
+        attempts: row.attempts,
+        lastError: row.last_error,
+        createdAt: row.created_at,
+      }));
     },
 
     async pollOutbox(pollOptions) {

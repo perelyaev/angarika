@@ -14,6 +14,7 @@ export {
   type BillingInboxEvent,
   type BillingLedgerEntry,
   type BillingOptions,
+  type BillingOutboxDeadEffect,
   type BillingOutboxEffect,
   type BillingOutboxHandler,
   type CreateInvoiceInput,

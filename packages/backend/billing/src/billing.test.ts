@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { createMemoryPaymentProvider } from '@angarika/payments';
@@ -128,6 +131,13 @@ describe('createBilling: счета и startPayment', () => {
         customerId: 'c',
         currency: 'RUB',
         items: [{ description: 'zero', quantity: 1, unitAmountMinor: 0 }],
+      }),
+    ).rejects.toBeInstanceOf(RangeError);
+    await expect(
+      billing.createInvoice({
+        customerId: 'c',
+        currency: 'RUB',
+        items: [{ description: 'decimal', quantity: 1, unitAmountMinor: 10.5 }],
       }),
     ).rejects.toBeInstanceOf(RangeError);
   });
@@ -301,6 +311,71 @@ describe('createBilling: inbox, ledger и outbox', () => {
     expect(mismatches[1]?.eventId).toBe('memory:evt_missing_meta');
   });
 
+  it('pending/awaiting_capture — waiting: дубликат гасится, успешное событие позже применяется', async () => {
+    const db = freshDb();
+    const billing = makeBilling(db, countingProvider().provider);
+    await issueInvoice(billing);
+    await billing.startPayment({ invoiceId: 'inv_1', attemptId: 'att_1', returnUrl: '/return' });
+    const pending = succeededEvent({ id: 'evt_pending', type: 'payment.pending' });
+
+    await expect(billing.apply(pending)).resolves.toBe('applied');
+    await expect(billing.apply(pending)).resolves.toBe('duplicate');
+    const waiting = await billing.listInbox({ status: 'waiting' });
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]).toMatchObject({ eventId: 'memory:evt_pending', status: 'waiting' });
+    expect(await billing.listLedger('inv_1')).toHaveLength(0);
+    expect(await billing.getInvoice('inv_1')).toMatchObject({ status: 'open' });
+    expect(await billing.listInbox({ status: 'duplicate' })).toHaveLength(1);
+
+    await expect(billing.apply(succeededEvent({ id: 'evt_done' }))).resolves.toBe('applied');
+    expect(await billing.getInvoice('inv_1')).toMatchObject({ status: 'paid' });
+    expect(await billing.listLedger('inv_1')).toHaveLength(1);
+    expect(await billing.listInbox({ status: 'waiting' })).toHaveLength(1);
+  });
+
+  it('параллельные apply одного события: один applied, один duplicate, один ledger', async () => {
+    const db = freshDb();
+    const billing = makeBilling(db, countingProvider().provider);
+    await issueInvoice(billing);
+    await billing.startPayment({ invoiceId: 'inv_1', attemptId: 'att_1', returnUrl: '/return' });
+    const event = succeededEvent({ id: 'evt_race_apply' });
+
+    const results = await Promise.all([billing.apply(event), billing.apply(event)]);
+
+    expect(results.sort()).toEqual(['applied', 'duplicate']);
+    expect(await billing.listLedger('inv_1')).toHaveLength(1);
+    expect(await billing.listInbox({ status: 'applied' })).toHaveLength(1);
+    expect(await billing.listInbox({ status: 'duplicate' })).toHaveLength(1);
+  });
+
+  it('рестарт SQLite: invoice/ledger/inbox сохраняются, повтор события — duplicate', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'angarika-billing-restart-'));
+    const path = join(directory, 'app.sqlite');
+    try {
+      const provider = createMemoryPaymentProvider({ secret: SECRET });
+      const firstDb = new DatabaseSync(path);
+      firstDb.exec('PRAGMA foreign_keys = ON');
+      firstDb.exec(billingSchemaMigration.up);
+      const first = makeBilling(firstDb, provider);
+      await issueInvoice(first);
+      await first.startPayment({ invoiceId: 'inv_1', attemptId: 'att_1', returnUrl: '/return' });
+      const event = succeededEvent({ id: 'evt_restart' });
+      await first.apply(event);
+      firstDb.close();
+
+      const secondDb = new DatabaseSync(path);
+      secondDb.exec('PRAGMA foreign_keys = ON');
+      const second = makeBilling(secondDb, provider);
+      expect(await second.getInvoice('inv_1')).toMatchObject({ status: 'paid' });
+      expect(await second.listLedger('inv_1')).toHaveLength(1);
+      await expect(second.apply(event)).resolves.toBe('duplicate');
+      expect(await second.listLedger('inv_1')).toHaveLength(1);
+      secondDb.close();
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it('ошибка хранилища откатывает эффект; после повтора событие применяется', async () => {
     const db = freshDb();
     const billing = makeBilling(db, countingProvider().provider);
@@ -377,6 +452,47 @@ describe('createBilling: inbox, ledger и outbox', () => {
     }[];
     expect(outbox.map((row) => row.status)).toEqual(['delivered', 'delivered']);
     expect(outbox.every((row) => row.delivered_at !== null)).toBe(true);
+  });
+
+  it('outbox dead наблюдаем через listDead: причина и число попыток не теряются', async () => {
+    let clock = 1000;
+    const db = freshDb();
+    const billing = makeBilling(db, countingProvider().provider, {
+      now: () => clock,
+      maxOutboxAttempts: 1,
+      outboxRetryDelayMs: 10,
+    });
+    await issueInvoice(billing);
+    await billing.startPayment({ invoiceId: 'inv_1', attemptId: 'att_1', returnUrl: '/return' });
+    await billing.apply(succeededEvent({ id: 'evt_dead' }));
+    let calls = 0;
+    const handler = (): void => {
+      calls += 1;
+      throw new Error('smtp down');
+    };
+
+    await expect(billing.pollOutbox({ handler })).resolves.toEqual({
+      delivered: 0,
+      failed: 1,
+      dead: 1,
+    });
+    expect(calls).toBe(1);
+    await expect(billing.pollOutbox({ handler })).resolves.toEqual({
+      delivered: 0,
+      failed: 0,
+      dead: 0,
+    });
+    expect(calls).toBe(1);
+    const dead = await billing.listDead();
+    expect(dead).toHaveLength(1);
+    expect(dead[0]).toMatchObject({
+      effectKey: 'memory:evt_dead:payment.succeeded',
+      invoiceId: 'inv_1',
+      effectType: 'payment.succeeded',
+      attempts: 1,
+      lastError: 'smtp down',
+    });
+    clock += 1000;
   });
 });
 

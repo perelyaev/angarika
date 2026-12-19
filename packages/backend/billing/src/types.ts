@@ -5,7 +5,13 @@ export type BillingInvoiceStatus =
 export type BillingPaymentAttemptStatus =
   'pending' | 'created' | 'succeeded' | 'failed' | 'canceled';
 
-export type BillingInboxStatus = 'applied' | 'duplicate' | 'mismatch' | 'failed';
+export type BillingInboxStatus =
+  | 'applied'
+  | 'duplicate'
+  | 'mismatch'
+  | 'failed'
+  /** Не терминальное событие (pending/awaiting_capture): дубликат гасится, но эффекта ещё нет. */
+  | 'waiting';
 
 export type BillingLedgerEntryType = 'payment' | 'refund' | 'adjustment';
 
