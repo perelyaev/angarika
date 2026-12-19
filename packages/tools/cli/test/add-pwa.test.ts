@@ -341,6 +341,27 @@ describe('add pwa', () => {
     expect(after.scripts['pwa:check']).toBe('tsx scripts/pwa-check.ts');
   });
 
+  it('чужой deploy-check без --force — конфликт; --force заменяет', async () => {
+    const directory = await createTempDir();
+    await writePwaProject(directory);
+    const parsed = JSON.parse(await readFileIn(directory, 'package.json')) as {
+      scripts: Record<string, string>;
+    };
+    parsed.scripts['deploy-check'] = 'node deploy.js';
+    await writeFileIn(directory, 'package.json', `${JSON.stringify(parsed, null, 2)}\n`);
+
+    const blocked = await runIn(directory, ['add', 'pwa']);
+    expect(blocked.code).toBe(1);
+    expect(blocked.stderr).toContain('deploy-check');
+    expect(await pathExists(directory, 'src/pwa.ts')).toBe(false);
+
+    expect((await runIn(directory, ['add', 'pwa', '--force'])).code).toBe(0);
+    const after = JSON.parse(await readFileIn(directory, 'package.json')) as {
+      scripts: Record<string, string>;
+    };
+    expect(after.scripts['deploy-check']).toBe('npm run doctor && npm run pwa:check');
+  });
+
   it('@angarika/pwa из devDependencies переносится в dependencies без дубля', async () => {
     const directory = await createTempDir();
     await writePwaProject(directory);

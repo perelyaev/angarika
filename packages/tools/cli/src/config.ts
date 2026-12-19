@@ -31,6 +31,29 @@ export const PACKAGE_JSON_FIELD = 'angarika';
 export type ModuleImporter = (url: string) => Promise<Record<string, unknown>>;
 
 const TYPESCRIPT_ENTRY = /\.(?:ts|tsx|mts|cts)$/u;
+let tsxRegistered: Promise<void> | undefined;
+
+/** Регистрирует tsx-хуки один раз; модуль остаётся нормальным ESM-namespace. */
+async function ensureTsx(): Promise<void> {
+  tsxRegistered ??= (async () => {
+    const { register } = await import('tsx/esm/api');
+    register();
+  })();
+  await tsxRegistered;
+}
+
+/** Ошибки резолва/TS-синтаксиса, ради которых стоит повторить импорт через tsx. */
+function isResolutionError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const code = (error as NodeJS.ErrnoException).code;
+  return (
+    code === 'ERR_MODULE_NOT_FOUND' ||
+    code === 'ERR_UNKNOWN_FILE_EXTENSION' ||
+    code === 'ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX' ||
+    code === 'ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING' ||
+    error.message.includes('Cannot find module')
+  );
+}
 
 /**
  * TS-входы грузятся только через tsx: Node type-stripping не резолвит
@@ -40,34 +63,22 @@ const TYPESCRIPT_ENTRY = /\.(?:ts|tsx|mts|cts)$/u;
  */
 export const defaultModuleImporter: ModuleImporter = async (url) => {
   if (TYPESCRIPT_ENTRY.test(new URL(url).pathname)) {
-    // Ленивый импорт: esbuild нужен только при загрузке TS-входа.
-    const { tsImport } = await import('tsx/esm/api');
-    return unwrapTsxModule(
-      (await tsImport(url, { parentURL: import.meta.url })) as Record<string, unknown>,
-    );
+    // TS-вход грузится хук-регистрацией tsx: namespace остаётся обычным ESM,
+    // поэтому `export default` и `export const config` видны без интеропа.
+    await ensureTsx();
+    return (await import(/* @vite-ignore */ url)) as Record<string, unknown>;
   }
 
-  return (await import(/* @vite-ignore */ url)) as Record<string, unknown>;
+  try {
+    return (await import(/* @vite-ignore */ url)) as Record<string, unknown>;
+  } catch (error) {
+    // .js/.mjs может импортировать локальный TS (`./dep.js` → `dep.ts`);
+    // повторяем только на ошибках резолва/синтаксиса, не на рантайм-сбое.
+    if (!isResolutionError(error)) throw error;
+    await ensureTsx();
+    return (await import(/* @vite-ignore */ url)) as Record<string, unknown>;
+  }
 };
-
-/**
- * tsx отдаёт ESM через CJS-интероп: `export default X` приходит как
- * `{ default: { default: X } }`. Разворачиваем вложенные default, чтобы
- * конфиг и app видели тот же модуль, что и при нативном импорте.
- */
-function unwrapTsxModule(module: Record<string, unknown>): Record<string, unknown> {
-  let current = module;
-
-  for (let depth = 0; depth < 3; depth += 1) {
-    const exported = current.default;
-    if (typeof exported !== 'object' || exported === null) break;
-    const nested = exported as Record<string, unknown>;
-    if (!Object.prototype.hasOwnProperty.call(nested, 'default')) break;
-    current = { ...current, default: nested.default };
-  }
-
-  return current;
-}
 
 export interface ConfigLocation {
   readonly path: string;

@@ -25,6 +25,42 @@ async function nestedDirectory(root: string, relativePath: string): Promise<stri
 }
 
 describe('discoverConfig', () => {
+  it('TS-конфиг с именованным export const config загружается', async () => {
+    const root = await createTempDir();
+    await writeFileIn(root, 'angarika.config.ts', "export const config = { app: './app.ts' };\n");
+
+    const loaded = await loadConfig(await discoverConfig({ cwd: root }));
+
+    expect(loaded.config.app).toBe('./app.ts');
+  });
+
+  it('default-объект с собственным полем default не разворачивается', async () => {
+    const root = await createTempDir();
+    await writeFileIn(
+      root,
+      'angarika.config.ts',
+      "export default { app: './app.ts', default: 'legit-data' };\n",
+    );
+
+    const loaded = await loadConfig(await discoverConfig({ cwd: root }));
+
+    expect(loaded.config.app).toBe('./app.ts');
+  });
+
+  it('.mjs-конфиг, импортирующий локальный TS, грузится через tsx-fallback', async () => {
+    const root = await createTempDir();
+    await writeFileIn(root, 'app.ts', 'export const app = { routes() { return []; } };\n');
+    await writeFileIn(
+      root,
+      'angarika.config.mjs',
+      "import { app } from './app.ts';\nexport default { app: './app.ts' };\n",
+    );
+
+    const loaded = await loadConfig(await discoverConfig({ cwd: root }));
+
+    expect(loaded.config.app).toBe('./app.ts');
+  });
+
   it('TS-конфиг с локальным ./x.js → x.ts грузится через tsx, модуль исполняется один раз', async () => {
     const root = await createTempDir();
     await writeFileIn(
