@@ -361,4 +361,105 @@ describe('реальный bin: .ts-конфиг в ESM и CJS scope', () => {
     expect(result.code).toBe(0);
     expect(result.stdout).toContain('/exports-default');
   });
+
+  it('именованный config-функция работает в ESM и CJS', async () => {
+    const cases: readonly { type: 'module' | 'commonjs'; file: string; source: string }[] = [
+      {
+        type: 'module',
+        file: 'angarika.config.mjs',
+        source: "export const config = () => ({ app: './app.ts' });\n",
+      },
+      {
+        type: 'commonjs',
+        file: 'angarika.config.ts',
+        source: "export const config = () => ({ app: './app.ts' });\n",
+      },
+      {
+        type: 'commonjs',
+        file: 'angarika.config.js',
+        source: "exports.config = () => ({ app: './app.ts' });\n",
+      },
+    ];
+
+    for (const item of cases) {
+      const root = await createTempDir();
+      await writeFileIn(root, 'package.json', JSON.stringify({ name: 'fixture', type: item.type }));
+      await writeFileIn(
+        root,
+        'app.ts',
+        "const app = { routes() { return [{ method: 'GET', path: '/config-fn' }]; } }; export default app;\n",
+      );
+      await writeFileIn(root, item.file, item.source);
+
+      const result = runBin(root, ['route:list']);
+
+      expect(result.code, `${item.type}/${item.file}: ${result.stderr}`).toBe(0);
+      expect(result.stdout).toContain('/config-fn');
+    }
+  });
+
+  it('комментарии и строки с module.exports не меняют классификацию', async () => {
+    const root = await createTempDir();
+    await writeFileIn(root, 'package.json', JSON.stringify({ name: 'fixture', type: 'commonjs' }));
+    await writeFileIn(
+      root,
+      'app.ts',
+      "const app = { routes() { return [{ method: 'GET', path: '/comments' }]; } }; export default app;\n",
+    );
+    await writeFileIn(
+      root,
+      'angarika.config.ts',
+      [
+        "// раньше: module.exports = { app: './old.ts' }",
+        "const note = 'exports.config = 1';",
+        "export default { app: './app.ts', name: note };",
+        '',
+      ].join('\n'),
+    );
+
+    const result = runBin(root, ['route:list']);
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stdout).toContain('/comments');
+  });
+
+  it('строка exports.default внутри module.exports не разворачивает конфиг', async () => {
+    const root = await createTempDir();
+    await writeFileIn(root, 'package.json', JSON.stringify({ name: 'fixture', type: 'commonjs' }));
+    await writeFileIn(
+      root,
+      'app.ts',
+      "const app = { routes() { return [{ method: 'GET', path: '/string-default' }]; } }; export default app;\n",
+    );
+    await writeFileIn(
+      root,
+      'angarika.config.js',
+      "module.exports = { app: './app.ts', note: 'exports.default = x' };\n",
+    );
+
+    const result = runBin(root, ['route:list']);
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stdout).toContain('/string-default');
+  });
+
+  it('module.exports = { default: { app } } (CJS-зеркало ESM default) грузится', async () => {
+    const root = await createTempDir();
+    await writeFileIn(root, 'package.json', JSON.stringify({ name: 'fixture', type: 'commonjs' }));
+    await writeFileIn(
+      root,
+      'app.js',
+      "module.exports = { routes() { return [{ method: 'GET', path: '/mirror' }]; } };\n",
+    );
+    await writeFileIn(
+      root,
+      'angarika.config.js',
+      "module.exports = { default: { app: './app.js' } };\n",
+    );
+
+    const result = runBin(root, ['route:list']);
+
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stdout).toContain('/mirror');
+  });
 });

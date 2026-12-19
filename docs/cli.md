@@ -99,6 +99,12 @@ TypeScript, включая `enum` и `namespace`, а локальные импо
 возвращающую объект; обе формы работают и в `.ts`, и в `.mjs`. `defineConfig`
 лишь типизирует и валидирует `app`.
 
+Если модуль экспортирует и `default`, и `config`, берётся `config`. В нативном
+CJS поддерживаются `module.exports = { app }`, `exports.config = ...`,
+`exports.default = ...` и `module.exports = { default: X }`; `module.exports`
+без собственного `default` считается пользовательским экспортом и не
+разворачивается.
+
 ## Команды
 
 | Команда            | Что делает                                                                |

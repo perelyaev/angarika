@@ -12,6 +12,73 @@ export interface ServerStart {
   readonly line: number;
 }
 
+/**
+ * Копия исходника, где комментарии и строковые литералы заменены пробелами.
+ *
+ * Нужна для стилевых проверок по коду (`module.exports`, `exports.x`), чтобы
+ * упоминание в комментарии или строке не меняло классификацию модуля.
+ * Длина и переводы строк сохраняются.
+ */
+export function stripCommentsAndStrings(source: string): string {
+  const out = source.split('');
+  const blank = (from: number, to: number): void => {
+    for (let index = from; index < to; index += 1) {
+      if (out[index] !== '\n') out[index] = ' ';
+    }
+  };
+
+  let index = 0;
+  let inTemplate = false;
+
+  while (index < source.length) {
+    const char = source.charAt(index);
+
+    if (inTemplate) {
+      if (char === '\\') {
+        blank(index, index + 2);
+        index += 2;
+        continue;
+      }
+      blank(index, index + 1);
+      if (char === '`') inTemplate = false;
+      index += 1;
+      continue;
+    }
+
+    if (char === '/' && source.charAt(index + 1) === '/') {
+      const end = skipLineComment(source, index);
+      blank(index, end);
+      index = end;
+      continue;
+    }
+
+    if (char === '/' && source.charAt(index + 1) === '*') {
+      const end = skipBlockComment(source, index);
+      blank(index, end);
+      index = end;
+      continue;
+    }
+
+    if (char === "'" || char === '"') {
+      const end = skipString(source, index);
+      blank(index, end);
+      index = end;
+      continue;
+    }
+
+    if (char === '`') {
+      inTemplate = true;
+      blank(index, index + 1);
+      index += 1;
+      continue;
+    }
+
+    index += 1;
+  }
+
+  return out.join('');
+}
+
 interface CodeFrame {
   readonly kind: 'code';
   depth: number;

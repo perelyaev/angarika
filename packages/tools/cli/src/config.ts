@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CliError, ConfigNotFoundError, ExitCode, errorMessage } from './errors.js';
-import { findTopLevelServerStart } from './scan.js';
+import { findTopLevelServerStart, stripCommentsAndStrings } from './scan.js';
 import type {
   AngarikaConfig,
   AngarikaDatabaseConfig,
@@ -108,9 +108,21 @@ async function normalizeImported(
     return module;
   }
 
+  const code = stripCommentsAndStrings(source);
   // Нативный CJS-модуль отдаёт `default = module.exports`; это пользовательский
   // экспорт, а не техническая обёртка tsx, поэтому не трогаем его.
-  if (isCommonJsStyle(source) && !EXPORTS_DEFAULT_STYLE.test(source)) return module;
+  if (isCommonJsStyle(code) && !EXPORTS_DEFAULT_STYLE.test(code)) {
+    // CJS-зеркало ESM default: `module.exports = { default: X }`.
+    const inner = module.default;
+    if (typeof inner === 'object' && inner !== null && !Array.isArray(inner)) {
+      const keys = Object.keys(inner);
+      const mirrored = (inner as Record<string, unknown>).default;
+      if (keys.length === 1 && keys[0] === 'default' && typeof mirrored === 'object') {
+        return { default: mirrored };
+      }
+    }
+    return module;
+  }
   return normalizeCjsInterop(module);
 }
 
@@ -396,7 +408,9 @@ async function importConfigModule(path: string, importer: ModuleImporter): Promi
 
   // Нативный CJS кладёт `module.exports` в `default`, и при `exports.config`
   // это зеркало, а не сам конфиг. Именованный `config` приоритетнее.
-  let exported: unknown = isRecord(loaded.config) ? loaded.config : loaded.default;
+  const namedConfig = loaded.config;
+  let exported: unknown =
+    isRecord(namedConfig) || typeof namedConfig === 'function' ? namedConfig : loaded.default;
   if (typeof exported === 'function') {
     exported = await (exported as () => unknown)();
   }
