@@ -50,14 +50,14 @@
 
 ## 2. Архитектура: слои
 
-| Слой             | Что там                                                         | Пакеты                                                                                                      |
-| ---------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Ядро             | app/handler, `HttpError`, rawBody, request-id, порты, Contracts | `@angarika/core`                                                                                            |
-| Порты и адаптеры | контракты данных, memory-адаптеры, SQLite-реализация            | `@angarika/db`, `@angarika/sqlite`                                                                          |
-| Транспорт        | Node-транспорт и статика, WebSocket                             | `@angarika/node`, `@angarika/websocket`                                                                     |
-| Фичи поверх ядра | аутентификация, почта, OpenAPI, MCP, hub                        | `@angarika/auth`, `@angarika/mail`, `@angarika/openapi`, `@angarika/mcp`, `@angarika/hub`                   |
-| Фронтенд         | генератор клиента, адаптеры, SSR, PWA                           | `@angarika/client-generator`, `@angarika/react`, `@angarika/vue`, `@angarika/render-react`, `@angarika/pwa` |
-| Инструменты      | CLI, scaffolding, testing-сьюты                                 | `@angarika/cli`, `create-angarika`, `@angarika/testing`                                                     |
+| Слой             | Что там                                                         | Пакеты                                                                                            |
+| ---------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Ядро             | app/handler, `HttpError`, rawBody, request-id, порты, Contracts | `@angarika/core`                                                                                  |
+| Порты и адаптеры | контракты данных, memory-адаптеры, SQLite-реализация            | `@angarika/db`, `@angarika/sqlite`                                                                |
+| Транспорт        | Node-транспорт и статика, WebSocket                             | `@angarika/node`, `@angarika/websocket`                                                           |
+| Фичи поверх ядра | аутентификация, почта, OpenAPI, MCP, hub                        | `@angarika/auth`, `@angarika/mail`, `@angarika/openapi`, `@angarika/mcp`, `@angarika/hub`         |
+| Фронтенд         | генератор клиента, адаптеры, SSR, PWA                           | `@angarika/client`, `@angarika/react`, `@angarika/vue`, `@angarika/render-react`, `@angarika/pwa` |
+| Инструменты      | CLI, scaffolding, testing-сьюты                                 | `@angarika/cli`, `create-angarika`, `@angarika/testing`                                           |
 
 В release-контуре 18 публикуемых пакетов: 17 `@angarika/*` и `create-angarika`.
 
@@ -69,16 +69,16 @@
 
 ## 3. Карта пакетов и состояние
 
-| Пакет                                                                                                                                                                                                        | Статус                  | Примечание                                                 |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- | ---------------------------------------------------------- |
-| `@angarika/core`                                                                                                                                                                                             | опубликован, 117 тестов | также CORS, rate-limit и Prometheus-метрики                |
-| `@angarika/db`                                                                                                                                                                                               | опубликован             | storage, queue, memory-адаптеры и миграции                 |
-| `@angarika/sqlite`                                                                                                                                                                                           | опубликован             | очередь, KV и драйвер миграций на `node:sqlite`            |
-| `@angarika/node`                                                                                                                                                                                             | опубликован, 39 тестов  | `FastRequest.arrayBuffer()` — байты тела без перекодировки |
-| `@angarika/pwa`                                                                                                                                                                                              | опубликован, 39 тестов  | уровень А (SW/манифест) + уровень Б (офлайн-очередь)       |
-| `@angarika/testing`                                                                                                                                                                                          | опубликован             | контракт-сьюты очередей, storage и rate-limit              |
-| `@angarika/auth`, `@angarika/openapi`, `@angarika/mcp`, `@angarika/hub`, `@angarika/websocket`, `@angarika/client-generator`, `@angarika/react`, `@angarika/vue`, `@angarika/render-react`, `@angarika/mail` | опубликованы            | стабильная база, в активных линиях не задействованы        |
-| `@angarika/cli`, `create-angarika`                                                                                                                                                                           | опубликованы            | `angarika add pwa` — следующий шаг                         |
+| Пакет                                                                                                                                                                                              | Статус                  | Примечание                                                 |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ---------------------------------------------------------- |
+| `@angarika/core`                                                                                                                                                                                   | опубликован, 117 тестов | также CORS, rate-limit и Prometheus-метрики                |
+| `@angarika/db`                                                                                                                                                                                     | опубликован             | storage, queue, memory-адаптеры и миграции                 |
+| `@angarika/sqlite`                                                                                                                                                                                 | опубликован             | очередь, KV и драйвер миграций на `node:sqlite`            |
+| `@angarika/node`                                                                                                                                                                                   | опубликован, 39 тестов  | `FastRequest.arrayBuffer()` — байты тела без перекодировки |
+| `@angarika/pwa`                                                                                                                                                                                    | опубликован, 39 тестов  | уровень А (SW/манифест) + уровень Б (офлайн-очередь)       |
+| `@angarika/testing`                                                                                                                                                                                | опубликован             | контракт-сьюты очередей, storage и rate-limit              |
+| `@angarika/auth`, `@angarika/openapi`, `@angarika/mcp`, `@angarika/hub`, `@angarika/websocket`, `@angarika/client`, `@angarika/react`, `@angarika/vue`, `@angarika/render-react`, `@angarika/mail` | опубликованы            | стабильная база, в активных линиях не задействованы        |
+| `@angarika/cli`, `create-angarika`                                                                                                                                                                 | опубликованы            | `angarika add pwa` — следующий шаг                         |
 
 Все пакеты монорепы на срезе имеют версию 1.18.1. Счётчики тестов — срез, а не
 постоянная гарантия.

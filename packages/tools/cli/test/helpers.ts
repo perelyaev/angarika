@@ -307,7 +307,7 @@ export async function writeGeneratorProject(
   );
   await writeMjsConfig(directory);
 
-  await writeFixturePackage(directory, '@angarika/client-generator', {
+  await writeFixturePackage(directory, '@angarika/client', {
     'index.mjs': FIXTURE_CLIENT,
   });
   await writeFixturePackage(directory, '@angarika/openapi', {

@@ -21,7 +21,7 @@ node scripts/release.mjs minor --publish   # реально: bump + changelog + 
 --tags`); группы `feat/fix/perf/docs/test/bench/...`, хеши и scope.
 - **Порядок публикации** — ядро → надстройщики:
   `core → db → testing → mail → sqlite → node → auth → openapi → mcp →
-hub → websocket → client-generator → react → vue → render-react →
+hub → websocket → client → react → vue → render-react →
 create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптеры React/Vue едут сразу после
   генератора: они зависят от его контракта (`AbortSignal` в `init`).
   `@angarika/render-react` идёт после них: его runtime зависит только от `core`,

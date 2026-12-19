@@ -105,7 +105,7 @@ function clientPlaceholder(): string {
  * Плейсхолдер клиента Angarika.
  *
  * Настоящий типизированный клиент генерируется из IR сервера
- * (\`@angarika/client-generator\`) и кладётся в \`src/api/generated\`.
+ * (\`@angarika/client\`) и кладётся в \`src/api/generated\`.
  * Пока используйте request-хелпер ниже: он уже принимает AbortSignal,
  * поэтому useQuery/useMutation отменяют запрос корректно.
  */
@@ -311,7 +311,7 @@ npm run dev   # Vite: http://127.0.0.1:5173
 
 Backend запускается отдельно (порт ${String(DEFAULT_BACKEND_PORT)}); Vite проксирует
 \`/api/*\` на него, поэтому CORS не нужен. Клиент — \`src/api/client.ts\`;
-типизированный контракт генерируется из IR (\`@angarika/client-generator\`).
+типизированный контракт генерируется из IR (\`@angarika/client\`).
 
 Backend-зависимости не меняются: UI-рантайм живёт только в этом пакете.
 `;

@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | `.` | `CliError`, `CommandRegistry`, `ConfigNotFoundError`, `ExitCode`, `UsageError`, `contractVersion`, `defineCommand`, `defineConfig`, `runCli` | `AngarikaConfig`, `AngarikaDatabaseConfig`, `AngarikaDoctorConfig`, `AngarikaGeneratorsConfig`, `AngarikaQueueConfig`, `AppLike`, `ArgSpec`, `Command`, `CommandContext`, `ExitCodeValue`, `GuardInfoIR`, `LoadedApp`, `LoadedConfig`, `OpenApiInfoConfig`, `OptionSpec`, `ParsedOptions`, `RouteIR`, `RunCliOptions`, `ToJsonSchema` |
 
-## @angarika/client-generator
+## @angarika/client
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |

@@ -6,7 +6,7 @@
 
 ## Зачем это
 
-`@angarika/client-generator` уже отдаёт самодостаточный типизированный клиент
+`@angarika/client` уже отдаёт самодостаточный типизированный клиент
 из IR (`client.ts`, `types.ts`, `errors.ts`, `ws.ts`). Адаптеры добавляют к нему
 тонкий UI-слой: провайдер клиента и три примитива — `useQuery`, `useMutation`
 и `useSubscription` (WS-подписки поверх сгенерированного `ws.ts`). Никакого
@@ -245,7 +245,7 @@ web/
   `package.json`; проверка — `npm ls react vue` в каталоге бэкенда пустой.
 - `src/api/client.ts` — временная замена сгенерированному клиенту: уже
   принимает `AbortSignal`, поэтому `useQuery` работает без изменений, когда
-  вы положите настоящий `client.ts` из `@angarika/client-generator`.
+  вы положите настоящий `client.ts` из `@angarika/client`.
 - `--force` перезаписывает `web/` и удаляет entry-файлы другого framework'а
   (`App.tsx`/`main.tsx` vs `App.vue`/`main.ts`), чтобы в `web/` не осталось
   двух точек входа. Другие файлы пользователя не удаляются.
@@ -333,7 +333,7 @@ dev`; Vite-прокси отдаёт `/api` с бэкенда без CORS.
 ```bash
 pnpm --filter @angarika/react test
 pnpm --filter @angarika/vue test
-pnpm --filter @angarika/client-generator test
+pnpm --filter @angarika/client test
 pnpm verify
 ```
 

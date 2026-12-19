@@ -476,7 +476,7 @@ angarika generate:openapi --json         # отчёт о файлах
 angarika generate:mcp --dry-run          # план без записи
 ```
 
-Пакеты по командам: `@angarika/client-generator` (`generateClient`),
+Пакеты по командам: `@angarika/client` (`generateClient`),
 `@angarika/openapi` (`generateOpenApi`), `@angarika/mcp` (`generateTools`).
 Резолв идёт `createRequire` от каталога конфига/cwd, как у пользовательских
 зависимостей. Пакета нет — exit `3` с подсказкой `npm i -D <пакет>`. Ошибка

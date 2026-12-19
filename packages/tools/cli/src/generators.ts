@@ -20,7 +20,7 @@ export interface GeneratorSpec {
 export const GENERATOR_SPECS: Readonly<Record<GeneratorKind, GeneratorSpec>> = {
   client: {
     kind: 'client',
-    packageName: '@angarika/client-generator',
+    packageName: '@angarika/client',
     exportName: 'generateClient',
     defaultOut: 'src/generated/client',
     output: 'directory',

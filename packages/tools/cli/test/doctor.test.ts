@@ -184,7 +184,7 @@ describe('doctor', () => {
       engines: { node: '>=24' },
       dependencies: {
         '@angarika/core': '^1.0.1',
-        '@angarika/client-generator': '^1.0.1',
+        '@angarika/client': '^1.0.1',
       },
     };
     await writeFileIn(directory, 'package.json', JSON.stringify(packageJson));

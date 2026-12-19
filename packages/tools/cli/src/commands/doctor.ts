@@ -33,11 +33,7 @@ export interface DoctorReport {
   readonly summary: { readonly pass: number; readonly warn: number; readonly fail: number };
 }
 
-const GENERATOR_PACKAGES = [
-  '@angarika/client-generator',
-  '@angarika/openapi',
-  '@angarika/mcp',
-] as const;
+const GENERATOR_PACKAGES = ['@angarika/client', '@angarika/openapi', '@angarika/mcp'] as const;
 
 const GENERATED_DIRS = ['src/generated', 'generated', 'frontend/api/generated'] as const;
 

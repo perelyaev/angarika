@@ -229,7 +229,7 @@ export function createGenerateCommand(kind: GeneratorKind): Command {
     name,
     description:
       kind === 'client'
-        ? 'Сгенерировать типизированный клиент из IR (пакет проекта @angarika/client-generator)'
+        ? 'Сгенерировать типизированный клиент из IR (пакет проекта @angarika/client)'
         : kind === 'openapi'
           ? 'Сгенерировать OpenAPI 3.1 из IR (пакет проекта @angarika/openapi)'
           : 'Сгенерировать MCP-инструменты из IR (пакет проекта @angarika/mcp)',

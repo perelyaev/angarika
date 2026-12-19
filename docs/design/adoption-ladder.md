@@ -99,7 +99,7 @@ Angarika-бэкенд, но не обязан.
                     /             |               \
                    /              |                \
           Серверные привязки   Привязки SDK     UI-привязки
-          core + transport     client-generator  React/Vue/headless
+          core + transport     client  React/Vue/headless
                    |              |                |
           Серверные runtime     Сгенерированный   Клиентский runtime
           и доменные модули     Fetch-клиент      и данные
@@ -217,7 +217,7 @@ OpenAPI остаётся внешним контрактом для чужих �
 - `@angarika/core` и `@angarika/node` не зависят от React/Vue/PWA.
 - `@angarika/react` и `@angarika/vue` не импортируют ядро и принимают любой
   fetcher.
-- Сгенерированный `@angarika/client-generator` клиент — автономный TypeScript
+- Сгенерированный `@angarika/client` клиент — автономный TypeScript
   на Fetch, пригодный и для SPA, и для встраивания в чужой фронтенд.
 - `@angarika/pwa` не зависит от бэкенда.
 - `add render` уже создаёт отдельный `web/`, не меняя `package.json`

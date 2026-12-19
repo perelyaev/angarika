@@ -64,7 +64,7 @@ PR принимаются по согласованию: сначала issue и
 ## Регенерация клиента
 
 ```ts
-import { generateClient, writeClient } from '@angarika/client-generator';
+import { generateClient, writeClient } from '@angarika/client';
 import { z } from 'zod';
 
 const files = generateClient(app.routes(), {

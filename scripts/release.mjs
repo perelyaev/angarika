@@ -52,7 +52,7 @@ const PUBLISH_ORDER = [
   '@angarika/mcp',
   '@angarika/hub',
   '@angarika/websocket',
-  '@angarika/client-generator',
+  '@angarika/client',
   // Адаптеры фронтенда зависят от контракта клиента (AbortSignal в init),
   // поэтому едут сразу после генератора.
   '@angarika/react',

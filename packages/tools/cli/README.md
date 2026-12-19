@@ -48,7 +48,7 @@ config module). Without a config, commands that need one exit with code `3`.
 | `new`                 | Delegate project scaffolding to `create-angarika`                 |
 | `dev`/`build`/`start` | Run the project's scripts, with safe fallbacks                    |
 | `dev --web`           | Run backend and `web/` (Vite) in parallel, shared signals         |
-| `generate:client`     | Typed client from IR via `@angarika/client-generator`             |
+| `generate:client`     | Typed client from IR via `@angarika/client`                       |
 | `generate:openapi`    | OpenAPI 3.1 from IR via `@angarika/openapi`                       |
 | `generate:mcp`        | MCP tools from IR via `@angarika/mcp`                             |
 | `db:*`                | SQLite migrations/status/rollback/seeds from the IR contract      |

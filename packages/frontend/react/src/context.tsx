@@ -6,7 +6,7 @@ const MISSING = Symbol('angarika:no-provider');
 const AngarikaContext = createContext<unknown>(MISSING);
 
 export interface AngarikaProviderProps {
-  /** Клиент из `@angarika/client-generator` (результат `createClient(...)`). */
+  /** Клиент из `@angarika/client` (результат `createClient(...)`). */
   readonly client: unknown;
   readonly children?: ReactNode;
 }

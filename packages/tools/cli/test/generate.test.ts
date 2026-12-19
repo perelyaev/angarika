@@ -69,7 +69,7 @@ describe('generate:client', () => {
   it('недопустимое имя файла от генератора — exit 3', async () => {
     const directory = await createTempDir();
     await writeGeneratorProject(directory);
-    await writeFixturePackage(directory, '@angarika/client-generator', {
+    await writeFixturePackage(directory, '@angarika/client', {
       'index.mjs': "export function generateClient() { return { '../evil.ts': 'x' }; }\n",
     });
 

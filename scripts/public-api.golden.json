@@ -7,7 +7,7 @@
         "verifyJwt"
       ]
     },
-    "@angarika/client-generator": {
+    "@angarika/client": {
       ".": [
         "generateClient",
         "writeClient"
@@ -223,7 +223,7 @@
         "JwtVerifyOptions"
       ]
     },
-    "@angarika/client-generator": {
+    "@angarika/client": {
       ".": [
         "ClientOptions"
       ]

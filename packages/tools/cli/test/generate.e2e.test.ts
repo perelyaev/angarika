@@ -15,7 +15,7 @@ const BACKEND_DIR = join(CLI_PACKAGE_DIR, '..', '..', 'backend');
 
 const REAL_PACKAGES: Readonly<Record<string, string>> = {
   core: join(BACKEND_DIR, 'core'),
-  'client-generator': join(BACKEND_DIR, 'client'),
+  client: join(BACKEND_DIR, 'client'),
   openapi: join(BACKEND_DIR, 'openapi'),
   mcp: join(BACKEND_DIR, 'mcp'),
 };
