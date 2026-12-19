@@ -142,6 +142,10 @@ const result = await queue.replay();
   Шкаф может быть вытеснен браузером (Safari — после 7 дней вне Home Screen).
 - Ошибка открытия IndexedDB возвращает `null`; `onblocked` не подвешивает
   приложение, `onversionchange` закрывает старую вкладку.
+- IndexedDB `DB_VERSION = 4`: при обновлении с v3 один раз пересчитываются
+  `scope`/`dedupeKey`/`bodyHash`; legacy `sent` без `bodyHash` (тело уже
+  потеряно) удаляется. Lazy-поиск по старому `dedupeKey` после 1.19 удалён,
+  runtime `add` работает только с новым ключом.
 
 ## Живой потребитель уровня А
 

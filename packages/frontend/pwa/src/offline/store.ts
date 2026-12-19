@@ -35,7 +35,7 @@ const STORE = 'mutations';
 const META = 'meta';
 const SEQ_KEY = 'seq';
 const CLAIM_KEY = 'claim';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 interface ClaimMeta {
   readonly key: typeof CLAIM_KEY;
@@ -46,45 +46,6 @@ interface ClaimMeta {
 function recordBodyHash(record: OfflineMutationRecord): string {
   const stored = (record as unknown as { bodyHash?: string }).bodyHash;
   return stored ?? hashBody(record.body);
-}
-
-function legacyDedupeKey(
-  record: Pick<OfflineMutationRecord, 'method' | 'url' | 'idempotencyKey'>,
-): string {
-  return `${record.method} ${record.url} ${record.idempotencyKey}`;
-}
-
-function hasVerifiableBody(record: OfflineMutationRecord): boolean {
-  const stored = (record as unknown as { bodyHash?: string }).bodyHash;
-  return stored !== undefined || record.body !== '' || record.status !== 'sent';
-}
-
-function migrateExisting(
-  existing: OfflineMutationRecord,
-  mutation: NewMutation,
-): OfflineMutationRecord | null {
-  if (hasVerifiableBody(existing) && recordBodyHash(existing) !== hashBody(mutation.body)) {
-    return null;
-  }
-  const storedHash = (existing as unknown as { bodyHash?: string }).bodyHash;
-  return {
-    ...normalizeRecord(existing),
-    ...(mutation.dedupeKey === undefined ? {} : { dedupeKey: mutation.dedupeKey }),
-    ...(storedHash === undefined && hasVerifiableBody(existing)
-      ? { bodyHash: hashBody(existing.body) }
-      : {}),
-  };
-}
-
-function differsFromExisting(
-  existing: OfflineMutationRecord,
-  migrated: OfflineMutationRecord,
-): boolean {
-  return (
-    (existing as unknown as { dedupeKey?: string }).dedupeKey !== migrated.dedupeKey ||
-    (existing as unknown as { bodyHash?: string }).bodyHash !== migrated.bodyHash ||
-    (existing as unknown as { scope?: string }).scope !== migrated.scope
-  );
 }
 
 function normalizeRecord(record: OfflineMutationRecord): OfflineMutationRecord {
@@ -126,35 +87,20 @@ export function createMemoryOfflineStore(): OfflineStore {
   return {
     add(mutation) {
       if (mutation.dedupeKey !== undefined) {
-        const legacyKey = legacyDedupeKey(mutation);
-        let existing: OfflineMutationRecord | undefined;
         const existingId = dedupe.get(mutation.dedupeKey);
-        if (existingId !== undefined) existing = records.get(existingId);
-        if (existing === undefined) {
-          const targetScope = mutation.scope ?? '';
-          for (const candidate of records.values()) {
-            if (
-              candidate.dedupeKey === legacyKey &&
-              normalizeRecord(candidate).scope === targetScope
-            ) {
-              existing = candidate;
-              break;
-            }
+        const existing = existingId === undefined ? undefined : records.get(existingId);
+        if (existing !== undefined) {
+          if (normalizeRecord(existing).scope !== (mutation.scope ?? '')) {
+            return Promise.reject(
+              new TypeError('offline: dedupeKey уже занят записью другого scope'),
+            );
           }
-        }
-        if (existing !== undefined) {
-          if (normalizeRecord(existing).scope !== (mutation.scope ?? '')) existing = undefined;
-        }
-        if (existing !== undefined) {
-          const migrated = migrateExisting(existing, mutation);
-          if (migrated === null) {
+          if (recordBodyHash(existing) !== hashBody(mutation.body)) {
             return Promise.reject(
               new TypeError('offline: idempotencyKey уже использован с другим телом'),
             );
           }
-          if (differsFromExisting(existing, migrated)) records.set(migrated.id, migrated);
-          dedupe.set(mutation.dedupeKey, migrated.id);
-          return Promise.resolve(migrated);
+          return Promise.resolve(existing);
         }
       }
       seq += 1;
@@ -257,7 +203,7 @@ export async function openIndexedDbOfflineStore(
   const open = factory.open(name, DB_VERSION);
   let blocked = false;
   const database = await new Promise<IDBDatabase>((resolve, reject) => {
-    open.onupgradeneeded = () => {
+    open.onupgradeneeded = (event) => {
       const db = open.result;
       let mutations: IDBObjectStore | undefined;
       if (!db.objectStoreNames.contains(STORE)) {
@@ -276,6 +222,34 @@ export async function openIndexedDbOfflineStore(
       }
       if (!db.objectStoreNames.contains(META)) {
         db.createObjectStore(META, { keyPath: 'key' });
+      }
+      // Одноразовая миграция v3 → v4: убираем старый формат dedupeKey и
+      // досчитываем bodyHash. Legacy sent без тела и хэша восстановить нельзя —
+      // это терминальная запись, удаляем её.
+      const transaction = open.transaction;
+      if (transaction !== null && event.oldVersion > 0 && event.oldVersion < 4) {
+        const cursorRequest = transaction.objectStore(STORE).openCursor();
+        cursorRequest.onsuccess = () => {
+          const cursor = cursorRequest.result;
+          if (cursor === null) return;
+          const raw = cursor.value as OfflineMutationRecord;
+          const scope = normalizeRecord(raw).scope;
+          const storedHash = (raw as unknown as { bodyHash?: string }).bodyHash;
+          if (storedHash === undefined && raw.status === 'sent' && raw.body === '') {
+            cursor.delete();
+          } else {
+            const dedupeKey = JSON.stringify([scope, raw.method, raw.url, raw.idempotencyKey]);
+            const bodyHash = storedHash ?? hashBody(raw.body);
+            if (
+              raw.scope !== scope ||
+              raw.dedupeKey !== dedupeKey ||
+              (raw as unknown as { bodyHash?: string }).bodyHash !== bodyHash
+            ) {
+              cursor.update({ ...raw, scope, dedupeKey, bodyHash });
+            }
+          }
+          cursor.continue();
+        };
       }
     };
     open.onsuccess = () => {
@@ -331,40 +305,25 @@ export async function openIndexedDbOfflineStore(
         };
 
         if (mutation.dedupeKey !== undefined) {
-          const handleExisting = (existing: OfflineMutationRecord): void => {
-            if (normalizeRecord(existing).scope !== (mutation.scope ?? '')) {
+          const lookup = mutations.index('dedupeKey').get(mutation.dedupeKey);
+          lookup.onsuccess = () => {
+            const existing = lookup.result as OfflineMutationRecord | undefined;
+            if (existing === undefined) {
               insert();
               return;
             }
-            const migrated = migrateExisting(existing, mutation);
-            if (migrated === null) {
+            const normalized = normalizeRecord(existing);
+            if (normalized.scope !== (mutation.scope ?? '')) {
+              failure = new TypeError('offline: dedupeKey уже занят записью другого scope');
+              tx.abort();
+              return;
+            }
+            if (recordBodyHash(normalized) !== hashBody(mutation.body)) {
               failure = new TypeError('offline: idempotencyKey уже использован с другим телом');
               tx.abort();
               return;
             }
-            if (differsFromExisting(existing, migrated)) mutations.put(migrated);
-            record = migrated;
-          };
-          const lookupLegacy = (): void => {
-            const legacyKey = legacyDedupeKey(mutation);
-            const legacy = mutations.index('dedupeKey').get(legacyKey);
-            legacy.onsuccess = () => {
-              const existing = legacy.result as OfflineMutationRecord | undefined;
-              if (
-                existing === undefined ||
-                normalizeRecord(existing).scope !== (mutation.scope ?? '')
-              ) {
-                insert();
-              } else {
-                handleExisting(existing);
-              }
-            };
-          };
-          const lookup = mutations.index('dedupeKey').get(mutation.dedupeKey);
-          lookup.onsuccess = () => {
-            const existing = lookup.result as OfflineMutationRecord | undefined;
-            if (existing === undefined) lookupLegacy();
-            else handleExisting(existing);
+            record = normalized;
           };
         } else {
           insert();

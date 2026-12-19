@@ -694,25 +694,13 @@ describe('offline concurrency and persistence', () => {
     await expect(store.countPending()).resolves.toBe(1);
   });
 
-  it('IndexedDB: legacy-записи 1.18.0 со старым ключом/без bodyHash подхватываются', async () => {
+  it('IndexedDB v3 → v4: одноразовая миграция ключей/bodyHash и удаление legacy sent', async () => {
     const factory = new IDBFactory();
-    const store = await openIndexedDbOfflineStore(factory, 'offline-legacy');
-    expect(store).not.toBeNull();
-    if (store === null) return;
-
-    const legacy = {
-      id: 'legacy-pending',
-      seq: 100,
-      method: 'POST' as const,
-      url: '/api/legacy',
+    const name = 'offline-v3-upgrade';
+    const base = {
       headers: {},
-      body: '{"a":1}',
-      requestId: 'legacy-request-1',
-      idempotencyKey: 'legacy-key',
-      dedupeKey: 'POST /api/legacy legacy-key',
-      scope: '',
+      requestId: 'legacy-request',
       attempts: 0,
-      status: 'pending' as const,
       reason: '',
       statusCode: 0,
       responseBody: '',
@@ -720,206 +708,168 @@ describe('offline concurrency and persistence', () => {
       nextAttemptAt: 0,
       enqueuedAt: 1,
     };
-    await store.put(legacy);
-    const queue = createOfflineQueue({
-      store,
-      fetch: () => Promise.resolve(response(200)),
-      now: () => 2,
+    const records = [
+      {
+        ...base,
+        id: 'legacy-pending',
+        seq: 10,
+        method: 'POST',
+        url: '/api/legacy',
+        body: '{"a":1}',
+        requestId: 'legacy-request-1',
+        idempotencyKey: 'legacy-key',
+        dedupeKey: 'POST /api/legacy legacy-key',
+        scope: 'user-a',
+        status: 'pending',
+      },
+      {
+        ...base,
+        id: 'legacy-no-scope',
+        seq: 11,
+        method: 'POST',
+        url: '/api/noscope',
+        body: '{"n":1}',
+        idempotencyKey: 'noscope-key',
+        dedupeKey: 'POST /api/noscope noscope-key',
+        status: 'pending',
+      },
+      {
+        ...base,
+        id: 'legacy-sent-no-hash',
+        seq: 12,
+        method: 'POST',
+        url: '/api/sent',
+        body: '',
+        idempotencyKey: 'sent-key',
+        dedupeKey: 'POST /api/sent sent-key',
+        scope: '',
+        status: 'sent',
+      },
+      {
+        ...base,
+        id: 'legacy-failed-empty',
+        seq: 13,
+        method: 'DELETE',
+        url: '/api/delete',
+        body: '',
+        idempotencyKey: 'empty-key',
+        dedupeKey: 'DELETE /api/delete empty-key',
+        scope: '',
+        status: 'failed',
+      },
+    ];
+    await new Promise<void>((resolve, reject) => {
+      const request = factory.open(name, 3);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        const mutations = db.createObjectStore('mutations', { keyPath: 'id' });
+        mutations.createIndex('seq', 'seq', { unique: true });
+        mutations.createIndex('dedupeKey', 'dedupeKey', { unique: true });
+        mutations.createIndex('status', 'status');
+        db.createObjectStore('meta', { keyPath: 'key' });
+      };
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction(['mutations', 'meta'], 'readwrite');
+        for (const record of records) tx.objectStore('mutations').add(record);
+        tx.objectStore('meta').put({ key: 'seq', value: 13 });
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => {
+          reject(tx.error ?? new Error('legacy v3 seed tx error'));
+        };
+      };
+      request.onerror = () => {
+        reject(request.error ?? new Error('legacy v3 open error'));
+      };
     });
-    const repeat = await queue.enqueue({
-      method: 'POST',
-      url: '/api/legacy',
-      body: '{"a":1}',
-      idempotencyKey: 'legacy-key',
-    });
-    expect(repeat.id).toBe('legacy-pending');
 
-    const legacySent = {
-      ...legacy,
-      id: 'legacy-sent',
-      seq: 101,
-      url: '/api/legacy-sent',
-      body: '',
-      requestId: 'legacy-request-2',
-      idempotencyKey: 'legacy-sent-key',
-      dedupeKey: 'POST /api/legacy-sent legacy-sent-key',
-      status: 'sent' as const,
-    };
-    await store.put(legacySent);
-    const sentRepeat = await queue.enqueue({
-      method: 'POST',
-      url: '/api/legacy-sent',
-      body: '{"s":1}',
-      idempotencyKey: 'legacy-sent-key',
-    });
-    expect(sentRepeat.id).toBe('legacy-sent');
-    expect(sentRepeat.status).toBe('sent');
-  });
-
-  it('IndexedDB: legacy-запись чужого scope не угоняется; pending с пустым телом сверяется', async () => {
-    const factory = new IDBFactory();
-    const store = await openIndexedDbOfflineStore(factory, 'offline-legacy-scope');
+    const store = await openIndexedDbOfflineStore(factory, name);
     expect(store).not.toBeNull();
     if (store === null) return;
 
-    const legacy = {
-      id: 'legacy-shared',
-      seq: 100,
-      method: 'POST' as const,
-      url: '/api/shared',
-      headers: {},
-      body: '{"a":1}',
-      requestId: 'legacy-request-shared',
-      idempotencyKey: 'legacy-key',
-      dedupeKey: 'POST /api/shared legacy-key',
+    const all = await store.listAll();
+    expect(all.map((record) => record.id).sort()).toEqual([
+      'legacy-failed-empty',
+      'legacy-no-scope',
+      'legacy-pending',
+    ]);
+    await expect(store.get('legacy-sent-no-hash')).resolves.toBeUndefined();
+    await expect(store.get('legacy-pending')).resolves.toMatchObject({
       scope: 'user-a',
-      attempts: 0,
-      status: 'pending' as const,
-      reason: '',
-      statusCode: 0,
-      responseBody: '',
-      needsAuth: false,
-      nextAttemptAt: 0,
-      enqueuedAt: 1,
-    };
-    await store.put(legacy);
+      dedupeKey: JSON.stringify(['user-a', 'POST', '/api/legacy', 'legacy-key']),
+    });
+    expect((await store.get('legacy-pending'))?.bodyHash).toBeDefined();
+    await expect(store.get('legacy-no-scope')).resolves.toMatchObject({
+      scope: '',
+      dedupeKey: JSON.stringify(['', 'POST', '/api/noscope', 'noscope-key']),
+    });
+    const failedLegacy = await store.get('legacy-failed-empty');
+    expect(failedLegacy?.scope).toBe('');
+    expect(typeof failedLegacy?.bodyHash).toBe('string');
+
     const userA = createOfflineQueue({
       store,
       scope: 'user-a',
       fetch: () => Promise.resolve(response(200)),
+      now: () => 2,
     });
     const userB = createOfflineQueue({
       store,
       scope: 'user-b',
       fetch: () => Promise.resolve(response(200)),
+      now: () => 2,
     });
-
-    const b = await userB.enqueue({
+    const repeatA = await userA.enqueue({
       method: 'POST',
-      url: '/api/shared',
-      body: '{"owner":"B"}',
-      idempotencyKey: 'legacy-key',
-    });
-    expect(b.id).not.toBe('legacy-shared');
-    expect(b.scope).toBe('user-b');
-
-    const a = await userA.enqueue({
-      method: 'POST',
-      url: '/api/shared',
+      url: '/api/legacy',
       body: '{"a":1}',
       idempotencyKey: 'legacy-key',
     });
-    expect(a.id).toBe('legacy-shared');
-    expect((await store.get('legacy-shared'))?.dedupeKey).toBe(
-      JSON.stringify(['user-a', 'POST', '/api/shared', 'legacy-key']),
-    );
-
-    const emptyLegacy = {
-      ...legacy,
-      id: 'legacy-empty',
-      seq: 101,
-      method: 'DELETE' as const,
-      url: '/api/delete',
-      body: '',
-      requestId: 'legacy-request-empty',
-      idempotencyKey: 'empty-key',
-      dedupeKey: 'DELETE /api/delete empty-key',
-    };
-    await store.put(emptyLegacy);
-    await expect(
-      userA.enqueue({
-        method: 'DELETE',
-        url: '/api/delete',
-        body: '{"x":1}',
-        idempotencyKey: 'empty-key',
-      }),
-    ).rejects.toBeInstanceOf(TypeError);
-  });
-
-  it('IndexedDB: legacy pending/failed с пустым телом получает bodyHash и после sent сверяет тело', async () => {
-    const factory = new IDBFactory();
-    const store = await openIndexedDbOfflineStore(factory, 'offline-legacy-empty');
-    expect(store).not.toBeNull();
-    if (store === null) return;
-    const recordBase = {
-      headers: {},
-      body: '',
-      requestId: 'legacy-empty-request',
-      idempotencyKey: 'empty-key',
-      scope: '',
-      attempts: 0,
-      reason: '',
-      statusCode: 0,
-      responseBody: '',
-      needsAuth: false,
-      nextAttemptAt: 0,
-      enqueuedAt: 1,
-    };
-    await store.put({
-      ...recordBase,
-      id: 'legacy-empty-pending',
-      seq: 100,
-      method: 'DELETE',
-      url: '/api/empty-pending',
-      dedupeKey: 'DELETE /api/empty-pending empty-pending-key',
-      requestId: 'legacy-empty-pending-request',
-      idempotencyKey: 'empty-pending-key',
-      status: 'pending',
+    expect(repeatA.id).toBe('legacy-pending');
+    const b = await userB.enqueue({
+      method: 'POST',
+      url: '/api/legacy',
+      body: '{"owner":"B"}',
+      idempotencyKey: 'legacy-key',
     });
-    await store.put({
-      ...recordBase,
-      id: 'legacy-empty-failed',
-      seq: 101,
-      method: 'DELETE',
-      url: '/api/empty-failed',
-      dedupeKey: 'DELETE /api/empty-failed empty-failed-key',
-      requestId: 'legacy-empty-failed-request',
-      idempotencyKey: 'empty-failed-key',
-      status: 'failed',
-    });
-    const queue = createOfflineQueue({
+    expect(b.id).not.toBe('legacy-pending');
+    const noScope = createOfflineQueue({
       store,
       fetch: () => Promise.resolve(response(200)),
       now: () => 2,
     });
+    expect(
+      (
+        await noScope.enqueue({
+          method: 'POST',
+          url: '/api/noscope',
+          body: '{"n":1}',
+          idempotencyKey: 'noscope-key',
+        })
+      ).id,
+    ).toBe('legacy-no-scope');
 
-    const pending = await queue.enqueue({
+    const failed = await noScope.enqueue({
       method: 'DELETE',
-      url: '/api/empty-pending',
+      url: '/api/delete',
       body: '',
-      idempotencyKey: 'empty-pending-key',
+      idempotencyKey: 'empty-key',
     });
-    expect(pending.id).toBe('legacy-empty-pending');
-    await queue.replay();
-    expect((await store.get('legacy-empty-pending'))?.status).toBe('sent');
+    expect(failed.id).toBe('legacy-failed-empty');
+    await noScope.retry(failed.id);
+    expect((await store.get('legacy-failed-empty'))?.status).toBe('sent');
     await expect(
-      queue.enqueue({
+      noScope.enqueue({
         method: 'DELETE',
-        url: '/api/empty-pending',
+        url: '/api/delete',
         body: '{"different":1}',
-        idempotencyKey: 'empty-pending-key',
-      }),
-    ).rejects.toBeInstanceOf(TypeError);
-
-    const failed = await queue.enqueue({
-      method: 'DELETE',
-      url: '/api/empty-failed',
-      body: '',
-      idempotencyKey: 'empty-failed-key',
-    });
-    expect(failed.id).toBe('legacy-empty-failed');
-    await queue.retry(failed.id);
-    expect((await store.get('legacy-empty-failed'))?.status).toBe('sent');
-    await expect(
-      queue.enqueue({
-        method: 'DELETE',
-        url: '/api/empty-failed',
-        body: '{"different":1}',
-        idempotencyKey: 'empty-failed-key',
+        idempotencyKey: 'empty-key',
       }),
     ).rejects.toBeInstanceOf(TypeError);
   });
-
   it('без IndexedDB очередь недоступна (уровень А, не падение)', async () => {
     await expect(openIndexedDbOfflineStore(undefined)).resolves.toBeNull();
     const broken = {
