@@ -1,5 +1,10 @@
 # Релиз и scaffold
 
+> Версии `1.21.0` уже в registry. Изменения после неё (defineFeature, пилоты,
+> golden path, billing `dead_seq`, API-golden) требуют нового минора — минимум
+> `1.22.0`: иначе `npm install` шаблона продолжит ставить старый CLI, и
+> golden path «из registry» будет падать не из-за кода.
+
 ## Релиз монорепы
 
 ```bash

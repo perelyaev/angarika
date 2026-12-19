@@ -8,3 +8,7 @@ pnpm-lock.yaml
 demo/frontend/api/generated
 # Артефакты playground — прекомпилированы из схемы демо, не ручная правка.
 site/static/playground
+# Генерируются scripts/check-public-api.mjs и scripts/api-reference.mjs;
+# побайтовый гейт сравнивает их с выводом генератора.
+scripts/public-api.golden.json
+docs/api-reference.generated.md

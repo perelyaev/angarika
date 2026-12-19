@@ -83,7 +83,7 @@ function declarationOf(resolved) {
 function hasStarExport(resolved) {
   const path = declarationOf(resolved);
   if (path === null) return false;
-  return /export\s+\*\s+from/u.test(readFileSync(path, 'utf8'));
+  return /export\s*\*\s*(?:as\s+[A-Za-z_$][\w$]*\s+)?from/u.test(readFileSync(path, 'utf8'));
 }
 
 /**
