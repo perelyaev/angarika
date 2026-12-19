@@ -18,6 +18,11 @@
       "import": "./dist/testing.js",
       "default": "./dist/testing.js"
     },
+    "./http": {
+      "types": "./dist/http.d.ts",
+      "import": "./dist/http.js",
+      "default": "./dist/http.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -29,21 +34,28 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
-  "dependencies": {
-    "@angarika/core": "workspace:^",
-    "@angarika/queue": "workspace:^"
-  },
+  "dependencies": {},
   "devDependencies": {
+    "@angarika/core": "workspace:^",
     "@angarika/node": "workspace:^",
+    "@angarika/queue": "workspace:^",
     "@angarika/queue-sqlite": "workspace:^",
     "@types/node": "^26.6.11",
     "typescript": "5.9.3",
     "vitest": "3.2.4"
   },
   "peerDependencies": {
+    "@angarika/core": "^1.21.0",
+    "@angarika/queue": "^1.21.0",
     "vitest": "^3.2.4"
   },
   "peerDependenciesMeta": {
+    "@angarika/core": {
+      "optional": true
+    },
+    "@angarika/queue": {
+      "optional": true
+    },
     "vitest": {
       "optional": true
     }

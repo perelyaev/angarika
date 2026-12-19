@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import type { RateLimitPort } from '@angarika/core';
+
+/** Структурная копия порта: сьют не тянет ядро в зависимости. */
+interface RateLimitOptions {
+  readonly limit: number;
+  readonly windowMs: number;
+}
+
+interface RateLimitResult {
+  readonly allowed: boolean;
+  readonly remaining: number;
+  readonly resetAt: number;
+}
+
+interface RateLimitPort {
+  consume(key: string, options: RateLimitOptions): Promise<RateLimitResult>;
+}
 
 export interface RateLimitContractOptions {
   create: () => RateLimitPort | Promise<RateLimitPort>;

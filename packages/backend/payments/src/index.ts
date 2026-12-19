@@ -1,5 +1,6 @@
 export {
   assertCreatePayment,
+  PaymentUnavailableError,
   requirePaymentProvider,
   type CreatePaymentInput,
   type PaymentEvent,

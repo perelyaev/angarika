@@ -1,15 +1,84 @@
-import {
-  SEND_BACKPRESSURED,
-  SEND_CLOSED,
-  SEND_OK,
-  isValidCloseCode,
-  type App,
-  type Handshake,
-  type RequestLike,
-  type SendStatus,
-  type SocketLike,
-  type UpgradeDecision,
-} from '@angarika/core';
+/**
+ * Структурные копии WS-контракта ядра.
+ *
+ * @angarika/testing не должен тянуть @angarika/core в зависимости: сьюты
+ * storage/rate-limit/queue автономны, а MemoryTransport проверяется против
+ * App по структурной совместимости. Авторские типы остаются в core.
+ */
+const SEND_OK = 0;
+const SEND_BACKPRESSURED = 1;
+const SEND_CLOSED = 2;
+type SendStatus = typeof SEND_OK | typeof SEND_BACKPRESSURED | typeof SEND_CLOSED;
+
+interface HeadersLike {
+  get(name: string): string | null;
+  has(name: string): boolean;
+}
+
+interface RequestLike {
+  readonly url: string;
+  readonly method: string;
+  readonly ip?: string;
+  readonly pathname?: string;
+  readonly headers: HeadersLike;
+  headersEntries?(): Iterable<readonly [string, string]>;
+  text(): Promise<string>;
+  arrayBuffer?(): Promise<ArrayBuffer>;
+}
+
+interface Principal {
+  readonly id: string;
+  readonly roles?: readonly string[];
+}
+
+interface Handshake {
+  readonly params: Record<string, string>;
+  readonly query: URLSearchParams;
+  readonly headers: HeadersLike;
+  readonly principal: Principal | null;
+}
+
+interface SocketLike {
+  readonly id: string;
+  readonly data: Map<string, unknown>;
+  send(data: string | Uint8Array): SendStatus;
+  close(code?: number, reason?: string): void;
+  readonly bufferedAmount: number;
+  onDrain(handler: () => void): void;
+  onMessage(handler: (data: string | Uint8Array) => void): void;
+  onError(handler: (error: Error) => void): void;
+  onClose(handler: (code: number, reason: string) => void): void;
+  onDispose(handler: () => void): void;
+}
+
+interface UpgradeAccept {
+  readonly type: 'accept';
+  readonly handler: (socket: SocketLike, handshake: Handshake) => void;
+  readonly handshake: Handshake;
+  readonly requestId: string;
+  readonly subprotocol?: string;
+}
+
+interface UpgradeReject {
+  readonly type: 'reject';
+  readonly response: {
+    readonly status: number;
+    readonly statusText?: string;
+    readonly headers: readonly (readonly [string, string])[];
+    readonly body: unknown;
+  };
+}
+
+type UpgradeDecision = UpgradeAccept | UpgradeReject;
+
+interface UpgradeApp {
+  upgrade(request: RequestLike): Promise<UpgradeDecision>;
+}
+
+function isValidCloseCode(code: number): boolean {
+  if (code === 1000 || code === 1001 || code === 1011) return true;
+  return Number.isInteger(code) && code >= 3000 && code <= 4999;
+}
 
 /**
  * Виртуальный сокет: без сети, с детерминированным управлением.
@@ -170,7 +239,7 @@ export interface UpgradeResult {
  * здесь без правок ядра — контракт апгрейда подтверждён.
  */
 export class MemoryTransport {
-  constructor(private readonly app: App) {}
+  constructor(private readonly app: UpgradeApp) {}
 
   async upgrade(request: RequestLike): Promise<UpgradeResult> {
     const decision = await this.app.upgrade(request);

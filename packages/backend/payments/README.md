@@ -39,8 +39,13 @@ HTTP-заголовки регистронезависимы; в спеке пр
 Если в кабинете ЮKassa доступна только IP-фильтрация, она настраивается на
 маршруте/прокси, а не в контракте.
 
-Без провайдера `requirePaymentProvider(undefined)` бросает
-`HttpError(503, 'payments_unavailable')`.
+Корневой `requirePaymentProvider(undefined)` не зависит от ядра и бросает
+`PaymentUnavailableError` с `status: 503` и `code: 'payments_unavailable'`.
+Для Angarika HTTP-привязки используйте
+`requirePaymentProvider` из `@angarika/payments/http` — он бросает
+`HttpError(503, 'payments_unavailable')`. Корневой `createPaymentWebhookRoute`
+использует структурный контекст запроса: runtime-импорта и type-импорта ядра
+в корне нет; HTTP-привязка с HttpError живёт в `./http`.
 
 Вебхук принимает `{ queue }` или `{ onEvent }`: 200 отдаётся только после
 durable-сохранения события; без приёмника или при ошибке enqueue — 500.

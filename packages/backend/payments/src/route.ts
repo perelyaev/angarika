@@ -1,6 +1,20 @@
-import type { Context } from '@angarika/core';
 import { createPaymentWebhookEndpoint, type PaymentWebhookEndpointOptions } from './endpoint.js';
 import type { PaymentProvider } from './ports.js';
+
+/** Минимальная структурная форма контекста Angarika; ядро не импортируется. */
+export interface PaymentWebhookRouteContext {
+  readonly request: {
+    readonly arrayBuffer?: () => Promise<ArrayBuffer>;
+    readonly text: () => Promise<string>;
+    readonly headers: {
+      readonly get?: (name: string) => string | null;
+      readonly has?: (name: string) => boolean;
+      readonly entries?: () => Iterable<[string, string]>;
+    };
+    readonly headersEntries?: () => Iterable<readonly [string, string]>;
+  };
+  readonly requestId: string;
+}
 
 /**
  * Маршрут для app.handle: тело читается один раз как сырые байты
@@ -10,7 +24,7 @@ import type { PaymentProvider } from './ports.js';
 export function createPaymentWebhookRoute(
   provider: PaymentProvider,
   options: PaymentWebhookEndpointOptions = {},
-): (ctx: Context) => Promise<Response> {
+): (ctx: PaymentWebhookRouteContext) => Promise<Response> {
   const endpoint = createPaymentWebhookEndpoint(provider, options);
 
   return async (ctx) => {

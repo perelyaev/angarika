@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { HttpError } from '@angarika/core';
 import type { QueueProducerPort, QueueTask } from '@angarika/queue';
 import {
   createMemoryPaymentProvider,
@@ -10,6 +11,7 @@ import {
   signWebhook,
   PaymentWebhookError,
 } from './index.js';
+import { requirePaymentProvider as requireHttpPaymentProvider } from './http.js';
 
 function eventBody(overrides: Record<string, unknown> = {}): string {
   return JSON.stringify({
@@ -200,6 +202,16 @@ describe('PaymentProvider: webhook queue и 503', () => {
       requirePaymentProvider(undefined);
       expect.unreachable('должен быть 503');
     } catch (error) {
+      expect(error).toMatchObject({ status: 503, code: 'payments_unavailable' });
+    }
+  });
+
+  it('http-binding: requirePaymentProvider бросает HttpError ядра', () => {
+    try {
+      requireHttpPaymentProvider(undefined);
+      expect.unreachable('должен быть HttpError 503');
+    } catch (error) {
+      expect(error).toBeInstanceOf(HttpError);
       expect(error).toMatchObject({ status: 503, code: 'payments_unavailable' });
     }
   });

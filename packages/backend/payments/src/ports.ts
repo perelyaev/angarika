@@ -1,5 +1,3 @@
-import { HttpError } from '@angarika/core';
-
 /** Закрытый union: провайдерские статусы не протекают в контракт. */
 export type PaymentStatus = 'pending' | 'awaiting_capture' | 'succeeded' | 'failed' | 'canceled';
 
@@ -66,12 +64,28 @@ export function assertCreatePayment(input: CreatePaymentInput): void {
   }
 }
 
-/** Эндпоинт без провайдера: предсказуемый 503, а не падение. */
+/** Core-free ошибка отсутствующего провайдера; несёт HTTP-статус и код. */
+export class PaymentUnavailableError extends Error {
+  readonly status = 503;
+  readonly code = 'payments_unavailable';
+
+  constructor() {
+    super('payments_unavailable');
+    this.name = 'PaymentUnavailableError';
+  }
+}
+
+/**
+ * Эндпоинт без провайдера: предсказуемый 503, а не падение.
+ *
+ * Корневой helper не зависит от ядра и бросает PaymentUnavailableError
+ * (status/code совместимы с прежним контрактом). Для Angarika HTTP-привязки
+ * используйте `requirePaymentProvider` из `@angarika/payments/http`: он
+ * бросает HttpError ядра.
+ */
 export function requirePaymentProvider(provider: PaymentProvider | undefined): PaymentProvider {
   if (provider === undefined) {
-    throw new HttpError(503, 'payments_unavailable', {
-      code: 'payments_unavailable',
-    });
+    throw new PaymentUnavailableError();
   }
   return provider;
 }

@@ -1,5 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { StoragePort } from '@angarika/core';
+
+/** Структурная копия порта: сьют не тянет ядро в зависимости. */
+interface StorageSetOptions {
+  readonly ttlMs?: number;
+}
+
+interface StoragePort {
+  get<T = unknown>(key: string): Promise<T | undefined>;
+  set(key: string, value: unknown, options?: StorageSetOptions): Promise<void>;
+  delete(key: string): Promise<boolean>;
+  has(key: string): Promise<boolean>;
+  keys(prefix?: string): Promise<readonly string[]>;
+  clear(prefix?: string): Promise<void>;
+}
 
 export interface StorageContractOptions {
   create: () => StoragePort | Promise<StoragePort>;

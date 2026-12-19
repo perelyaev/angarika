@@ -322,17 +322,16 @@ importers:
         version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
 
   packages/backend/payments:
-    dependencies:
+    devDependencies:
       '@angarika/core':
         specifier: workspace:^
         version: link:../core
-      '@angarika/queue':
-        specifier: workspace:^
-        version: link:../queue
-    devDependencies:
       '@angarika/node':
         specifier: workspace:^
         version: link:../node
+      '@angarika/queue':
+        specifier: workspace:^
+        version: link:../queue
       '@angarika/queue-sqlite':
         specifier: workspace:^
         version: link:../queue-sqlite
@@ -457,11 +456,10 @@ importers:
         version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
 
   packages/backend/testing:
-    dependencies:
+    devDependencies:
       '@angarika/core':
         specifier: workspace:^
         version: link:../core
-    devDependencies:
       typescript:
         specifier: 5.9.3
         version: 5.9.3
