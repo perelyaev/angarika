@@ -122,33 +122,6 @@ if (seen[0] !== 'sqlite-smoke') throw new Error('queue-sqlite: consumer failed')
     ['@angarika/queue-sqlite', '@angarika/queue', '@angarika/migrations'],
   );
 
-  smoke(
-    'payments-alone',
-    `
-import { createMemoryPaymentProvider, PaymentUnavailableError } from '@angarika/payments';
-const provider = createMemoryPaymentProvider({ secret: 'payments-smoke-secret-123' });
-const snapshot = await provider.createPayment({
-  amount: 100,
-  currency: 'RUB',
-  description: 'smoke',
-  returnUrl: '/',
-  idempotencyKey: 'smoke-1',
-});
-if (snapshot.paymentId !== 'pay_1') throw new Error('payments-alone: provider failed');
-try {
-  const { requirePaymentProvider } = await import('@angarika/payments');
-  requirePaymentProvider(undefined);
-  throw new Error('payments-alone: expected unavailable provider');
-} catch (error) {
-  if (!(error instanceof PaymentUnavailableError)) throw error;
-  if (error.status !== 503 || error.code !== 'payments_unavailable') {
-    throw new Error('payments-alone: wrong unavailable error shape');
-  }
-}
-`,
-    ['@angarika/payments'],
-  );
-
   // testing не импортируется без vitest, но его упакованный манифест
   // обязан быть свободен от @angarika/core.
   const testingDirectory = install('testing-manifest', ['@angarika/testing']);

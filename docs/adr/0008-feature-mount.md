@@ -1,8 +1,8 @@
 # ADR 0008: `defineFeature` + `mount` — контракт фичи из инвентаризации
 
 Статус: принято; контракт `defineFeature`/`mount` и публичные пилоты
-payments-webhook, queue-worker, hub реализованы 2026-12-19. Billing-пилот
-перенесён в приватный пакет и в публичный репозиторий не входит.
+queue-worker, hub реализованы 2026-12-19. Billing- и payments-пилоты
+перенесены в приватные пакеты и в публичный репозиторий не входят.
 
 > **Граница документа.** Здесь описана только необязательная привязка
 > автономного модуля к `@angarika/core`. То, как сам модуль используется без
@@ -17,9 +17,9 @@ payments-webhook, queue-worker, hub реализованы 2026-12-19. Billing-�
 введения порта. Для `defineFeature` это означает: сначала выписать, что уже
 повторяется от приложения к приложению, и только потом проектировать
 интерфейс. Исторически пилоты — **billing** (фоновый lifecycle: poll, queue
-worker, start/stop, health; теперь приватный модуль) и **payments-webhook**
-(аддитивные маршруты, rawBody, зависимости без lifecycle). Публичную
-проверку дополняют `queue-worker` и `hub` (дренаж без собственных маршрутов).
+worker, start/stop, health) и **payments-webhook** (аддитивные маршруты,
+rawBody, зависимости без lifecycle); оба теперь приватные модули. Публичную
+проверку дают `queue-worker` и `hub` (дренаж без собственных маршрутов).
 
 ## Инвентаризация точек монтирования
 
@@ -60,10 +60,12 @@ worker, start/stop, health; теперь приватный модуль) и **p
   должен декларировать health (БД доступна, consumer/poll остановлены или
   живы, dead-outbox — диагностический счётчик).
 
-### Payments webhook
+### Payments webhook (приватный модуль, историческая инвентаризация)
 
 Точки: `packages/backend/payments/src/route.ts`, `endpoint.ts`,
 `demo/backend/billing.ts` (`app.post('/payments/webhook', ...)`).
+
+Код payments, HTTP-привязка и demo находятся вне публичного репозитория.
 
 - **Руками хоста:** создать `PaymentProvider` (memory/YooKassa) и очередь,
   смонтировать `app.post('/payments/webhook', { handler:
@@ -287,17 +289,18 @@ lifecycle: start фич до готовности, после HTTP drain — sto
   свой `queue.openConsumer()` и запускает poll, `stop()` останавливает их и
   ждёт in-flight; store/queue/provider принадлежат хосту и не закрываются.
   Его код и фичевая привязка не входят в публичный репозиторий.
-- Payments: `createPaymentWebhookFeature()` из `@angarika/payments/http`;
-  один `POST /payments/webhook` с `rawBody: true`, без lifecycle.
+- Приватный payments-модуль использует тот же контракт: один
+  `POST /payments/webhook` с `rawBody: true`, без lifecycle. Его код и
+  HTTP-привязка не входят в публичный репозиторий.
 - Queue worker: `createQueueWorkerFeature()` из `@angarika/queue/feature`;
   `start()` открывает consumer, `stop()` отпускает только свой handle и ждёт
   in-flight; очередь не закрывается.
 - Hub: `createHubFeature()` из `@angarika/hub/feature`; опционально монтирует
   WS-маршрут через `webSocket: { path, handler, messages? }`; `stop()` ждёт
   `hub.drainHistory()`. Handler/бизнес-логика и соединения остаются у хоста.
-- Совместный тест публичных пилотов (payments-webhook + queue-worker + hub)
-  в одном приложении подтверждает критерий 2 `framework-finish.md`;
-  billing-пилот проверяется в приватном репозитории.
+- Совместный тест публичных пилотов (queue-worker + hub) в одном приложении
+  подтверждает критерий 2 `framework-finish.md`; billing- и payments-пилоты
+  проверяются в приватных репозиториях.
 
 ## Semver и последствия
 
@@ -305,8 +308,8 @@ lifecycle: start фич до готовности, после HTTP drain — sto
 1.x; существующие приложения без mount не платят за lifecycle. Release-группы
 не фиксируем до стабилизации контракта (см.
 [`framework-finish.md`](../design/framework-finish.md)): пилоты могут изменить
-структуру точек входа. Публичные пилоты payments-webhook + queue-worker + hub
-и приватный billing-пилот прошли; контракт готов к реализации остальных
+структуру точек входа. Публичные пилоты queue-worker + hub и приватные
+billing- и payments-пилоты прошли; контракт готов к реализации остальных
 крупных пакетов. Независимые
 версии контрактов и пакетов — цель после этой
 стабилизации, см.

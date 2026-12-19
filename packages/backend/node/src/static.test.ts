@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '@angarika/core';
-import { serveStatic } from './index.js';
+import { serveStatic } from './static.js';
 
 let base: string;
 let root: string;

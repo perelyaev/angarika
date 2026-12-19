@@ -30,7 +30,6 @@
 - [Metrics: Prometheus без зависимостей](https://github.com/perelyaev/angarika/blob/main/docs/metrics.md): metrics
 - [Миграции и сиды](https://github.com/perelyaev/angarika/blob/main/docs/migrations.md): migrations
 - [Рендер страниц `page.tsx` и `page.md`](https://github.com/perelyaev/angarika/blob/main/docs/page-render.md): page-render
-- [Платежи](https://github.com/perelyaev/angarika/blob/main/docs/payments.md): payments
 - [Product v1.0: safety and operations decisions](https://github.com/perelyaev/angarika/blob/main/docs/product-v1.md): product-v1
 - [PWA](https://github.com/perelyaev/angarika/blob/main/docs/pwa.md): pwa
 - [SQLite QueuePort: durable-очередь](https://github.com/perelyaev/angarika/blob/main/docs/queue-sqlite.md): queue-sqlite
@@ -51,15 +50,13 @@
 - [@angarika/client-generator](https://www.npmjs.com/package/@angarika/client-generator): Генератор клиента из IR: client.ts, types.ts, errors.ts, ws.ts
 - [@angarika/core](https://www.npmjs.com/package/@angarika/core): Ядро Angarika: Fetch API, роутер, middleware, контекст. Без зависимостей от Node
 - [@angarika/cors](https://www.npmjs.com/package/@angarika/cors): CORS middleware для Angarika
-- [@angarika/file-server](https://www.npmjs.com/package/@angarika/file-server): Статика для Angarika: стриминг, ETag, path traversal-защита
 - [@angarika/hub](https://www.npmjs.com/package/@angarika/hub): Комнаты и broadcast для Angarika: BrokerPort + LocalBroker
 - [@angarika/mail](https://www.npmjs.com/package/@angarika/mail): SMTP-отправка для Angarika: MailPort через submission-релей, без MX и очередей
 - [@angarika/mcp](https://www.npmjs.com/package/@angarika/mcp): MCP-инструменты из IR Angarika: JSON-RPC over stdio
 - [@angarika/metrics](https://www.npmjs.com/package/@angarika/metrics): Prometheus-метрики без зависимостей для Angarika
 - [@angarika/migrations](https://www.npmjs.com/package/@angarika/migrations): SQL-миграции и сиды Angarika: порты, строгий порядок, checksum, rollback
-- [@angarika/node](https://www.npmjs.com/package/@angarika/node): Node-транспорт для Angarika: адаптер node:http поверх стандартных Request/Response
+- [@angarika/node](https://www.npmjs.com/package/@angarika/node): Node-транспорт для Angarika: node:http поверх стандартных Request/Response и раздача статики
 - [@angarika/openapi](https://www.npmjs.com/package/@angarika/openapi): Генератор OpenAPI 3.1 из инспекции роутов Angarika (IR)
-- [@angarika/payments](https://www.npmjs.com/package/@angarika/payments): PaymentProvider для Angarika: контракт, memory-провайдер и идемпотентные вебхуки
 - [@angarika/pwa](https://www.npmjs.com/package/@angarika/pwa): PWA для Angarika: манифест и service worker из cache-режимов страниц
 - [@angarika/queue](https://www.npmjs.com/package/@angarika/queue): QueuePort и in-memory очередь задач для Angarika
 - [@angarika/queue-sqlite](https://www.npmjs.com/package/@angarika/queue-sqlite): SQLite QueuePort для Angarika: durable at-least-once очередь на node:sqlite

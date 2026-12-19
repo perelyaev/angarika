@@ -67,36 +67,34 @@ process.on('SIGTERM', () => {
 
 ## Пакеты
 
-| Пакет                        | Что делает                                                                         |
-| ---------------------------- | ---------------------------------------------------------------------------------- |
-| `@angarika/core`             | App, роутер, контекст, валидация, порты. Без `node:*`                              |
-| `@angarika/cors`             | CORS-middleware с явной политикой origin                                           |
-| `@angarika/metrics`          | Prometheus-метрики без зависимостей                                                |
-| `@angarika/node`             | Адаптер `node:http`, graceful shutdown, fast-mode по умолчанию                     |
-| `@angarika/websocket`        | WebSocket-транспорт для Node (`ws`)                                                |
-| `@angarika/auth`             | JWT HS256, `AuthPort`, guards `requireAuth`/`requireRole`                          |
-| `@angarika/openapi`          | Генератор OpenAPI 3.1 из IR                                                        |
-| `@angarika/mcp`              | MCP-инструменты из IR: JSON-RPC over stdio                                         |
-| `@angarika/hub`              | Комнаты, broadcast, history/replay поверх `StoragePort`                            |
-| `@angarika/file-server`      | Статика, ETag/304, Range, защита от traversal                                      |
-| `@angarika/client-generator` | Генератор типизированного клиента из IR                                            |
-| `@angarika/react`            | React-хуки: провайдер, `useQuery`, `useMutation`, `useSubscription` с AbortSignal  |
-| `@angarika/render-react`     | SSR страниц: `createPageHandler`, layouts, markdown, сборка через esbuild          |
-| `@angarika/vue`              | Vue-композаблы: плагин, `useQuery`, `useMutation`, `useSubscription` с AbortSignal |
-| `@angarika/pwa`              | Манифест, service worker и офлайн-очередь мутаций PWA                              |
-| `@angarika/testing`          | `MemoryTransport` + контракт-сьюты storage, rate-limit и очереди                   |
-| `@angarika/mail`             | `MailPort` и SMTP-клиент через submission-релей                                    |
-| `@angarika/storage`          | `StoragePort` + in-memory адаптер с TTL и префиксами                               |
-| `@angarika/storage-sqlite`   | Персистентный `StoragePort` на `node:sqlite` (WAL, TTL)                            |
-| `@angarika/migrations`       | SQL-миграции и сиды: строгий порядок, checksum, rollback                           |
-| `@angarika/rate-limit`       | `RateLimitPort` + in-memory fixed-window адаптер                                   |
-| `@angarika/queue`            | `QueuePort` + in-memory очередь: at-most-once, delay, graceful close               |
-| `@angarika/queue-sqlite`     | Durable `QueuePort` на `node:sqlite`: at-least-once, visibility, retry/DLQ         |
-| `@angarika/payments`         | `PaymentProvider`: контракт, memory и ЮKassa, HMAC-вебхуки, durable-события        |
-| `create-angarika`            | Шаблон проекта (`npm create angarika`)                                             |
-| `@angarika/cli`              | CLI `angarika`: IR, `make:*`, `generate:*`, `add render`, doctor, dev/build/start  |
+| Пакет                        | Что делает                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------ |
+| `@angarika/core`             | App, роутер, контекст, валидация, порты. Без `node:*`                                |
+| `@angarika/cors`             | CORS-middleware с явной политикой origin                                             |
+| `@angarika/metrics`          | Prometheus-метрики без зависимостей                                                  |
+| `@angarika/node`             | Адаптер `node:http`, статика с Range/ETag, graceful shutdown, fast-mode по умолчанию |
+| `@angarika/websocket`        | WebSocket-транспорт для Node (`ws`)                                                  |
+| `@angarika/auth`             | JWT HS256, `AuthPort`, guards `requireAuth`/`requireRole`                            |
+| `@angarika/openapi`          | Генератор OpenAPI 3.1 из IR                                                          |
+| `@angarika/mcp`              | MCP-инструменты из IR: JSON-RPC over stdio                                           |
+| `@angarika/hub`              | Комнаты, broadcast, history/replay поверх `StoragePort`                              |
+| `@angarika/client-generator` | Генератор типизированного клиента из IR                                              |
+| `@angarika/react`            | React-хуки: провайдер, `useQuery`, `useMutation`, `useSubscription` с AbortSignal    |
+| `@angarika/render-react`     | SSR страниц: `createPageHandler`, layouts, markdown, сборка через esbuild            |
+| `@angarika/vue`              | Vue-композаблы: плагин, `useQuery`, `useMutation`, `useSubscription` с AbortSignal   |
+| `@angarika/pwa`              | Манифест, service worker и офлайн-очередь мутаций PWA                                |
+| `@angarika/testing`          | `MemoryTransport` + контракт-сьюты storage, rate-limit и очереди                     |
+| `@angarika/mail`             | `MailPort` и SMTP-клиент через submission-релей                                      |
+| `@angarika/storage`          | `StoragePort` + in-memory адаптер с TTL и префиксами                                 |
+| `@angarika/storage-sqlite`   | Персистентный `StoragePort` на `node:sqlite` (WAL, TTL)                              |
+| `@angarika/migrations`       | SQL-миграции и сиды: строгий порядок, checksum, rollback                             |
+| `@angarika/rate-limit`       | `RateLimitPort` + in-memory fixed-window адаптер                                     |
+| `@angarika/queue`            | `QueuePort` + in-memory очередь: at-most-once, delay, graceful close                 |
+| `@angarika/queue-sqlite`     | Durable `QueuePort` на `node:sqlite`: at-least-once, visibility, retry/DLQ           |
+| `create-angarika`            | Шаблон проекта (`npm create angarika`)                                               |
+| `@angarika/cli`              | CLI `angarika`: IR, `make:*`, `generate:*`, `add render`, doctor, dev/build/start    |
 
-В релизном конвейере **26** пакетов: 25 под `@angarika/*` плюс
+В релизном конвейере **24** пакета: 23 под `@angarika/*` плюс
 `create-angarika` — он вне скоупа.
 
 ## Роуты и валидация
@@ -258,7 +256,7 @@ serve(app, { port: 3000, fast: false }); // legacy-алиас richRequest
 ## Статика и Range
 
 ```ts
-import { serveStatic } from '@angarika/file-server';
+import { serveStatic } from '@angarika/node';
 
 app.get('/assets/*', serveStatic({ root: './public' }));
 app.get('/*', serveStatic({ root: './dist', spa: true }));

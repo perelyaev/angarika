@@ -16,11 +16,11 @@
 deploy-check` проходит с нуля. **Windows проверяется локально, CI сейчас
    Linux (ubuntu-latest)**; Windows-job в CI — не обещание этого финиша.
    Ручная правка конфигов/скриптов для базового сценария не требуется.
-2. **Крупные пакеты монтируются как фичи.** `payments`, `queue-worker` и
-   `hub` собираются в одном приложении через feature/mount
+2. **Крупные пакеты монтируются как фичи.** `queue-worker` и `hub`
+   собираются в одном приложении через feature/mount
    контракт, без ручных `app.post(...)` на каждый пакет. Несовместимость или
    необходимость ручной обвязки — незакрытый критерий.
-3. **Semver-аудит завершён по всем 26 пакетам.** У каждого публикуемого пакета
+3. **Semver-аудит завершён по всем 24 пакетам.** У каждого публикуемого пакета
    есть `exports`-карта и golden `public-api` тест (или явно зафиксированное
    исключение для bin-only); новые точки входа additive в 1.x.
 4. **Справочник и матрица адаптеров существуют.** API-reference из IR/типов и
@@ -42,16 +42,16 @@ deploy-check` проходит с нуля. **Windows проверяется л�
 
 ### Должно быть закрыто в финише 1.x
 
-| Пункт                                                                                      | Решение / место                                                            | Статус                                                                                                                                                                                                                                            |
-| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `defineFeature` + `mount`, lifecycle/start/stop/health                                     | ADR 0008 (публичные пилоты — payments-webhook, queue-worker, hub)          | реализовано, 2026-12-19; billing-пилот перенесён в приватный пакет                                                                                                                                                                                |
-| Golden path `create → build → doctor → add pwa → deploy-check`; Windows локально, CI Linux | критерий 1                                                                 | пройден локально на Windows: create → npm install → build → doctor → add pwa → pwa:check → deploy-check, 2026-12-19                                                                                                                               |
-| Автономные корни, контрактные профили и проверка замены без ядра                           | критерий 6; [composable-architecture.md](composable-architecture.md)       | частично: сьюты есть у queue, storage, rate-limit, payments; у mail, migrations, node-транспорта и WS — unit/transport-тесты без общего сьюта и без второго потребителя. tarball-smoke автоматизирован (`scripts/smoke-tarballs.mjs`), 2026-12-19 |
-| Feature-пилоты: payments-webhook, queue-worker, hub                                        | критерий 2                                                                 | готовы все три публичных пилота; совместный тест в одном приложении, 2026-12-19; billing проверяется в приватном модуле                                                                                                                           |
-| Semver-аудит оставшихся пакетов: exports + golden `public-api`                             | критерий 3; exports-карты уже есть у 26 пакетов                            | готово: golden 26 пакетов — runtime-имена и type-only имена (`scripts/public-api.golden.json`, `check:public-api` в `pnpm verify`); 2026-12-19                                                                                                    |
-| API-reference и матрица адаптеров                                                          | критерий 4                                                                 | готово: [api-reference.md](../api-reference.md) + сгенерированный [api-reference.generated.md](../api-reference.generated.md) (`check:api-reference`) и [adapter-matrix.md](../adapter-matrix.md), 2026-12-19                                     |
-| Release-группы/независимые версии                                                          | после стабилизации `defineFeature`; зависит от финальной структуры пакетов | решение 2026-12-19: одна группа до внешнего потребителя с независимым темпом; границы держат `check:public-api`/`check:tarballs`                                                                                                                  |
-| Наблюдаемость воркеров/outbox: health/metrics/readiness                                    | критерий 2/4                                                               | готово: feature health (consumer/poll/deadOutbox), queue-worker отдаёт `stats` и `degraded` при dead>0 или сбое `stats()`, readiness = `app.health()`, 2026-12-19                                                                                 |
+| Пункт                                                                                      | Решение / место                                                            | Статус                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defineFeature` + `mount`, lifecycle/start/stop/health                                     | ADR 0008 (публичные пилоты — queue-worker, hub)                            | реализовано, 2026-12-19; billing- и payments-пилоты перенесены в приватные пакеты                                                                                                                                                        |
+| Golden path `create → build → doctor → add pwa → deploy-check`; Windows локально, CI Linux | критерий 1                                                                 | пройден локально на Windows: create → npm install → build → doctor → add pwa → pwa:check → deploy-check, 2026-12-19                                                                                                                      |
+| Автономные корни, контрактные профили и проверка замены без ядра                           | критерий 6; [composable-architecture.md](composable-architecture.md)       | частично: сьюты есть у queue, storage и rate-limit; у mail, migrations, node-транспорта и WS — unit/transport-тесты без общего сьюта и без второго потребителя. tarball-smoke автоматизирован (`scripts/smoke-tarballs.mjs`), 2026-12-19 |
+| Feature-пилоты: queue-worker, hub                                                          | критерий 2                                                                 | готовы оба публичных пилота; совместный тест в одном приложении, 2026-12-19; billing и payments проверяются в приватных модулях                                                                                                          |
+| Semver-аудит оставшихся пакетов: exports + golden `public-api`                             | критерий 3; exports-карты уже есть у 24 пакетов                            | готово: golden 24 пакетов — runtime-имена и type-only имена (`scripts/public-api.golden.json`, `check:public-api` в `pnpm verify`); 2026-12-19                                                                                           |
+| API-reference и матрица адаптеров                                                          | критерий 4                                                                 | готово: [api-reference.md](../api-reference.md) + сгенерированный [api-reference.generated.md](../api-reference.generated.md) (`check:api-reference`) и [adapter-matrix.md](../adapter-matrix.md), 2026-12-19                            |
+| Release-группы/независимые версии                                                          | после стабилизации `defineFeature`; зависит от финальной структуры пакетов | решение 2026-12-19: одна группа до внешнего потребителя с независимым темпом; границы держат `check:public-api`/`check:tarballs`                                                                                                         |
+| Наблюдаемость воркеров/outbox: health/metrics/readiness                                    | критерий 2/4                                                               | готово: feature health (consumer/poll/deadOutbox), queue-worker отдаёт `stats` и `degraded` при dead>0 или сбое `stats()`, readiness = `app.health()`, 2026-12-19                                                                        |
 
 ### Ранние пункты, которые уже живые (не остаток)
 
@@ -80,8 +80,8 @@ deploy-check` проходит с нуля. **Windows проверяется л�
 семвер-аудит → справочник/матрица → наблюдаемость → release-группы.
 
 Состояние на 2026-12-19: закрыты критерии 1, 2, 3, 4 и 5. Критерий 6 закрыт
-частично — контрактные сьюты и второй потребитель есть для queue, storage,
-rate-limit и payments, но не для mail, migrations, node-транспорта и
+частично — контрактные сьюты и второй потребитель есть для queue, storage
+и rate-limit, но не для mail, migrations, node-транспорта и
 WebSocket. Поэтому «фреймворк 1.x завершён» пока не заявляется: остаток
 критерия 6 перечислен выше и не блокирует продуктовые линии, но и не
 называется закрытым. Release-группы свёрнуты в одну до внешнего потребителя

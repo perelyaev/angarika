@@ -109,7 +109,9 @@
       ".": [
         "listen",
         "nodeCrypto",
+        "resolvePath",
         "serve",
+        "serveStatic",
         "stderrLogger"
       ]
     },
@@ -123,34 +125,6 @@
     "@angarika/openapi": {
       ".": [
         "generateOpenApi"
-      ]
-    },
-    "@angarika/payments": {
-      ".": [
-        "MemoryPaymentProvider",
-        "PaymentUnavailableError",
-        "PaymentWebhookError",
-        "assertCreatePayment",
-        "createMemoryPaymentProvider",
-        "createPaymentEventHandler",
-        "createPaymentWebhookEndpoint",
-        "createPaymentWebhookRoute",
-        "createYooKassaProvider",
-        "enqueuePaymentEvent",
-        "mapYooKassaStatus",
-        "parseWebhook",
-        "requirePaymentProvider",
-        "signWebhook",
-        "verifyWebhookSignature"
-      ],
-      "./testing": [
-        "describePaymentEventConsumerContract"
-      ],
-      "./http": [
-        "PaymentWebhookError",
-        "createPaymentWebhookFeature",
-        "createPaymentWebhookRoute",
-        "requirePaymentProvider"
       ]
     },
     "@angarika/queue": {
@@ -175,12 +149,6 @@
         "MemoryRateLimit",
         "createMemoryRateLimit",
         "rateLimit"
-      ]
-    },
-    "@angarika/file-server": {
-      ".": [
-        "resolvePath",
-        "serveStatic"
       ]
     },
     "@angarika/storage": {
@@ -419,6 +387,8 @@
         "ListenHandle",
         "ListenOptions",
         "ListenStats",
+        "ResolveResult",
+        "ServeStaticOptions",
         "ShutdownOptions",
         "ShutdownResult",
         "SocketState",
@@ -441,34 +411,6 @@
         "OpenApiInfo",
         "OpenApiOptions",
         "OpenApiServer"
-      ]
-    },
-    "@angarika/payments": {
-      ".": [
-        "CreatePaymentInput",
-        "MemoryPaymentProviderOptions",
-        "PaymentEvent",
-        "PaymentEventConsumer",
-        "PaymentEventConsumerFactory",
-        "PaymentEventType",
-        "PaymentProvider",
-        "PaymentSnapshot",
-        "PaymentStatus",
-        "PaymentWebhookEndpointOptions",
-        "PaymentWebhookRequest",
-        "PaymentWebhookResponse",
-        "PaymentWebhookResult",
-        "YooKassaOptions"
-      ],
-      "./testing": [
-        "PaymentEventConsumer",
-        "PaymentEventConsumerFactory"
-      ],
-      "./http": [
-        "PaymentWebhookEndpointOptions",
-        "PaymentWebhookFeatureDeps",
-        "PaymentWebhookRequest",
-        "PaymentWebhookResponse"
       ]
     },
     "@angarika/queue": {
@@ -506,12 +448,6 @@
       ".": [
         "MemoryRateLimitOptions",
         "RateLimitMiddlewareOptions"
-      ]
-    },
-    "@angarika/file-server": {
-      ".": [
-        "ResolveResult",
-        "ServeStaticOptions"
       ]
     },
     "@angarika/storage": {

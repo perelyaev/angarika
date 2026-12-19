@@ -71,13 +71,12 @@ process.on('SIGTERM', () => {
 | `@angarika/core`             | App, router, context, validation, ports. No `node:*` imports                                  |
 | `@angarika/cors`             | CORS middleware with explicit origin policy                                                   |
 | `@angarika/metrics`          | Prometheus text, loopback listener, zero dependencies                                         |
-| `@angarika/node`             | `node:http` adapter, graceful shutdown, fast mode by default                                  |
+| `@angarika/node`             | `node:http` adapter, static files with Range/ETag, graceful shutdown, fast mode by default    |
 | `@angarika/websocket`        | WebSocket transport for Node (`ws`)                                                           |
 | `@angarika/auth`             | JWT HS256, `AuthPort`, `requireAuth`/`requireRole` guards                                     |
 | `@angarika/openapi`          | OpenAPI 3.1 generator from IR                                                                 |
 | `@angarika/mcp`              | MCP tools from IR: JSON-RPC over stdio                                                        |
 | `@angarika/hub`              | Rooms, broadcast, history/replay over `StoragePort`                                           |
-| `@angarika/file-server`      | Streaming static files, ETag/304, Range, traversal protection                                 |
 | `@angarika/client-generator` | Typed client generator from IR                                                                |
 | `@angarika/react`            | React hooks: provider, `useQuery`, `useMutation`, `useSubscription` with AbortSignal          |
 | `@angarika/render-react`     | SSR pages: `createPageHandler`, layouts, markdown, esbuild build                              |
@@ -91,11 +90,10 @@ process.on('SIGTERM', () => {
 | `@angarika/rate-limit`       | `RateLimitPort` + in-memory fixed-window adapter                                              |
 | `@angarika/queue`            | `QueuePort` + in-memory queue: at-most-once, delay, graceful close                            |
 | `@angarika/queue-sqlite`     | Durable `QueuePort` on `node:sqlite`: at-least-once, visibility, retry/DLQ                    |
-| `@angarika/payments`         | `PaymentProvider`: contract, memory and YooKassa, HMAC webhooks, durable events               |
 | `create-angarika`            | Project scaffolder (`npm create angarika`)                                                    |
 | `@angarika/cli`              | `angarika` CLI: IR, `make:*`, `generate:*`, `add render` / `add pwa`, doctor, dev/build/start |
 
-The release pipeline has **26** packages: 25 under `@angarika/*` plus
+The release pipeline has **24** packages: 23 under `@angarika/*` plus
 `create-angarika`, which is unscoped.
 
 ## Routes and validation
@@ -263,7 +261,7 @@ Passing both flags logs `serve.flags.conflict`; `richRequest` wins.
 ## Static files and Range
 
 ```ts
-import { serveStatic } from '@angarika/file-server';
+import { serveStatic } from '@angarika/node';
 
 app.get('/assets/*', serveStatic({ root: './public' }));
 app.get('/*', serveStatic({ root: './dist', spa: true }));

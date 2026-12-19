@@ -9,14 +9,13 @@ API (см. `pnpm check:packages`).
 
 ## Core и транспорт
 
-| Пакет                   | Публичные точки входа | Назначение                                                                                                 |
-| ----------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `@angarika/core`        | `.`                   | `createApp`, `App`, `Context`, `HttpError`, `defineFeature`, `FeatureDefinition`, middleware, guards, IR   |
-| `@angarika/node`        | `.`                   | `serve`/`listen`, `ListenHandle`; `ready()` стартует фичи, `shutdown()` дренирует HTTP и вызывает `stop()` |
-| `@angarika/websocket`   | `.`                   | WebSocket-транспорт и `websocket(app)` для `serve()`                                                       |
-| `@angarika/file-server` | `.`                   | `serveStatic`                                                                                              |
-| `@angarika/cors`        | `.`                   | CORS middleware                                                                                            |
-| `@angarika/metrics`     | `.`                   | Prometheus-метрики и `startMetricsServer`                                                                  |
+| Пакет                 | Публичные точки входа | Назначение                                                                                                                               |
+| --------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `@angarika/core`      | `.`                   | `createApp`, `App`, `Context`, `HttpError`, `defineFeature`, `FeatureDefinition`, middleware, guards, IR                                 |
+| `@angarika/node`      | `.`                   | `serve`/`listen`, `ListenHandle`; `serveStatic`, `resolvePath`; `ready()` стартует фичи, `shutdown()` дренирует HTTP и вызывает `stop()` |
+| `@angarika/websocket` | `.`                   | WebSocket-транспорт и `websocket(app)` для `serve()`                                                                                     |
+| `@angarika/cors`      | `.`                   | CORS middleware                                                                                                                          |
+| `@angarika/metrics`   | `.`                   | Prometheus-метрики и `startMetricsServer`                                                                                                |
 
 ## Возможности и адаптеры
 
@@ -30,14 +29,6 @@ API (см. `pnpm check:packages`).
 | `@angarika/rate-limit`     | `.`                   | rate-limit порт и memory-адаптер                                                                    |
 | `@angarika/mail`           | `.`                   | `MailPort` и SMTP-отправка                                                                          |
 | `@angarika/auth`           | `.`                   | `AuthPort`, JWT HS256-провайдер                                                                     |
-
-## Платежи
-
-| Пакет                | Публичные точки входа | Назначение                                                                                                         |
-| -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `@angarika/payments` | `.`                   | `PaymentProvider`, memory- и YooKassa-провайдеры, HMAC-вебхуки; `createPaymentWebhookRoute` (структурный контекст) |
-| `@angarika/payments` | `./http`              | Angarika-привязка вебхука, `createPaymentWebhookFeature`, `requirePaymentProvider` с `HttpError`                   |
-| `@angarika/payments` | `./testing`           | `describePaymentEventConsumerContract`                                                                             |
 
 ## Домены и рендеринг
 

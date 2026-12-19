@@ -2,7 +2,7 @@
   "name": "@angarika/node",
   "version": "1.22.1",
   "private": false,
-  "description": "Node-транспорт для Angarika: адаптер node:http поверх стандартных Request/Response",
+  "description": "Node-транспорт для Angarika: node:http поверх стандартных Request/Response и раздача статики",
   "license": "MIT",
   "type": "module",
   "main": "dist/index.js",

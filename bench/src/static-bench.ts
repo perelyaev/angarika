@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { realpath, stat } from 'node:fs/promises';
 import { createApp } from '@angarika/core';
-import { serveStatic } from '@angarika/file-server';
+import { serveStatic } from '@angarika/node';
 
 /**
  * Статика ~1 МБ: полный ответ и отдельно syscall-путь locate (realpath+stat).

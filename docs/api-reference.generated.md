@@ -34,12 +34,6 @@
 | --- | --- | --- |
 | `.` | `cors`, `installCors` | `CorsOptions` |
 
-## @angarika/file-server
-
-| Подпуть | Runtime | Типы |
-| --- | --- | --- |
-| `.` | `resolvePath`, `serveStatic` | `ResolveResult`, `ServeStaticOptions` |
-
 ## @angarika/hub
 
 | Подпуть | Runtime | Типы |
@@ -76,21 +70,13 @@
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `listen`, `nodeCrypto`, `serve`, `stderrLogger` | `HealthOptions`, `ListenHandle`, `ListenOptions`, `ListenStats`, `ShutdownOptions`, `ShutdownResult`, `SocketState`, `StderrLoggerOptions`, `UpgradeContext`, `UpgradeListener` |
+| `.` | `listen`, `nodeCrypto`, `resolvePath`, `serve`, `serveStatic`, `stderrLogger` | `HealthOptions`, `ListenHandle`, `ListenOptions`, `ListenStats`, `ResolveResult`, `ServeStaticOptions`, `ShutdownOptions`, `ShutdownResult`, `SocketState`, `StderrLoggerOptions`, `UpgradeContext`, `UpgradeListener` |
 
 ## @angarika/openapi
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
 | `.` | `generateOpenApi` | `JsonSchema`, `OpenApiDocument`, `OpenApiInfo`, `OpenApiOptions`, `OpenApiServer` |
-
-## @angarika/payments
-
-| Подпуть | Runtime | Типы |
-| --- | --- | --- |
-| `.` | `MemoryPaymentProvider`, `PaymentUnavailableError`, `PaymentWebhookError`, `assertCreatePayment`, `createMemoryPaymentProvider`, `createPaymentEventHandler`, `createPaymentWebhookEndpoint`, `createPaymentWebhookRoute`, `createYooKassaProvider`, `enqueuePaymentEvent`, `mapYooKassaStatus`, `parseWebhook`, `requirePaymentProvider`, `signWebhook`, `verifyWebhookSignature` | `CreatePaymentInput`, `MemoryPaymentProviderOptions`, `PaymentEvent`, `PaymentEventConsumer`, `PaymentEventConsumerFactory`, `PaymentEventType`, `PaymentProvider`, `PaymentSnapshot`, `PaymentStatus`, `PaymentWebhookEndpointOptions`, `PaymentWebhookRequest`, `PaymentWebhookResponse`, `PaymentWebhookResult`, `YooKassaOptions` |
-| `./http` | `PaymentWebhookError`, `createPaymentWebhookFeature`, `createPaymentWebhookRoute`, `requirePaymentProvider` | `PaymentWebhookEndpointOptions`, `PaymentWebhookFeatureDeps`, `PaymentWebhookRequest`, `PaymentWebhookResponse` |
-| `./testing` | `describePaymentEventConsumerContract` | `PaymentEventConsumer`, `PaymentEventConsumerFactory` |
 
 ## @angarika/pwa
 

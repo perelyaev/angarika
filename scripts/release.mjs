@@ -55,12 +55,10 @@ const PUBLISH_ORDER = [
   // поэтому едет после порт-пакета очереди.
   '@angarika/queue-sqlite',
   '@angarika/node',
-  '@angarika/payments',
   '@angarika/auth',
   '@angarika/openapi',
   '@angarika/mcp',
   '@angarika/hub',
-  '@angarika/file-server',
   '@angarika/websocket',
   '@angarika/client-generator',
   // Адаптеры фронтенда зависят от контракта клиента (AbortSignal в init),
