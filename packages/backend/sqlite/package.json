@@ -1,8 +1,8 @@
 {
-  "name": "@angarika/storage-sqlite",
+  "name": "@angarika/sqlite",
   "version": "1.22.1",
   "private": false,
-  "description": "SQLite StoragePort для Angarika: персистентность между рестартами",
+  "description": "SQLite-адаптеры Angarika: очередь, KV-хранилище и драйвер миграций на node:sqlite",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -19,7 +19,8 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -27,8 +28,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/core": "workspace:^",
-    "@angarika/migrations": "workspace:^"
+    "@angarika/migrations": "workspace:^",
+    "@angarika/queue": "workspace:^",
+    "@angarika/storage": "workspace:^"
   },
   "devDependencies": {
     "@angarika/testing": "workspace:^",
@@ -40,7 +42,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/perelyaev/angarika.git",
-    "directory": "packages/backend/storage-sqlite"
+    "directory": "packages/backend/sqlite"
   },
   "homepage": "https://angarika.ru",
   "bugs": {
@@ -48,9 +50,9 @@
   },
   "keywords": [
     "angarika",
-    "storage",
     "sqlite",
-    "key-value",
-    "ttl"
+    "queue",
+    "storage",
+    "migrations"
   ]
 }

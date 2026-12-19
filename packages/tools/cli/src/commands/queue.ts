@@ -16,7 +16,7 @@ import {
 
 const LABEL = 'queue:work';
 const DRAIN_POLL_MS = 50;
-const QUEUE_PACKAGE_LABEL = 'пакете @angarika/queue-sqlite';
+const QUEUE_PACKAGE_LABEL = 'пакете @angarika/sqlite';
 
 interface StopInfo {
   readonly reason: 'signal' | 'drained' | 'forced' | 'error';
@@ -331,7 +331,7 @@ function runWorker(
 export function createQueueWorkCommand(): Command {
   return defineCommand({
     name: LABEL,
-    description: 'Обрабатывать задачи durable-очереди (@angarika/queue-sqlite)',
+    description: 'Обрабатывать задачи durable-очереди (@angarika/sqlite)',
     requiresConfig: true,
     options: [
       {
@@ -393,7 +393,7 @@ export function createQueueWorkCommand(): Command {
 
         throw new ConfigNotFoundError(
           `${LABEL}: --once требует stats() в ${QUEUE_PACKAGE_LABEL}. ` +
-            'Обновите @angarika/queue-sqlite.',
+            'Обновите @angarika/sqlite.',
         );
       }
 

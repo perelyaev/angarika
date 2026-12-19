@@ -106,20 +106,20 @@ if (seen[0] !== 'smoke') throw new Error('queue-alone: handle did not receive ta
   );
 
   smoke(
-    'queue-sqlite',
+    'sqlite',
     `
-import { createSqliteQueue } from '@angarika/queue-sqlite';
+import { createQueue } from '@angarika/sqlite';
 ${waitFor}
-const queue = createSqliteQueue({ filename: 'queue.sqlite', pollIntervalMs: 10 });
+const queue = createQueue({ filename: 'queue.sqlite', pollIntervalMs: 10 });
 const seen = [];
 const consumer = await queue.openConsumer(async (task) => { seen.push(task.name); });
 await queue.enqueue('sqlite-smoke', { ok: true });
 await waitFor(() => seen.length === 1, 'sqlite queue consumer');
 await consumer.stop();
 await queue.close();
-if (seen[0] !== 'sqlite-smoke') throw new Error('queue-sqlite: consumer failed');
+if (seen[0] !== 'sqlite-smoke') throw new Error('sqlite: queue consumer failed');
 `,
-    ['@angarika/queue-sqlite', '@angarika/queue', '@angarika/migrations'],
+    ['@angarika/sqlite', '@angarika/queue', '@angarika/storage', '@angarika/migrations'],
   );
 
   // testing не импортируется без vitest, но его упакованный манифест

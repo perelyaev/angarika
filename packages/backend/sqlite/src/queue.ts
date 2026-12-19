@@ -9,8 +9,8 @@ import type {
   QueueTask,
 } from '@angarika/queue';
 import { MigrationExecutionError, MigrationRunner } from '@angarika/migrations';
-import { createSqliteMigrationStore } from '@angarika/migrations/sqlite';
-import { queueSchemaMigration } from './migrations.js';
+import { createMigrationStore } from './migration-store.js';
+import { queueSchemaMigration } from './queue-migrations.js';
 
 const DEFAULT_QUEUE = 'default';
 const DEFAULT_VISIBILITY_TIMEOUT_MS = 300_000;
@@ -658,7 +658,7 @@ export class SqliteQueue implements DeadLetterQueuePort {
 
   async #init(): Promise<void> {
     await initializeExclusively(this.#filename, async () => {
-      const store = createSqliteMigrationStore({
+      const store = createMigrationStore({
         path: this.#filename,
         busyTimeoutMs: this.#busyTimeoutMs,
       });
@@ -1051,6 +1051,6 @@ export class SqliteQueue implements DeadLetterQueuePort {
   }
 }
 
-export function createSqliteQueue(options: SqliteQueueOptions): SqliteQueue {
+export function createQueue(options: SqliteQueueOptions): SqliteQueue {
   return new SqliteQueue(options);
 }

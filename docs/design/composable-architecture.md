@@ -120,7 +120,7 @@ Fetch-совместимую привязку, не восстанавливая
 Аналогично для очереди:
 
 ```ts
-const queue = createSqliteQueue({ filename }); // работает без createApp
+const queue = createQueue({ filename }); // работает без createApp
 await queue.enqueue('mail', payload);
 ```
 
@@ -158,11 +158,11 @@ await queue.enqueue('mail', payload);
 - **инструменты и сборка** → публичные API, манифесты, упакованные
   артефакты; не импортирует `dist` чужих пакетов в обход `exports`.
 
-Именно такие нарушения были исходной точкой для этих правил:
-`queue-sqlite` импортировал `createSqliteMigrationStore` из адаптера
-`storage-sqlite`, а доменный файл `billing` работал с `DatabaseSync`.
-Сейчас очередь использует SQLite-фундамент миграций напрямую, а billing
-вынесен в приватный пакет вне публичного репозитория.
+Именно такие нарушения были исходной точкой для этих правил: старый
+`queue-sqlite` импортировал драйвер миграций из адаптера `storage-sqlite`,
+а доменный файл `billing` работал с `DatabaseSync`. Сейчас все SQLite-
+адаптеры объединены в `@angarika/sqlite`, а billing вынесен в приватный
+пакет вне публичного репозитория.
 
 ## 5. Что и чем заменяется
 

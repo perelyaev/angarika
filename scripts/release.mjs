@@ -45,15 +45,12 @@ const PUBLISH_ORDER = [
   '@angarika/testing',
   '@angarika/mail',
   '@angarika/storage',
-  '@angarika/storage-sqlite',
-  // Миграции: порт без зависимостей; SQLite-драйвер живёт в storage-sqlite,
-  // поэтому пакет едет сразу после адаптера и до остальных надстроек.
+  // Миграции: порт и раннер без зависимостей; SQLite-драйвер живёт в sqlite.
   '@angarika/migrations',
   '@angarika/rate-limit',
   '@angarika/queue',
-  // Durable-адаптер поверх SQLite: зависит от migrations и storage-sqlite,
-  // поэтому едет после порт-пакета очереди.
-  '@angarika/queue-sqlite',
+  // SQLite-адаптеры зависят от migrations, storage и queue.
+  '@angarika/sqlite',
   '@angarika/node',
   '@angarika/auth',
   '@angarika/openapi',

@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import type { StoragePort, StorageSetOptions } from '@angarika/core';
+import type { StoragePort, StorageSetOptions } from '@angarika/storage';
 
 export interface SqliteStorageOptions {
   /** Файл БД; по умолчанию `:memory:`. Для файла включаем WAL. */
@@ -197,6 +197,6 @@ export class SqliteStorage implements StoragePort {
   }
 }
 
-export function createSqliteStorage(options: SqliteStorageOptions = {}): SqliteStorage {
+export function createStorage(options: SqliteStorageOptions = {}): SqliteStorage {
   return new SqliteStorage(options);
 }

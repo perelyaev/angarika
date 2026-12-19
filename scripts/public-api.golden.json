@@ -98,11 +98,6 @@
         "discoverMigrations",
         "discoverSeeds",
         "normalizeSql"
-      ],
-      "./sqlite": [
-        "MIGRATIONS_TABLE",
-        "SqliteMigrationStore",
-        "createSqliteMigrationStore"
       ]
     },
     "@angarika/node": {
@@ -136,14 +131,6 @@
         "createQueueWorkerFeature"
       ]
     },
-    "@angarika/queue-sqlite": {
-      ".": [
-        "CannotRequeueError",
-        "DlqNotFoundError",
-        "SqliteQueue",
-        "createSqliteQueue"
-      ]
-    },
     "@angarika/rate-limit": {
       ".": [
         "MemoryRateLimit",
@@ -151,19 +138,23 @@
         "rateLimit"
       ]
     },
+    "@angarika/sqlite": {
+      ".": [
+        "CannotRequeueError",
+        "DlqNotFoundError",
+        "MIGRATIONS_TABLE",
+        "SqliteMigrationStore",
+        "SqliteQueue",
+        "SqliteStorage",
+        "createMigrationStore",
+        "createQueue",
+        "createStorage"
+      ]
+    },
     "@angarika/storage": {
       ".": [
         "MemoryStorage",
         "createMemoryStorage"
-      ]
-    },
-    "@angarika/storage-sqlite": {
-      ".": [
-        "MIGRATIONS_TABLE",
-        "SqliteMigrationStore",
-        "SqliteStorage",
-        "createSqliteMigrationStore",
-        "createSqliteStorage"
       ]
     },
     "@angarika/testing": {
@@ -376,9 +367,6 @@
         "Seed",
         "SeedOptions",
         "SeedResult"
-      ],
-      "./sqlite": [
-        "SqliteMigrationStoreOptions"
       ]
     },
     "@angarika/node": {
@@ -435,30 +423,28 @@
         "QueueWorkerFeatureDeps"
       ]
     },
-    "@angarika/queue-sqlite": {
-      ".": [
-        "DeadLetter",
-        "DeadLetterListOptions",
-        "DeadLetterPage",
-        "SqliteQueueOptions",
-        "SqliteQueueStats"
-      ]
-    },
     "@angarika/rate-limit": {
       ".": [
         "MemoryRateLimitOptions",
         "RateLimitMiddlewareOptions"
       ]
     },
-    "@angarika/storage": {
+    "@angarika/sqlite": {
       ".": [
-        "MemoryStorageOptions"
+        "DeadLetter",
+        "DeadLetterListOptions",
+        "DeadLetterPage",
+        "SqliteMigrationStoreOptions",
+        "SqliteQueueOptions",
+        "SqliteQueueStats",
+        "SqliteStorageOptions"
       ]
     },
-    "@angarika/storage-sqlite": {
+    "@angarika/storage": {
       ".": [
-        "SqliteMigrationStoreOptions",
-        "SqliteStorageOptions"
+        "MemoryStorageOptions",
+        "StoragePort",
+        "StorageSetOptions"
       ]
     },
     "@angarika/testing": {

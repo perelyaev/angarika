@@ -5,7 +5,7 @@ SQL-миграции и сиды с явными контрактами: стр�
 
 Пакет без runtime-зависимостей: определения читаются из файлов, SQL исполняет
 адаптер БД за портом `MigrationStore`. SQLite-драйвер живёт в
-`@angarika/storage-sqlite` (`createSqliteMigrationStore`).
+`@angarika/sqlite` (`createMigrationStore`).
 
 ## Установка
 
@@ -37,9 +37,9 @@ seeds/
 
 ```ts
 import { MigrationRunner, discoverMigrations, discoverSeeds } from '@angarika/migrations';
-import { createSqliteMigrationStore } from '@angarika/storage-sqlite';
+import { createMigrationStore } from '@angarika/sqlite';
 
-const store = createSqliteMigrationStore({ path: './data/app.sqlite' });
+const store = createMigrationStore({ path: './data/app.sqlite' });
 const runner = new MigrationRunner({
   store,
   migrations: await discoverMigrations('./migrations'),

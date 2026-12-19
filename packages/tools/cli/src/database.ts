@@ -9,11 +9,11 @@ import type { Migration, MigrationStore, Seed } from '@angarika/migrations';
 /** Публичная поверхность пакета миграций, которую CLI использует. */
 export type MigrationsModule = typeof import('@angarika/migrations');
 
-/** Публичная поверхность SQLite-адаптера: фабрика стора миграций. */
-export type StorageSqliteModule = typeof import('@angarika/storage-sqlite');
+/** Публичная поверхность SQLite-пакета: фабрика стора миграций. */
+export type SqliteModule = typeof import('@angarika/sqlite');
 
 export const MIGRATIONS_PACKAGE = '@angarika/migrations';
-export const SQLITE_PACKAGE = '@angarika/storage-sqlite';
+export const SQLITE_PACKAGE = '@angarika/sqlite';
 
 /** Env-переменные: те же настройки, что и `database` в конфиге. */
 export const DATABASE_ENV = {
@@ -25,12 +25,12 @@ export const DATABASE_ENV = {
 
 interface DriverSpec {
   readonly packageName: string;
-  readonly exportName: 'createSqliteMigrationStore';
+  readonly exportName: 'createMigrationStore';
 }
 
 /** Поддерживаемые драйверы MVP. Новый драйвер = запись здесь + пакет. */
 export const DATABASE_DRIVERS: Readonly<Record<string, DriverSpec>> = {
-  sqlite: { packageName: SQLITE_PACKAGE, exportName: 'createSqliteMigrationStore' },
+  sqlite: { packageName: SQLITE_PACKAGE, exportName: 'createMigrationStore' },
 };
 
 export interface DatabaseSettings {
@@ -217,15 +217,13 @@ export function loadDriverPackage(
   settings: DatabaseSettings,
   fromDirs: readonly string[],
   label: string,
-): Promise<StorageSqliteModule> {
+): Promise<SqliteModule> {
   const spec = DATABASE_DRIVERS[settings.driver];
   if (spec === undefined) {
     throw settingsError(label, `драйвер "${settings.driver}" не поддерживается`);
   }
 
-  return loadProjectModule<StorageSqliteModule>(fromDirs, spec.packageName, label, [
-    spec.exportName,
-  ]);
+  return loadProjectModule<SqliteModule>(fromDirs, spec.packageName, label, [spec.exportName]);
 }
 
 /** Загруженные определения: миграции в порядке каталогов, сиды аналогично. */
@@ -278,15 +276,15 @@ export interface StoreHandle {
 }
 
 export function openMigrationStore(
-  driverPackage: StorageSqliteModule,
+  driverPackage: SqliteModule,
   settings: DatabaseSettings,
   readOnly: boolean,
   label: string,
 ): StoreHandle {
-  let store: ReturnType<StorageSqliteModule['createSqliteMigrationStore']>;
+  let store: ReturnType<SqliteModule['createMigrationStore']>;
 
   try {
-    store = driverPackage.createSqliteMigrationStore({
+    store = driverPackage.createMigrationStore({
       path: settings.filename,
       readOnly,
       ...(settings.busyTimeoutMs === undefined ? {} : { busyTimeoutMs: settings.busyTimeoutMs }),

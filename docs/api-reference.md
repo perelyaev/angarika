@@ -19,16 +19,15 @@ API (см. `pnpm check:packages`).
 
 ## Возможности и адаптеры
 
-| Пакет                      | Публичные точки входа | Назначение                                                                                          |
-| -------------------------- | --------------------- | --------------------------------------------------------------------------------------------------- |
-| `@angarika/queue`          | `.`, `./feature`      | `QueuePort`, профили at-least-once/DLQ, `QueueConsumer`, memory-очередь; `createQueueWorkerFeature` |
-| `@angarika/queue-sqlite`   | `.`                   | durable `SqliteQueue` (at-least-once + наблюдаемый DLQ)                                             |
-| `@angarika/storage`        | `.`                   | `StoragePort` и memory KV                                                                           |
-| `@angarika/storage-sqlite` | `.`                   | SQLite KV-адаптер                                                                                   |
-| `@angarika/migrations`     | `.`, `./sqlite`       | `MigrationRunner`, `Migration`; SQLite-драйвер `SqliteMigrationStore`                               |
-| `@angarika/rate-limit`     | `.`                   | rate-limit порт и memory-адаптер                                                                    |
-| `@angarika/mail`           | `.`                   | `MailPort` и SMTP-отправка                                                                          |
-| `@angarika/auth`           | `.`                   | `AuthPort`, JWT HS256-провайдер                                                                     |
+| Пакет                  | Публичные точки входа | Назначение                                                                                          |
+| ---------------------- | --------------------- | --------------------------------------------------------------------------------------------------- |
+| `@angarika/queue`      | `.`, `./feature`      | `QueuePort`, профили at-least-once/DLQ, `QueueConsumer`, memory-очередь; `createQueueWorkerFeature` |
+| `@angarika/storage`    | `.`                   | `StoragePort` и memory KV                                                                           |
+| `@angarika/migrations` | `.`                   | `MigrationRunner`, `Migration`, `MigrationStore`                                                    |
+| `@angarika/sqlite`     | `.`                   | `createQueue`, `createStorage`, `createMigrationStore`; SQLite-адаптеры на `node:sqlite`            |
+| `@angarika/rate-limit` | `.`                   | rate-limit порт и memory-адаптер                                                                    |
+| `@angarika/mail`       | `.`                   | `MailPort` и SMTP-отправка                                                                          |
+| `@angarika/auth`       | `.`                   | `AuthPort`, JWT HS256-провайдер                                                                     |
 
 ## Домены и рендеринг
 

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import type { MigrationDriver, MigrationRecord, MigrationStore } from './types.js';
+import type { MigrationDriver, MigrationRecord, MigrationStore } from '@angarika/migrations';
 
 /** Таблица применённых миграций: единственный источник правды о истории. */
 export const MIGRATIONS_TABLE = '_angarika_migrations';
@@ -172,7 +172,7 @@ export class SqliteMigrationStore implements MigrationStore {
   }
 }
 
-export function createSqliteMigrationStore(
+export function createMigrationStore(
   options: SqliteMigrationStoreOptions = {},
 ): SqliteMigrationStore {
   return new SqliteMigrationStore(options);

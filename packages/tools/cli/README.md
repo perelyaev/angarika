@@ -52,7 +52,7 @@ config module). Without a config, commands that need one exit with code `3`.
 | `generate:openapi`    | OpenAPI 3.1 from IR via `@angarika/openapi`                       |
 | `generate:mcp`        | MCP tools from IR via `@angarika/mcp`                             |
 | `db:*`                | SQLite migrations/status/rollback/seeds from the IR contract      |
-| `queue:work`          | Worker for the durable `@angarika/queue-sqlite` queue             |
+| `queue:work`          | Worker for the durable `@angarika/sqlite` queue                   |
 
 `add pwa` генерирует `registerPwa(app)` и подключает его в `src/app.ts`;
 повторный вызов на том же `app` игнорируется (first-wins), параметры первого

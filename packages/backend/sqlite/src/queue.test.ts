@@ -8,10 +8,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   CannotRequeueError,
   DlqNotFoundError,
-  createSqliteQueue,
+  createQueue as createSqliteQueue,
   type SqliteQueue,
   type SqliteQueueOptions,
-} from './sqlite-queue.js';
+} from './queue.js';
 
 let directory: string;
 let counter = 0;

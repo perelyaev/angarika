@@ -2,7 +2,7 @@
 
 `StoragePort` — асинхронное key-value хранилище в ядре. Реализации:
 `@angarika/storage` (`MemoryStorage`) — в процессе;
-`@angarika/storage-sqlite` — файл SQLite, данные переживают рестарт.
+`@angarika/sqlite` — файл SQLite, данные переживают рестарт.
 Оба проходят один контракт-сьют `describeStorageContract` из
 `@angarika/testing`.
 

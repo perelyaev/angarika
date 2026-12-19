@@ -100,13 +100,13 @@ describe('queue:work: конфиг и зависимости', () => {
     expect(result.stderr).toContain('handle(task)');
   });
 
-  it('пакет @angarika/queue-sqlite не установлен — exit 3', async () => {
+  it('пакет @angarika/sqlite не установлен — exit 3', async () => {
     const directory = await project({ packages: false });
 
     const result = await runIn(directory, ['queue:work', '--once']);
 
     expect(result.code).toBe(3);
-    expect(result.stderr).toContain('npm i @angarika/queue-sqlite');
+    expect(result.stderr).toContain('npm i @angarika/sqlite');
   });
 
   it('пустой --queue — exit 2', async () => {

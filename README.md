@@ -85,15 +85,14 @@ process.on('SIGTERM', () => {
 | `@angarika/testing`          | `MemoryTransport` + contract suites for storage, rate-limit and queue                         |
 | `@angarika/mail`             | `MailPort` and SMTP submission client                                                         |
 | `@angarika/storage`          | `StoragePort` + in-memory adapter with TTL and prefixes                                       |
-| `@angarika/storage-sqlite`   | Persistent `StoragePort` on `node:sqlite` (WAL, TTL)                                          |
 | `@angarika/migrations`       | SQL migrations and seeds: strict order, checksum, rollback                                    |
 | `@angarika/rate-limit`       | `RateLimitPort` + in-memory fixed-window adapter                                              |
 | `@angarika/queue`            | `QueuePort` + in-memory queue: at-most-once, delay, graceful close                            |
-| `@angarika/queue-sqlite`     | Durable `QueuePort` on `node:sqlite`: at-least-once, visibility, retry/DLQ                    |
+| `@angarika/sqlite`           | SQLite adapters on `node:sqlite`: queue, KV storage, migrations                               |
 | `create-angarika`            | Project scaffolder (`npm create angarika`)                                                    |
 | `@angarika/cli`              | `angarika` CLI: IR, `make:*`, `generate:*`, `add render` / `add pwa`, doctor, dev/build/start |
 
-The release pipeline has **24** packages: 23 under `@angarika/*` plus
+The release pipeline has **23** packages: 22 under `@angarika/*` plus
 `create-angarika`, which is unscoped.
 
 ## Routes and validation
@@ -224,10 +223,10 @@ sites. Values are JSON-compatible; the adapter serializes them.
 
 ```ts
 import { createMemoryStorage } from '@angarika/storage';
-import { createSqliteStorage } from '@angarika/storage-sqlite';
+import { createStorage } from '@angarika/sqlite';
 
 const memory = createMemoryStorage();
-const sqlite = createSqliteStorage({ path: './data/app.sqlite' });
+const sqlite = createStorage({ path: './data/app.sqlite' });
 
 await sqlite.set('session:42', { userId: 42 }, { ttlMs: 60_000 });
 ```

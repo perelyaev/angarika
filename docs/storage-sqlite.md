@@ -1,9 +1,9 @@
 # SQLite StoragePort
 
 ```ts
-import { createSqliteStorage } from '@angarika/storage-sqlite';
+import { createStorage } from '@angarika/sqlite';
 
-const storage = createSqliteStorage({ path: './data/app.sqlite' });
+const storage = createStorage({ path: './data/app.sqlite' });
 await storage.set('session:1', { userId: 7 }, { ttlMs: 60_000 });
 ```
 
@@ -51,13 +51,13 @@ storage.close(): void
 
 ## Драйвер миграций
 
-`@angarika/storage-sqlite` содержит SQLite-реализацию порта
+`@angarika/sqlite` содержит SQLite-реализацию порта
 `MigrationStore` из `@angarika/migrations`:
 
 ```ts
-import { createSqliteMigrationStore } from '@angarika/storage-sqlite';
+import { createMigrationStore } from '@angarika/sqlite';
 
-const store = createSqliteMigrationStore({ path: './data/app.sqlite' });
+const store = createMigrationStore({ path: './data/app.sqlite' });
 // store.setup(), store.applied(), store.transaction(...)
 store.close();
 ```

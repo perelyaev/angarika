@@ -9,7 +9,7 @@ import {
   type ClockLike,
   type DeadLetterQueueHarness,
 } from '@angarika/testing';
-import { createSqliteQueue } from './index.js';
+import { createQueue as createSqliteQueue } from './index.js';
 
 const directory = mkdtempSync(join(tmpdir(), 'angarika-sqlite-contract-'));
 let sequence = 0;

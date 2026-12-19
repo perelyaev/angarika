@@ -40,7 +40,7 @@
   "devDependencies": {
     "@angarika/migrations": "workspace:^",
     "@angarika/render-react": "workspace:^",
-    "@angarika/storage-sqlite": "workspace:^",
+    "@angarika/sqlite": "workspace:^",
     "@types/node": "^26.6.11",
     "typescript": "5.9.3",
     "vitest": "3.2.4"

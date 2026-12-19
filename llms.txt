@@ -59,12 +59,11 @@
 - [@angarika/openapi](https://www.npmjs.com/package/@angarika/openapi): Генератор OpenAPI 3.1 из инспекции роутов Angarika (IR)
 - [@angarika/pwa](https://www.npmjs.com/package/@angarika/pwa): PWA для Angarika: манифест и service worker из cache-режимов страниц
 - [@angarika/queue](https://www.npmjs.com/package/@angarika/queue): QueuePort и in-memory очередь задач для Angarika
-- [@angarika/queue-sqlite](https://www.npmjs.com/package/@angarika/queue-sqlite): SQLite QueuePort для Angarika: durable at-least-once очередь на node:sqlite
 - [@angarika/rate-limit](https://www.npmjs.com/package/@angarika/rate-limit): RateLimitPort и in-memory rate limiting для Angarika
 - [@angarika/react](https://www.npmjs.com/package/@angarika/react): React-адаптеры Angarika: провайдер клиента, useQuery и useMutation с AbortSignal
 - [@angarika/render-react](https://www.npmjs.com/package/@angarika/render-react): SSR-рендер страниц Angarika: createPageHandler, layouts, markdown и сборка app/ через esbuild/marked
+- [@angarika/sqlite](https://www.npmjs.com/package/@angarika/sqlite): SQLite-адаптеры Angarika: очередь, KV-хранилище и драйвер миграций на node:sqlite
 - [@angarika/storage](https://www.npmjs.com/package/@angarika/storage): StoragePort и in-memory key-value хранилище для Angarika
-- [@angarika/storage-sqlite](https://www.npmjs.com/package/@angarika/storage-sqlite): SQLite StoragePort для Angarika: персистентность между рестартами
 - [@angarika/testing](https://www.npmjs.com/package/@angarika/testing): Тестовые контракт-сьюты Angarika: транспорт, storage, rate-limit и очередь
 - [@angarika/vue](https://www.npmjs.com/package/@angarika/vue): Vue-адаптеры Angarika: плагин клиента, useQuery и useMutation с AbortSignal
 - [@angarika/websocket](https://www.npmjs.com/package/@angarika/websocket): WebSocket-транспорт Angarika для Node на основе ws

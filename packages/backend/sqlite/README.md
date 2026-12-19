@@ -1,0 +1,38 @@
+# @angarika/sqlite
+
+Официальные адаптеры Angarika на встроенном `node:sqlite` (Node ≥ 24).
+Пакет технологический: контракты очереди и хранилища остаются в
+`@angarika/queue` и `@angarika/storage`, а здесь находятся их SQLite-реализации
+и драйвер миграций.
+
+```ts
+import { createQueue, createStorage, createMigrationStore } from '@angarika/sqlite';
+
+const queue = createQueue({
+  filename: './data/queue.sqlite',
+});
+
+const storage = createStorage({
+  path: './data/app.sqlite',
+});
+
+const migrations = createMigrationStore({
+  path: './data/app.sqlite',
+});
+```
+
+Функции независимы: можно использовать только очередь, только KV-хранилище,
+только драйвер миграций или любую комбинацию. Все они открывают собственное
+соединение `node:sqlite`; владелец закрывает его через `close()`.
+
+- `createQueue` — durable at-least-once очередь: visibility, retry/backoff,
+  DLQ, stats, graceful stop потребителя.
+- `createStorage` — JSON key-value с TTL, WAL, `busy_timeout`.
+- `createMigrationStore` — транзакционный `MigrationStore` для
+  `@angarika/migrations`: checksum, строгий порядок, rollback.
+
+SQLite синхронный: операции блокируют event loop. Это официальный выбор для
+локального и single-node развёртывания; для нескольких инстансов и
+конкурентной записи используется отдельный адаптер PostgreSQL.
+
+MIT © Angarika contributors

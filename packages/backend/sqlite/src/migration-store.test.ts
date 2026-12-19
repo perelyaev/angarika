@@ -10,10 +10,10 @@ import {
   type Migration,
 } from '@angarika/migrations';
 import {
-  createSqliteMigrationStore,
+  createMigrationStore as createSqliteMigrationStore,
   MIGRATIONS_TABLE,
   SqliteMigrationStore,
-} from './migrations.js';
+} from './migration-store.js';
 
 let directory: string;
 let counter = 0;

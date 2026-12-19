@@ -157,13 +157,13 @@ describe('e2e queue:work: реальный bin и SQLite', () => {
     expect(deadCount(directory)).toBe(1);
   });
 
-  it('без пакета @angarika/queue-sqlite — exit 3', async () => {
+  it('без пакета @angarika/sqlite — exit 3', async () => {
     const directory = await project({ packages: false });
 
     const result = runBin(directory, ['queue:work', '--once']);
 
     expect(result.code).toBe(3);
-    expect(result.stderr).toContain('npm i @angarika/queue-sqlite');
+    expect(result.stderr).toContain('npm i @angarika/sqlite');
   });
 
   it.skipIf(process.platform === 'win32')('SIGTERM: drain и exit 0', async () => {

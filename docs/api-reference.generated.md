@@ -64,7 +64,6 @@
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
 | `.` | `ChecksumMismatchError`, `DuplicateMigrationError`, `MigrationError`, `MigrationExecutionError`, `MigrationFileError`, `MigrationNameError`, `MigrationOrderError`, `MigrationRunner`, `MissingDownMigrationError`, `SeedExecutionError`, `checksumOf`, `discoverMigrations`, `discoverSeeds`, `normalizeSql` | `MigrateOptions`, `MigrateResult`, `Migration`, `MigrationDriver`, `MigrationRecord`, `MigrationRunnerOptions`, `MigrationState`, `MigrationStatus`, `MigrationStatusValue`, `MigrationStep`, `MigrationStore`, `RollbackOptions`, `RollbackResult`, `Seed`, `SeedOptions`, `SeedResult` |
-| `./sqlite` | `MIGRATIONS_TABLE`, `SqliteMigrationStore`, `createSqliteMigrationStore` | `SqliteMigrationStoreOptions` |
 
 ## @angarika/node
 
@@ -91,12 +90,6 @@
 | `.` | `MemoryQueue`, `createMemoryQueue` | `AtLeastOnceQueuePort`, `DeadLetter`, `DeadLetterListOptions`, `DeadLetterPage`, `DeadLetterQueuePort`, `MemoryQueueOptions`, `QueueConsumeOptions`, `QueueConsumer`, `QueueEnqueueOptions`, `QueueErrorHandler`, `QueueHandler`, `QueuePort`, `QueueProducerPort`, `QueueStats`, `QueueTask` |
 | `./feature` | `createQueueWorkerFeature` | `QueueWorkerFeatureDeps` |
 
-## @angarika/queue-sqlite
-
-| Подпуть | Runtime | Типы |
-| --- | --- | --- |
-| `.` | `CannotRequeueError`, `DlqNotFoundError`, `SqliteQueue`, `createSqliteQueue` | `DeadLetter`, `DeadLetterListOptions`, `DeadLetterPage`, `SqliteQueueOptions`, `SqliteQueueStats` |
-
 ## @angarika/rate-limit
 
 | Подпуть | Runtime | Типы |
@@ -116,17 +109,17 @@
 | `.` | `PageBuildError`, `createPageHandler`, `normalizeSearchText` | `CreatePageHandlerOptions`, `LoadedPageModule`, `MarkdownPageModule`, `PageCacheMode`, `PageDataContext`, `PageDebugInfo`, `PageHandler`, `PageHandlerContext`, `PageHandlerInput`, `PageHandlerResult`, `PageLayoutModule`, `PageLayoutProps`, `PageModule`, `PageRender`, `PageRoute`, `PageValidation` |
 | `./build-pages` | `PAGE_MANIFEST_FILE`, `buildPages`, `renderMarkdown`, `watchPages` | `BuildPagesApi`, `BuildPagesOptions`, `LoadEsbuild`, `PageBuildEntry`, `PageBuildKind`, `PageBuildManifest`, `WatchPagesOptions` |
 
+## @angarika/sqlite
+
+| Подпуть | Runtime | Типы |
+| --- | --- | --- |
+| `.` | `CannotRequeueError`, `DlqNotFoundError`, `MIGRATIONS_TABLE`, `SqliteMigrationStore`, `SqliteQueue`, `SqliteStorage`, `createMigrationStore`, `createQueue`, `createStorage` | `DeadLetter`, `DeadLetterListOptions`, `DeadLetterPage`, `SqliteMigrationStoreOptions`, `SqliteQueueOptions`, `SqliteQueueStats`, `SqliteStorageOptions` |
+
 ## @angarika/storage
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `MemoryStorage`, `createMemoryStorage` | `MemoryStorageOptions` |
-
-## @angarika/storage-sqlite
-
-| Подпуть | Runtime | Типы |
-| --- | --- | --- |
-| `.` | `MIGRATIONS_TABLE`, `SqliteMigrationStore`, `SqliteStorage`, `createSqliteMigrationStore`, `createSqliteStorage` | `SqliteMigrationStoreOptions`, `SqliteStorageOptions` |
+| `.` | `MemoryStorage`, `createMemoryStorage` | `MemoryStorageOptions`, `StoragePort`, `StorageSetOptions` |
 
 ## @angarika/testing
 

@@ -10,7 +10,7 @@ import type { AngarikaQueueConfig, LoadedConfig } from './types.js';
 import { displayPath, isRecord } from './util.js';
 
 /** Пакет durable-очереди из зависимостей проекта (CLI его не тянет). */
-export const QUEUE_PACKAGE = '@angarika/queue-sqlite';
+export const QUEUE_PACKAGE = '@angarika/sqlite';
 
 /** Задача в терминах QueuePort: CLI не импортирует @angarika/core. */
 export interface QueueTaskLike {
@@ -72,7 +72,7 @@ export function resolveQueueSettings(loaded: LoadedConfig, label: string): Queue
 
   if (queue.filename === ':memory:') {
     throw new ConfigNotFoundError(
-      `${label}: queue.filename ":memory:" не поддерживается @angarika/queue-sqlite — ` +
+      `${label}: queue.filename ":memory:" не поддерживается @angarika/sqlite — ` +
         'укажите файл, например "./data/queue.sqlite".',
     );
   }
@@ -118,7 +118,7 @@ export interface SqliteQueueOptionsLike {
   readonly drainTimeoutMs?: number;
 }
 
-/** Пакет `@angarika/queue-sqlite` из проекта; отсутствие/несовместимость — exit 3. */
+/** Пакет `@angarika/sqlite` из проекта; отсутствие/несовместимость — exit 3. */
 export async function loadQueuePackage(
   fromDirs: readonly string[],
   label: string,
@@ -139,10 +139,10 @@ export async function loadQueuePackage(
     );
   }
 
-  const factory = imported.module.createSqliteQueue;
+  const factory = imported.module.createQueue;
   if (typeof factory !== 'function') {
     throw new ConfigNotFoundError(
-      `${label}: ${QUEUE_PACKAGE} не экспортирует createSqliteQueue(). Проверьте версию пакета.`,
+      `${label}: ${QUEUE_PACKAGE} не экспортирует createQueue(). Проверьте версию пакета.`,
     );
   }
 

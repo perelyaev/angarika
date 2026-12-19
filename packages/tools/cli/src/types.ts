@@ -47,7 +47,7 @@ export interface AngarikaConfig {
 
 /**
  * Настройки `queue:work`: драйвер и пакет резолвятся из зависимостей проекта
- * (`sqlite` → `@angarika/queue-sqlite`); сам CLI их не тянет.
+ * (`sqlite` → `@angarika/sqlite`); сам CLI их не тянет.
  */
 export interface AngarikaQueueConfig {
   /** `sqlite` — единственный драйвер MVP. */
@@ -72,7 +72,7 @@ export interface AngarikaQueueConfig {
 
 /**
  * Настройки `db:*`. Драйвер и его пакет резолвятся из зависимостей проекта:
- * `sqlite` → `@angarika/storage-sqlite`; сам CLI их не тянет.
+ * `sqlite` → `@angarika/sqlite`; сам CLI их не тянет.
  */
 export interface AngarikaDatabaseConfig {
   /** `sqlite` — единственный драйвер MVP; без него `db:*` завершится exit 3. */

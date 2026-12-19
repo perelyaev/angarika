@@ -16,11 +16,6 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
-    "./sqlite": {
-      "types": "./dist/sqlite.d.ts",
-      "import": "./dist/sqlite.js",
-      "default": "./dist/sqlite.js"
-    },
     "./package.json": "./package.json"
   },
   "files": [

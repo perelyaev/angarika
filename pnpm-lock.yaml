@@ -48,9 +48,6 @@ importers:
       '@angarika/storage':
         specifier: workspace:*
         version: link:../packages/backend/storage
-      '@angarika/storage-sqlite':
-        specifier: workspace:*
-        version: link:../packages/backend/storage-sqlite
       '@angarika/websocket':
         specifier: workspace:*
         version: link:../packages/backend/node-ws
@@ -308,28 +305,6 @@ importers:
         specifier: 3.2.4
         version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
 
-  packages/backend/queue-sqlite:
-    dependencies:
-      '@angarika/migrations':
-        specifier: workspace:^
-        version: link:../migrations
-      '@angarika/queue':
-        specifier: workspace:^
-        version: link:../queue
-    devDependencies:
-      '@angarika/testing':
-        specifier: workspace:^
-        version: link:../testing
-      '@types/node':
-        specifier: ^26.6.11
-        version: 26.6.11
-      typescript:
-        specifier: 5.9.3
-        version: 5.9.3
-      vitest:
-        specifier: 3.2.4
-        version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
-
   packages/backend/rate-limit:
     dependencies:
       '@angarika/core':
@@ -346,30 +321,17 @@ importers:
         specifier: 3.2.4
         version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
 
-  packages/backend/storage:
+  packages/backend/sqlite:
     dependencies:
-      '@angarika/core':
-        specifier: workspace:^
-        version: link:../core
-    devDependencies:
-      '@angarika/testing':
-        specifier: workspace:^
-        version: link:../testing
-      typescript:
-        specifier: 5.9.3
-        version: 5.9.3
-      vitest:
-        specifier: 3.2.4
-        version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
-
-  packages/backend/storage-sqlite:
-    dependencies:
-      '@angarika/core':
-        specifier: workspace:^
-        version: link:../core
       '@angarika/migrations':
         specifier: workspace:^
         version: link:../migrations
+      '@angarika/queue':
+        specifier: workspace:^
+        version: link:../queue
+      '@angarika/storage':
+        specifier: workspace:^
+        version: link:../storage
     devDependencies:
       '@angarika/testing':
         specifier: workspace:^
@@ -380,6 +342,18 @@ importers:
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 3.2.4
+        version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
+
+  packages/backend/storage:
+    devDependencies:
+      '@angarika/testing':
+        specifier: workspace:^
+        version: link:../testing
       typescript:
         specifier: 5.9.3
         version: 5.9.3
@@ -526,9 +500,9 @@ importers:
       '@angarika/render-react':
         specifier: workspace:^
         version: link:../../frontend/render-react
-      '@angarika/storage-sqlite':
+      '@angarika/sqlite':
         specifier: workspace:^
-        version: link:../../backend/storage-sqlite
+        version: link:../../backend/sqlite
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11

@@ -1,9 +1,9 @@
 # SQLite QueuePort: durable-очередь
 
 ```ts
-import { createSqliteQueue } from '@angarika/queue-sqlite';
+import { createQueue } from '@angarika/sqlite';
 
-const queue = createSqliteQueue({
+const queue = createQueue({
   filename: './data/queue.sqlite',
   queue: 'default',
 });
@@ -48,7 +48,7 @@ await done;
 
 Таблицы создаёт внутренняя миграция `001_queue_schema` через
 `@angarika/migrations` и SQLite-драйвер `SqliteMigrationStore` из
-`@angarika/storage-sqlite`; ad-hoc `CREATE TABLE` в runtime нет.
+`@angarika/sqlite`; ad-hoc `CREATE TABLE` в runtime нет.
 
 ```sql
 queue_jobs(id, queue, name, payload, status, attempts, max_attempts,
@@ -164,7 +164,7 @@ WHERE id IN (...) AND status='queued' RETURNING ...`;
 ## Worker через CLI
 
 Готовый воркер — `angarika queue:work` из `@angarika/cli`: CLI читает
-`queue` из `angarika.config.ts`, резолвит `@angarika/queue-sqlite` из проекта,
+`queue` из `angarika.config.ts`, резолвит `@angarika/sqlite` из проекта,
 создаёт очередь и вызывает `consume`. Конфиг и handler описаны в
 [`cli.md`](cli.md#queuework).
 

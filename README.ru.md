@@ -86,15 +86,14 @@ process.on('SIGTERM', () => {
 | `@angarika/testing`          | `MemoryTransport` + контракт-сьюты storage, rate-limit и очереди                     |
 | `@angarika/mail`             | `MailPort` и SMTP-клиент через submission-релей                                      |
 | `@angarika/storage`          | `StoragePort` + in-memory адаптер с TTL и префиксами                                 |
-| `@angarika/storage-sqlite`   | Персистентный `StoragePort` на `node:sqlite` (WAL, TTL)                              |
 | `@angarika/migrations`       | SQL-миграции и сиды: строгий порядок, checksum, rollback                             |
 | `@angarika/rate-limit`       | `RateLimitPort` + in-memory fixed-window адаптер                                     |
 | `@angarika/queue`            | `QueuePort` + in-memory очередь: at-most-once, delay, graceful close                 |
-| `@angarika/queue-sqlite`     | Durable `QueuePort` на `node:sqlite`: at-least-once, visibility, retry/DLQ           |
+| `@angarika/sqlite`           | SQLite-адаптеры на `node:sqlite`: очередь, KV-хранилище, миграции                    |
 | `create-angarika`            | Шаблон проекта (`npm create angarika`)                                               |
 | `@angarika/cli`              | CLI `angarika`: IR, `make:*`, `generate:*`, `add render`, doctor, dev/build/start    |
 
-В релизном конвейере **24** пакета: 23 под `@angarika/*` плюс
+В релизном конвейере **23** пакета: 22 под `@angarika/*` плюс
 `create-angarika` — он вне скоупа.
 
 ## Роуты и валидация
@@ -218,10 +217,10 @@ export const data = async (ctx) => ({ name: await loadName(ctx.params.id) });
 
 ```ts
 import { createMemoryStorage } from '@angarika/storage';
-import { createSqliteStorage } from '@angarika/storage-sqlite';
+import { createStorage } from '@angarika/sqlite';
 
 const memory = createMemoryStorage();
-const sqlite = createSqliteStorage({ path: './data/app.sqlite' });
+const sqlite = createStorage({ path: './data/app.sqlite' });
 
 await sqlite.set('session:42', { userId: 42 }, { ttlMs: 60_000 });
 ```

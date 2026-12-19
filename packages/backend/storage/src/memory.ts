@@ -1,4 +1,4 @@
-import type { StoragePort, StorageSetOptions } from '@angarika/core';
+import type { StoragePort, StorageSetOptions } from './port.js';
 
 interface Entry {
   value: unknown;

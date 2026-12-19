@@ -323,8 +323,7 @@ export async function writeGeneratorProject(
 /** Пакеты монорепы, на собранный dist которых ссылаются db-фикстуры. */
 const WORKSPACE_PACKAGES: Readonly<Record<string, string>> = {
   '@angarika/migrations': 'migrations',
-  '@angarika/storage-sqlite': 'storage-sqlite',
-  '@angarika/queue-sqlite': 'queue-sqlite',
+  '@angarika/sqlite': 'sqlite',
 };
 
 /**
@@ -395,7 +394,7 @@ export async function writeDbProject(
 
   if (options.packages !== false) {
     await writeWorkspacePackage(directory, '@angarika/migrations');
-    await writeWorkspacePackage(directory, '@angarika/storage-sqlite');
+    await writeWorkspacePackage(directory, '@angarika/sqlite');
   } else {
     // Каталоги нужны всегда: без пакетов ошибка должна быть про пакет.
     await writeFileIn(directory, join('migrations', '.keep'), '');
@@ -451,10 +450,10 @@ export async function handle(task) {
 `;
 
 const QUEUE_ENQUEUE_SCRIPT = `
-import { createSqliteQueue } from '@angarika/queue-sqlite';
+import { createQueue } from '@angarika/sqlite';
 
 const [filename, queue, name, payload] = process.argv.slice(2);
-const instance = createSqliteQueue({ filename, queue, maxAttempts: 1 });
+const instance = createQueue({ filename, queue, maxAttempts: 1 });
 
 await instance.enqueue(name, JSON.parse(payload));
 await instance.close();
@@ -470,7 +469,7 @@ export interface QueueProjectOptions {
   readonly handlerBody?: string;
   /** false — не создавать файл обработчика (проверка «handler не найден»). */
   readonly handlerFile?: boolean;
-  /** false — не линковать @angarika/queue-sqlite. */
+  /** false — не линковать @angarika/sqlite. */
   readonly packages?: boolean;
   /** true — подменить пакет очередью, чей consume сразу rejects. */
   readonly rejectConsume?: boolean;
@@ -500,14 +499,14 @@ export async function writeQueueProject(
 
   if (options.packages !== false) {
     if (options.rejectConsume === true) {
-      await writeFixturePackage(directory, '@angarika/queue-sqlite', {
+      await writeFixturePackage(directory, '@angarika/sqlite', {
         'index.mjs':
-          'export function createSqliteQueue() {\n' +
+          'export function createQueue() {\n' +
           "  return { enqueue: async () => 'id', stats: async () => ({ queued: 0, reserved: 0, dead: 0 }), consume: async () => { throw new Error('transport closed'); }, close: async () => {} };\n" +
           '}\n',
       });
     } else {
-      await writeWorkspacePackage(directory, '@angarika/queue-sqlite');
+      await writeWorkspacePackage(directory, '@angarika/sqlite');
     }
   }
 }

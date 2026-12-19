@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { describeStorageContract } from '@angarika/testing';
-import { createSqliteStorage, SqliteStorage } from './sqlite.js';
+import { createStorage as createSqliteStorage, SqliteStorage } from './storage.js';
 
 let directory: string;
 const paths = new Set<string>();
@@ -46,7 +46,7 @@ describe('SqliteStorage: файл и JSON', () => {
 
   it('данные переживают другой процесс', async () => {
     const path = join(directory, 'cross-process.db');
-    const moduleUrl = pathToFileURL(join(import.meta.dirname, 'sqlite.ts')).href;
+    const moduleUrl = pathToFileURL(join(import.meta.dirname, 'storage.ts')).href;
     const script = `
       import { SqliteStorage } from ${JSON.stringify(moduleUrl)};
       const storage = new SqliteStorage({ path: ${JSON.stringify(path)} });
