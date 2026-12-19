@@ -1,6 +1,7 @@
 # ADR 0007: @angarika/billing — счета, ledger и надёжные эффекты
 
-Статус: принято; старт реализации — ADR и миграция `002_billing_schema`.
+Статус: принято; реализованы ADR, миграция `002_billing_schema`,
+`createBilling`, inbox-консьюмер и `pollOutbox`.
 
 ## Контекст
 
