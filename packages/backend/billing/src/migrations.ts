@@ -181,12 +181,25 @@ export const billingOutboxDeadAtMigration: Migration = {
   id: BILLING_OUTBOX_DEAD_AT_MIGRATION_ID,
   up: `
     ALTER TABLE billing_outbox ADD COLUMN dead_at INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE billing_outbox ADD COLUMN dead_seq INTEGER NOT NULL DEFAULT 0;
 
     CREATE INDEX billing_outbox_dead_order
-      ON billing_outbox(status, dead_at, id);
+      ON billing_outbox(status, dead_seq, id);
   `,
   down: `
     DROP INDEX billing_outbox_dead_order;
+    ALTER TABLE billing_outbox DROP COLUMN dead_seq;
     ALTER TABLE billing_outbox DROP COLUMN dead_at;
   `,
 };
+
+/**
+ * Полный набор миграций биллинга в порядке применения.
+ *
+ * Хосту нужны обе: `003` добавляет `dead_at`/`dead_seq`, без неё dead-запросы
+ * падают `no such column`. `createBillingFeature()` объявляет этот набор.
+ */
+export const billingMigrations: readonly Migration[] = [
+  billingSchemaMigration,
+  billingOutboxDeadAtMigration,
+];

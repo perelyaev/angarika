@@ -10,6 +10,7 @@ export {
 export {
   BILLING_OUTBOX_DEAD_AT_MIGRATION_ID,
   BILLING_SCHEMA_MIGRATION_ID,
+  billingMigrations,
   billingOutboxDeadAtMigration,
   billingSchemaMigration,
 } from './migrations.js';

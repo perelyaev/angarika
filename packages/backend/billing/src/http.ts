@@ -20,7 +20,7 @@ import {
   type CreateInvoiceItemInput,
   type Invoice,
 } from './billing.js';
-import { billingOutboxDeadAtMigration, billingSchemaMigration } from './migrations.js';
+import { billingMigrations } from './migrations.js';
 import type { BillingInboxStatus } from './types.js';
 
 export type BillingCustomerIdResolver = (
@@ -416,7 +416,7 @@ export function createBillingFeature(): FeatureDefinition<BillingFeatureDeps> {
 
       return {
         routes,
-        migrations: [billingSchemaMigration, billingOutboxDeadAtMigration],
+        migrations: billingMigrations,
         async start() {
           if (started) return;
           const opened = await deps.queue.openConsumer(async (task) => {

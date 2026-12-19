@@ -16,14 +16,14 @@ export function decodeCursor(cursor: string): number {
 }
 
 export interface DeadCursor {
-  readonly deadAt: number;
+  readonly deadSeq: number;
   readonly id: number;
 }
 
-/** Курсор dead-очереди: порядок смерти, затем id как tie-breaker. */
+/** Курсор dead-очереди: монотонный номер смерти, затем id как tie-breaker. */
 export function encodeDeadCursor(cursor: DeadCursor): string {
   return Buffer.from(
-    `${DEAD_CURSOR_PREFIX}${String(cursor.deadAt)}:${String(cursor.id)}`,
+    `${DEAD_CURSOR_PREFIX}${String(cursor.deadSeq)}:${String(cursor.id)}`,
     'utf8',
   ).toString('base64url');
 }
@@ -32,10 +32,10 @@ export function decodeDeadCursor(cursor: string): DeadCursor {
   const decoded = decodeValue(cursor, DEAD_CURSOR_PREFIX);
   const match = /^([0-9]+):([0-9]+)$/u.exec(decoded);
   if (match === null) throw invalidCursor();
-  const deadAt = Number(match[1]);
+  const deadSeq = Number(match[1]);
   const id = Number(match[2]);
-  if (!Number.isSafeInteger(deadAt) || !Number.isSafeInteger(id)) throw invalidCursor();
-  const parsed = { deadAt, id };
+  if (!Number.isSafeInteger(deadSeq) || !Number.isSafeInteger(id)) throw invalidCursor();
+  const parsed = { deadSeq, id };
   if (encodeDeadCursor(parsed) !== cursor) throw invalidCursor();
   return parsed;
 }
@@ -74,7 +74,7 @@ export function pageOf<T extends { readonly id: number }>(
 }
 
 /** Страница dead-очереди: курсор несёт и время смерти, и id. */
-export function deadPageOf<T extends { readonly id: number; readonly deadAt: number }>(
+export function deadPageOf<T extends { readonly id: number; readonly deadSeq: number }>(
   rows: readonly T[],
   limit: number,
 ): BillingPage<T> {
@@ -83,5 +83,5 @@ export function deadPageOf<T extends { readonly id: number; readonly deadAt: num
   const last = items[items.length - 1];
   return last === undefined
     ? { items }
-    : { items, nextCursor: encodeDeadCursor({ deadAt: last.deadAt, id: last.id }) };
+    : { items, nextCursor: encodeDeadCursor({ deadSeq: last.deadSeq, id: last.id }) };
 }

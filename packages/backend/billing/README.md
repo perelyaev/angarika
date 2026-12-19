@@ -10,10 +10,10 @@ inbox-консьюмер и `pollOutbox`.
 ```ts
 import { MigrationRunner } from '@angarika/migrations';
 import { createSqliteMigrationStore } from '@angarika/storage-sqlite';
-import { billingSchemaMigration } from '@angarika/billing';
+import { billingMigrations } from '@angarika/billing';
 
 const store = createSqliteMigrationStore({ path: './data/app.sqlite' });
-await new MigrationRunner({ store, migrations: [billingSchemaMigration] }).migrate();
+await new MigrationRunner({ store, migrations: billingMigrations }).migrate();
 ```
 
 ```ts
@@ -45,8 +45,11 @@ await billing.pollOutbox({ handler: async (effect) => deliver(effect) });
 (включая `mismatch`/`failed` в inbox) и `'duplicate'` для повтора;
 `listInbox({ status })` показывает, что именно произошло. `listInboxPage`,
 `listLedgerPage` и `listDeadPage` отдают `{ items, nextCursor? }`: inbox и
-ledger идут по `id`, dead — по `(dead_at, id)`, поэтому письмо, умершее после
-уже просмотренного курсора, не теряется. `listDead` использует тот же порядок.
+ledger идут по `id`, dead — по монотонному `dead_seq` (не по часам), поэтому
+письмо, умершее после уже просмотренного курсора или внутри того же batch-а,
+не теряется. `listDead` использует тот же порядок — это изменение порядка
+выдачи относительно 1.21.0 (форма ответа прежняя); старые dead-строки имеют
+`dead_seq = 0` и идут первыми.
 `pollOutbox`
 обрабатывает pending-эффекты в порядке вставки per-invoice, поддерживает
 `maxOutboxAttempts`/`outboxRetryDelayMs`, а `effectKey` передаёт получателю
@@ -78,6 +81,8 @@ app.get('/billing/invoices/:id', getInvoiceRoute(billing, auth));
 app.post('/billing/invoices/:id/payments', startPaymentRoute(billing, auth));
 
 // Read-only ops; admin обязателен и проверяется на монтировании.
+// Страничные admin-маршруты принимают BillingWithPages (его возвращает
+// createBilling); внешняя реализация только Billing для них не подходит.
 const admin = (ctx) => ctx.principal?.roles?.includes('admin') === true;
 app.get('/billing/admin/inbox', listInboxRoute(billing, { admin, limit: 20 }));
 app.get('/billing/admin/outbox/dead', listDeadRoute(billing, { admin, limit: 20 }));
@@ -101,8 +106,9 @@ app.mount(createBillingFeature(), {
 
 `start()` открывает `queue.openConsumer()` и запускает pollOutbox; `stop()`
 останавливает только их и ждёт in-flight. Store, queue и provider остаются
-во владении хоста; `billingSchemaMigration` только декларируется, SQL
-применяет хост.
+во владении хоста; `billingMigrations` (`002` + `003`) только декларируются,
+SQL применяет хост. Если применить только `002`, `createSqliteBillingStore`
+сразу откажет с просьбой применить `003_billing_outbox_dead_at`.
 
 `createInvoice` в HTTP: `invoiceId` — ключ идемпотентности, повтор того же
 содержимого возвращает существующий счёт (`200`), другой content — `409`.
@@ -116,6 +122,8 @@ storage/логики — `500 billing_internal_error`. Оба ответа не�
 pending-attempt и `idempotencyKey` уже durable. У ЮKassa таймаут 30 000 мс
 внутри запроса; клиентский таймаут должен это учитывать. Админские маршруты
 отдают сырые события (включая `rawBody`/payload) — их защита целиком на хосте.
+Прямой вызов `billing.startPayment()` (без HTTP) тоже получает
+`PaymentProviderError` с исходной ошибкой в `cause`.
 
 Demo-цепочка (`demo/backend/billing.ts`): payments webhook → SQLite queue →
 billing inbox/ledger → outbox. `demo/scripts/billing-simulate.mjs` — dev-only

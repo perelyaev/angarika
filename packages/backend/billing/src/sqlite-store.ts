@@ -114,6 +114,7 @@ interface DeadOutboxRow {
   readonly last_error: string | null;
   readonly created_at: number;
   readonly dead_at: number;
+  readonly dead_seq: number;
 }
 
 interface InboxInsert {
@@ -204,6 +205,18 @@ export function createSqliteBillingStore(options: SqliteBillingStoreOptions): Bi
   const { db } = options;
   // FK включаются на каждом соединении; это настройка соединения, не владение.
   db.exec('PRAGMA foreign_keys = ON');
+
+  // Ранний и понятный отказ вместо `no such column: dead_seq` в глубине
+  // dead-запросов: хост, применивший только 002, должен увидеть, что делать.
+  const outboxColumns = db
+    .prepare('PRAGMA table_info(billing_outbox)')
+    .all() as unknown as readonly { name: string }[];
+  if (outboxColumns.length > 0 && !outboxColumns.some((column) => column.name === 'dead_seq')) {
+    throw new Error(
+      'billing: схема billing_outbox устарела — примените 003_billing_outbox_dead_at; ' +
+        'используйте billingMigrations из @angarika/billing',
+    );
+  }
 
   const findInvoiceRow = (id: string): InvoiceRow | undefined =>
     db.prepare('SELECT * FROM billing_invoices WHERE id = ?').get(id) as InvoiceRow | undefined;
@@ -602,8 +615,8 @@ export function createSqliteBillingStore(options: SqliteBillingStoreOptions): Bi
       const rows = db
         .prepare(
           `SELECT id, effect_key, invoice_id, inbox_id, effect_type, payload_json,
-                  attempts, last_error, created_at, dead_at
-           FROM billing_outbox WHERE status = 'dead' ORDER BY dead_at, id LIMIT ?`,
+                  attempts, last_error, created_at, dead_at, dead_seq
+           FROM billing_outbox WHERE status = 'dead' ORDER BY dead_seq, id LIMIT ?`,
         )
         .all(input.limit) as unknown as readonly DeadOutboxRow[];
       return rows.map((row) => ({
@@ -652,21 +665,21 @@ export function createSqliteBillingStore(options: SqliteBillingStoreOptions): Bi
 
     async listDeadPage(input) {
       const after = input.cursor === undefined ? undefined : decodeDeadCursor(input.cursor);
-      const deadAt = after?.deadAt ?? 0;
+      const deadSeq = after?.deadSeq ?? 0;
       const id = after?.id ?? 0;
       const rows = db
         .prepare(
           `SELECT id, effect_key, invoice_id, inbox_id, effect_type, payload_json,
-                  attempts, last_error, created_at, dead_at
+                  attempts, last_error, created_at, dead_at, dead_seq
            FROM billing_outbox
            WHERE status = 'dead'
-             AND (dead_at > ? OR (dead_at = ? AND id > ?))
-           ORDER BY dead_at, id LIMIT ?`,
+             AND (dead_seq > ? OR (dead_seq = ? AND id > ?))
+           ORDER BY dead_seq, id LIMIT ?`,
         )
-        .all(deadAt, deadAt, id, input.limit + 1) as unknown as readonly DeadOutboxRow[];
+        .all(deadSeq, deadSeq, id, input.limit + 1) as unknown as readonly DeadOutboxRow[];
       const selected = rows.map((row) => ({
         id: row.id,
-        deadAt: row.dead_at,
+        deadSeq: row.dead_seq,
         effect: {
           id: row.id,
           effectKey: row.effect_key,
@@ -722,10 +735,16 @@ export function createSqliteBillingStore(options: SqliteBillingStoreOptions): Bi
     },
 
     async markOutboxFailed(input: OutboxMarkFailedInput) {
+      if (!Number.isSafeInteger(input.at) || input.at < 0) {
+        throw new RangeError('billing: markOutboxFailed.at должен быть неотрицательным целым');
+      }
       db.prepare(
         `UPDATE billing_outbox
            SET attempts = ?, status = ?, next_attempt_at = ?, last_error = ?,
-               dead_at = CASE WHEN ? THEN ? ELSE dead_at END
+               dead_at = CASE WHEN ? THEN ? ELSE dead_at END,
+               dead_seq = CASE WHEN ? THEN
+                 (SELECT COALESCE(MAX(dead_seq), 0) + 1 FROM billing_outbox)
+               ELSE dead_seq END
          WHERE id = ? AND status = 'pending'`,
       ).run(
         input.attempts,
@@ -734,6 +753,7 @@ export function createSqliteBillingStore(options: SqliteBillingStoreOptions): Bi
         input.error,
         input.dead ? 1 : 0,
         input.at,
+        input.dead ? 1 : 0,
         input.id,
       );
     },

@@ -604,9 +604,9 @@ export function describeBillingStoreContract(label: string, factory: BillingStor
       );
     });
 
-    it('dead-пагинация идёт по времени смерти: письмо, умершее позже, не теряется', async () => {
+    it('dead-пагинация идёт по монотонной смерти: письмо, умершее между страницами, не теряется', async () => {
       const store = await factory();
-      const invoices = ['inv_d1', 'inv_d2', 'inv_d3'];
+      const invoices = ['inv_d1', 'inv_d2', 'inv_d3', 'inv_d4'];
       for (const id of invoices) {
         await store.createInvoice(invoice(id));
         expectReady(
@@ -631,35 +631,76 @@ export function describeBillingStoreContract(label: string, factory: BillingStor
       }
 
       const due = await store.dueOutbox({ now: 1200, limit: 10 });
-      expect(due).toHaveLength(3);
-      // Порядок создания id 1,2,3; порядок смерти другой: 1 → 5000, 2 → 1000, 3 → 3000.
-      const deathTimes = [5000, 1000, 3000];
-      for (const [index, effect] of due.entries()) {
+      expect(due).toHaveLength(4);
+
+      // Сначала умирают d3 и d4 (seq 1,2).
+      for (const [index, effect] of [due[2], due[3]].entries()) {
         await store.markOutboxFailed({
-          id: effect.id,
+          id: effect?.id ?? 0,
           attempts: 5,
           nextAttemptAt: 0,
           dead: true,
-          error: `boom-${String(index)}`,
-          at: deathTimes[index] ?? 0,
+          error: `before-${String(index)}`,
+          at: 1000,
         });
       }
+
+      // Третья смерть — до первой страницы, чтобы nextCursor был непустым.
+      await store.markOutboxFailed({
+        id: due[0]?.id ?? 0,
+        attempts: 5,
+        nextAttemptAt: 0,
+        dead: true,
+        error: 'mid-0',
+        at: 900,
+      });
 
       const first = await store.listDeadPage({ limit: 2 });
       expect(first.items).toHaveLength(2);
       expect(first.nextCursor).toBeDefined();
-      const second = await store.listDeadPage({
-        limit: 2,
-        cursor: first.nextCursor ?? '',
-      });
-      expect(second.items).toHaveLength(1);
-      expect(second.nextCursor).toBeUndefined();
+      let cursor = first.nextCursor;
+      const seen = [...first.items];
 
-      const pageOrder = [...first.items, ...second.items].map((entry) => entry.lastError);
-      expect(pageOrder).toEqual(['boom-1', 'boom-2', 'boom-0']);
+      // Последняя смерть — уже после выдачи первой страницы, причём с
+      // меньшим wall-clock временем: порядок задаёт dead_seq, не часы.
+      await store.markOutboxFailed({
+        id: due[1]?.id ?? 0,
+        attempts: 5,
+        nextAttemptAt: 0,
+        dead: true,
+        error: 'after-0',
+        at: 500,
+      });
+
+      for (let page = 0; page < 3; page += 1) {
+        if (cursor === undefined) break;
+        const next = await store.listDeadPage({ limit: 2, cursor });
+        seen.push(...next.items);
+        cursor = next.nextCursor;
+      }
+
+      expect(seen.map((entry) => entry.lastError)).toEqual([
+        'before-0',
+        'before-1',
+        'mid-0',
+        'after-0',
+      ]);
+      expect(new Set(seen.map((entry) => entry.id)).size).toBe(4);
+      expect(cursor).toBeUndefined();
+
       const allDead = await store.listDead({ limit: 10 });
-      expect(allDead.map((entry) => entry.id)).toEqual(
-        [...first.items, ...second.items].map((entry) => entry.id),
+      expect(allDead.map((entry) => entry.id)).toEqual(seen.map((entry) => entry.id));
+    });
+
+    it('курсор dead отклоняет нечисловые и неканонические значения', async () => {
+      const store = await factory();
+
+      await expect(store.listDeadPage({ limit: 1, cursor: 'billing-dead:abc:1' })).rejects.toThrow(
+        /cursor/u,
+      );
+      const valid = Buffer.from('billing-dead:1:1', 'utf8').toString('base64url');
+      await expect(store.listDeadPage({ limit: 1, cursor: `${valid}AA` })).rejects.toThrow(
+        /cursor/u,
       );
     });
   });

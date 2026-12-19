@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MigrationRunner } from '@angarika/migrations';
 import { createSqliteMigrationStore } from '@angarika/storage-sqlite';
+import { createSqliteBillingStore } from './sqlite-store.js';
 import {
   BILLING_OUTBOX_DEAD_AT_MIGRATION_ID,
   BILLING_SCHEMA_MIGRATION_ID,
@@ -248,18 +249,36 @@ describe('billing migration 003_billing_outbox_dead_at', () => {
       try {
         const row = check
           .prepare(
-            "SELECT dead_at, (SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name = 'billing_outbox_dead_order') AS has_index FROM billing_outbox",
+            "SELECT dead_at, dead_seq, (SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name = 'billing_outbox_dead_order') AS has_index FROM billing_outbox",
           )
-          .get() as unknown as { dead_at: number; has_index: number };
+          .get() as unknown as { dead_at: number; dead_seq: number; has_index: number };
         expect(row.dead_at).toBe(0);
+        expect(row.dead_seq).toBe(0);
         expect(row.has_index).toBe(1);
-        check.prepare('UPDATE billing_outbox SET dead_at = 42 WHERE id = 1').run();
+        check.prepare('UPDATE billing_outbox SET dead_at = 42, dead_seq = 1 WHERE id = 1').run();
         const updated = check
-          .prepare('SELECT dead_at FROM billing_outbox WHERE id = 1')
-          .get() as unknown as { dead_at: number };
+          .prepare('SELECT dead_at, dead_seq FROM billing_outbox WHERE id = 1')
+          .get() as unknown as { dead_at: number; dead_seq: number };
         expect(updated.dead_at).toBe(42);
+        expect(updated.dead_seq).toBe(1);
       } finally {
         check.close();
+      }
+    } finally {
+      store.close();
+    }
+  });
+
+  it('store на БД только с 002 отказывает с actionable-ошибкой, а не SQL-сбоем', async () => {
+    const path = databasePath();
+    const store = createSqliteMigrationStore({ path });
+    try {
+      await new MigrationRunner({ store, migrations: [billingSchemaMigration] }).migrate();
+      const db = new DatabaseSync(path);
+      try {
+        expect(() => createSqliteBillingStore({ db })).toThrow(/003_billing_outbox_dead_at/u);
+      } finally {
+        db.close();
       }
     } finally {
       store.close();

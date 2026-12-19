@@ -333,7 +333,7 @@ describe('billing HTTP adapter', () => {
       now: () => 1000,
     });
 
-    for (const n of [1, 2, 3] as const) {
+    for (const n of [1, 2, 3, 4] as const) {
       const id = `inv_page_${String(n)}`;
       const attemptId = `att_page_${String(n)}`;
       await billing.createInvoice({
@@ -360,20 +360,28 @@ describe('billing HTTP adapter', () => {
       });
     }
 
-    // Dead-строки умирают не в порядке id: 1 → 5000, 2 → 1000, 3 → 3000.
+    // Сначала умирают две строки; две следующие — уже между страницами.
     const due = await store.dueOutbox({ now: 1000, limit: 10 });
-    expect(due).toHaveLength(3);
-    const deathTimes = [5000, 1000, 3000];
-    for (const [index, row] of due.entries()) {
+    expect(due).toHaveLength(4);
+    for (const [index, row] of [due[2], due[3]].entries()) {
       await store.markOutboxFailed({
-        id: row.id,
+        id: row?.id ?? 0,
         attempts: 5,
         nextAttemptAt: 0,
         dead: true,
-        error: `boom-${String(index)}`,
-        at: deathTimes[index] ?? 0,
+        error: `before-${String(index)}`,
+        at: 1000,
       });
     }
+    // Третья смерть до первой страницы: иначе nextCursor не выставляется.
+    await store.markOutboxFailed({
+      id: due[0]?.id ?? 0,
+      attempts: 5,
+      nextAttemptAt: 0,
+      dead: true,
+      error: 'mid-0',
+      at: 900,
+    });
 
     const app = appWith(billing, 2);
     const get = (path: string): Promise<Response> =>
@@ -391,26 +399,38 @@ describe('billing HTTP adapter', () => {
       `/billing/admin/inbox?cursor=${encodeURIComponent(inboxFirstCursor ?? '')}`,
     );
     const inboxSecondBody = (await inboxSecond.json()) as { id: number }[];
-    expect(inboxSecondBody).toHaveLength(1);
+    expect(inboxSecondBody).toHaveLength(2);
     expect(inboxSecond.headers.get('x-next-cursor')).toBeNull();
     const inboxIds = [...inboxFirstBody, ...inboxSecondBody].map((row) => row.id);
-    expect(new Set(inboxIds).size).toBe(3);
+    expect(new Set(inboxIds).size).toBe(4);
 
-    // Dead идёт по времени смерти: 2 (1000), 3 (3000), 1 (5000).
+    // Первая страница dead отдана; только теперь умирают оставшиеся две,
+    // причём с меньшим wall-clock временем — порядок задаёт dead_seq.
     const deadFirst = await get('/billing/admin/outbox/dead');
     const deadFirstCursor = deadFirst.headers.get('x-next-cursor');
     expect(deadFirstCursor).not.toBeNull();
     const deadFirstBody = (await deadFirst.json()) as { id: number; lastError: string }[];
     expect(deadFirstBody).toHaveLength(2);
-    expect(deadFirstBody.map((row) => row.lastError)).toEqual(['boom-1', 'boom-2']);
+    expect(deadFirstBody.map((row) => row.lastError)).toEqual(['before-0', 'before-1']);
+
+    for (const [index, row] of [due[1]].entries()) {
+      await store.markOutboxFailed({
+        id: row?.id ?? 0,
+        attempts: 5,
+        nextAttemptAt: 0,
+        dead: true,
+        error: `after-${String(index)}`,
+        at: 500,
+      });
+    }
 
     const deadSecond = await get(
       `/billing/admin/outbox/dead?cursor=${encodeURIComponent(deadFirstCursor ?? '')}`,
     );
     const deadSecondBody = (await deadSecond.json()) as { id: number; lastError: string }[];
-    expect(deadSecondBody).toHaveLength(1);
-    expect(deadSecondBody[0]?.lastError).toBe('boom-0');
+    expect(deadSecondBody.map((row) => row.lastError)).toEqual(['mid-0', 'after-0']);
     expect(deadSecond.headers.get('x-next-cursor')).toBeNull();
+    expect(new Set([...deadFirstBody, ...deadSecondBody].map((row) => row.id)).size).toBe(4);
 
     const badCursor = await get('/billing/admin/inbox?cursor=broken');
     expect(badCursor.status).toBe(400);

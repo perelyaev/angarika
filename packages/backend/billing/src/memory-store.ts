@@ -35,6 +35,8 @@ interface StoredOutbox {
   deliveredAt: number | null;
   /** Момент перехода в dead; 0 — эффект ещё не умирал. */
   deadAt: number;
+  /** Монотонный номер смерти: порядок пагинации, не зависящий от часов. */
+  deadSeq: number;
 }
 
 const RESOLVED_INBOX_STATUSES: readonly BillingInboxStatus[] = [
@@ -79,6 +81,7 @@ export function createMemoryBillingStore(): BillingStore {
   const inbox: BillingInboxEvent[] = [];
   const ledger: BillingLedgerEntry[] = [];
   const outbox: StoredOutbox[] = [];
+  let deadSequence = 0;
   let inboxSequence = 0;
   let ledgerSequence = 0;
   let outboxSequence = 0;
@@ -339,6 +342,7 @@ export function createMemoryBillingStore(): BillingStore {
           lastError: null,
           deliveredAt: null,
           deadAt: 0,
+          deadSeq: 0,
         });
         return 'applied';
       }
@@ -386,7 +390,7 @@ export function createMemoryBillingStore(): BillingStore {
     async listDead(input) {
       return outbox
         .filter((entry) => entry.status === 'dead')
-        .sort((left, right) => left.deadAt - right.deadAt || left.id - right.id)
+        .sort((left, right) => left.deadSeq - right.deadSeq || left.id - right.id)
         .slice(0, input.limit)
         .map(deadEffectOf);
     },
@@ -423,12 +427,12 @@ export function createMemoryBillingStore(): BillingStore {
           (entry) =>
             entry.status === 'dead' &&
             (after === undefined ||
-              entry.deadAt > after.deadAt ||
-              (entry.deadAt === after.deadAt && entry.id > after.id)),
+              entry.deadSeq > after.deadSeq ||
+              (entry.deadSeq === after.deadSeq && entry.id > after.id)),
         )
-        .sort((left, right) => left.deadAt - right.deadAt || left.id - right.id)
+        .sort((left, right) => left.deadSeq - right.deadSeq || left.id - right.id)
         .slice(0, input.limit + 1)
-        .map((entry) => ({ id: entry.id, deadAt: entry.deadAt, entry }));
+        .map((entry) => ({ id: entry.id, deadSeq: entry.deadSeq, entry }));
       const page = deadPageOf(rows, input.limit);
       const items = page.items.map((row) => deadEffectOf(row.entry));
       return page.nextCursor === undefined ? { items } : { items, nextCursor: page.nextCursor };
@@ -472,13 +476,19 @@ export function createMemoryBillingStore(): BillingStore {
     },
 
     async markOutboxFailed(input: OutboxMarkFailedInput) {
+      if (!Number.isSafeInteger(input.at) || input.at < 0) {
+        throw new RangeError('billing: markOutboxFailed.at должен быть неотрицательным целым');
+      }
       const entry = outbox.find((candidate) => candidate.id === input.id);
       if (entry?.status !== 'pending') return;
       entry.attempts = input.attempts;
       entry.status = input.dead ? 'dead' : 'pending';
       entry.nextAttemptAt = input.nextAttemptAt;
       entry.lastError = input.error;
-      if (input.dead) entry.deadAt = input.at;
+      if (input.dead) {
+        entry.deadAt = input.at;
+        entry.deadSeq = ++deadSequence;
+      }
     },
   };
 }
