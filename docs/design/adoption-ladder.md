@@ -4,7 +4,8 @@
 [составная архитектура](composable-architecture.md).
 
 Встроенная веб-консоль и необязательный облачный control plane на
-`angarika.ru` зафиксированы в
+`angarika.ru` — только дополнительное удобство, не условие работы —
+зафиксированы в
 [admin-and-portal.md](admin-and-portal.md).
 
 ## 1. Требование
