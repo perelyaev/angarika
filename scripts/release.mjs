@@ -111,7 +111,7 @@ function envMs(name, fallback) {
 }
 
 /** Пост-проверка публикации: registry/CDN может отставать на минуты. */
-const VERIFY_TIMEOUT_MS = envMs('RELEASE_VERIFY_TIMEOUT_MS', 120_000);
+const VERIFY_TIMEOUT_MS = envMs('RELEASE_VERIFY_TIMEOUT_MS', 300_000);
 const VERIFY_INTERVAL_MS = envMs('RELEASE_VERIFY_INTERVAL_MS', 2_000);
 
 function exec(command, args) {

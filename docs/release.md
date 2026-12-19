@@ -39,7 +39,7 @@ create-angarika → cli` (24 пакета). Адаптеры React/Vue едут 
 - **Пост-проверка публикации**: после каждого `pnpm publish` скрипт поллит
   registry до появления версии и сверяет `dist.integrity` с SHA-512
   скачанного tarball (`waitForPublished`). Только после подтверждения всех
-  пакетов ставится тег. Таймаут — `RELEASE_VERIFY_TIMEOUT_MS` (120 000 мс),
+  пакетов ставится тег. Таймаут — `RELEASE_VERIFY_TIMEOUT_MS` (300 000 мс),
   интервал — `RELEASE_VERIFY_INTERVAL_MS` (2 000 мс).
 - **Сетевые сбои**: проверки `isPublished`/tarball идут с backoff (5 попыток).
   Если прогон всё же упал — просто повторите ту же команду; уже
