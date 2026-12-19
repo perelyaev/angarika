@@ -1,6 +1,6 @@
 [Unit]
 Description=Angarika site (angarika.ru)
-Documentation=https://github.com/angarika/angarika
+Documentation=https://github.com/perelyaev/angarika
 After=network-online.target
 Wants=network-online.target
 

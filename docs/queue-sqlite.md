@@ -172,7 +172,7 @@ WHERE id IN (...) AND status='queued' RETURNING ...`;
 # /etc/systemd/system/angarika-queue-worker.service
 [Unit]
 Description=Angarika queue worker
-Documentation=https://github.com/angarika/angarika
+Documentation=https://github.com/perelyaev/angarika
 After=network-online.target
 Wants=network-online.target
 
