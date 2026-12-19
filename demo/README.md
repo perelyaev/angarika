@@ -42,6 +42,9 @@ Demo — первый живой потребитель связки `payments �
 - read-only `GET /billing/admin/inbox` и `GET /billing/admin/outbox/dead`
   доступны только principal с ролью admin. Они отдают сырые события и payload
   — защита целиком на хосте; это публичное демо, не production-панель;
+- на публичном demo `DEMO_TOKEN` известен из README, поэтому admin-маршруты
+  фактически открыты любому, кто прочитал этот файл; так и задумано для
+  memory-provider demo, не для реальных платёжных данных;
 - pending outbox-эффекты переживают рестарт, `pollOutbox` доставляет их с
   `effectKey` для идемпотентного получателя.
 

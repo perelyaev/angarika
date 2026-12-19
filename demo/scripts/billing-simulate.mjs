@@ -6,6 +6,7 @@
  * Требует тот же PAYMENTS_WEBHOOK_SECRET, с которым запущен demo.
  */
 
+import { randomUUID } from 'node:crypto';
 import { signWebhook } from '@angarika/payments';
 
 const baseUrl = (process.env.DEMO_URL ?? 'http://127.0.0.1:8790').replace(/\/+$/u, '');
@@ -17,8 +18,8 @@ if (secret === undefined || secret.length < 16) {
 }
 
 const stamp = String(Date.now());
-const invoiceId = process.env.DEMO_INVOICE_ID ?? `inv_demo_${stamp}`;
-const attemptId = process.env.DEMO_ATTEMPT_ID ?? `att_demo_${stamp}`;
+const invoiceId = process.env.DEMO_INVOICE_ID ?? `inv_demo_${stamp}_${randomUUID().slice(0, 8)}`;
+const attemptId = process.env.DEMO_ATTEMPT_ID ?? `att_demo_${stamp}_${randomUUID().slice(0, 8)}`;
 const auth = {
   authorization: `Bearer ${token}`,
   'content-type': 'application/json',

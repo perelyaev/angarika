@@ -99,6 +99,8 @@ export async function createDemoBillingRuntime(
     if (task.name === 'payment.event') {
       await billing.apply(task.payload as PaymentEvent);
     }
+    // demo enqueue'ит только payment.event; при появлении второго типа задач
+    // здесь нужна явная ветка/обработчик, а не молчаливый пропуск.
   });
   void consumerDone.catch((error: unknown) => {
     log(
