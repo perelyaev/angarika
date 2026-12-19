@@ -293,4 +293,72 @@ describe('реальный bin: .ts-конфиг в ESM и CJS scope', () => {
     expect(result.code).toBe(0);
     expect(result.stdout).toContain('/health');
   });
+
+  it('CJS: angarika.config.js и app.js через module.exports', async () => {
+    const root = await createTempDir();
+    await writeFileIn(root, 'package.json', JSON.stringify({ name: 'fixture', type: 'commonjs' }));
+    await writeFileIn(
+      root,
+      'app.js',
+      "module.exports = { routes() { return [{ method: 'GET', path: '/cjs' }]; } };\n",
+    );
+    await writeFileIn(root, 'angarika.config.js', "module.exports = { app: './app.js' };\n");
+
+    const result = runBin(root, ['route:list']);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('/cjs');
+  });
+
+  it('CJS: exports.config и app.ts с module.exports', async () => {
+    const root = await createTempDir();
+    await writeFileIn(root, 'package.json', JSON.stringify({ name: 'fixture', type: 'commonjs' }));
+    await writeFileIn(
+      root,
+      'app.ts',
+      "module.exports = { routes() { return [{ method: 'GET', path: '/cjs-ts' }]; } };\n",
+    );
+    await writeFileIn(root, 'angarika.config.js', "exports.config = { app: './app.ts' };\n");
+
+    const result = runBin(root, ['route:list']);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('/cjs-ts');
+  });
+
+  it('CJS: module.exports с пользовательским полем default не разворачивается', async () => {
+    const root = await createTempDir();
+    await writeFileIn(root, 'package.json', JSON.stringify({ name: 'fixture', type: 'commonjs' }));
+    await writeFileIn(
+      root,
+      'app.ts',
+      "const app = { routes() { return [{ method: 'GET', path: '/data-default' }]; } }; export default app;\n",
+    );
+    await writeFileIn(
+      root,
+      'angarika.config.js',
+      "module.exports = { app: './app.ts', default: 'legit-data' };\n",
+    );
+
+    const result = runBin(root, ['route:list']);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('/data-default');
+  });
+
+  it('CJS: exports.default как конфиг разворачивается', async () => {
+    const root = await createTempDir();
+    await writeFileIn(root, 'package.json', JSON.stringify({ name: 'fixture', type: 'commonjs' }));
+    await writeFileIn(
+      root,
+      'app.js',
+      "module.exports = { routes() { return [{ method: 'GET', path: '/exports-default' }]; } };\n",
+    );
+    await writeFileIn(root, 'angarika.config.js', "exports.default = { app: './app.js' };\n");
+
+    const result = runBin(root, ['route:list']);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('/exports-default');
+  });
 });

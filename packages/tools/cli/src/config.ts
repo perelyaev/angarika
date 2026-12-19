@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CliError, ConfigNotFoundError, ExitCode, errorMessage } from './errors.js';
 import { findTopLevelServerStart } from './scan.js';
 import type {
@@ -66,17 +66,26 @@ export const defaultModuleImporter: ModuleImporter = async (url) => {
     // TS-вход грузится хук-регистрацией tsx: namespace остаётся обычным ESM,
     // поэтому `export default` и `export const config` видны без интеропа.
     await ensureTsx();
-    return normalizeCjsInterop((await import(/* @vite-ignore */ url)) as Record<string, unknown>);
+    return normalizeImported(
+      url,
+      (await import(/* @vite-ignore */ url)) as Record<string, unknown>,
+    );
   }
 
   try {
-    return normalizeCjsInterop((await import(/* @vite-ignore */ url)) as Record<string, unknown>);
+    return await normalizeImported(
+      url,
+      (await import(/* @vite-ignore */ url)) as Record<string, unknown>,
+    );
   } catch (error) {
     // .js/.mjs может импортировать локальный TS (`./dep.js` → `dep.ts`);
     // повторяем только на ошибках резолва/синтаксиса, не на рантайм-сбое.
     if (!isResolutionError(error)) throw error;
     await ensureTsx();
-    return normalizeCjsInterop((await import(/* @vite-ignore */ url)) as Record<string, unknown>);
+    return normalizeImported(
+      url,
+      (await import(/* @vite-ignore */ url)) as Record<string, unknown>,
+    );
   }
 };
 
@@ -88,6 +97,30 @@ export const defaultModuleImporter: ModuleImporter = async (url) => {
  * пользовательский объект с собственным полем `default` остаётся как есть —
  * теряется только технический слой.
  */
+async function normalizeImported(
+  url: string,
+  module: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  let source: string;
+  try {
+    source = await readFile(fileURLToPath(url), 'utf8');
+  } catch {
+    return module;
+  }
+
+  // Нативный CJS-модуль отдаёт `default = module.exports`; это пользовательский
+  // экспорт, а не техническая обёртка tsx, поэтому не трогаем его.
+  if (isCommonJsStyle(source) && !EXPORTS_DEFAULT_STYLE.test(source)) return module;
+  return normalizeCjsInterop(module);
+}
+
+const COMMONJS_STYLE = /(?:^|[^\w$.])module\.exports\s*=|\bexports\.[A-Za-z_$][\w$]*\s*=/mu;
+const EXPORTS_DEFAULT_STYLE = /(?:^|[^\w$.])exports\.default\s*=/mu;
+
+function isCommonJsStyle(source: string): boolean {
+  return COMMONJS_STYLE.test(source);
+}
+
 function normalizeCjsInterop(module: Record<string, unknown>): Record<string, unknown> {
   if (!Object.prototype.hasOwnProperty.call(module, 'module.exports')) return module;
 
@@ -361,7 +394,9 @@ async function importConfigModule(path: string, importer: ModuleImporter): Promi
     throw new CliError(`angarika config: не удалось загрузить ${path}: ${errorMessage(error)}`);
   }
 
-  let exported: unknown = loaded.default ?? loaded.config;
+  // Нативный CJS кладёт `module.exports` в `default`, и при `exports.config`
+  // это зеркало, а не сам конфиг. Именованный `config` приоритетнее.
+  let exported: unknown = isRecord(loaded.config) ? loaded.config : loaded.default;
   if (typeof exported === 'function') {
     exported = await (exported as () => unknown)();
   }
