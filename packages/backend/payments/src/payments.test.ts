@@ -164,6 +164,39 @@ describe('PaymentProvider: webhook queue и 503', () => {
     expect(queue.tasks).toHaveLength(1);
   });
 
+  it('deprecated handler: seen ограничен maxSeen, старые id вытесняются FIFO', async () => {
+    const queue = memoryQueue();
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
+    const handler = createPaymentEventHandler(queue, 2);
+    const event = (id: string) => ({
+      id,
+      type: 'payment.succeeded' as const,
+      paymentId: 'pay_1',
+    });
+
+    await expect(handler(event('e1'))).resolves.toBe(true);
+    await expect(handler(event('e2'))).resolves.toBe(true);
+    await expect(handler(event('e1'))).resolves.toBe(false);
+    await expect(handler(event('e3'))).resolves.toBe(true);
+    await expect(handler(event('e1'))).resolves.toBe(true);
+    expect(queue.tasks.map((task) => (task.payload as { id: string }).id)).toEqual([
+      'e1',
+      'e2',
+      'e3',
+      'e1',
+    ]);
+  });
+
+  it('deprecated handler: нецелый maxSeen или < 1 → RangeError', () => {
+    const queue = memoryQueue();
+    for (const maxSeen of [0, -1, 1.5]) {
+      expect(() =>
+        // eslint-disable-next-line @typescript-eslint/no-deprecated
+        createPaymentEventHandler(queue, maxSeen),
+      ).toThrow(RangeError);
+    }
+  });
+
   it('без провайдера — HttpError 503 payments_unavailable', () => {
     try {
       requirePaymentProvider(undefined);

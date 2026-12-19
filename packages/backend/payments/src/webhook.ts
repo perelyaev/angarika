@@ -131,17 +131,27 @@ export async function enqueuePaymentEvent(queue: QueuePort, event: PaymentEvent)
 
 /**
  * @deprecated Используйте enqueuePaymentEvent + PaymentEventConsumer.
- * Best-effort dedup: enqueue → отметка.
+ * Best-effort dedup: enqueue → отметка; seen ограничен FIFO `maxSeen`.
+ * После вытеснения старый id может быть обработан повторно — это не замена
+ * durable-идемпотентности PaymentEventConsumer.
  */
 export function createPaymentEventHandler(
   queue: QueuePort,
+  maxSeen = 1000,
 ): (event: PaymentEvent) => Promise<boolean> {
+  if (!Number.isInteger(maxSeen) || maxSeen < 1) {
+    throw new RangeError('createPaymentEventHandler: maxSeen должен быть целым >= 1');
+  }
   const seen = new Set<string>();
 
   return async (event) => {
     if (seen.has(event.id)) return false;
     await enqueuePaymentEvent(queue, event);
     seen.add(event.id);
+    if (seen.size > maxSeen) {
+      const oldest = seen.values().next().value;
+      if (oldest !== undefined) seen.delete(oldest);
+    }
     return true;
   };
 }

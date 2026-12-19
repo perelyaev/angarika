@@ -24,7 +24,14 @@ const payment = await payments.createPayment({
 `{type:"notification", event, object}` без HMAC: истина перечитывается через
 `getPayment`, обязательна IP-фильтрация на маршруте. 404 от `getPayment`
 даёт `ignored` (200 без enqueue), а не событие с непроверенным типом;
-id события строится от проверенного статуса API.
+id события строится от проверенного статуса API; на HMAC-пути id также
+меняется при расхождении статуса API с типом вебхука.
+
+HTTP-вызовы ЮKassa ограничены `timeoutMs` (по умолчанию 30 000 мс; ошибка
+содержит путь и лимит). Неуспешный HTTP-ответ сохраняет полное тело в
+`YooKassaHttpError.body`. Deprecated `createPaymentEventHandler(queue,
+maxSeen = 1000)` держит `Set` id в границах FIFO-ёмкости; после вытеснения
+возможен повтор — корректность даёт только `PaymentEventConsumer`.
 
 ЮKassa `Idempotence-Key` передаётся в нижнем регистре (`idempotence-key`) —
 HTTP-заголовки регистронезависимы; в спеке провайдера имя в нижнем регистре.

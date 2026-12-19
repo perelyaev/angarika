@@ -168,4 +168,85 @@ describe('ЮKassa: вебхуки и перечитывание платежа',
       kind: 'ignored',
     });
   });
+
+  it('HMAC-путь: при лаге API id события следует проверенному статусу', async () => {
+    let calls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((): Promise<Response> => {
+        calls += 1;
+        return Promise.resolve(
+          jsonResponse({
+            id: 'pay_hmac_race',
+            status: calls === 1 ? 'pending' : 'succeeded',
+            amount: { value: '10.00', currency: 'RUB' },
+          }),
+        );
+      }),
+    );
+    const provider = createYooKassaProvider({
+      shopId: 'shop',
+      secretKey: 'secret',
+      webhookSecret: SECRET,
+    });
+    const raw = JSON.stringify({
+      id: 'evt_hmac',
+      type: 'payment.succeeded',
+      paymentId: 'pay_hmac_race',
+    });
+    const headers = { 'x-payment-signature': signWebhook(raw, SECRET) };
+
+    const first = await provider.handleWebhook(raw, headers);
+    const second = await provider.handleWebhook(raw, headers);
+
+    expect(first).toMatchObject({
+      kind: 'event',
+      event: { id: 'pay_hmac_race:payment.pending', type: 'payment.pending' },
+    });
+    expect(second).toMatchObject({
+      kind: 'event',
+      event: { id: 'evt_hmac', type: 'payment.succeeded' },
+    });
+  });
+
+  it('timeout: зависший fetch обрывается и даёт понятную ошибку', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_input: unknown, init?: RequestInit): Promise<Response> =>
+          new Promise<Response>((_resolve, reject) => {
+            const signal = init?.signal;
+            if (signal === undefined || signal === null) {
+              reject(new Error('no abort signal'));
+              return;
+            }
+            signal.addEventListener('abort', () => {
+              const reason: unknown = signal.reason;
+              reject(reason instanceof Error ? reason : new Error('aborted'));
+            });
+          }),
+      ),
+    );
+    const provider = createYooKassaProvider({
+      shopId: 'shop',
+      secretKey: 'secret',
+      webhookSecret: SECRET,
+      timeoutMs: 20,
+    });
+
+    await expect(provider.getPayment('pay_1')).rejects.toThrow(/timeout 20/u);
+  });
+
+  it('timeoutMs: нецелый или <= 0 — RangeError', () => {
+    for (const timeoutMs of [0, -1, 1.5]) {
+      expect(() =>
+        createYooKassaProvider({
+          shopId: 'shop',
+          secretKey: 'secret',
+          webhookSecret: SECRET,
+          timeoutMs,
+        }),
+      ).toThrow(RangeError);
+    }
+  });
 });

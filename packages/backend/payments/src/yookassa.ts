@@ -14,6 +14,8 @@ export interface YooKassaOptions {
   readonly webhookSecret: string;
   /** По умолчанию https://api.yookassa.ru/v3. */
   readonly baseUrl?: string;
+  /** Таймаут одного HTTP-вызова к API, мс; по умолчанию 30 000. */
+  readonly timeoutMs?: number;
 }
 
 class YooKassaHttpError extends Error {
@@ -135,6 +137,10 @@ export function mapYooKassaStatus(status: string): PaymentStatus {
  */
 export function createYooKassaProvider(options: YooKassaOptions): PaymentProvider {
   assertWebhookSecret(options.webhookSecret);
+  const timeoutMs = options.timeoutMs ?? 30_000;
+  if (!Number.isInteger(timeoutMs) || timeoutMs <= 0) {
+    throw new RangeError('ЮKassa: timeoutMs должен быть положительным целым');
+  }
   const baseUrl = options.baseUrl ?? 'https://api.yookassa.ru/v3';
   const authorization = `Basic ${Buffer.from(`${options.shopId}:${options.secretKey}`).toString('base64')}`;
 
@@ -142,19 +148,31 @@ export function createYooKassaProvider(options: YooKassaOptions): PaymentProvide
     const headers = new Headers(init.headers);
     headers.set('authorization', authorization);
     headers.set('content-type', 'application/json');
-    const response = await fetch(`${baseUrl}${path}`, {
-      ...init,
-      headers,
-    });
-    if (!response.ok) {
-      const errorBody = await response.text().catch(() => '');
-      throw new YooKassaHttpError(
-        `ЮKassa ${path}: HTTP ${String(response.status)}${errorBody === '' ? '' : `: ${errorBody.slice(0, 200)}`}`,
-        response.status,
-        errorBody,
-      );
+    try {
+      const response = await fetch(`${baseUrl}${path}`, {
+        ...init,
+        headers,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!response.ok) {
+        const errorBody = await response.text().catch(() => '');
+        throw new YooKassaHttpError(
+          `ЮKassa ${path}: HTTP ${String(response.status)}${errorBody === '' ? '' : `: ${errorBody.slice(0, 200)}`}`,
+          response.status,
+          errorBody,
+        );
+      }
+      return (await response.json()) as Record<string, unknown>;
+    } catch (error) {
+      if (error instanceof YooKassaHttpError) throw error;
+      if (
+        error instanceof Error &&
+        (error.name === 'TimeoutError' || error.name === 'AbortError')
+      ) {
+        throw new Error(`ЮKassa ${path}: timeout ${String(timeoutMs)}мс`, { cause: error });
+      }
+      throw error;
     }
-    return (await response.json()) as Record<string, unknown>;
   }
 
   function snapshot(raw: Record<string, unknown>): PaymentSnapshot {
@@ -261,7 +279,10 @@ export function createYooKassaProvider(options: YooKassaOptions): PaymentProvide
         throw error;
       }
       const verifiedType = paymentEventTypeOf(verified.status);
-      const eventId = parsed.syntheticId ? `${baseEvent.paymentId}:${verifiedType}` : baseEvent.id;
+      const eventId =
+        parsed.syntheticId || verifiedType !== baseEvent.type
+          ? `${baseEvent.paymentId}:${verifiedType}`
+          : baseEvent.id;
       return {
         kind: 'event',
         event: {
