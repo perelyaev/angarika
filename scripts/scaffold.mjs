@@ -34,6 +34,14 @@ function packageJson(name, description) {
     type: 'module',
     main: 'dist/index.js',
     types: 'dist/index.d.ts',
+    exports: {
+      '.': {
+        types: './dist/index.d.ts',
+        import: './dist/index.js',
+        default: './dist/index.js',
+      },
+      './package.json': './package.json',
+    },
     files: ['dist'],
     scripts: {
       build: 'tsc -p tsconfig.build.json',

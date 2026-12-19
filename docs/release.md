@@ -59,6 +59,19 @@ create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптеры React/Vue 
 
 Публикация требует npm-логина; скрипт не хранит и не запрашивает токены.
 
+## Публичная граница пакетов
+
+У каждого публикуемого пакета есть `exports`: библиотечные пакеты отдают `.`
+(`types`, `import`, при наличии — `default`) из `dist/`, а `create-angarika`
+как bin-only пакет — только `./package.json`. Корневой `main`/`types`
+сохранены для старых резолверов; импортировать внутренние файлы в обход
+`exports` нельзя.
+
+`pnpm check:packages` после сборки проверяет, что карта есть, корневой вход
+совпадает с `main`/`types`, а все пути из `exports` существуют внутри пакета.
+Проверка входит в `pnpm verify`; новый пакет из `scripts/scaffold.mjs`
+получает карту сразу.
+
 ## Scaffold пакета
 
 ```bash
@@ -72,7 +85,8 @@ node scripts/scaffold.mjs cache --desc "Кэш на порту"
 ## Проверка
 
 ```bash
-pnpm verify                           # единый гейт: build/lint/typecheck/тесты
+pnpm verify                           # единый гейт: build/exports/lint/typecheck/тесты
+pnpm check:packages                   # только публичная граница (после build)
 node scripts/release.mjs minor        # dry-run на текущем HEAD
 node --check scripts/release.mjs
 ```

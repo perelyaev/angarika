@@ -10,12 +10,15 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     },
     "./build-pages": {
       "types": "./dist/build-pages.d.ts",
-      "import": "./dist/build-pages.js"
-    }
+      "import": "./dist/build-pages.js",
+      "default": "./dist/build-pages.js"
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist"
