@@ -9,6 +9,9 @@
 Архитектурный разбор и приоритетные направления развития:
 [docs/design/architecture-review-1.18.1.md](docs/design/architecture-review-1.18.1.md).
 
+Площадки для блога и продвижения:
+[docs/marketing/blog-channels.md](docs/marketing/blog-channels.md).
+
 ## 1. Принципы — правила гейтов, не пожелания
 
 - **«Не настроил — работает».** Каждая опция и каждый порт проходят вопрос
