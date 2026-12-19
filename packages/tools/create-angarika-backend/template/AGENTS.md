@@ -5,14 +5,19 @@
 
 ## Структура
 
-- `src/app.ts` — приложение: маршруты, middleware, запуск сервера.
-- `package.json` — скрипты `dev`, `start`, `typecheck`.
+- `src/app.ts` — приложение: маршруты и middleware, без запуска сервера.
+- `src/server.ts` — запуск сервера и graceful shutdown.
+- `angarika.config.ts` — конфиг CLI (app-модуль).
+- `package.json` — скрипты `dev`, `build`, `start`, `typecheck`, `test`, `doctor`.
 - `tsconfig.json` — строгий TypeScript, ESM.
 
 ## Команды
 
 ```bash
-npm run dev        # tsx src/app.ts
+npm run dev        # tsx src/server.ts
+npm run build      # tsc -p tsconfig.build.json
+npm test           # vitest run
+npm run doctor     # angarika doctor
 npm run typecheck  # tsc --noEmit
 ```
 

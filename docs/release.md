@@ -69,6 +69,12 @@ create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптеры React/Vue 
 
 `pnpm check:packages` после сборки проверяет, что карта есть, корневой вход
 совпадает с `main`/`types`, а все пути из `exports` существуют внутри пакета.
+
+`pnpm check:public-api` сверяет runtime-экспорты каждого подпути с golden
+`scripts/public-api.golden.json`: новый или удалённый экспорт виден в diff и
+требует осознанного обновления (`--update`). Входы контракт-сьютов, которые
+нельзя импортировать вне тест-раннера, снимаются статически из `.d.ts`.
+Обе проверки входят в `pnpm verify`.
 Проверка входит в `pnpm verify`; новый пакет из `scripts/scaffold.mjs`
 получает карту сразу.
 

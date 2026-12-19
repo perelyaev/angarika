@@ -593,6 +593,9 @@ importers:
       create-angarika:
         specifier: workspace:*
         version: link:../create-angarika-backend
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
     devDependencies:
       '@angarika/migrations':
         specifier: workspace:^

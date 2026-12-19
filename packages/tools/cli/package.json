@@ -34,7 +34,8 @@
   },
   "dependencies": {
     "@angarika/core": "workspace:^",
-    "create-angarika": "workspace:*"
+    "create-angarika": "workspace:*",
+    "tsx": "^4.23.15"
   },
   "devDependencies": {
     "@angarika/migrations": "workspace:^",

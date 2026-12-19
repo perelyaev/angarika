@@ -13,7 +13,17 @@ import { fileURLToPath } from 'node:url';
 const TEMPLATE = join(dirname(fileURLToPath(import.meta.url)), '..', 'template');
 
 /** Файлы шаблона, в которых подставляется имя проекта. */
-const FILES = ['package.json', 'tsconfig.json', 'README.md', '.gitignore', 'src/app.ts'];
+const FILES = [
+  'package.json',
+  'tsconfig.json',
+  'tsconfig.build.json',
+  'angarika.config.ts',
+  'README.md',
+  '.gitignore',
+  'src/app.ts',
+  'src/server.ts',
+  'src/app.test.ts',
+];
 
 export async function createProject(name, targetDirectory) {
   if (name === undefined || name === '') {
@@ -31,11 +41,16 @@ export async function createProject(name, targetDirectory) {
   }
 
   const target = resolve(targetDirectory ?? packageName);
+  const version = JSON.parse(
+    await readFile(new URL('../package.json', import.meta.url), 'utf8'),
+  ).version;
   await mkdir(join(target, 'src'), { recursive: true });
 
   for (const file of FILES) {
     const source = await readFile(join(TEMPLATE, file), 'utf8');
-    const content = source.replaceAll('{{name}}', packageName);
+    const content = source
+      .replaceAll('{{name}}', packageName)
+      .replaceAll('{{version}}', String(version));
     await writeFile(join(target, file), content);
   }
 

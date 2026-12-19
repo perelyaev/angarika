@@ -6,8 +6,10 @@ IR-маршруты, создать файл роута или middleware, до�
 SQL-миграции (`db:*`), обработать durable-очередь (`queue:work`), проверить
 проект (`doctor`) и запустить `dev`/`build`/`start` через скрипты проекта.
 
-- **Одна runtime-зависимость — `create-angarika`** (нужна команде `new`),
-  остальное — только `node:*`. Фронтенд-адаптеры `@angarika/react|vue` CLI не
+- **Две runtime-зависимости — `create-angarika`** (команда `new`) и `tsx`
+  (загрузка `angarika.config.ts` и app-модуля с импортами `./x.js` → `./x.ts`,
+  чего Node type-stripping не умеет), остальное — только `node:*`.
+  Фронтенд-адаптеры `@angarika/react|vue` CLI не
   тянет: `add render` лишь пишет файлы `web/`. Пакеты-генераторы и конвертер
   схем (`generate:*`) тоже берутся из проекта, а не из зависимостей CLI.
   Так же и `db:*`: `@angarika/migrations` и драйвер
@@ -279,6 +281,13 @@ CLI вызывает `createProject(name, target)` из `create-angarika`. Па�
 установленного из registry `@angarika/cli`, а не только в монорепе. Сначала
 ищется версия в проекте пользователя (cwd), затем — в `node_modules` самого
 CLI. `--dry-run` показывает план без создания файлов.
+
+Шаблон: `src/app.ts` экспортирует приложение без запуска сервера,
+`src/server.ts` вызывает `serve()` и делает graceful shutdown,
+`angarika.config.ts` указывает app-модуль, `tsconfig.build.json` собирает
+`dist/`, `src/app.test.ts` — минимальный тест. Скрипты:
+`dev/build/start/typecheck/test/doctor`; `deploy-check` появляется после
+`add pwa` и объединяет `doctor` с `pwa:check`.
 
 ## `add render react|vue`
 

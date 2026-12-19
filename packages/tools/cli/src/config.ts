@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { tsImport } from 'tsx/esm/api';
 import { CliError, ConfigNotFoundError, ExitCode, errorMessage } from './errors.js';
 import { findTopLevelServerStart } from './scan.js';
 import type {
@@ -30,8 +31,19 @@ export const PACKAGE_JSON_FIELD = 'angarika';
 /** Модульный загрузчик подменяем: тесты и встраивание не должны зависеть от Vite. */
 export type ModuleImporter = (url: string) => Promise<Record<string, unknown>>;
 
-export const defaultModuleImporter: ModuleImporter = async (url) =>
-  (await import(/* @vite-ignore */ url)) as Record<string, unknown>;
+export const defaultModuleImporter: ModuleImporter = async (url) => {
+  try {
+    return (await import(/* @vite-ignore */ url)) as Record<string, unknown>;
+  } catch (error) {
+    // Node type-stripping не резолвит `./x.js` → `./x.ts`; tsx делает это
+    // для app/config, которые импортируют локальные TS-модули.
+    try {
+      return (await tsImport(url, { parentURL: import.meta.url })) as Record<string, unknown>;
+    } catch {
+      throw error;
+    }
+  }
+};
 
 export interface ConfigLocation {
   readonly path: string;

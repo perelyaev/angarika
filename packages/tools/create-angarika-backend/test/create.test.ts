@@ -28,10 +28,17 @@ describe('create-angarika', () => {
     const target = join(directory, 'my-app');
     expect(existsSync(join(target, 'package.json'))).toBe(true);
     expect(existsSync(join(target, 'src', 'app.ts'))).toBe(true);
+    expect(existsSync(join(target, 'src', 'server.ts'))).toBe(true);
+    expect(existsSync(join(target, 'src', 'app.test.ts'))).toBe(true);
+    expect(existsSync(join(target, 'angarika.config.ts'))).toBe(true);
+    expect(existsSync(join(target, 'tsconfig.build.json'))).toBe(true);
     expect(existsSync(join(target, 'README.md'))).toBe(true);
 
     const packageJson = readFileSync(join(target, 'package.json'), 'utf8');
     expect(JSON.parse(packageJson)).toMatchObject({ name: 'my-app', private: true });
+    expect(packageJson).toContain('"@angarika/cli"');
+    expect(packageJson).not.toContain('{{version}}');
+    expect(packageJson).toContain('"engines"');
 
     const app = readFileSync(join(target, 'src', 'app.ts'), 'utf8');
     expect(app).toContain("service: 'my-app'");

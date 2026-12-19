@@ -3,19 +3,28 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "dev": "tsx src/app.ts",
-    "start": "tsx src/app.ts",
-    "typecheck": "tsc --noEmit"
+    "dev": "tsx src/server.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "doctor": "angarika doctor",
+    "deploy-check": "npm run doctor && npm run pwa:check"
   },
   "dependencies": {
-    "@angarika/core": "^1.0.1",
-    "@angarika/node": "^1.0.1",
+    "@angarika/core": "^{{version}}",
+    "@angarika/node": "^{{version}}",
     "zod": "^4.1.0"
   },
   "devDependencies": {
+    "@angarika/cli": "^{{version}}",
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
   }
 }
