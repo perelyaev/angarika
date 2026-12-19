@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.20.0] - 2026-12-19
+
+### feat
+
+- **release**: verify published tarballs before tagging (03b6d09)
+
+### fix
+
+- **payments**: bound deprecated handler and harden YooKassa (ed7202e)
+
+### refactor
+
+- **pwa**: migrate IndexedDB to v4 and remove legacy dedupe paths (502a0bb)
+
+### docs
+
+- **pwa**: audit public exports and deprecate internals (d0cd39f)
+
 ## [1.19.0] - 2026-12-18
 
 ### feat
