@@ -12,6 +12,7 @@ import { CliError, ConfigNotFoundError } from '../src/errors.js';
 import {
   createTempDir,
   removeTempDirs,
+  runBin,
   writeFakeApp,
   writeFileIn,
   writeMjsConfig,
@@ -239,5 +240,57 @@ describe('discoverConfig', () => {
     const location = await discoverConfig({ cwd: root });
     await expect(loadConfig(location)).rejects.toBeInstanceOf(CliError);
     await expect(loadConfig(location)).rejects.toMatchObject({ code: 1 });
+  });
+});
+
+describe('реальный bin: .ts-конфиг в ESM и CJS scope', () => {
+  const appDefault =
+    "const app = { routes() { return [{ method: 'GET', path: '/health' }]; } }; export default app;\n";
+  const appNamed =
+    "export const app = { routes() { return [{ method: 'GET', path: '/health' }]; } };\n";
+
+  async function fixture(
+    type: 'module' | 'commonjs' | null,
+    configSource: string,
+    appSource: string,
+  ): Promise<string> {
+    const root = await createTempDir();
+    if (type !== null) {
+      await writeFileIn(root, 'package.json', JSON.stringify({ name: 'fixture', type }));
+    }
+    await writeFileIn(root, 'app.ts', appSource);
+    await writeFileIn(root, 'angarika.config.ts', configSource);
+    return root;
+  }
+
+  it('CJS-пакет без type: default-конфиг и default-app', async () => {
+    const root = await fixture(null, "export default { app: './app.ts' };\n", appDefault);
+
+    const result = runBin(root, ['route:list']);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('/health');
+  });
+
+  it('CJS-пакет: named config и named app', async () => {
+    const root = await fixture(
+      'commonjs',
+      "export const config = { app: './app.ts' };\n",
+      appNamed,
+    );
+
+    const result = runBin(root, ['route:list']);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('/health');
+  });
+
+  it('ESM-пакет: default-конфиг работает', async () => {
+    const root = await fixture('module', "export default { app: './app.ts' };\n", appDefault);
+
+    const result = runBin(root, ['route:list']);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('/health');
   });
 });

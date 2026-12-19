@@ -66,19 +66,49 @@ export const defaultModuleImporter: ModuleImporter = async (url) => {
     // TS-вход грузится хук-регистрацией tsx: namespace остаётся обычным ESM,
     // поэтому `export default` и `export const config` видны без интеропа.
     await ensureTsx();
-    return (await import(/* @vite-ignore */ url)) as Record<string, unknown>;
+    return normalizeCjsInterop((await import(/* @vite-ignore */ url)) as Record<string, unknown>);
   }
 
   try {
-    return (await import(/* @vite-ignore */ url)) as Record<string, unknown>;
+    return normalizeCjsInterop((await import(/* @vite-ignore */ url)) as Record<string, unknown>);
   } catch (error) {
     // .js/.mjs может импортировать локальный TS (`./dep.js` → `dep.ts`);
     // повторяем только на ошибках резолва/синтаксиса, не на рантайм-сбое.
     if (!isResolutionError(error)) throw error;
     await ensureTsx();
-    return (await import(/* @vite-ignore */ url)) as Record<string, unknown>;
+    return normalizeCjsInterop((await import(/* @vite-ignore */ url)) as Record<string, unknown>);
   }
 };
+
+/**
+ * tsx компилирует `.ts` в CJS, если package.json проекта не объявляет ESM.
+ * Тогда `import()` добавляет ключ `module.exports`, а `default` становится
+ * обёрткой `{ default: X }` (для default-экспорта) или `{ config }`/`{ app }`
+ * (для named). Разворачиваем ровно эту обёртку: ESM-namespace не трогаем, а
+ * пользовательский объект с собственным полем `default` остаётся как есть —
+ * теряется только технический слой.
+ */
+function normalizeCjsInterop(module: Record<string, unknown>): Record<string, unknown> {
+  if (!Object.prototype.hasOwnProperty.call(module, 'module.exports')) return module;
+
+  const inner = module.default;
+  const named = { ...module };
+  delete named['module.exports'];
+  if (typeof inner !== 'object' || inner === null) return named;
+
+  const wrapper = inner as Record<string, unknown>;
+  const { default: userDefault, ...innerNamed } = wrapper;
+  const merged = { ...named, ...innerNamed };
+
+  if (Object.prototype.hasOwnProperty.call(wrapper, 'default')) {
+    return { ...merged, default: userDefault };
+  }
+
+  // Named-экспорт без default: обёртку `default` убираем, чтобы выбор
+  // `loaded.default ?? loaded.config` не брал её вместо `config`.
+  delete merged.default;
+  return merged;
+}
 
 export interface ConfigLocation {
   readonly path: string;
