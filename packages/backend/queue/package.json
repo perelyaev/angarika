@@ -13,6 +13,11 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./feature": {
+      "types": "./dist/feature.d.ts",
+      "import": "./dist/feature.js",
+      "default": "./dist/feature.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -24,7 +29,16 @@
     "test": "vitest run"
   },
   "dependencies": {},
+  "peerDependencies": {
+    "@angarika/core": "^1.21.0"
+  },
+  "peerDependenciesMeta": {
+    "@angarika/core": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@angarika/core": "workspace:^",
     "@angarika/testing": "workspace:^",
     "@types/node": "^26.6.11",
     "typescript": "5.9.3",

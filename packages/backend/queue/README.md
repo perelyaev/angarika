@@ -30,6 +30,20 @@ await queue.close(); // ready tasks finish, delayed ones are not awaited
 await done;
 ```
 
+## Feature binding
+
+```ts
+import { createQueueWorkerFeature } from '@angarika/queue/feature';
+
+app.mount(createQueueWorkerFeature(), {
+  queue,
+  handler: async (task) => handleTask(task),
+});
+```
+
+`start()` открывает `queue.openConsumer()`, `stop()` останавливает только его
+handle и ждёт in-flight; `queue.close()` остаётся владельцу очереди.
+
 ## Guarantees
 
 - **at-most-once**: a task taken into work is never retried; a process crash

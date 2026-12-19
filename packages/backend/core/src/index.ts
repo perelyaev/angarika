@@ -14,9 +14,11 @@ export {
   type FeatureDefinition,
   type FeatureHealth,
   type FeatureHealthStatus,
+  type FeatureHttpRoute,
   type FeatureInstance,
   type FeatureMigration,
   type FeatureRoute,
+  type FeatureWebSocketRoute,
 } from './feature.js';
 export {
   HttpError,

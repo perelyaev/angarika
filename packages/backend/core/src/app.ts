@@ -178,11 +178,18 @@ export class App {
     const instance = feature.create(deps);
     if (instance.routes !== undefined) {
       for (const route of instance.routes) {
-        this.addRoute(route.method, route.path, {
-          handler: route.handler,
-          ...(route.rawBody === true ? { rawBody: true } : {}),
-          ...(route.description === undefined ? {} : { description: route.description }),
-        });
+        if (route.method === 'WS') {
+          this.ws(route.path, {
+            handler: route.handler,
+            ...(route.messages === undefined ? {} : { messages: route.messages }),
+          });
+        } else {
+          this.addRoute(route.method, route.path, {
+            handler: route.handler,
+            ...(route.rawBody === true ? { rawBody: true } : {}),
+            ...(route.description === undefined ? {} : { description: route.description }),
+          });
+        }
       }
     }
     this.features.push({ name: feature.name, source: feature, instance, started: false });

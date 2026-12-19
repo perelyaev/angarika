@@ -184,6 +184,10 @@ export function defineFeature<Deps extends object>(
 ): FeatureDefinition<Deps>;
 ```
 
+Реализация расширяет `FeatureRoute` дискриминированным вариантом `method: 'WS'`
+(handler — `SocketHandler`, optional `messages`); HTTP-маршруты сохраняют
+`rawBody`/`description`.
+
 `app.mount(feature, deps)` получает обычный объект зависимостей: адаптеры,
 сервисы и колбэки хоста. Строковых имён сервисов, service locator и
 автоматического разрешения зависимостей нет. Если фиче нужен сервис другой
@@ -281,8 +285,14 @@ lifecycle: start фич до готовности, после HTTP drain — sto
   in-flight; store/queue/provider принадлежат хосту и не закрываются.
 - Payments: `createPaymentWebhookFeature()` из `@angarika/payments/http`;
   один `POST /payments/webhook` с `rawBody: true`, без lifecycle.
-- `queue-worker` и `hub` ещё не переведены на feature-контракт; это
-  остаток критерия 2 `framework-finish.md`.
+- Queue worker: `createQueueWorkerFeature()` из `@angarika/queue/feature`;
+  `start()` открывает consumer, `stop()` отпускает только свой handle и ждёт
+  in-flight; очередь не закрывается.
+- Hub: `createHubFeature()` из `@angarika/hub/feature`; опционально монтирует
+  WS-маршрут через `webSocket: { path, handler, messages? }`; `stop()` ждёт
+  `hub.drainHistory()`. Handler/бизнес-логика и соединения остаются у хоста.
+- Совместный тест четырёх пилотов (billing + payments-webhook + queue-worker +
+  hub) в одном приложении подтверждает критерий 2 `framework-finish.md`.
 
 ## Semver и последствия
 
@@ -290,8 +300,8 @@ lifecycle: start фич до готовности, после HTTP drain — sto
 1.x; существующие приложения без mount не платят за lifecycle. Release-группы
 не фиксируем до стабилизации контракта (см.
 [`framework-finish.md`](../design/framework-finish.md)): пилоты могут изменить
-структуру точек входа. После pilot-тестов billing + payments-webhook и
-третьего hub-теста можно считать контракт готовым к реализации остальных
-крупных пакетов. Независимые версии контрактов и пакетов — цель после этой
+структуру точек входа. Пилоты billing + payments-webhook + queue-worker + hub
+прошли; контракт готов к реализации остальных крупных пакетов. Независимые
+версии контрактов и пакетов — цель после этой
 стабилизации, см.
 [составную архитектуру](../design/composable-architecture.md#8-версии-и-полный-набор).

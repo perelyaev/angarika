@@ -1,5 +1,6 @@
 import type { RouteMethod } from './app.js';
 import type { Handler } from './router.js';
+import type { SocketHandler, WebSocketMessageSchemas } from './ws.js';
 
 export type FeatureHealthStatus = 'ok' | 'degraded' | 'unavailable';
 
@@ -9,13 +10,23 @@ export interface FeatureHealth {
   readonly details?: Readonly<Record<string, unknown>>;
 }
 
-export interface FeatureRoute {
+export interface FeatureHttpRoute {
   readonly method: Exclude<RouteMethod, 'HEAD' | 'OPTIONS'>;
   readonly path: string;
   readonly handler: Handler;
   readonly rawBody?: boolean;
   readonly description?: string;
 }
+
+export interface FeatureWebSocketRoute {
+  readonly method: 'WS';
+  readonly path: string;
+  readonly handler: SocketHandler;
+  readonly messages?: WebSocketMessageSchemas;
+  readonly description?: string;
+}
+
+export type FeatureRoute = FeatureHttpRoute | FeatureWebSocketRoute;
 
 /** Структурная декларация миграции; SQL исполняет хост через раннер. */
 export interface FeatureMigration {

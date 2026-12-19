@@ -66,6 +66,7 @@
   },
   "devDependencies": {
     "@angarika/core": "workspace:^",
+    "@angarika/hub": "workspace:^",
     "@angarika/node": "workspace:^",
     "@angarika/payments": "workspace:^",
     "@angarika/queue": "workspace:^",

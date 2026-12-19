@@ -29,6 +29,25 @@ app.ws('/chat', (socket) => {
 });
 ```
 
+## Feature binding
+
+```ts
+import { createHubFeature } from '@angarika/hub/feature';
+
+app.mount(createHubFeature(), {
+  hub,
+  webSocket: {
+    path: '/chat',
+    handler: (socket) => {
+      hub.join('lobby', socket);
+    },
+  },
+});
+```
+
+`stop()` ждёт `hub.drainHistory()`; соединения, комнаты и бизнес-логика
+остаются у хоста.
+
 Docs: https://angarika.ru
 
 MIT © Angarika contributors
