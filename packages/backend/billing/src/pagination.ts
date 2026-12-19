@@ -73,7 +73,7 @@ export function pageOf<T extends { readonly id: number }>(
   return last === undefined ? { items } : { items, nextCursor: encodeCursor(last.id) };
 }
 
-/** Страница dead-очереди: курсор несёт и время смерти, и id. */
+/** Страница dead-очереди: курсор несёт монотонный dead_seq и id. */
 export function deadPageOf<T extends { readonly id: number; readonly deadSeq: number }>(
   rows: readonly T[],
   limit: number,

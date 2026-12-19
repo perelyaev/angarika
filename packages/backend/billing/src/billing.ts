@@ -580,6 +580,12 @@ export function createBilling(options: BillingOptions): BillingWithPages {
       for (;;) {
         if (processed >= limit) break;
         const at = now();
+        if (!Number.isSafeInteger(at) || at < 0) {
+          throw new BillingError(
+            'invalid',
+            'billing: now() должен возвращать неотрицательное целое',
+          );
+        }
         const rows = await store.dueOutbox({ now: at, limit: limit - processed });
         if (rows.length === 0) break;
 

@@ -371,6 +371,22 @@ describe('createBilling: inbox, ledger и outbox', () => {
     expect(await billing.listInbox({ status: 'duplicate' })).toHaveLength(1);
   });
 
+  it('pollOutbox отвергает нецелый now(), а не теряет ошибку handler-а', async () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(billingSchemaMigration.up);
+    db.exec(billingOutboxDeadAtMigration.up);
+    try {
+      const billing = makeBilling(db, createMemoryPaymentProvider({ secret: SECRET }), {
+        now: () => 1.5,
+      });
+      await expect(billing.pollOutbox({ handler: () => Promise.resolve() })).rejects.toThrow(
+        /неотрицательное целое/u,
+      );
+    } finally {
+      db.close();
+    }
+  });
+
   it('рестарт SQLite: invoice/ledger/inbox сохраняются, повтор события — duplicate', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'angarika-billing-restart-'));
     const path = join(directory, 'app.sqlite');
