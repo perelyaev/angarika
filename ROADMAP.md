@@ -18,6 +18,9 @@
 Локальная веб-консоль и облачный Angarika Portal:
 [docs/design/admin-and-portal.md](docs/design/admin-and-portal.md).
 
+Экосистема необязательных сервисов вокруг открытого фреймворка:
+[docs/design/ecosystem.md](docs/design/ecosystem.md).
+
 Площадки для блога и продвижения:
 [docs/marketing/blog-channels.md](docs/marketing/blog-channels.md).
 
