@@ -1,7 +1,7 @@
 # Рендер страниц `page.tsx` и `page.md`
 
 Статус: базовый рендер — 1.9.0, layouts и markdown — 1.9.5
-(`@angarika/render-react`). Это рабочий контракт пакета; дизайн-ревью и
+(`@angarika/render`). Это рабочий контракт пакета; дизайн-ревью и
 зафиксированные решения — в [`docs/design/page-render.md`](design/page-render.md)
 и [`docs/design/layouts-markdown.md`](design/layouts-markdown.md).
 
@@ -24,7 +24,7 @@ single-node MVP.
 
 ```tsx
 // app/products/[id]/page.tsx
-import type { PageDataContext } from '@angarika/render-react';
+import type { PageDataContext } from '@angarika/render';
 
 export default function Page({ product }: { product: { name: string } }) {
   return <h1>{product.name}</h1>;
@@ -139,16 +139,16 @@ export default function DocsLayout({ children }: PageLayoutProps) {
 ## Пакет
 
 ```bash
-npm i @angarika/render-react react react-dom
+npm i @angarika/render react react-dom
 npm i -D esbuild   # только для сборки .ts/.tsx
 ```
 
 Экспорты:
 
-| Вход                                 | Что даёт                                                                                      |
-| ------------------------------------ | --------------------------------------------------------------------------------------------- |
-| `@angarika/render-react`             | `createPageHandler`, типы `PageDataContext`, `PageModule`, `PageLayoutProps`, `PageDebugInfo` |
-| `@angarika/render-react/build-pages` | `buildPages`, `watchPages`, `PAGE_MANIFEST_FILE`, типы manifest                               |
+| Вход                           | Что даёт                                                                                      |
+| ------------------------------ | --------------------------------------------------------------------------------------------- |
+| `@angarika/render`             | `createPageHandler`, типы `PageDataContext`, `PageModule`, `PageLayoutProps`, `PageDebugInfo` |
+| `@angarika/render/build-pages` | `buildPages`, `watchPages`, `PAGE_MANIFEST_FILE`, типы manifest                               |
 
 `build-pages` — отдельный вход: основной `dist/index.js` не импортирует
 esbuild/marked и не требует их для рантайма.
@@ -156,7 +156,7 @@ esbuild/marked и не требует их для рантайма.
 ## Handler
 
 ```ts
-import { createPageHandler, type PageRoute } from '@angarika/render-react';
+import { createPageHandler, type PageRoute } from '@angarika/render';
 
 const pages: PageRoute[] = [
   { route: '/', file: 'app/page.tsx' },
@@ -241,15 +241,15 @@ angarika pages:build
 angarika pages:build --root app --build-dir .angarika/pages
 ```
 
-`angarika build` вызывает тот же шаг, если `@angarika/render-react` объявлен
+`angarika build` вызывает тот же шаг, если `@angarika/render` объявлен
 в `dependencies`/`devDependencies` проекта. CLI загружает
-`@angarika/render-react/build-pages` из `node_modules` проекта, поэтому сам
+`@angarika/render/build-pages` из `node_modules` проекта, поэтому сам
 `@angarika/cli` не зависит от React.
 
 Из кода:
 
 ```ts
-import { buildPages } from '@angarika/render-react/build-pages';
+import { buildPages } from '@angarika/render/build-pages';
 
 const manifest = await buildPages({
   root: './app',
@@ -284,7 +284,7 @@ const manifest = await buildPages({
 Страницы участвуют в конфликт-детекте `route-scan` (включая `page.md`), но
 **не** попадают в OpenAPI. Регистрация `app.get('/*', pageHandler)` обязана идти
 после API-роутов: `GET /products` выигрывает у `/*`, а `GET /products/9` уходит
-странице. Сценарий закреплён тестом в `@angarika/render-react`.
+странице. Сценарий закреплён тестом в `@angarika/render`.
 
 ## Границы MVP
 
@@ -300,8 +300,8 @@ const manifest = await buildPages({
 ## Проверка
 
 ```bash
-pnpm --filter @angarika/render-react test
-pnpm --filter @angarika/render-react typecheck
+pnpm --filter @angarika/render test
+pnpm --filter @angarika/render typecheck
 pnpm verify
 ```
 

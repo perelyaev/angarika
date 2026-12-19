@@ -22,7 +22,7 @@ describe('SSR без window', () => {
   let handler: ReturnType<typeof createPageHandler>;
 
   beforeAll(async () => {
-    tempRoot = await createTempProject('render-react-node-');
+    tempRoot = await createTempProject('render-node-');
     const buildDir = join(tempRoot, 'pages');
     await writeFileTree(buildDir, { 'page.js': PAGE });
 

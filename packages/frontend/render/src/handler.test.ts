@@ -371,7 +371,7 @@ export function data() {
 }
 `;
 it('data вернула не объект — 500 без пустой страницы', async () => {
-  const temp = await createTempProject('render-react-bad-props-');
+  const temp = await createTempProject('render-bad-props-');
   try {
     const buildDir = join(temp, 'pages');
     await writeFileTree(buildDir, { 'bad-props/page.js': BAD_PROPS_PAGE });
@@ -390,7 +390,7 @@ it('data вернула не объект — 500 без пустой стран
 });
 
 it('html-фенс с <html> в markdown не даёт 500 на шве markdown→handler', async () => {
-  const temp = await createTempProject('render-react-handler-html-');
+  const temp = await createTempProject('render-handler-html-');
   try {
     const buildDir = join(temp, 'pages');
     await writeFileTree(buildDir, {

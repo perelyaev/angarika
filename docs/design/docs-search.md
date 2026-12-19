@@ -8,7 +8,7 @@
 - `docs-site/scripts/search-index.mjs` запускается после `pages:build`;
 - читает `.angarika/pages/manifest.json` и исходники `app/**/page.md`;
 - использует `renderMarkdown`/`slugifyHeading` из
-  `@angarika/render-react/build-pages` (единый парсер и якоря, без второго
+  `@angarika/render/build-pages` (единый парсер и якоря, без второго
   markdown-конвейера);
 - HTML разбирается на секции по `<h2 id="...">`; из секций удаляются код
   (`<pre>`), теги и сущности, остаётся plain text;
@@ -68,7 +68,7 @@ app/docs/search/page.tsx
 
 ## Открытые решения
 
-1. Индекс в docs-site-скрипте (предлагаю) или в `@angarika/render-react`
+1. Индекс в docs-site-скрипте (предлагаю) или в `@angarika/render`
    как переиспользуемая опция?
 2. AND или OR с сортировкой? Предлагаю AND: меньше шума на коротких запросах.
 3. Индексировать код-блоки? Предлагаю нет: доки ищут по прозе и заголовкам.

@@ -66,26 +66,26 @@ process.on('SIGTERM', () => {
 
 ## Packages
 
-| Package                  | What it does                                                                                  |
-| ------------------------ | --------------------------------------------------------------------------------------------- |
-| `@angarika/core`         | App, router, context, validation, CORS, rate-limit, Prometheus metrics; no `node:*` imports   |
-| `@angarika/node`         | `node:http` adapter, static files with Range/ETag, graceful shutdown, fast mode by default    |
-| `@angarika/websocket`    | WebSocket transport for Node (`ws`)                                                           |
-| `@angarika/auth`         | JWT HS256, `AuthPort`, `requireAuth`/`requireRole` guards                                     |
-| `@angarika/openapi`      | OpenAPI 3.1 generator from IR                                                                 |
-| `@angarika/mcp`          | MCP tools from IR: JSON-RPC over stdio                                                        |
-| `@angarika/hub`          | Rooms, broadcast, history/replay over `StoragePort`                                           |
-| `@angarika/client`       | Typed client generator from IR                                                                |
-| `@angarika/react`        | React hooks: provider, `useQuery`, `useMutation`, `useSubscription` with AbortSignal          |
-| `@angarika/render-react` | SSR pages: `createPageHandler`, layouts, markdown, esbuild build                              |
-| `@angarika/vue`          | Vue composables: plugin, `useQuery`, `useMutation`, `useSubscription` with AbortSignal        |
-| `@angarika/pwa`          | PWA manifest, service worker and offline mutation queue                                       |
-| `@angarika/testing`      | `MemoryTransport` + contract suites for storage, rate-limit and queue                         |
-| `@angarika/mail`         | `MailPort` and SMTP submission client                                                         |
-| `@angarika/db`           | `StoragePort`, `QueuePort`, memory adapters, migrations; `./feature` for queue-worker binding |
-| `@angarika/sqlite`       | SQLite adapters on `node:sqlite`: queue, KV storage, migrations                               |
-| `create-angarika`        | Project scaffolder (`npm create angarika`)                                                    |
-| `@angarika/cli`          | `angarika` CLI: IR, `make:*`, `generate:*`, `add render` / `add pwa`, doctor, dev/build/start |
+| Package               | What it does                                                                                  |
+| --------------------- | --------------------------------------------------------------------------------------------- |
+| `@angarika/core`      | App, router, context, validation, CORS, rate-limit, Prometheus metrics; no `node:*` imports   |
+| `@angarika/node`      | `node:http` adapter, static files with Range/ETag, graceful shutdown, fast mode by default    |
+| `@angarika/websocket` | WebSocket transport for Node (`ws`)                                                           |
+| `@angarika/auth`      | JWT HS256, `AuthPort`, `requireAuth`/`requireRole` guards                                     |
+| `@angarika/openapi`   | OpenAPI 3.1 generator from IR                                                                 |
+| `@angarika/mcp`       | MCP tools from IR: JSON-RPC over stdio                                                        |
+| `@angarika/hub`       | Rooms, broadcast, history/replay over `StoragePort`                                           |
+| `@angarika/client`    | Typed client generator from IR                                                                |
+| `@angarika/react`     | React hooks: provider, `useQuery`, `useMutation`, `useSubscription` with AbortSignal          |
+| `@angarika/render`    | SSR pages: `createPageHandler`, layouts, markdown, esbuild build                              |
+| `@angarika/vue`       | Vue composables: plugin, `useQuery`, `useMutation`, `useSubscription` with AbortSignal        |
+| `@angarika/pwa`       | PWA manifest, service worker and offline mutation queue                                       |
+| `@angarika/testing`   | `MemoryTransport` + contract suites for storage, rate-limit and queue                         |
+| `@angarika/mail`      | `MailPort` and SMTP submission client                                                         |
+| `@angarika/db`        | `StoragePort`, `QueuePort`, memory adapters, migrations; `./feature` for queue-worker binding |
+| `@angarika/sqlite`    | SQLite adapters on `node:sqlite`: queue, KV storage, migrations                               |
+| `create-angarika`     | Project scaffolder (`npm create angarika`)                                                    |
+| `@angarika/cli`       | `angarika` CLI: IR, `make:*`, `generate:*`, `add render` / `add pwa`, doctor, dev/build/start |
 
 The release pipeline has **18** packages: 17 under `@angarika/*` plus
 `create-angarika`, which is unscoped.
@@ -194,7 +194,7 @@ Details: [`docs/cli.md`](docs/cli.md#add-pwa).
 
 ### Server-rendered pages
 
-`@angarika/render-react` renders `app/**/page.tsx` and `app/**/page.md` to HTML
+`@angarika/render` renders `app/**/page.tsx` and `app/**/page.md` to HTML
 on the server: `data(ctx)` returns props, `validate` checks params/query, an
 optional `layout.tsx` chain wraps the page, and React stays a peer dependency.
 The CLI compiles TSX with esbuild and markdown with `marked` into

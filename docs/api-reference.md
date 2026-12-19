@@ -26,13 +26,13 @@ API (см. `pnpm check:packages`).
 
 ## Домены и рендеринг
 
-| Пакет                    | Публичные точки входа | Назначение                                                          |
-| ------------------------ | --------------------- | ------------------------------------------------------------------- |
-| `@angarika/hub`          | `.`, `./feature`      | комнаты/broadcast; `createHubFeature` с `drainHistory()` в `stop()` |
-| `@angarika/render-react` | `.`, `./build-pages`  | SSR page handler, layouts, markdown, сборка `app/`                  |
-| `@angarika/pwa`          | `.`                   | манифест, service worker, cache-режимы                              |
-| `@angarika/react`        | `.`                   | React-провайдер и хуки с `AbortSignal`                              |
-| `@angarika/vue`          | `.`                   | Vue-плагин и хуки с `AbortSignal`                                   |
+| Пакет              | Публичные точки входа | Назначение                                                          |
+| ------------------ | --------------------- | ------------------------------------------------------------------- |
+| `@angarika/hub`    | `.`, `./feature`      | комнаты/broadcast; `createHubFeature` с `drainHistory()` в `stop()` |
+| `@angarika/render` | `.`, `./build-pages`  | SSR page handler, layouts, markdown, сборка `app/`                  |
+| `@angarika/pwa`    | `.`                   | манифест, service worker, cache-режимы                              |
+| `@angarika/react`  | `.`                   | React-провайдер и хуки с `AbortSignal`                              |
+| `@angarika/vue`    | `.`                   | Vue-плагин и хуки с `AbortSignal`                                   |
 
 ## Генераторы, тестирование, инструменты
 

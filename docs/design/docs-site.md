@@ -6,12 +6,12 @@
 [`docs-site/README.md`](../../docs-site/README.md).
 
 Цель: 6–8 страниц документации на `angarika.ru`, собранных из `app/` через
-`@angarika/render-react`: layouts + markdown + watch уже готовы.
+`@angarika/render`: layouts + markdown + watch уже готовы.
 
 ## Размещение
 
 Отдельный пакет `docs-site/` (не в `packages/`), собственный `package.json`,
-зависимости `@angarika/node`, `@angarika/pwa`, `@angarika/render-react`, `react`,
+зависимости `@angarika/node`, `@angarika/pwa`, `@angarika/render`, `react`,
 `react-dom`.
 Сборка — `angarika pages:build`, запуск — `node dist/server.js`.
 

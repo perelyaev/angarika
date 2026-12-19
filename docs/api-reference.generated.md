@@ -78,7 +78,7 @@
 | --- | --- | --- |
 | `.` | `AngarikaProvider`, `useAngarika`, `useMutation`, `useQuery`, `useSubscription` | `AngarikaProviderProps`, `MutationMutator`, `QueryFetcher`, `SubscriptionConnection`, `SubscriptionConnector`, `SubscriptionHandlers`, `UseMutationResult`, `UseQueryOptions`, `UseQueryResult`, `UseSubscriptionOptions`, `UseSubscriptionResult` |
 
-## @angarika/render-react
+## @angarika/render
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |

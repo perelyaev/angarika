@@ -5,7 +5,7 @@
 
 ## Решение
 
-- `highlight.js` (sync, ESM) в build-части `@angarika/render-react`;
+- `highlight.js` (sync, ESM) в build-части `@angarika/render`;
 - `renderMarkdown` остаётся синхронной: `marked` рендерит fence через
   собственный renderer, `highlight.js` возвращает HTML со span-классами;
 - в HTML: `<pre><code class="hljs language-bash">…` — существующий

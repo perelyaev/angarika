@@ -67,7 +67,7 @@ describe('layouts и markdown в handler', () => {
   let debug: PageDebugInfo[] = [];
 
   beforeAll(async () => {
-    tempRoot = await createTempProject('render-react-layouts-');
+    tempRoot = await createTempProject('render-layouts-');
 
     const layoutsDir = join(tempRoot, 'layouts');
     await writeFileTree(layoutsDir, {
@@ -234,7 +234,7 @@ describe('layouts и markdown в handler', () => {
 });
 
 it('html-фенс с <html> в page.md не триггерит вложенный <html>', async () => {
-  const temp = await createTempProject('render-react-html-fence-');
+  const temp = await createTempProject('render-html-fence-');
   try {
     const buildDir = join(temp, 'pages');
     await writeFileTree(buildDir, {

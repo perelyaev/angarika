@@ -63,7 +63,7 @@ describe('buildPages', () => {
   });
 
   it('собирает TSX в JS, пишет manifest с hash и рендерит страницу', async () => {
-    tempRoot = await createTempProject('render-react-build-');
+    tempRoot = await createTempProject('render-build-');
     const root = join(tempRoot, 'app');
     const buildDir = join(tempRoot, '.angarika', 'pages');
 
@@ -76,7 +76,7 @@ describe('buildPages', () => {
     });
 
     expect(manifest.version).toBe(1);
-    expect(manifest.generator).toBe('@angarika/render-react');
+    expect(manifest.generator).toBe('@angarika/render');
     expect(manifest.generatorVersion).toMatch(/^\d+\.\d+\.\d+$/u);
     expect(manifest.hash).toMatch(/^[0-9a-f]{64}$/u);
 
@@ -109,7 +109,7 @@ describe('buildPages', () => {
   });
 
   it('сохраняет [id] в зеркальном пути и даёт route в manifest', async () => {
-    tempRoot = await createTempProject('render-react-build-dyn-');
+    tempRoot = await createTempProject('render-build-dyn-');
     const root = join(tempRoot, 'app');
     const buildDir = join(tempRoot, '.angarika', 'pages');
 
@@ -135,7 +135,7 @@ describe('buildPages', () => {
   });
 
   it('собирает layout и page.md: manifest kind/file, markdown-модуль без JSX', async () => {
-    tempRoot = await createTempProject('render-react-build-md-');
+    tempRoot = await createTempProject('render-build-md-');
     const root = join(tempRoot, 'app');
     const buildDir = join(tempRoot, '.angarika', 'pages');
 
@@ -186,7 +186,7 @@ describe('buildPages', () => {
   });
 
   it('собирает markdown без esbuild и без JSX-модулей', async () => {
-    tempRoot = await createTempProject('render-react-build-md-only-');
+    tempRoot = await createTempProject('render-build-md-only-');
     const root = join(tempRoot, 'app');
     const buildDir = join(tempRoot, '.angarika', 'pages');
     await writeFileTree(root, { 'page.md': '# Только markdown\n' });
@@ -204,7 +204,7 @@ describe('buildPages', () => {
   });
 
   it('page.md + page.tsx в одном каталоге — ошибка с обоими путями', async () => {
-    tempRoot = await createTempProject('render-react-build-conflict-');
+    tempRoot = await createTempProject('render-build-conflict-');
     const root = join(tempRoot, 'app');
     const buildDir = join(tempRoot, '.angarika', 'pages');
     await writeFileTree(root, {
@@ -220,7 +220,7 @@ describe('buildPages', () => {
   });
 
   it('объясняет, что esbuild недоступен', async () => {
-    tempRoot = await createTempProject('render-react-build-no-esbuild-');
+    tempRoot = await createTempProject('render-build-no-esbuild-');
     const root = join(tempRoot, 'app');
     const buildDir = join(tempRoot, '.angarika', 'pages');
     await writeFileTree(root, { 'page.tsx': PAGE });
@@ -237,7 +237,7 @@ describe('buildPages', () => {
 });
 
 it('отклоняет buildDir, содержащий root или вложенный в него', async () => {
-  const temp = await createTempProject('render-react-guard-');
+  const temp = await createTempProject('render-guard-');
   try {
     const root = join(temp, 'app');
     await writeFileTree(root, { 'page.tsx': PAGE });
@@ -261,7 +261,7 @@ async function waitUntil(predicate: () => boolean, label: string): Promise<void>
 }
 describe('watchPages', () => {
   it('делает начальную сборку и пересобирает после изменения', async () => {
-    const temp = await createTempProject('render-react-watch-');
+    const temp = await createTempProject('render-watch-');
     try {
       const root = join(temp, 'app');
       const buildDir = join(temp, 'pages');
@@ -295,7 +295,7 @@ describe('watchPages', () => {
 
 describe('watchPages: ошибки и fallback', () => {
   it('ошибка сборки → onError, watcher переживает следующую правку', async () => {
-    const temp = await createTempProject('render-react-watch-error-');
+    const temp = await createTempProject('render-watch-error-');
     try {
       const root = join(temp, 'app');
       const buildDir = join(temp, 'pages');
@@ -327,7 +327,7 @@ describe('watchPages: ошибки и fallback', () => {
   });
 
   it('fallback polling пересобирает при недоступном recursive watch', async () => {
-    const temp = await createTempProject('render-react-watch-poll-');
+    const temp = await createTempProject('render-watch-poll-');
     try {
       const root = join(temp, 'app');
       const buildDir = join(temp, 'pages');
@@ -361,7 +361,7 @@ describe('watchPages: ошибки и fallback', () => {
 });
 
 it('abort во время пересборки ждёт текущую сборку и завершается', async () => {
-  const temp = await createTempProject('render-react-watch-abort-');
+  const temp = await createTempProject('render-watch-abort-');
   try {
     const root = join(temp, 'app');
     const buildDir = join(temp, 'pages');
@@ -404,7 +404,7 @@ it('abort во время пересборки ждёт текущую сбор�
 
 describe('watchPages: markdown', () => {
   it('пересобирает page.md и layout.tsx', async () => {
-    const temp = await createTempProject('render-react-watch-md-');
+    const temp = await createTempProject('render-watch-md-');
     try {
       const root = join(temp, 'app');
       const buildDir = join(temp, 'pages');

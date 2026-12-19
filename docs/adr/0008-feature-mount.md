@@ -124,7 +124,7 @@ createPaymentWebhookRoute(provider, { queue }), rawBody: true })`; обеспе�
 ### Docs-site PWA/pages
 
 Точки: `docs-site/server.ts`, `@angarika/pwa` (CLI `add pwa` генерирует
-`registerPwa`), `@angarika/render-react`.
+`registerPwa`), `@angarika/render`.
 
 - **Руками хоста:** `buildManifest`/`buildServiceWorker`; ручная раздача
   `/manifest.webmanifest`, `/sw.js`, `/icons/*`, `/favicon.svg`, `/style.css`

@@ -2,7 +2,7 @@ import type {
   BuildPagesApi,
   PageBuildEntry,
   PageBuildManifest,
-} from '@angarika/render-react/build-pages';
+} from '@angarika/render/build-pages';
 import { dirname, join, resolve } from 'node:path';
 import { CliError, ExitCode } from './errors.js';
 import { isRecord } from './util.js';
@@ -10,7 +10,7 @@ import { directoryExists, readJsonFile, type ProjectManifest } from './project.j
 import { findProjectPackageManifest, importPackageModule } from './packages.js';
 import { scanRoutes } from './route-scan.js';
 
-export const RENDER_REACT_PACKAGE = '@angarika/render-react';
+export const RENDER_PACKAGE = '@angarika/render';
 export const DEFAULT_PAGES_ROOT = 'app';
 export const DEFAULT_PAGES_BUILD_DIR = '.angarika/pages';
 
@@ -33,14 +33,14 @@ type BuildPagesModule = BuildPagesApi;
 export function projectDeclaresRenderPackage(manifest: Record<string, unknown>): boolean {
   for (const field of ['dependencies', 'devDependencies', 'optionalDependencies']) {
     const value = manifest[field];
-    if (isRecord(value) && value[RENDER_REACT_PACKAGE] !== undefined) return true;
+    if (isRecord(value) && value[RENDER_PACKAGE] !== undefined) return true;
   }
 
   return false;
 }
 
 /**
- * Собирает страницы через `@angarika/render-react/build-pages`.
+ * Собирает страницы через `@angarika/render/build-pages`.
  *
  * CLI не зависит от React/renderer статически: модуль берётся из node_modules
  * проекта, поэтому backend-пакет остаётся без UI-рантайма.
@@ -79,7 +79,7 @@ export async function buildProjectPages(
   const manifestPages = result.pages;
   if (!Array.isArray(manifestPages)) {
     throw new CliError(
-      'pages:build: manifest.pages должен быть массивом — обновите @angarika/render-react',
+      'pages:build: manifest.pages должен быть массивом — обновите @angarika/render',
       ExitCode.Error,
     );
   }
@@ -94,7 +94,7 @@ export async function buildProjectPages(
       typeof entry.kind !== 'string'
     ) {
       throw new CliError(
-        'pages:build: некорректная запись manifest.pages — обновите @angarika/render-react',
+        'pages:build: некорректная запись manifest.pages — обновите @angarika/render',
         ExitCode.Error,
       );
     }
@@ -102,7 +102,7 @@ export async function buildProjectPages(
 
   if (typeof result.hash !== 'string') {
     throw new CliError(
-      'pages:build: manifest.hash должен быть строкой — обновите @angarika/render-react',
+      'pages:build: manifest.hash должен быть строкой — обновите @angarika/render',
       ExitCode.Error,
     );
   }
@@ -123,7 +123,7 @@ export async function watchProjectPages(
   const buildPagesModule = await loadBuildPagesModule(projectDir);
   if (buildPagesModule.watchPages === undefined) {
     throw new CliError(
-      `pages:build: ${RENDER_REACT_PACKAGE}/build-pages не экспортирует watchPages(); ` +
+      `pages:build: ${RENDER_PACKAGE}/build-pages не экспортирует watchPages(); ` +
         'обновите пакет',
     );
   }
@@ -171,18 +171,18 @@ export function countBuiltPages(entries: readonly PageBuildEntryLike[]): number 
 }
 
 async function loadBuildPagesModule(projectDir: string): Promise<BuildPagesModule> {
-  const manifestPath = await findProjectPackageManifest(projectDir, RENDER_REACT_PACKAGE);
+  const manifestPath = await findProjectPackageManifest(projectDir, RENDER_PACKAGE);
 
   if (manifestPath === null) {
     throw new CliError(
-      `pages:build: ${RENDER_REACT_PACKAGE} не установлен в проекте — ` +
-        `добавьте его: npm i -D ${RENDER_REACT_PACKAGE} react react-dom`,
+      `pages:build: ${RENDER_PACKAGE} не установлен в проекте — ` +
+        `добавьте его: npm i -D ${RENDER_PACKAGE} react react-dom`,
     );
   }
 
   const parsed = await readJsonFile(manifestPath);
   if (!isRecord(parsed)) {
-    throw new CliError(`pages:build: package.json ${RENDER_REACT_PACKAGE} должен быть объектом`);
+    throw new CliError(`pages:build: package.json ${RENDER_PACKAGE} должен быть объектом`);
   }
 
   const entries = subpathEntries(manifestPath, parsed, './build-pages');
@@ -190,21 +190,19 @@ async function loadBuildPagesModule(projectDir: string): Promise<BuildPagesModul
 
   if (imported.module === null) {
     throw new CliError(
-      `pages:build: не удалось загрузить ${RENDER_REACT_PACKAGE}/build-pages` +
+      `pages:build: не удалось загрузить ${RENDER_PACKAGE}/build-pages` +
         (imported.error === null ? '' : `: ${imported.error}`),
     );
   }
 
   const buildPages = imported.module.buildPages;
   if (typeof buildPages !== 'function') {
-    throw new CliError(
-      `pages:build: ${RENDER_REACT_PACKAGE}/build-pages не экспортирует buildPages()`,
-    );
+    throw new CliError(`pages:build: ${RENDER_PACKAGE}/build-pages не экспортирует buildPages()`);
   }
 
   const watchPages = imported.module.watchPages;
   if (watchPages !== undefined && typeof watchPages !== 'function') {
-    throw new CliError(`pages:build: ${RENDER_REACT_PACKAGE}/build-pages: watchPages — не функция`);
+    throw new CliError(`pages:build: ${RENDER_PACKAGE}/build-pages: watchPages — не функция`);
   }
 
   return {

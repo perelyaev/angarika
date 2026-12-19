@@ -58,7 +58,7 @@ export interface PageBuildEntry {
 export interface PageBuildManifest {
   /** Версия формата manifest, не версия пакета. */
   readonly version: 1;
-  readonly generator: '@angarika/render-react';
+  readonly generator: '@angarika/render';
   /** Версия renderer'а, собравшего файлы. */
   readonly generatorVersion: string;
   /** SHA-256 всех output/hash: один идентификатор сборки. */
@@ -182,7 +182,7 @@ export async function buildPages(options: BuildPagesOptions): Promise<PageBuildM
 
   const manifest: PageBuildManifest = {
     version: 1,
-    generator: '@angarika/render-react',
+    generator: '@angarika/render',
     generatorVersion: packageVersion(),
     hash: createHash('sha256')
       .update(entries.map((entry) => `${entry.output}:${entry.hash}`).join('\n'))
@@ -233,7 +233,7 @@ async function renderMarkdownSource(path: string): Promise<MarkdownPage> {
 /** ESM без JSX: runtime получает готовый HTML, а не React-элемент. */
 function markdownModule(page: MarkdownPage, source: SourceFile): string {
   const lines = [
-    `// Сгенерировано @angarika/render-react из ${source.relative}: не редактируйте вручную.`,
+    `// Сгенерировано @angarika/render из ${source.relative}: не редактируйте вручную.`,
     `const html = ${JSON.stringify(page.html)};`,
   ];
 

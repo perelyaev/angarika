@@ -175,7 +175,7 @@
         "useSubscription"
       ]
     },
-    "@angarika/render-react": {
+    "@angarika/render": {
       ".": [
         "PageBuildError",
         "createPageHandler",
@@ -466,7 +466,7 @@
         "UseSubscriptionResult"
       ]
     },
-    "@angarika/render-react": {
+    "@angarika/render": {
       ".": [
         "CreatePageHandlerOptions",
         "LoadedPageModule",

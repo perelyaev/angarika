@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
  * `react`/`@angarika/core` через node_modules пакета, поэтому os.tmpdir() не
  * подходит (там резолв уйдёт в корень диска).
  */
-export async function createTempProject(prefix = 'render-react-'): Promise<string> {
+export async function createTempProject(prefix = 'render-'): Promise<string> {
   const base = join(process.cwd(), '.tmp-tests');
   await mkdir(base, { recursive: true });
 

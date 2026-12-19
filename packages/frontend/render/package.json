@@ -1,5 +1,5 @@
 {
-  "name": "@angarika/render-react",
+  "name": "@angarika/render",
   "version": "1.22.1",
   "private": false,
   "description": "SSR-рендер страниц Angarika: createPageHandler, layouts, markdown и сборка app/ через esbuild/marked",
@@ -61,7 +61,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/perelyaev/angarika.git",
-    "directory": "packages/frontend/render-react"
+    "directory": "packages/frontend/render"
   },
   "homepage": "https://angarika.ru",
   "bugs": {

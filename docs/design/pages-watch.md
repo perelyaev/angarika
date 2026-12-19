@@ -31,7 +31,7 @@ angarika pages:build --watch
 ## API
 
 `watchPages(options, { signal, onBuild, onError, debounceMs })` в
-`@angarika/render-react/build-pages`:
+`@angarika/render/build-pages`:
 
 - возвращает `Promise<void>`, resolves после abort/закрытия;
 - вызывает начальный `buildPages`;

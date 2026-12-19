@@ -1,6 +1,6 @@
 # 1.9.0 — дизайн render `page.tsx`
 
-Реализовано в 1.9.0 (`@angarika/render-react`); актуальный контракт и
+Реализовано в 1.9.0 (`@angarika/render`); актуальный контракт и
 эксплуатация — в [`docs/page-render.md`](../page-render.md).
 
 Цель: серверный рендер страниц из `app/` в HTML. DX-слой «как в Next»,
@@ -8,7 +8,7 @@ single-node.
 
 ## Пакет
 
-`@angarika/render-react` (peer `react`, `react-dom`), ESM, без `@angarika/node`
+`@angarika/render` (peer `react`, `react-dom`), ESM, без `@angarika/node`
 в зависимостях. React — только peer, backend его не тянет.
 
 ## Конвенция страницы
@@ -101,7 +101,7 @@ app.get('/*', handler); // после API-роутов
 2. `data` возвращает props или сразу ReactNode?
 3. `validate` на уровне страницы — Standard Schema params/query, без body.
 4. Кэш только `no-store`/`force-cache` в MVP?
-5. Один пакет `render-react` или сразу `render-vue` (Vue — позже)?
+5. Один пакет `render` или сразу `render-vue` (Vue — позже)?
 
 ## Решения после design-review
 

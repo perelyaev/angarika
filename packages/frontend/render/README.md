@@ -1,4 +1,4 @@
-# @angarika/render-react
+# @angarika/render
 
 Server-side React rendering for Angarika pages: `app/**/page.tsx` and
 `app/**/page.md` → HTML on every request, wrapped in optional `layout.tsx`
@@ -16,7 +16,7 @@ chains. No hydration, no client bundle, no streaming — the MVP is a single
 ## Install
 
 ```bash
-npm i @angarika/render-react react react-dom
+npm i @angarika/render react react-dom
 npm i -D esbuild   # only for `pages:build`
 ```
 
@@ -24,7 +24,7 @@ npm i -D esbuild   # only for `pages:build`
 
 ```tsx
 // app/products/[id]/page.tsx
-import type { PageDataContext } from '@angarika/render-react';
+import type { PageDataContext } from '@angarika/render';
 
 export default function Page({ product }: { product: { name: string } }) {
   return <h1>{product.name}</h1>;
@@ -119,9 +119,9 @@ Content with [links](./index.md), lists, tables and fenced code.
 ## Handler
 
 ```ts
-import { createPageHandler } from '@angarika/render-react';
+import { createPageHandler } from '@angarika/render';
 import { renderToString } from 'react-dom/server';
-import type { PageRoute } from '@angarika/render-react';
+import type { PageRoute } from '@angarika/render';
 
 const pages: PageRoute[] = [
   { route: '/', file: 'app/page.tsx' },
@@ -178,7 +178,7 @@ angarika pages:build --root app --build-dir .angarika/pages
 Or from code:
 
 ```ts
-import { buildPages } from '@angarika/render-react/build-pages';
+import { buildPages } from '@angarika/render/build-pages';
 
 const manifest = await buildPages({
   root: './app',

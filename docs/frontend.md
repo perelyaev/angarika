@@ -288,7 +288,7 @@ const html = await renderToString(app);
 
 ## Серверный рендер страниц
 
-Отдельный слой `@angarika/render-react` рендерит `app/**/page.tsx` и
+Отдельный слой `@angarika/render` рендерит `app/**/page.tsx` и
 markdown-страницы `page.md` в HTML на запрос: `data()` загружает props,
 `renderToString` отдаёт разметку, `layout.tsx` (root → вложенные) добавляет
 навигацию и документ, `app.get('/*')` подключается после API-роутов.

@@ -337,7 +337,7 @@ importers:
         specifier: 3.2.4
         version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
 
-  packages/frontend/render-react:
+  packages/frontend/render:
     dependencies:
       '@angarika/core':
         specifier: workspace:^
@@ -413,9 +413,9 @@ importers:
       '@angarika/db':
         specifier: workspace:^
         version: link:../../backend/db
-      '@angarika/render-react':
+      '@angarika/render':
         specifier: workspace:^
-        version: link:../../frontend/render-react
+        version: link:../../frontend/render
       '@angarika/sqlite':
         specifier: workspace:^
         version: link:../../backend/sqlite

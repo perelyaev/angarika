@@ -1,6 +1,6 @@
 # 1.9.5 — layouts + markdown в сборке страниц
 
-Статус: реализовано в 1.9.5 (`@angarika/render-react`). Рабочий контракт и
+Статус: реализовано в 1.9.5 (`@angarika/render`). Рабочий контракт и
 эксплуатация — в [`docs/page-render.md`](../page-render.md).
 
 Цель: docs-site MVP без отдельного SSG. Страницы остаются в `app/`, общий

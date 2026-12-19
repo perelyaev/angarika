@@ -59,7 +59,7 @@ const PUBLISH_ORDER = [
   '@angarika/vue',
   '@angarika/pwa',
   // SSR-страницы: runtime зависит только от core, React — peer.
-  '@angarika/render-react',
+  '@angarika/render',
   'create-angarika',
   '@angarika/cli',
 ];

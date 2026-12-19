@@ -11,7 +11,7 @@ import {
 export function createPagesBuildCommand(): Command {
   return defineCommand({
     name: 'pages:build',
-    description: 'Собрать app/**/*.tsx и page.md в .angarika/pages через @angarika/render-react',
+    description: 'Собрать app/**/*.tsx и page.md в .angarika/pages через @angarika/render',
     requiresConfig: true,
     options: [
       {

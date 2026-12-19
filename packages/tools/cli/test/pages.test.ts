@@ -17,12 +17,12 @@ import {
 afterEach(removeTempDirs);
 
 describe('pages:build helper', () => {
-  it('видит @angarika/render-react в dependencies/devDependencies', () => {
+  it('видит @angarika/render в dependencies/devDependencies', () => {
+    expect(projectDeclaresRenderPackage({ dependencies: { '@angarika/render': '^1.8.4' } })).toBe(
+      true,
+    );
     expect(
-      projectDeclaresRenderPackage({ dependencies: { '@angarika/render-react': '^1.8.4' } }),
-    ).toBe(true);
-    expect(
-      projectDeclaresRenderPackage({ devDependencies: { '@angarika/render-react': '^1.8.4' } }),
+      projectDeclaresRenderPackage({ devDependencies: { '@angarika/render': '^1.8.4' } }),
     ).toBe(true);
     expect(projectDeclaresRenderPackage({ dependencies: { '@angarika/core': '^1.8.4' } })).toBe(
       false,
@@ -37,7 +37,7 @@ describe('pages:build helper', () => {
       'app/page.tsx',
       'export default function Page() { return null; }\n',
     );
-    await writeFixturePackage(directory, '@angarika/render-react', {
+    await writeFixturePackage(directory, '@angarika/render', {
       'build-pages.js':
         'export function buildPages() { return Promise.resolve({ pages: [] }); }\n' +
         'export function watchPages(options) {\n' +
@@ -70,13 +70,13 @@ describe('pages:build helper', () => {
     const directory = await createTempDir();
 
     await expect(buildProjectPages(directory)).rejects.toBeInstanceOf(CliError);
-    await expect(buildProjectPages(directory)).rejects.toThrow(/@angarika\/render-react/u);
+    await expect(buildProjectPages(directory)).rejects.toThrow(/@angarika\/render/u);
   });
 
   it('передаёт page.md в buildPages для markdown-страниц', async () => {
     const directory = await createTempDir();
     await writeFileIn(directory, 'app/docs/page.md', '# Docs\n');
-    await writeFixturePackage(directory, '@angarika/render-react', {
+    await writeFixturePackage(directory, '@angarika/render', {
       'build-pages.js':
         'export function buildPages(options) { return Promise.resolve({ hash: "h", pages: options.pages.map((page) => ({ ...page, source: page.file, output: "docs/page.js", kind: "markdown", hash: "e" })) }); }\n',
     });
@@ -95,7 +95,7 @@ describe('pages:build helper', () => {
 it('невалидный ответ build-pages — ошибка, не пустой manifest', async () => {
   const directory = await createTempDir();
   await writeFileIn(directory, 'app/page.tsx', 'export default function Page() { return null; }\n');
-  await writeFixturePackage(directory, '@angarika/render-react', {
+  await writeFixturePackage(directory, '@angarika/render', {
     'build-pages.js':
       'export function buildPages() { return Promise.resolve("not-a-manifest"); }\n',
   });
@@ -107,7 +107,7 @@ it('невалидный ответ build-pages — ошибка, не пуст�
 it('manifest без pages — CliError, а не TypeError из countBuiltPages', async () => {
   const directory = await createTempDir();
   await writeFileIn(directory, 'app/page.tsx', 'export default function Page() { return null; }\n');
-  await writeFixturePackage(directory, '@angarika/render-react', {
+  await writeFixturePackage(directory, '@angarika/render', {
     'build-pages.js': 'export function buildPages() { return Promise.resolve({ hash: "h" }); }\n',
   });
 
@@ -118,7 +118,7 @@ it('manifest без pages — CliError, а не TypeError из countBuiltPages',
 it('manifest с не-массивом pages — CliError', async () => {
   const directory = await createTempDir();
   await writeFileIn(directory, 'app/page.tsx', 'export default function Page() { return null; }\n');
-  await writeFixturePackage(directory, '@angarika/render-react', {
+  await writeFixturePackage(directory, '@angarika/render', {
     'build-pages.js':
       'export function buildPages() { return Promise.resolve({ hash: "h", pages: "x" }); }\n',
   });

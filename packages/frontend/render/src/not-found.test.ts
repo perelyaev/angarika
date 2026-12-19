@@ -39,7 +39,7 @@ describe('createPageHandler: notFound', () => {
   let debug: PageDebugInfo[] = [];
 
   beforeAll(async () => {
-    tempRoot = await createTempProject('render-react-not-found-');
+    tempRoot = await createTempProject('render-not-found-');
     const buildDir = join(tempRoot, 'pages');
     await writeFileTree(buildDir, {
       'layout.js': ROOT_LAYOUT,

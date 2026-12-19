@@ -15,7 +15,7 @@
 - `StoragePort` оправдан: память и SQLite.
 - `CryptoPort`/`ValidatorPort` не расширяются «на будущее»; решения о
   заморозке/удалении фиксируются здесь, а не в коде.
-- Build-контракт `@angarika/render-react/build-pages` (`BuildPagesApi`)
+- Build-контракт `@angarika/render/build-pages` (`BuildPagesApi`)
   используется CLI через type-only import; рантайм остаётся динамическим,
   чтобы CLI не тянул React.
 - `clean` — явный параметр build-контракта. Watch передаёт `clean: false`,

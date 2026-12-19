@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "@angarika/db": "workspace:^",
-    "@angarika/render-react": "workspace:^",
+    "@angarika/render": "workspace:^",
     "@angarika/sqlite": "workspace:^",
     "@types/node": "^26.6.11",
     "typescript": "5.9.3",

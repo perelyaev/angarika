@@ -29,7 +29,7 @@
 5. **Порт `PageRenderer`** в `@angarika/render`: `render(node, props) → string`.
    Порт нужен, чтобы рендерер был сменным, но вторая реализация не обещается
    заранее.
-6. **Рендерер по умолчанию — React.** `@angarika/render-react` использует
+6. **Рендерер по умолчанию — React.** `@angarika/render` использует
    `renderToStaticMarkup`. JSX компилирует сборщик. `react` и `react-dom` —
    зависимости только этого пакета.
 7. **Альтернативные рендереры:**
@@ -52,20 +52,20 @@
 
 ## Пакеты
 
-| Пакет                    | Роль                                                  | Зависимости          |
-| ------------------------ | ----------------------------------------------------- | -------------------- |
-| `@angarika/app-router`   | скан `src/app/`, дерево layout'ов, IR, ошибки сканера | ноль                 |
-| `@angarika/render`       | порт `PageRenderer`, экранирование, `raw()`           | ноль                 |
-| `@angarika/render-react` | адаптер по умолчанию: `renderToStaticMarkup`          | `react`, `react-dom` |
-| `@angarika/render-html`  | адаптер без фреймворка                                | ноль                 |
-| `@angarika/islands`      | клиентский загрузчик островов                         | ноль                 |
-| `@angarika/core`         | без изменений                                         | ноль                 |
+| Пакет                   | Роль                                                  | Зависимости          |
+| ----------------------- | ----------------------------------------------------- | -------------------- |
+| `@angarika/app-router`  | скан `src/app/`, дерево layout'ов, IR, ошибки сканера | ноль                 |
+| `@angarika/render`      | порт `PageRenderer`, экранирование, `raw()`           | ноль                 |
+| `@angarika/render`      | адаптер по умолчанию: `renderToStaticMarkup`          | `react`, `react-dom` |
+| `@angarika/render-html` | адаптер без фреймворка                                | ноль                 |
+| `@angarika/islands`     | клиентский загрузчик островов                         | ноль                 |
+| `@angarika/core`        | без изменений                                         | ноль                 |
 
 ## Порядок работ
 
 - **R1** `@angarika/app-router` — сканер и IR. Не зависит от рендерера.
 - **R2** `@angarika/render` — порт и экранирование. Не зависит от R1.
-- **R3** `@angarika/render-react` — SSG страниц и layout'ов. Зависит от R1 и R2.
+- **R3** `@angarika/render` — SSG страниц и layout'ов. Зависит от R1 и R2.
 - **R4** `@angarika/islands` и сборка реестра островов. Зависит от R3.
 - **R5** `@angarika/render-html`. Зависит от R2, параллельно с R3–R4.
 - **Потом:** генерация папок из `@angarika/schema` (`make api`), миграция
