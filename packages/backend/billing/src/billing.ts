@@ -139,6 +139,10 @@ export interface PollOutboxResult {
 }
 
 export interface BillingOptions {
+  /**
+   * Открытое соединение node:sqlite. Runtime billing Node-only; этот тип не
+   * является частью переносимого доменного контракта.
+   */
   readonly db: DatabaseSync;
   readonly provider: PaymentProvider;
   readonly providerName: string;
@@ -345,6 +349,9 @@ function safeInteger(value: number, field: string, minimum: number): number {
 
 export function createBilling(options: BillingOptions): Billing {
   const { db, provider } = options;
+  // Соединение принадлежит вызывающему; включаем FK на каждом соединении,
+  // чтобы рестарт/второе соединение не теряли ссылочную целостность.
+  db.exec('PRAGMA foreign_keys = ON');
   const providerName = requiredString(options.providerName, 'providerName');
   const now = options.now ?? Date.now;
   const maxOutboxAttempts = options.maxOutboxAttempts ?? 5;
@@ -453,6 +460,9 @@ export function createBilling(options: BillingOptions): Billing {
       }
       const at = now();
       withTransaction(db, () => {
+        if (findInvoiceRow(id) !== undefined) {
+          throw new RangeError(`billing: invoice ${id} уже существует`);
+        }
         db.prepare(
           `INSERT INTO billing_invoices
             (id, customer_id, currency, status, total_minor, created_at, updated_at)

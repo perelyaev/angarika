@@ -142,6 +142,27 @@ describe('createBilling: счета и startPayment', () => {
     ).rejects.toBeInstanceOf(RangeError);
   });
 
+  it('invoiceId уникален: повторный и параллельный createInvoice не создают второй счёт', async () => {
+    const db = freshDb();
+    const billing = makeBilling(db, countingProvider().provider);
+    const input = {
+      id: 'inv_unique',
+      customerId: 'customer-host-1',
+      currency: 'RUB',
+      items: [{ description: 'A item', quantity: 1, unitAmountMinor: 500 }],
+    };
+    const results = await Promise.allSettled([
+      billing.createInvoice(input),
+      billing.createInvoice(input),
+    ]);
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+    const row = db
+      .prepare("SELECT COUNT(*) AS count FROM billing_invoices WHERE id = 'inv_unique'")
+      .get() as { readonly count: number };
+    expect(row.count).toBe(1);
+  });
+
   it('startPayment идемпотентен по attemptId и передаёт metadata в провайдер', async () => {
     const db = freshDb();
     const counted = countingProvider();
@@ -370,6 +391,51 @@ describe('createBilling: inbox, ledger и outbox', () => {
       expect(await second.listLedger('inv_1')).toHaveLength(1);
       await expect(second.apply(event)).resolves.toBe('duplicate');
       expect(await second.listLedger('inv_1')).toHaveLength(1);
+      secondDb.close();
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('рестарт SQLite: pending outbox подбирается после reopen ровно один раз', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'angarika-billing-outbox-restart-'));
+    const path = join(directory, 'app.sqlite');
+    try {
+      const provider = createMemoryPaymentProvider({ secret: SECRET });
+      const firstDb = new DatabaseSync(path);
+      firstDb.exec(billingSchemaMigration.up);
+      const first = makeBilling(firstDb, provider);
+      await issueInvoice(first);
+      await first.startPayment({ invoiceId: 'inv_1', attemptId: 'att_1', returnUrl: '/return' });
+      const event = succeededEvent({ id: 'evt_outbox_restart' });
+      await first.apply(event);
+      firstDb.close();
+
+      const secondDb = new DatabaseSync(path);
+      const second = makeBilling(secondDb, provider);
+      const foreignKeys = secondDb.prepare('PRAGMA foreign_keys').get() as {
+        readonly foreign_keys: number;
+      };
+      expect(foreignKeys.foreign_keys).toBe(1);
+      const deliveredKeys = new Set<string>();
+      const calls: string[] = [];
+      const handler = (effect: { readonly effectKey: string }): void => {
+        if (deliveredKeys.has(effect.effectKey)) throw new Error('duplicate effect');
+        deliveredKeys.add(effect.effectKey);
+        calls.push(effect.effectKey);
+      };
+
+      await expect(second.pollOutbox({ handler })).resolves.toEqual({
+        delivered: 1,
+        failed: 0,
+        dead: 0,
+      });
+      await expect(second.pollOutbox({ handler })).resolves.toEqual({
+        delivered: 0,
+        failed: 0,
+        dead: 0,
+      });
+      expect(calls).toEqual(['memory:evt_outbox_restart:payment.succeeded']);
       secondDb.close();
     } finally {
       rmSync(directory, { recursive: true, force: true });

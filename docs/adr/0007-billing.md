@@ -24,6 +24,11 @@ at-least-once доставку, но не транзакционную идем�
   (`node:sqlite`), а не `StoragePort`: `StoragePort` остаётся для
   нетранзакционных данных (кэш, сессии, заметки). Это закрепляет прецедент
   `queue-sqlite` как общий принцип.
+- Runtime сейчас принимает открытое `DatabaseSync` в `createBilling`: это
+  Node-only деталь адаптера, а не переносимый доменный контракт. Публичный
+  API не реэкспортирует типы `node:sqlite`; при появлении второго runtime
+  адаптер скроется за прозрачным интерфейсом (id/числа/строки). На каждом
+  переданном соединении `createBilling` включает `PRAGMA foreign_keys = ON`.
 - Миграции — через `@angarika/migrations` с checksum и строгим порядком.
   Идентификатор `002_billing_schema` выбран после `001_queue_schema`, чтобы
   биллинг можно было добавлять в уже мигрированную БД очереди.
@@ -133,6 +138,9 @@ Partial unique index `billing_inbox_one_resolution` по `event_id` для
   `attempts`, `next_attempt_at`, `last_error`, `delivered_at`.
   Мёртвые эффекты наблюдаемы через `listDead()` (id, effect_key, invoice_id,
   тип, payload, attempts, last_error).
+- `pending`-эффект переживает рестарт процесса: после reopen БД
+  `pollOutbox` подбирает закоммиченную строку; повторный poll её уже не
+  видит. Это отдельный тест от restart-теста inbox/ledger.
 
 ### Ledger — иммутабельность и traceability
 
@@ -155,7 +163,11 @@ void`; refund-статусы зарезервированы под компен�
 - `billing_invoices` — строковый `customer_id`, closed `status`, `currency`
   (ISO 4217, заглавные), `total_minor`. `total_minor` равен сумме
   `billing_invoice_items.amount_minor`; сервис проверяет и пишет итог в той же
-  транзакции, что и строки счёта.
+  транзакции, что и строки счёта. `id` — `TEXT PRIMARY KEY` (SQLite создаёт
+  для него unique autoindex): invoiceId уникален, повторный/конкурентный
+  `createInvoice` с тем же id не создаёт второй счёт; runtime проверяет
+  существующий id до INSERT и отдаёт `RangeError`, а PK остаётся последней
+  защитой при гонке.
 - `billing_invoice_items` — строки счёта с `quantity`,
   `unit_amount_minor`, `amount_minor = quantity * unit_amount_minor` и
   позицией.
@@ -171,6 +183,9 @@ void`; refund-статусы зарезервированы под компен�
   signed `amount_minor`, triggers на UPDATE/DELETE.
 - `billing_outbox` — `effect_key UNIQUE`, `invoice_id`, `inbox_id`,
   `effect_type`, `payload_json`, статус/попытки/ошибка.
+- `listInbox`/`listLedger`/`listDead` сейчас ограничиваются `limit` без
+  курсора: объём ограничен срезом/retention; при росте появится cursor-
+  пагинация, форма ответа станет страницей.
 
 ## Деньги
 
