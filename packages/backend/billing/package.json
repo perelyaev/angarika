@@ -47,6 +47,7 @@
   "peerDependencies": {
     "@angarika/core": "^1.21.0",
     "@angarika/payments": "^1.21.0",
+    "@angarika/queue": "^1.21.0",
     "vitest": "^3.2.4"
   },
   "peerDependenciesMeta": {
@@ -54,6 +55,9 @@
       "optional": true
     },
     "@angarika/payments": {
+      "optional": true
+    },
+    "@angarika/queue": {
       "optional": true
     },
     "vitest": {
@@ -64,6 +68,7 @@
     "@angarika/core": "workspace:^",
     "@angarika/node": "workspace:^",
     "@angarika/payments": "workspace:^",
+    "@angarika/queue": "workspace:^",
     "@angarika/storage-sqlite": "workspace:^",
     "@types/node": "^26.6.11",
     "typescript": "5.9.3",

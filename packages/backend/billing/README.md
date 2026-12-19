@@ -78,6 +78,24 @@ app.get('/billing/admin/inbox', listInboxRoute(billing, { admin, limit: 20 }));
 app.get('/billing/admin/outbox/dead', listDeadRoute(billing, { admin, limit: 20 }));
 ```
 
+Фича монтируется одной строкой и сама владеет consumer/poll lifecycle:
+
+```ts
+app.mount(createBillingFeature(), {
+  billing,
+  queue,
+  customerId: auth.customerId,
+  canAccessInvoice: auth.canAccessInvoice,
+  admin,
+  onOutboxEffect: deliverReceipt,
+});
+```
+
+`start()` открывает `queue.openConsumer()` и запускает pollOutbox; `stop()`
+останавливает только их и ждёт in-flight. Store, queue и provider остаются
+во владении хоста; `billingSchemaMigration` только декларируется, SQL
+применяет хост.
+
 `createInvoice` в HTTP: `invoiceId` — ключ идемпотентности, повтор того же
 содержимого возвращает существующий счёт (`200`), другой content — `409`.
 `invoiceId` публично проверяем на существование (`409` на занятый id при

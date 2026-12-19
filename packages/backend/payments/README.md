@@ -47,6 +47,15 @@ HTTP-заголовки регистронезависимы; в спеке пр
 использует структурный контекст запроса: runtime-импорта и type-импорта ядра
 в корне нет; HTTP-привязка с HttpError живёт в `./http`.
 
+```ts
+import { createPaymentWebhookFeature } from '@angarika/payments/http';
+
+app.mount(createPaymentWebhookFeature(), { provider, queue });
+```
+
+`createPaymentWebhookFeature` — тонкая feature-привязка: один POST-маршрут
+`/payments/webhook` с `rawBody: true`; lifecycle и владения queue у неё нет.
+
 Вебхук принимает `{ queue }` или `{ onEvent }`: 200 отдаётся только после
 durable-сохранения события; без приёмника или при ошибке enqueue — 500.
 

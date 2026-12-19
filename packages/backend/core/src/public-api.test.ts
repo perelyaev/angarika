@@ -20,6 +20,7 @@ describe('публичный API core', () => {
         "createRequestId",
         "decodeBase64Url",
         "defaultMessages",
+        "defineFeature",
         "encodeBase64Url",
         "errorCodes",
         "isLogLevel",

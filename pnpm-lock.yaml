@@ -131,6 +131,9 @@ importers:
       '@angarika/payments':
         specifier: workspace:^
         version: link:../payments
+      '@angarika/queue':
+        specifier: workspace:^
+        version: link:../queue
       '@angarika/storage-sqlite':
         specifier: workspace:^
         version: link:../storage-sqlite

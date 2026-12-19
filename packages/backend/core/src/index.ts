@@ -10,6 +10,15 @@ export {
 export { requireAuth, requireRole, type AuthPort, type Guard, type Principal } from './auth.js';
 export { Context, type Params, type RedirectStatus } from './context.js';
 export {
+  defineFeature,
+  type FeatureDefinition,
+  type FeatureHealth,
+  type FeatureHealthStatus,
+  type FeatureInstance,
+  type FeatureMigration,
+  type FeatureRoute,
+} from './feature.js';
+export {
   HttpError,
   toErrorResponse,
   toRawErrorResponse,

@@ -720,18 +720,27 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
     });
   });
 
-  const readyPromise = new Promise<void>((resolve, reject) => {
-    const onError = (error: Error): void => {
-      reject(error);
-    };
+  const readyPromise = (async (): Promise<void> => {
+    await new Promise<void>((resolve, reject) => {
+      const onError = (error: Error): void => {
+        reject(error);
+      };
 
-    server.once('error', onError);
-    server.listen(options.port ?? 3000, options.host ?? '0.0.0.0', () => {
-      server.off('error', onError);
-      options.onReady?.(server);
-      resolve();
+      server.once('error', onError);
+      server.listen(options.port ?? 3000, options.host ?? '0.0.0.0', () => {
+        server.off('error', onError);
+        options.onReady?.(server);
+        resolve();
+      });
     });
-  });
+    try {
+      await app.start();
+    } catch (error) {
+      server.close();
+      await app.stop().catch(() => undefined);
+      throw error;
+    }
+  })();
 
   function forceClose(): void {
     server.closeAllConnections();
@@ -742,7 +751,7 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
     if (shutdownPromise !== null) return shutdownPromise;
     shuttingDown = true;
 
-    shutdownPromise = new Promise<ShutdownResult>((resolve) => {
+    const drained = new Promise<ShutdownResult>((resolve) => {
       let settled = false;
       // Таймер живёт в контейнере: settle() вызывается и до его создания
       // (когда соединений не осталось), а const-переменная в этот момент
@@ -797,6 +806,16 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
       }, shutdownTimeout);
 
       for (const socket of connections.keys()) socket.once('close', check);
+    });
+    shutdownPromise = drained.then(async (result) => {
+      try {
+        await app.stop();
+      } catch (error) {
+        app.logger.error('app.stop', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+      return result;
     });
 
     return shutdownPromise;

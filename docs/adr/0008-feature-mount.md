@@ -1,6 +1,7 @@
 # ADR 0008: `defineFeature` + `mount` — контракт фичи из инвентаризации
 
-Статус: черновик контракта на ревью; уточнён 2026-12-19 под составную архитектуру.
+Статус: принято; контракт `defineFeature`/`mount` и пилоты billing +
+payments-webhook реализованы 2026-12-19.
 
 > **Граница документа.** Здесь описана только необязательная привязка
 > автономного модуля к `@angarika/core`. То, как сам модуль используется без
@@ -261,6 +262,27 @@ lifecycle: start фич до готовности, после HTTP drain — sto
 - применение SQL внутри core: фича только объявляет миграции, раннер и
   адаптер остаются явными зависимостями;
 - автоматическое версионирование/публикация пакетов.
+
+## Реализация (2026-12-19)
+
+- Core: `defineFeature`/`FeatureInstance`/`FeatureRoute`/`FeatureMigration` в
+  `feature.ts`; `App.mount(feature, deps)` регистрирует routes сразу,
+  повторный mount и mount после start отклоняются. `App.start()` стартует
+  фичи в порядке монтирования, ошибка откатывает уже запущенные;
+  `App.stop()` идёт в обратном порядке, идемпотентен и агрегирует ошибки
+  stop. `App.health()` возвращает худший статус, checks по именам фич и
+  `details.features` с полными отчётами; `App.featureMigrations()` — только
+  декларации.
+- `@angarika/node`: `handle.ready()` ждёт `app.start()`, а `shutdown()`
+  после HTTP drain вызывает `app.stop()`.
+- Billing: `createBillingFeature()` из `@angarika/billing/http`; routes
+  invoices/payments + опциональные admin routes; `start()` открывает свой
+  `queue.openConsumer()` и запускает poll, `stop()` останавливает их и ждёт
+  in-flight; store/queue/provider принадлежат хосту и не закрываются.
+- Payments: `createPaymentWebhookFeature()` из `@angarika/payments/http`;
+  один `POST /payments/webhook` с `rawBody: true`, без lifecycle.
+- `queue-worker` и `hub` ещё не переведены на feature-контракт; это
+  остаток критерия 2 `framework-finish.md`.
 
 ## Semver и последствия
 

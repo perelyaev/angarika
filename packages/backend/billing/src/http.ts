@@ -1,13 +1,26 @@
-import { HttpError, type Context, type Handler } from '@angarika/core';
+import {
+  HttpError,
+  defineFeature,
+  type Context,
+  type FeatureDefinition,
+  type FeatureHealth,
+  type FeatureHealthStatus,
+  type FeatureRoute,
+  type Handler,
+} from '@angarika/core';
+import type { QueueConsumer, QueuePort } from '@angarika/queue';
+import type { PaymentEvent } from '@angarika/payments';
 import {
   BillingError,
   type Billing,
   type BillingInboxEvent,
+  type BillingOutboxHandler,
   type BillingOutboxDeadEffect,
   type CreateInvoiceInput,
   type CreateInvoiceItemInput,
   type Invoice,
 } from './billing.js';
+import { billingSchemaMigration } from './migrations.js';
 import type { BillingInboxStatus } from './types.js';
 
 export type BillingCustomerIdResolver = (
@@ -283,5 +296,159 @@ export function listDeadRoute(billing: Billing, options: BillingAdminRouteOption
       ...(checked.limit === undefined ? {} : { limit: checked.limit }),
     });
     return ctx.json(effects);
+  });
+}
+
+export interface BillingFeatureDeps {
+  /** Автономный доменный сервис; его store/соединение принадлежат хосту. */
+  readonly billing: Billing;
+  /** Очередь платежных событий; фича только открывает/закрывает свой consumer. */
+  readonly queue: QueuePort;
+  readonly customerId: BillingCustomerIdResolver;
+  readonly canAccessInvoice: BillingInvoiceAccess;
+  /** Если задан, монтируются read-only admin-маршруты. */
+  readonly admin?: BillingAdminRouteOptions['admin'];
+  readonly adminLimit?: number;
+  readonly onOutboxEffect?: BillingOutboxHandler;
+  /** Интервал pollOutbox в мс; 0 отключает фоновый poll. По умолчанию 1000. */
+  readonly pollIntervalMs?: number;
+}
+
+/**
+ * Feature-привязка биллинга к Angarika.
+ *
+ * Домен, store, provider и queue получены извне и не закрываются фичей.
+ * start() открывает только свой consumer и запускает собственный poll;
+ * stop() останавливает их и дожидается in-flight, не закрывая адаптеры.
+ */
+export function createBillingFeature(): FeatureDefinition<BillingFeatureDeps> {
+  return defineFeature({
+    name: 'billing',
+    create(deps) {
+      const pollIntervalMs = deps.pollIntervalMs ?? 1000;
+      if (!Number.isSafeInteger(pollIntervalMs) || pollIntervalMs < 0) {
+        throw new TypeError('billing feature: pollIntervalMs должен быть неотрицательным целым');
+      }
+
+      const routes: FeatureRoute[] = [
+        {
+          method: 'POST',
+          path: '/billing/invoices',
+          handler: createInvoiceRoute(deps.billing, { customerId: deps.customerId }),
+          description: 'Create billing invoice (idempotent by invoiceId)',
+        },
+        {
+          method: 'GET',
+          path: '/billing/invoices/:id',
+          handler: getInvoiceRoute(deps.billing, {
+            customerId: deps.customerId,
+            canAccessInvoice: deps.canAccessInvoice,
+          }),
+        },
+        {
+          method: 'POST',
+          path: '/billing/invoices/:id/payments',
+          handler: startPaymentRoute(deps.billing, {
+            customerId: deps.customerId,
+            canAccessInvoice: deps.canAccessInvoice,
+          }),
+        },
+      ];
+      if (deps.admin !== undefined) {
+        const adminOptions: BillingAdminRouteOptions = {
+          admin: deps.admin,
+          ...(deps.adminLimit === undefined ? {} : { limit: deps.adminLimit }),
+        };
+        routes.push(
+          {
+            method: 'GET',
+            path: '/billing/admin/inbox',
+            handler: listInboxRoute(deps.billing, adminOptions),
+          },
+          {
+            method: 'GET',
+            path: '/billing/admin/outbox/dead',
+            handler: listDeadRoute(deps.billing, adminOptions),
+          },
+        );
+      }
+
+      let consumer: QueueConsumer | undefined;
+      let timer: ReturnType<typeof setInterval> | undefined;
+      let activePoll: Promise<void> | undefined;
+      let started = false;
+      let lastPollError: string | undefined;
+
+      const pollOnce = (): void => {
+        if (activePoll !== undefined) return;
+        const handler: BillingOutboxHandler = deps.onOutboxEffect ?? (() => undefined);
+        const current = deps.billing
+          .pollOutbox({ handler })
+          .then(() => {
+            lastPollError = undefined;
+          })
+          .catch((error: unknown) => {
+            lastPollError = error instanceof Error ? error.message : String(error);
+          })
+          .finally(() => {
+            if (activePoll === current) activePoll = undefined;
+          });
+        activePoll = current;
+      };
+
+      return {
+        routes,
+        migrations: [billingSchemaMigration],
+        async start() {
+          if (started) return;
+          const opened = await deps.queue.openConsumer(async (task) => {
+            if (task.name === 'payment.event') {
+              await deps.billing.apply(task.payload as PaymentEvent);
+            }
+          });
+          consumer = opened;
+          started = true;
+          if (pollIntervalMs > 0) {
+            timer = setInterval(pollOnce, pollIntervalMs);
+            timer.unref();
+          }
+        },
+        async stop() {
+          if (!started) return;
+          started = false;
+          if (timer !== undefined) {
+            clearInterval(timer);
+            timer = undefined;
+          }
+          const pending: Promise<unknown>[] = [];
+          if (activePoll !== undefined) pending.push(activePoll);
+          if (consumer !== undefined) pending.push(consumer.stop());
+          consumer = undefined;
+          const results = await Promise.allSettled(pending);
+          const failed = results.find((result) => result.status === 'rejected');
+          if (failed?.status === 'rejected') throw failed.reason;
+        },
+        async health(): Promise<FeatureHealth> {
+          const checks: Record<string, FeatureHealthStatus> = {};
+          let status: FeatureHealthStatus = 'ok';
+          let dead = 0;
+          let storeOk = true;
+          try {
+            dead = (await deps.billing.listDead({ limit: 100 })).length;
+          } catch {
+            storeOk = false;
+          }
+          checks.lifecycle = started ? 'ok' : 'unavailable';
+          checks.store = storeOk ? 'ok' : 'unavailable';
+          checks.consumer = started && consumer !== undefined ? 'ok' : 'unavailable';
+          checks.poll = lastPollError === undefined ? 'ok' : 'degraded';
+          checks.deadOutbox = dead === 0 ? 'ok' : 'degraded';
+
+          if (!started || !storeOk) status = 'unavailable';
+          else if (lastPollError !== undefined || dead > 0) status = 'degraded';
+          return { status, checks, details: { deadOutbox: dead } };
+        },
+      };
+    },
   });
 }
