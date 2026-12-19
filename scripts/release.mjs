@@ -98,6 +98,22 @@ function parseArgs(argv) {
   };
 }
 
+function envMs(name, fallback) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new Error(
+      `${name}: ожидается положительное число миллисекунд, получено ${JSON.stringify(raw)}`,
+    );
+  }
+  return parsed;
+}
+
+/** Пост-проверка публикации: registry/CDN может отставать на минуты. */
+const VERIFY_TIMEOUT_MS = envMs('RELEASE_VERIFY_TIMEOUT_MS', 120_000);
+const VERIFY_INTERVAL_MS = envMs('RELEASE_VERIFY_INTERVAL_MS', 2_000);
+
 function exec(command, args) {
   return execFileSync(command, args, { cwd: ROOT, encoding: 'utf8' }).trim();
 }
@@ -290,6 +306,39 @@ async function verifyTarball(name, version, meta) {
   }
 }
 
+/**
+ * Ждёт, пока registry отдаст версию и tarball с совпадающим integrity.
+ * Ошибки сети/частичной записи не считаются успехом; после дедлайна —
+ * явная ошибка, и релиз не ставит тег.
+ */
+async function waitForPublished(name, version) {
+  const deadline = Date.now() + VERIFY_TIMEOUT_MS;
+  let lastError;
+  let attempts = 0;
+  for (;;) {
+    attempts += 1;
+    try {
+      if (await isPublished(name, version)) {
+        console.log(`verified ${name}@${version} (${String(attempts)} проверок)`);
+        return;
+      }
+    } catch (error) {
+      lastError = error;
+    }
+    if (Date.now() >= deadline) {
+      const suffix =
+        lastError === undefined
+          ? ''
+          : `: ${lastError instanceof Error ? lastError.message : String(lastError)}`;
+      throw new Error(
+        `${name}@${version}: registry не подтвердил tarball за ${String(VERIFY_TIMEOUT_MS)} мс` +
+          suffix,
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, VERIFY_INTERVAL_MS));
+  }
+}
+
 /** `VERSION` в ядре — публичный API; он не должен отставать от манифеста. */
 function syncCoreVersion(version) {
   const source = readFileSync(CORE_INDEX, 'utf8');
@@ -405,10 +454,14 @@ async function main() {
       const message = String(error instanceof Error ? error.message : error);
       if (message.includes('already') || message.includes('EPUBLISHCONFLICT')) {
         console.warn(`skip ${name}@${packageVersion}: уже опубликован`);
-        continue;
+      } else {
+        throw error;
       }
-      throw error;
     }
+
+    // Публикация ещё не значит, что пакет уже доступен потребителю.
+    // Проверяем версию + tarball integrity и не ставим тег до успеха всех.
+    await waitForPublished(name, packageVersion);
   }
 
   // Тег — только после успешной публикации: он должен указывать на коммит,
@@ -422,6 +475,8 @@ async function main() {
 
   console.log(`готово: ${version}`);
 }
+
+export { isPublished, verifyTarball, waitForPublished };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   main().catch((error) => {
