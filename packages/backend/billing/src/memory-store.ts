@@ -18,6 +18,7 @@ import {
   BILLING_METADATA_INVOICE_ID,
   type BillingInboxStatus,
 } from './types.js';
+import { decodeCursor, pageOf } from './pagination.js';
 
 interface StoredOutbox {
   readonly id: number;
@@ -380,6 +381,50 @@ export function createMemoryBillingStore(): BillingStore {
           lastError: entry.lastError,
           createdAt: entry.createdAt,
         }));
+    },
+
+    async listInboxPage(input) {
+      const after = input.cursor === undefined ? 0 : decodeCursor(input.cursor);
+      const rows = inbox
+        .filter(
+          (entry) =>
+            entry.id > after && (input.status === undefined || entry.status === input.status),
+        )
+        .slice(0, input.limit + 1)
+        .map((entry) => ({ ...entry }));
+      return pageOf(rows, input.limit);
+    },
+
+    async listLedgerPage(input) {
+      const after = input.cursor === undefined ? 0 : decodeCursor(input.cursor);
+      const rows = ledger
+        .filter(
+          (entry) =>
+            entry.id > after &&
+            (input.invoiceId === undefined || entry.invoiceId === input.invoiceId),
+        )
+        .slice(0, input.limit + 1)
+        .map((entry) => ({ ...entry }));
+      return pageOf(rows, input.limit);
+    },
+
+    async listDeadPage(input) {
+      const after = input.cursor === undefined ? 0 : decodeCursor(input.cursor);
+      const rows = outbox
+        .filter((entry) => entry.status === 'dead' && entry.id > after)
+        .slice(0, input.limit + 1)
+        .map((entry): BillingOutboxDeadEffect => ({
+          id: entry.id,
+          effectKey: entry.effectKey,
+          invoiceId: entry.invoiceId,
+          inboxId: entry.inboxId,
+          effectType: entry.effectType,
+          payload: structuredClone(entry.payload),
+          attempts: entry.attempts,
+          lastError: entry.lastError,
+          createdAt: entry.createdAt,
+        }));
+      return pageOf(rows, input.limit);
     },
 
     async dueOutbox(input) {

@@ -195,6 +195,12 @@ export interface OutboxMarkFailedInput {
   readonly error: string;
 }
 
+export interface BillingPage<T> {
+  readonly items: readonly T[];
+  /** Непрозрачный курсор следующей страницы; отсутствует на последней. */
+  readonly nextCursor?: string;
+}
+
 /**
  * Доменный порт хранилища биллинга.
  *
@@ -221,6 +227,20 @@ export interface BillingStore {
   }): Promise<BillingInboxEvent[]>;
   listLedger(invoiceId?: string): Promise<BillingLedgerEntry[]>;
   listDead(input: { readonly limit: number }): Promise<BillingOutboxDeadEffect[]>;
+  listInboxPage(input: {
+    readonly status?: BillingInboxStatus;
+    readonly limit: number;
+    readonly cursor?: string;
+  }): Promise<BillingPage<BillingInboxEvent>>;
+  listLedgerPage(input: {
+    readonly invoiceId?: string;
+    readonly limit: number;
+    readonly cursor?: string;
+  }): Promise<BillingPage<BillingLedgerEntry>>;
+  listDeadPage(input: {
+    readonly limit: number;
+    readonly cursor?: string;
+  }): Promise<BillingPage<BillingOutboxDeadEffect>>;
 
   /** Только самый ранний pending каждой invoice, уже достигший now. */
   dueOutbox(input: {
@@ -255,6 +275,19 @@ export interface Billing extends PaymentEventConsumer {
   }): Promise<BillingInboxEvent[]>;
   listLedger(invoiceId?: string): Promise<BillingLedgerEntry[]>;
   listDead(options?: { readonly limit?: number }): Promise<BillingOutboxDeadEffect[]>;
+  listInboxPage(options?: {
+    readonly status?: BillingInboxStatus;
+    readonly limit?: number;
+    readonly cursor?: string;
+  }): Promise<BillingPage<BillingInboxEvent>>;
+  listLedgerPage(
+    invoiceId?: string,
+    options?: { readonly limit?: number; readonly cursor?: string },
+  ): Promise<BillingPage<BillingLedgerEntry>>;
+  listDeadPage(options?: {
+    readonly limit?: number;
+    readonly cursor?: string;
+  }): Promise<BillingPage<BillingOutboxDeadEffect>>;
   pollOutbox(options: PollOutboxOptions): Promise<PollOutboxResult>;
 }
 
@@ -465,6 +498,39 @@ export function createBilling(options: BillingOptions): Billing {
       const limit = listOptions.limit ?? 100;
       safeInteger(limit, 'limit', 1);
       return store.listDead({ limit });
+    },
+
+    async listInboxPage(listOptions = {}) {
+      const limit = listOptions.limit ?? 100;
+      safeInteger(limit, 'limit', 1);
+      const status = listOptions.status;
+      if (status !== undefined && !INBOX_STATUSES.includes(status)) {
+        throw new BillingError('invalid', 'billing: неизвестный статус inbox');
+      }
+      return store.listInboxPage({
+        ...(status === undefined ? {} : { status }),
+        limit,
+        ...(listOptions.cursor === undefined ? {} : { cursor: listOptions.cursor }),
+      });
+    },
+
+    async listLedgerPage(invoiceId, pageOptions = {}) {
+      const limit = pageOptions.limit ?? 100;
+      safeInteger(limit, 'limit', 1);
+      return store.listLedgerPage({
+        ...(invoiceId === undefined ? {} : { invoiceId }),
+        limit,
+        ...(pageOptions.cursor === undefined ? {} : { cursor: pageOptions.cursor }),
+      });
+    },
+
+    async listDeadPage(pageOptions = {}) {
+      const limit = pageOptions.limit ?? 100;
+      safeInteger(limit, 'limit', 1);
+      return store.listDeadPage({
+        limit,
+        ...(pageOptions.cursor === undefined ? {} : { cursor: pageOptions.cursor }),
+      });
     },
 
     async pollOutbox(pollOptions) {

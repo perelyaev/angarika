@@ -535,5 +535,71 @@ export function describeBillingStoreContract(label: string, factory: BillingStor
         },
       });
     });
+
+    it('пагинация: cursor не теряет и не дублирует строки, empty/limit/nextCursor согласованы', async () => {
+      const store = await factory();
+      for (const id of ['inv_p1', 'inv_p2', 'inv_p3']) {
+        await store.createInvoice(invoice(id));
+        expectReady(
+          await store.beginPayment({
+            invoiceId: id,
+            attemptId: `att_${id}`,
+            provider: 'memory',
+            now: 1000,
+          }),
+        );
+        await store.completePaymentAttempt({
+          attemptId: `att_${id}`,
+          providerPaymentId: `pay_${id}`,
+          now: 1100,
+        });
+        await store.applyEvent({
+          event: {
+            ...succeededEvent(`evt_${id}`, id, `att_${id}`),
+            paymentId: `pay_${id}`,
+          },
+          provider: 'memory',
+          rawBody: '{}',
+          now: 1200,
+        });
+      }
+
+      const first = await store.listInboxPage({ limit: 2 });
+      expect(first.items).toHaveLength(2);
+      expect(first.nextCursor).toBeDefined();
+      const second = await store.listInboxPage({ limit: 2, cursor: first.nextCursor ?? '' });
+      expect(second.items).toHaveLength(1);
+      expect(second.nextCursor).toBeUndefined();
+      const ids = [...first.items, ...second.items].map((entry) => entry.id);
+      expect(new Set(ids).size).toBe(3);
+      expect([...ids].sort((left, right) => left - right)).toEqual(ids);
+
+      // Фильтр по статусу сохраняется между страницами.
+      const appliedFirst = await store.listInboxPage({ status: 'applied', limit: 2 });
+      expect(appliedFirst.items.every((entry) => entry.status === 'applied')).toBe(true);
+      expect((await store.listInboxPage({ status: 'duplicate', limit: 2 })).items).toEqual([]);
+
+      const ledgerFirst = await store.listLedgerPage({ limit: 2 });
+      expect(ledgerFirst.items).toHaveLength(2);
+      const ledgerSecond = await store.listLedgerPage({
+        limit: 2,
+        cursor: ledgerFirst.nextCursor ?? '',
+      });
+      expect(ledgerSecond.items).toHaveLength(1);
+      expect(ledgerSecond.nextCursor).toBeUndefined();
+      expect([...ledgerFirst.items, ...ledgerSecond.items].map((entry) => entry.invoiceId)).toEqual(
+        ['inv_p1', 'inv_p2', 'inv_p3'],
+      );
+      expect(await store.listLedgerPage({ invoiceId: 'inv_p2', limit: 10 })).toMatchObject({
+        items: [{ invoiceId: 'inv_p2' }],
+      });
+
+      const deadPage = await store.listDeadPage({ limit: 10 });
+      expect(deadPage.items).toEqual([]);
+      expect(deadPage.nextCursor).toBeUndefined();
+      await expect(store.listInboxPage({ limit: 1, cursor: 'not-a-cursor' })).rejects.toThrow(
+        /cursor/u,
+      );
+    });
   });
 }

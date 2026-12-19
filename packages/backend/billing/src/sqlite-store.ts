@@ -21,6 +21,7 @@ import type {
   OutboxMarkFailedInput,
   PaymentAttempt,
 } from './billing.js';
+import { decodeCursor, pageOf } from './pagination.js';
 
 export interface SqliteBillingStoreOptions {
   /** Открытое соединение. Владелец соединения — вызывающий код. */
@@ -614,6 +615,64 @@ export function createSqliteBillingStore(options: SqliteBillingStoreOptions): Bi
         lastError: row.last_error,
         createdAt: row.created_at,
       }));
+    },
+
+    async listInboxPage(input) {
+      const after = input.cursor === undefined ? 0 : decodeCursor(input.cursor);
+      const rows =
+        input.status === undefined
+          ? (db
+              .prepare('SELECT * FROM billing_inbox_events WHERE id > ? ORDER BY id LIMIT ?')
+              .all(after, input.limit + 1) as unknown as readonly InboxRow[])
+          : (db
+              .prepare(
+                'SELECT * FROM billing_inbox_events WHERE status = ? AND id > ? ORDER BY id LIMIT ?',
+              )
+              .all(input.status, after, input.limit + 1) as unknown as readonly InboxRow[]);
+      return pageOf(rows.map(mapInbox), input.limit);
+    },
+
+    async listLedgerPage(input) {
+      const after = input.cursor === undefined ? 0 : decodeCursor(input.cursor);
+      const rows =
+        input.invoiceId === undefined
+          ? (db
+              .prepare('SELECT * FROM billing_ledger_entries WHERE id > ? ORDER BY id LIMIT ?')
+              .all(after, input.limit + 1) as unknown as readonly LedgerRow[])
+          : (db
+              .prepare(
+                `SELECT * FROM billing_ledger_entries
+                 WHERE invoice_id = ? AND id > ? ORDER BY id LIMIT ?`,
+              )
+              .all(input.invoiceId, after, input.limit + 1) as unknown as readonly LedgerRow[]);
+      return pageOf(rows.map(mapLedger), input.limit);
+    },
+
+    async listDeadPage(input) {
+      const after = input.cursor === undefined ? 0 : decodeCursor(input.cursor);
+      const rows = db
+        .prepare(
+          `SELECT id, effect_key, invoice_id, inbox_id, effect_type, payload_json,
+                  attempts, last_error, created_at
+           FROM billing_outbox
+           WHERE status = 'dead' AND id > ?
+           ORDER BY id LIMIT ?`,
+        )
+        .all(after, input.limit + 1) as unknown as readonly DeadOutboxRow[];
+      return pageOf(
+        rows.map((row) => ({
+          id: row.id,
+          effectKey: row.effect_key,
+          invoiceId: row.invoice_id,
+          inboxId: row.inbox_id,
+          effectType: row.effect_type,
+          payload: JSON.parse(row.payload_json) as unknown,
+          attempts: row.attempts,
+          lastError: row.last_error,
+          createdAt: row.created_at,
+        })),
+        input.limit,
+      );
     },
 
     async dueOutbox(input) {

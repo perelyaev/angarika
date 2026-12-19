@@ -13,9 +13,7 @@ import type { PaymentEvent } from '@angarika/payments';
 import {
   BillingError,
   type Billing,
-  type BillingInboxEvent,
   type BillingOutboxHandler,
-  type BillingOutboxDeadEffect,
   type CreateInvoiceInput,
   type CreateInvoiceItemInput,
   type Invoice,
@@ -192,6 +190,19 @@ function billingHttp(handler: Handler): Handler {
   };
 }
 
+function isProviderFailure(error: unknown): boolean {
+  if (error instanceof TypeError) return true;
+  if (error instanceof Error) {
+    return (
+      error.name === 'YooKassaHttpError' ||
+      error.name === 'AbortError' ||
+      error.name === 'TimeoutError' ||
+      error.message.startsWith('ЮKassa ')
+    );
+  }
+  return false;
+}
+
 /** POST /billing/invoices: host резолвит customerId, invoiceId — ключ идемпотентности. */
 export function createInvoiceRoute(billing: Billing, options: BillingCustomerOptions): Handler {
   const resolver = requireCustomerResolver(options);
@@ -251,18 +262,20 @@ export function startPaymentRoute(billing: Billing, options: BillingInvoiceRoute
       return ctx.json(attempt);
     } catch (error) {
       if (error instanceof BillingError) throw error;
-      // Сюда попадают сетевой/провайдерский сбой и сбой txn₂ после
-      // createPayment: pending-attempt уже durable, повторять нужно с тем же
-      // attemptId, а не генерировать новый.
+      const providerFailure = isProviderFailure(error);
+      // Сетевой/провайдерский сбой и сбой txn₂ после createPayment:
+      // pending-attempt уже durable, повторять нужно с тем же attemptId.
+      // Остальные (storage/internal) ошибки — 500, но с тем же безопасным
+      // советом: attemptId уже мог быть создан в txn₁.
       return ctx.json(
         {
           ok: false,
-          error: 'payment_provider_unavailable',
-          code: 'payment_provider_unavailable',
+          error: providerFailure ? 'payment_provider_unavailable' : 'billing_internal_error',
+          code: providerFailure ? 'payment_provider_unavailable' : 'billing_internal_error',
           requestId: ctx.requestId,
           retryWithSameAttemptId: true,
         },
-        { status: 502 },
+        { status: providerFailure ? 502 : 500 },
       );
     }
   });
@@ -279,11 +292,14 @@ export function listInboxRoute(billing: Billing, options: BillingAdminRouteOptio
   return billingHttp(async (ctx) => {
     await adminAllowed(checked, ctx);
     const status = ctx.query.get('status');
-    const events: readonly BillingInboxEvent[] = await billing.listInbox({
+    const cursor = ctx.query.get('cursor');
+    const page = await billing.listInboxPage({
       ...(status === null ? {} : { status: status as BillingInboxStatus }),
       ...(checked.limit === undefined ? {} : { limit: checked.limit }),
+      ...(cursor === null ? {} : { cursor }),
     });
-    return ctx.json(events);
+    if (page.nextCursor !== undefined) ctx.setResponseHeader('x-next-cursor', page.nextCursor);
+    return ctx.json(page.items);
   });
 }
 
@@ -292,10 +308,13 @@ export function listDeadRoute(billing: Billing, options: BillingAdminRouteOption
   const checked = requireAdmin(options);
   return billingHttp(async (ctx) => {
     await adminAllowed(checked, ctx);
-    const effects: readonly BillingOutboxDeadEffect[] = await billing.listDead({
+    const cursor = ctx.query.get('cursor');
+    const page = await billing.listDeadPage({
       ...(checked.limit === undefined ? {} : { limit: checked.limit }),
+      ...(cursor === null ? {} : { cursor }),
     });
-    return ctx.json(effects);
+    if (page.nextCursor !== undefined) ctx.setResponseHeader('x-next-cursor', page.nextCursor);
+    return ctx.json(page.items);
   });
 }
 

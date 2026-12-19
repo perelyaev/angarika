@@ -190,7 +190,7 @@ describe('billing HTTP adapter', () => {
       async createPayment(input: CreatePaymentInput) {
         if (fail) {
           fail = false;
-          throw new Error('provider unavailable');
+          throw new TypeError('provider unavailable');
         }
         return base.createPayment(input);
       },
@@ -226,6 +226,63 @@ describe('billing HTTP adapter', () => {
       providerPaymentId: 'pay_1',
       status: 'created',
     });
+  });
+
+  it('storage error → 500 с тем же retryWithSameAttemptId, не 502 провайдера', async () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(billingSchemaMigration.up);
+    const base = createSqliteBillingStore({ db });
+    const failingStore = {
+      ...base,
+      beginPayment: () => Promise.reject(new Error('storage unavailable')),
+    };
+    const billing = createBilling({
+      store: failingStore,
+      provider: createMemoryPaymentProvider({ secret: SECRET }),
+      providerName: 'memory',
+      now: () => 1000,
+    });
+    const app = appWith(billing);
+    await app.fetch(jsonRequest('/billing/invoices', invoiceBody, { 'x-customer': 'c1' }));
+    const response = await app.fetch(
+      jsonRequest(
+        '/billing/invoices/inv_http_1/payments',
+        { attemptId: 'att_http_500', returnUrl: '/return' },
+        { 'x-customer': 'c1' },
+      ),
+    );
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({
+      error: 'billing_internal_error',
+      retryWithSameAttemptId: true,
+    });
+  });
+
+  it('admin inbox: cursor-пагинация через x-next-cursor, тело остаётся массивом', async () => {
+    const app = appWith(freshBilling());
+    await app.fetch(jsonRequest('/billing/invoices', invoiceBody, { 'x-customer': 'c1' }));
+
+    const first = await app.fetch(
+      new Request('http://billing.test/billing/admin/inbox', { headers: { 'x-admin': '1' } }),
+    );
+    expect(first.status).toBe(200);
+    expect(Array.isArray(await first.json())).toBe(true);
+
+    const badCursor = await app.fetch(
+      new Request('http://billing.test/billing/admin/inbox?cursor=broken', {
+        headers: { 'x-admin': '1' },
+      }),
+    );
+    expect(badCursor.status).toBe(400);
+
+    const second = await app.fetch(
+      new Request('http://billing.test/billing/admin/outbox/dead', {
+        headers: { 'x-admin': '1' },
+      }),
+    );
+    expect(second.status).toBe(200);
+    expect(second.headers.get('x-next-cursor')).toBeNull();
+    await expect(second.json()).resolves.toEqual([]);
   });
 
   it('admin routes: колбэк обязателен при монтировании; false → 403; raw inbox с фильтром', async () => {

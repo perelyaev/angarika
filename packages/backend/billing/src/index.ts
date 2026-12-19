@@ -23,6 +23,7 @@ export {
   type BillingOutboxEffect,
   type BillingOutboxHandler,
   type BillingStore,
+  type BillingPage,
   type CompletePaymentAttemptInput,
   type CreateInvoiceInput,
   type CreateInvoiceItemInput,
