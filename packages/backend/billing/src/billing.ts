@@ -30,6 +30,19 @@ export class BillingError extends RangeError {
   }
 }
 
+/**
+ * Сбой провайдера на границе billing: сеть, таймаут, HTTP-ошибка,
+ * нечитаемый ответ или невалидный снимок. Класс объявлен в billing, чтобы
+ * автономный корень не импортировал `@angarika/payments` в рантайме;
+ * классификация — по типу ошибки, а не по её JS-имени.
+ */
+export class PaymentProviderError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'PaymentProviderError';
+  }
+}
+
 export interface CreateInvoiceItemInput {
   readonly id?: string;
   readonly description: string;
@@ -193,6 +206,8 @@ export interface OutboxMarkFailedInput {
   readonly nextAttemptAt: number;
   readonly dead: boolean;
   readonly error: string;
+  /** Момент фиксации сбоя; при `dead: true` становится временем смерти. */
+  readonly at: number;
 }
 
 export interface BillingPage<T> {
@@ -275,6 +290,16 @@ export interface Billing extends PaymentEventConsumer {
   }): Promise<BillingInboxEvent[]>;
   listLedger(invoiceId?: string): Promise<BillingLedgerEntry[]>;
   listDead(options?: { readonly limit?: number }): Promise<BillingOutboxDeadEffect[]>;
+  pollOutbox(options: PollOutboxOptions): Promise<PollOutboxResult>;
+}
+
+/**
+ * Расширение доменного сервиса cursor-страницами. Отдельный интерфейс, чтобы
+ * опубликованный `Billing` не получил новые обязательные методы: внешние
+ * реализации и моки продолжают компилироваться, а HTTP-адаптер и фича требуют
+ * именно `BillingWithPages`.
+ */
+export interface BillingWithPages extends Billing {
   listInboxPage(options?: {
     readonly status?: BillingInboxStatus;
     readonly limit?: number;
@@ -288,7 +313,6 @@ export interface Billing extends PaymentEventConsumer {
     readonly limit?: number;
     readonly cursor?: string;
   }): Promise<BillingPage<BillingOutboxDeadEffect>>;
-  pollOutbox(options: PollOutboxOptions): Promise<PollOutboxResult>;
 }
 
 const INBOX_STATUSES: readonly BillingInboxStatus[] = [
@@ -357,7 +381,7 @@ function paymentRejection(
   }
 }
 
-export function createBilling(options: BillingOptions): Billing {
+export function createBilling(options: BillingOptions): BillingWithPages {
   const { store, provider } = options;
   const providerName = requiredString(options.providerName, 'providerName');
   const now = options.now ?? Date.now;
@@ -452,15 +476,26 @@ export function createBilling(options: BillingOptions): Billing {
           [BILLING_METADATA_ATTEMPT_ID]: attemptId,
         },
       };
-      const snapshot: PaymentSnapshot = await provider.createPayment(paymentInput);
-      if (typeof snapshot.paymentId !== 'string' || snapshot.paymentId.trim() === '') {
-        throw new Error('billing: provider.createPayment вернул пустой paymentId');
-      }
-      if (snapshot.amount !== undefined && snapshot.amount !== attempt.amountMinor) {
-        throw new Error('billing: provider вернул другую сумму платежа');
-      }
-      if (snapshot.currency !== undefined && snapshot.currency !== attempt.currency) {
-        throw new Error('billing: provider вернул другую валюту платежа');
+      // Граница ошибки провайдера: сюда попадают только сетевой сбой, отказ
+      // API и невалидный снимок. Всё остальное (store, now, логика) остаётся
+      // за пределами try и не маскируется под недоступность провайдера.
+      let snapshot: PaymentSnapshot;
+      try {
+        snapshot = await provider.createPayment(paymentInput);
+        if (typeof snapshot.paymentId !== 'string' || snapshot.paymentId.trim() === '') {
+          throw new Error('billing: provider.createPayment вернул пустой paymentId');
+        }
+        if (snapshot.amount !== undefined && snapshot.amount !== attempt.amountMinor) {
+          throw new Error('billing: provider вернул другую сумму платежа');
+        }
+        if (snapshot.currency !== undefined && snapshot.currency !== attempt.currency) {
+          throw new Error('billing: provider вернул другую валюту платежа');
+        }
+      } catch (error) {
+        if (error instanceof PaymentProviderError) throw error;
+        throw new PaymentProviderError('billing: платёжный провайдер недоступен', {
+          cause: error,
+        });
       }
       return store.completePaymentAttempt({
         attemptId,
@@ -567,6 +602,7 @@ export function createBilling(options: BillingOptions): Billing {
               nextAttemptAt,
               dead: isDead,
               error: errorMessage,
+              at,
             });
             continue;
           }

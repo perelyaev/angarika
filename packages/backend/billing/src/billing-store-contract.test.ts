@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe } from 'vitest';
 import { describeBillingStoreContract } from './testing.js';
 import { createMemoryBillingStore } from './memory-store.js';
-import { billingSchemaMigration } from './migrations.js';
+import { billingOutboxDeadAtMigration, billingSchemaMigration } from './migrations.js';
 import { createSqliteBillingStore } from './sqlite-store.js';
 
 const opened: DatabaseSync[] = [];
@@ -25,6 +25,7 @@ describe('BillingStore: два адаптера проходят один кон
     opened.push(db);
     db.exec('PRAGMA foreign_keys = ON');
     db.exec(billingSchemaMigration.up);
+    db.exec(billingOutboxDeadAtMigration.up);
     return createSqliteBillingStore({ db });
   });
 });

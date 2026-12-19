@@ -3,8 +3,9 @@
 Отдельный продуктовый слой над `@angarika/payments`: счета, попытки оплаты,
 append-only ledger и надёжные эффекты через SQLite inbox/outbox.
 
-Статус: реализованы [ADR 0007](../../../docs/adr/0007-billing.md), миграция
-`002_billing_schema`, `createBilling`, inbox-консьюмер и `pollOutbox`.
+Статус: реализованы [ADR 0007](../../../docs/adr/0007-billing.md), миграции
+`002_billing_schema` и `003_billing_outbox_dead_at`, `createBilling`,
+inbox-консьюмер и `pollOutbox`.
 
 ```ts
 import { MigrationRunner } from '@angarika/migrations';
@@ -42,7 +43,11 @@ await billing.pollOutbox({ handler: async (effect) => deliver(effect) });
 
 `apply()` возвращает `'applied'` для любого durable-зафиксированного исхода
 (включая `mismatch`/`failed` в inbox) и `'duplicate'` для повтора;
-`listInbox({ status })` показывает, что именно произошло. `pollOutbox`
+`listInbox({ status })` показывает, что именно произошло. `listInboxPage`,
+`listLedgerPage` и `listDeadPage` отдают `{ items, nextCursor? }`: inbox и
+ledger идут по `id`, dead — по `(dead_at, id)`, поэтому письмо, умершее после
+уже просмотренного курсора, не теряется. `listDead` использует тот же порядок.
+`pollOutbox`
 обрабатывает pending-эффекты в порядке вставки per-invoice, поддерживает
 `maxOutboxAttempts`/`outboxRetryDelayMs`, а `effectKey` передаёт получателю
 для идемпотентности. Сетевые вызовы провайдера и обработчик outbox выполняются
@@ -76,6 +81,9 @@ app.post('/billing/invoices/:id/payments', startPaymentRoute(billing, auth));
 const admin = (ctx) => ctx.principal?.roles?.includes('admin') === true;
 app.get('/billing/admin/inbox', listInboxRoute(billing, { admin, limit: 20 }));
 app.get('/billing/admin/outbox/dead', listDeadRoute(billing, { admin, limit: 20 }));
+// ?cursor=<x-next-cursor> — следующая страница; заголовок отдаётся только
+// когда страница не последняя. Кросс-доменному SPA нужен
+// exposeHeaders: ['x-next-cursor'] в @angarika/cors.
 ```
 
 Фича монтируется одной строкой и сама владеет consumer/poll lifecycle:
@@ -101,10 +109,13 @@ app.mount(createBillingFeature(), {
 `invoiceId` публично проверяем на существование (`409` на занятый id при
 другом содержимом), поэтому генерируйте его непредсказуемо (`inv_` +
 random-суффикс); содержимое счёта при этом не раскрывается.
-`startPayment` при сбое возвращает `502` с `retryWithSameAttemptId: true`:
-повторяйте с тем же `attemptId`. У ЮKassa таймаут 30 000 мс внутри запроса;
-клиентский таймаут должен это учитывать. Админские маршруты отдают сырые
-события (включая `rawBody`/payload) — их защита целиком на хосте.
+`startPayment` при сбое провайдера (`PaymentProviderError`: сеть, HTTP,
+невалидный снимок) возвращает `502 payment_provider_unavailable`, при сбое
+storage/логики — `500 billing_internal_error`. Оба ответа несут
+`retryWithSameAttemptId: true`: повторяйте с тем же `attemptId`, потому что
+pending-attempt и `idempotencyKey` уже durable. У ЮKassa таймаут 30 000 мс
+внутри запроса; клиентский таймаут должен это учитывать. Админские маршруты
+отдают сырые события (включая `rawBody`/payload) — их защита целиком на хосте.
 
 Demo-цепочка (`demo/backend/billing.ts`): payments webhook → SQLite queue →
 billing inbox/ledger → outbox. `demo/scripts/billing-simulate.mjs` — dev-only

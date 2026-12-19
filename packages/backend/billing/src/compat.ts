@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import {
   createBilling as createBillingWithStore,
-  type Billing,
   type BillingOptions,
+  type BillingWithPages,
 } from './billing.js';
 import { createSqliteBillingStore } from './sqlite-store.js';
 
@@ -19,7 +19,9 @@ export interface LegacySqliteBillingOptions extends Omit<BillingOptions, 'store'
   readonly db: DatabaseSync;
 }
 
-export function createBilling(options: BillingOptions | LegacySqliteBillingOptions): Billing {
+export function createBilling(
+  options: BillingOptions | LegacySqliteBillingOptions,
+): BillingWithPages {
   if ('store' in options) return createBillingWithStore(options);
 
   const { db, ...rest } = options;

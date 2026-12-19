@@ -12,7 +12,7 @@ import type {
   PaymentSnapshot,
 } from '@angarika/payments';
 import { createBilling, type Billing } from './billing.js';
-import { billingSchemaMigration } from './migrations.js';
+import { billingOutboxDeadAtMigration, billingSchemaMigration } from './migrations.js';
 import { createSqliteBillingStore } from './sqlite-store.js';
 
 const SECRET = 'billing-test-secret-123';
@@ -21,6 +21,7 @@ function freshDb(): DatabaseSync {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
   db.exec(billingSchemaMigration.up);
+  db.exec(billingOutboxDeadAtMigration.up);
   return db;
 }
 
@@ -378,6 +379,7 @@ describe('createBilling: inbox, ledger и outbox', () => {
       const firstDb = new DatabaseSync(path);
       firstDb.exec('PRAGMA foreign_keys = ON');
       firstDb.exec(billingSchemaMigration.up);
+      firstDb.exec(billingOutboxDeadAtMigration.up);
       const first = makeBilling(firstDb, provider);
       await issueInvoice(first);
       await first.startPayment({ invoiceId: 'inv_1', attemptId: 'att_1', returnUrl: '/return' });
@@ -405,6 +407,7 @@ describe('createBilling: inbox, ledger и outbox', () => {
       const provider = createMemoryPaymentProvider({ secret: SECRET });
       const firstDb = new DatabaseSync(path);
       firstDb.exec(billingSchemaMigration.up);
+      firstDb.exec(billingOutboxDeadAtMigration.up);
       const first = makeBilling(firstDb, provider);
       await issueInvoice(first);
       await first.startPayment({ invoiceId: 'inv_1', attemptId: 'att_1', returnUrl: '/return' });

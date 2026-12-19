@@ -2,6 +2,7 @@ import { BillingError } from './billing.js';
 import type { BillingPage } from './billing.js';
 
 const CURSOR_PREFIX = 'billing:';
+const DEAD_CURSOR_PREFIX = 'billing-dead:';
 
 /** Курсор — id последней строки страницы, закодированный как непрозрачная строка. */
 export function encodeCursor(id: number): string {
@@ -9,20 +10,53 @@ export function encodeCursor(id: number): string {
 }
 
 export function decodeCursor(cursor: string): number {
-  const invalid = (): BillingError =>
-    new BillingError('invalid', 'billing.cursor: недопустимый курсор');
-
-  if (cursor === '') throw invalid();
-  let decoded: string;
-  try {
-    decoded = Buffer.from(cursor, 'base64url').toString('utf8');
-  } catch {
-    throw invalid();
-  }
-  if (!decoded.startsWith(CURSOR_PREFIX)) throw invalid();
-  const id = Number(decoded.slice(CURSOR_PREFIX.length));
-  if (!Number.isSafeInteger(id) || id < 0) throw invalid();
+  const id = parseCursor(cursor, CURSOR_PREFIX, /^[0-9]+$/u);
+  if (encodeCursor(id) !== cursor) throw invalidCursor();
   return id;
+}
+
+export interface DeadCursor {
+  readonly deadAt: number;
+  readonly id: number;
+}
+
+/** Курсор dead-очереди: порядок смерти, затем id как tie-breaker. */
+export function encodeDeadCursor(cursor: DeadCursor): string {
+  return Buffer.from(
+    `${DEAD_CURSOR_PREFIX}${String(cursor.deadAt)}:${String(cursor.id)}`,
+    'utf8',
+  ).toString('base64url');
+}
+
+export function decodeDeadCursor(cursor: string): DeadCursor {
+  const decoded = decodeValue(cursor, DEAD_CURSOR_PREFIX);
+  const match = /^([0-9]+):([0-9]+)$/u.exec(decoded);
+  if (match === null) throw invalidCursor();
+  const deadAt = Number(match[1]);
+  const id = Number(match[2]);
+  if (!Number.isSafeInteger(deadAt) || !Number.isSafeInteger(id)) throw invalidCursor();
+  const parsed = { deadAt, id };
+  if (encodeDeadCursor(parsed) !== cursor) throw invalidCursor();
+  return parsed;
+}
+
+function invalidCursor(): BillingError {
+  return new BillingError('invalid', 'billing.cursor: недопустимый курсор');
+}
+
+function decodeValue(cursor: string, prefix: string): string {
+  if (cursor === '') throw invalidCursor();
+  const decoded = Buffer.from(cursor, 'base64url').toString('utf8');
+  if (!decoded.startsWith(prefix)) throw invalidCursor();
+  return decoded.slice(prefix.length);
+}
+
+function parseCursor(cursor: string, prefix: string, pattern: RegExp): number {
+  const raw = decodeValue(cursor, prefix);
+  if (!pattern.test(raw)) throw invalidCursor();
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value)) throw invalidCursor();
+  return value;
 }
 
 /**
@@ -37,4 +71,17 @@ export function pageOf<T extends { readonly id: number }>(
   const items = rows.slice(0, limit);
   const last = items[items.length - 1];
   return last === undefined ? { items } : { items, nextCursor: encodeCursor(last.id) };
+}
+
+/** Страница dead-очереди: курсор несёт и время смерти, и id. */
+export function deadPageOf<T extends { readonly id: number; readonly deadAt: number }>(
+  rows: readonly T[],
+  limit: number,
+): BillingPage<T> {
+  if (rows.length <= limit) return { items: rows };
+  const items = rows.slice(0, limit);
+  const last = items[items.length - 1];
+  return last === undefined
+    ? { items }
+    : { items, nextCursor: encodeDeadCursor({ deadAt: last.deadAt, id: last.id }) };
 }

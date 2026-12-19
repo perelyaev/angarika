@@ -5,7 +5,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MigrationRunner } from '@angarika/migrations';
 import { createSqliteMigrationStore } from '@angarika/storage-sqlite';
-import { BILLING_SCHEMA_MIGRATION_ID, billingSchemaMigration } from './migrations.js';
+import {
+  BILLING_OUTBOX_DEAD_AT_MIGRATION_ID,
+  BILLING_SCHEMA_MIGRATION_ID,
+  billingOutboxDeadAtMigration,
+  billingSchemaMigration,
+} from './migrations.js';
 
 const directories: string[] = [];
 
@@ -209,6 +214,53 @@ describe('billing schema migration 002_billing_schema', () => {
 
       const again = await runner.migrate();
       expect(again.applied.map((step) => step.id)).toEqual([BILLING_SCHEMA_MIGRATION_ID]);
+    } finally {
+      store.close();
+    }
+  });
+});
+
+describe('billing migration 003_billing_outbox_dead_at', () => {
+  it('апгрейдит существующую БД: dead_at=0 по умолчанию и индекс порядка смерти', async () => {
+    const path = databasePath();
+    const store = createSqliteMigrationStore({ path });
+    try {
+      const onlySchema = new MigrationRunner({ store, migrations: [billingSchemaMigration] });
+      await onlySchema.migrate();
+
+      const db = new DatabaseSync(path);
+      seedInvoice(db);
+      db.prepare(
+        `INSERT INTO billing_outbox
+          (effect_key, invoice_id, inbox_id, effect_type, payload_json, status, created_at)
+         VALUES ('yookassa:evt_1:payment.succeeded', 'inv_1', 1, 'payment.succeeded', '{}', 'pending', 1000)`,
+      ).run();
+      db.close();
+
+      const upgraded = new MigrationRunner({
+        store,
+        migrations: [billingSchemaMigration, billingOutboxDeadAtMigration],
+      });
+      const result = await upgraded.migrate();
+      expect(result.applied.map((step) => step.id)).toEqual([BILLING_OUTBOX_DEAD_AT_MIGRATION_ID]);
+
+      const check = new DatabaseSync(path);
+      try {
+        const row = check
+          .prepare(
+            "SELECT dead_at, (SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name = 'billing_outbox_dead_order') AS has_index FROM billing_outbox",
+          )
+          .get() as unknown as { dead_at: number; has_index: number };
+        expect(row.dead_at).toBe(0);
+        expect(row.has_index).toBe(1);
+        check.prepare('UPDATE billing_outbox SET dead_at = 42 WHERE id = 1').run();
+        const updated = check
+          .prepare('SELECT dead_at FROM billing_outbox WHERE id = 1')
+          .get() as unknown as { dead_at: number };
+        expect(updated.dead_at).toBe(42);
+      } finally {
+        check.close();
+      }
     } finally {
       store.close();
     }

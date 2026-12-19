@@ -166,3 +166,27 @@ export const billingSchemaMigration: Migration = {
     DROP TABLE billing_invoices;
   `,
 };
+
+/**
+ * Момент смерти outbox-эффекта.
+ *
+ * `dead` — более поздний статус строки, поэтому порядок по `id` не является
+ * порядком смерти: письмо с меньшим id может умереть после уже просмотренных
+ * страниц. Админский обход dead-очереди идёт по `(dead_at, id)` и не теряет
+ * такие письма.
+ */
+export const BILLING_OUTBOX_DEAD_AT_MIGRATION_ID = '003_billing_outbox_dead_at';
+
+export const billingOutboxDeadAtMigration: Migration = {
+  id: BILLING_OUTBOX_DEAD_AT_MIGRATION_ID,
+  up: `
+    ALTER TABLE billing_outbox ADD COLUMN dead_at INTEGER NOT NULL DEFAULT 0;
+
+    CREATE INDEX billing_outbox_dead_order
+      ON billing_outbox(status, dead_at, id);
+  `,
+  down: `
+    DROP INDEX billing_outbox_dead_order;
+    ALTER TABLE billing_outbox DROP COLUMN dead_at;
+  `,
+};

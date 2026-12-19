@@ -3,7 +3,7 @@ import { createApp } from '@angarika/core';
 import { createMemoryPaymentProvider } from '@angarika/payments';
 import type { CreatePaymentInput, PaymentProvider } from '@angarika/payments';
 import { DatabaseSync } from 'node:sqlite';
-import { createBilling, type Billing } from './billing.js';
+import { createBilling, type BillingWithPages } from './billing.js';
 import {
   createInvoiceRoute,
   getInvoiceRoute,
@@ -11,17 +11,19 @@ import {
   listInboxRoute,
   startPaymentRoute,
 } from './http.js';
-import { billingSchemaMigration } from './migrations.js';
+import { billingOutboxDeadAtMigration, billingSchemaMigration } from './migrations.js';
 import { createSqliteBillingStore } from './sqlite-store.js';
+import { BILLING_METADATA_ATTEMPT_ID, BILLING_METADATA_INVOICE_ID } from './types.js';
 
 const SECRET = 'http-billing-secret-123';
 
 function freshBilling(
   provider: PaymentProvider = createMemoryPaymentProvider({ secret: SECRET }),
-): Billing {
+): BillingWithPages {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
   db.exec(billingSchemaMigration.up);
+  db.exec(billingOutboxDeadAtMigration.up);
   return createBilling({
     store: createSqliteBillingStore({ db }),
     provider,
@@ -34,7 +36,7 @@ function customerOf(ctx: { readonly header: (name: string) => string | null }): 
   return ctx.header('x-customer') ?? undefined;
 }
 
-function appWith(billing: Billing) {
+function appWith(billing: BillingWithPages, adminLimit = 20) {
   const app = createApp();
   const customerId = (ctx: Parameters<typeof customerOf>[0]) => customerOf(ctx);
   app.post('/billing/invoices', createInvoiceRoute(billing, { customerId }));
@@ -56,12 +58,12 @@ function appWith(billing: Billing) {
     '/billing/admin/inbox',
     listInboxRoute(billing, {
       admin: (ctx) => ctx.header('x-admin') === '1',
-      limit: 20,
+      limit: adminLimit,
     }),
   );
   app.get(
     '/billing/admin/outbox/dead',
-    listDeadRoute(billing, { admin: (ctx) => ctx.header('x-admin') === '1', limit: 20 }),
+    listDeadRoute(billing, { admin: (ctx) => ctx.header('x-admin') === '1', limit: adminLimit }),
   );
   return app;
 }
@@ -190,7 +192,8 @@ describe('billing HTTP adapter', () => {
       async createPayment(input: CreatePaymentInput) {
         if (fail) {
           fail = false;
-          throw new TypeError('provider unavailable');
+          // Провайдер — публичный порт: обычная Error, не TypeError.
+          throw new Error('provider unavailable');
         }
         return base.createPayment(input);
       },
@@ -228,9 +231,41 @@ describe('billing HTTP adapter', () => {
     });
   });
 
+  it('сбой ответа провайдера (SyntaxError/пустой id/сумма) — это 502, а не 500', async () => {
+    const base = createMemoryPaymentProvider({ secret: SECRET });
+    const providerOf = (createPayment: PaymentProvider['createPayment']): PaymentProvider => ({
+      createPayment,
+      getPayment: (paymentId) => base.getPayment(paymentId),
+      handleWebhook: (body, headers) => base.handleWebhook(body, headers),
+    });
+    const cases: readonly PaymentProvider[] = [
+      providerOf(() => Promise.reject(new SyntaxError('Unexpected token < in JSON'))),
+      providerOf(() => Promise.resolve({ paymentId: '   ', status: 'pending' })),
+      providerOf(() => Promise.resolve({ paymentId: 'pay_1', status: 'pending', amount: 999 })),
+    ];
+
+    for (const provider of cases) {
+      const app = appWith(freshBilling(provider));
+      await app.fetch(jsonRequest('/billing/invoices', invoiceBody, { 'x-customer': 'c1' }));
+      const response = await app.fetch(
+        jsonRequest(
+          '/billing/invoices/inv_http_1/payments',
+          { attemptId: 'att_http_provider', returnUrl: '/return' },
+          { 'x-customer': 'c1' },
+        ),
+      );
+      expect(response.status).toBe(502);
+      expect(await response.json()).toMatchObject({
+        error: 'payment_provider_unavailable',
+        retryWithSameAttemptId: true,
+      });
+    }
+  });
+
   it('storage error → 500 с тем же retryWithSameAttemptId, не 502 провайдера', async () => {
     const db = new DatabaseSync(':memory:');
     db.exec(billingSchemaMigration.up);
+    db.exec(billingOutboxDeadAtMigration.up);
     const base = createSqliteBillingStore({ db });
     const failingStore = {
       ...base,
@@ -258,31 +293,127 @@ describe('billing HTTP adapter', () => {
     });
   });
 
-  it('admin inbox: cursor-пагинация через x-next-cursor, тело остаётся массивом', async () => {
-    const app = appWith(freshBilling());
+  it('TypeError из store — тоже 500: тип ошибки не делает её провайдерской', async () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(billingSchemaMigration.up);
+    db.exec(billingOutboxDeadAtMigration.up);
+    const base = createSqliteBillingStore({ db });
+    const failingStore = {
+      ...base,
+      beginPayment: () => Promise.reject(new TypeError('sqlite binding failed')),
+    };
+    const billing = createBilling({
+      store: failingStore,
+      provider: createMemoryPaymentProvider({ secret: SECRET }),
+      providerName: 'memory',
+      now: () => 1000,
+    });
+    const app = appWith(billing);
     await app.fetch(jsonRequest('/billing/invoices', invoiceBody, { 'x-customer': 'c1' }));
-
-    const first = await app.fetch(
-      new Request('http://billing.test/billing/admin/inbox', { headers: { 'x-admin': '1' } }),
+    const response = await app.fetch(
+      jsonRequest(
+        '/billing/invoices/inv_http_1/payments',
+        { attemptId: 'att_http_type', returnUrl: '/return' },
+        { 'x-customer': 'c1' },
+      ),
     );
-    expect(first.status).toBe(200);
-    expect(Array.isArray(await first.json())).toBe(true);
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({ error: 'billing_internal_error' });
+  });
 
-    const badCursor = await app.fetch(
-      new Request('http://billing.test/billing/admin/inbox?cursor=broken', {
-        headers: { 'x-admin': '1' },
-      }),
+  it('admin inbox/dead: x-next-cursor round-trip без потерь и дублей; тело — массив', async () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(billingSchemaMigration.up);
+    db.exec(billingOutboxDeadAtMigration.up);
+    const store = createSqliteBillingStore({ db });
+    const billing = createBilling({
+      store,
+      provider: createMemoryPaymentProvider({ secret: SECRET }),
+      providerName: 'memory',
+      now: () => 1000,
+    });
+
+    for (const n of [1, 2, 3] as const) {
+      const id = `inv_page_${String(n)}`;
+      const attemptId = `att_page_${String(n)}`;
+      await billing.createInvoice({
+        id,
+        customerId: 'c1',
+        currency: 'RUB',
+        items: [{ description: 'A item', quantity: 1, unitAmountMinor: 1000 }],
+      });
+      const attempt = await billing.startPayment({
+        invoiceId: id,
+        attemptId,
+        returnUrl: '/return',
+      });
+      await billing.apply({
+        id: `evt_page_${String(n)}`,
+        type: 'payment.succeeded',
+        paymentId: attempt.providerPaymentId ?? '',
+        amount: 1000,
+        currency: 'RUB',
+        metadata: {
+          [BILLING_METADATA_INVOICE_ID]: id,
+          [BILLING_METADATA_ATTEMPT_ID]: attemptId,
+        },
+      });
+    }
+
+    // Dead-строки умирают не в порядке id: 1 → 5000, 2 → 1000, 3 → 3000.
+    const due = await store.dueOutbox({ now: 1000, limit: 10 });
+    expect(due).toHaveLength(3);
+    const deathTimes = [5000, 1000, 3000];
+    for (const [index, row] of due.entries()) {
+      await store.markOutboxFailed({
+        id: row.id,
+        attempts: 5,
+        nextAttemptAt: 0,
+        dead: true,
+        error: `boom-${String(index)}`,
+        at: deathTimes[index] ?? 0,
+      });
+    }
+
+    const app = appWith(billing, 2);
+    const get = (path: string): Promise<Response> =>
+      app.fetch(new Request(`http://billing.test${path}`, { headers: { 'x-admin': '1' } }));
+
+    const inboxFirst = await get('/billing/admin/inbox');
+    const inboxFirstCursor = inboxFirst.headers.get('x-next-cursor');
+    expect(inboxFirst.status).toBe(200);
+    expect(inboxFirstCursor).not.toBeNull();
+    const inboxFirstBody = (await inboxFirst.json()) as { id: number }[];
+    expect(Array.isArray(inboxFirstBody)).toBe(true);
+    expect(inboxFirstBody).toHaveLength(2);
+
+    const inboxSecond = await get(
+      `/billing/admin/inbox?cursor=${encodeURIComponent(inboxFirstCursor ?? '')}`,
     );
+    const inboxSecondBody = (await inboxSecond.json()) as { id: number }[];
+    expect(inboxSecondBody).toHaveLength(1);
+    expect(inboxSecond.headers.get('x-next-cursor')).toBeNull();
+    const inboxIds = [...inboxFirstBody, ...inboxSecondBody].map((row) => row.id);
+    expect(new Set(inboxIds).size).toBe(3);
+
+    // Dead идёт по времени смерти: 2 (1000), 3 (3000), 1 (5000).
+    const deadFirst = await get('/billing/admin/outbox/dead');
+    const deadFirstCursor = deadFirst.headers.get('x-next-cursor');
+    expect(deadFirstCursor).not.toBeNull();
+    const deadFirstBody = (await deadFirst.json()) as { id: number; lastError: string }[];
+    expect(deadFirstBody).toHaveLength(2);
+    expect(deadFirstBody.map((row) => row.lastError)).toEqual(['boom-1', 'boom-2']);
+
+    const deadSecond = await get(
+      `/billing/admin/outbox/dead?cursor=${encodeURIComponent(deadFirstCursor ?? '')}`,
+    );
+    const deadSecondBody = (await deadSecond.json()) as { id: number; lastError: string }[];
+    expect(deadSecondBody).toHaveLength(1);
+    expect(deadSecondBody[0]?.lastError).toBe('boom-0');
+    expect(deadSecond.headers.get('x-next-cursor')).toBeNull();
+
+    const badCursor = await get('/billing/admin/inbox?cursor=broken');
     expect(badCursor.status).toBe(400);
-
-    const second = await app.fetch(
-      new Request('http://billing.test/billing/admin/outbox/dead', {
-        headers: { 'x-admin': '1' },
-      }),
-    );
-    expect(second.status).toBe(200);
-    expect(second.headers.get('x-next-cursor')).toBeNull();
-    await expect(second.json()).resolves.toEqual([]);
   });
 
   it('admin routes: колбэк обязателен при монтировании; false → 403; raw inbox с фильтром', async () => {

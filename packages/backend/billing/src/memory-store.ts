@@ -18,7 +18,7 @@ import {
   BILLING_METADATA_INVOICE_ID,
   type BillingInboxStatus,
 } from './types.js';
-import { decodeCursor, pageOf } from './pagination.js';
+import { deadPageOf, decodeCursor, decodeDeadCursor, pageOf } from './pagination.js';
 
 interface StoredOutbox {
   readonly id: number;
@@ -33,6 +33,8 @@ interface StoredOutbox {
   status: 'pending' | 'delivered' | 'dead';
   lastError: string | null;
   deliveredAt: number | null;
+  /** Момент перехода в dead; 0 — эффект ещё не умирал. */
+  deadAt: number;
 }
 
 const RESOLVED_INBOX_STATUSES: readonly BillingInboxStatus[] = [
@@ -48,6 +50,20 @@ function cloneInvoice(invoice: Invoice): Invoice {
 
 function cloneAttempt(attempt: PaymentAttempt): PaymentAttempt {
   return { ...attempt };
+}
+
+function deadEffectOf(entry: StoredOutbox): BillingOutboxDeadEffect {
+  return {
+    id: entry.id,
+    effectKey: entry.effectKey,
+    invoiceId: entry.invoiceId,
+    inboxId: entry.inboxId,
+    effectType: entry.effectType,
+    payload: structuredClone(entry.payload),
+    attempts: entry.attempts,
+    lastError: entry.lastError,
+    createdAt: entry.createdAt,
+  };
 }
 
 /**
@@ -322,6 +338,7 @@ export function createMemoryBillingStore(): BillingStore {
           status: 'pending',
           lastError: null,
           deliveredAt: null,
+          deadAt: 0,
         });
         return 'applied';
       }
@@ -369,18 +386,9 @@ export function createMemoryBillingStore(): BillingStore {
     async listDead(input) {
       return outbox
         .filter((entry) => entry.status === 'dead')
+        .sort((left, right) => left.deadAt - right.deadAt || left.id - right.id)
         .slice(0, input.limit)
-        .map((entry): BillingOutboxDeadEffect => ({
-          id: entry.id,
-          effectKey: entry.effectKey,
-          invoiceId: entry.invoiceId,
-          inboxId: entry.inboxId,
-          effectType: entry.effectType,
-          payload: structuredClone(entry.payload),
-          attempts: entry.attempts,
-          lastError: entry.lastError,
-          createdAt: entry.createdAt,
-        }));
+        .map(deadEffectOf);
     },
 
     async listInboxPage(input) {
@@ -409,22 +417,21 @@ export function createMemoryBillingStore(): BillingStore {
     },
 
     async listDeadPage(input) {
-      const after = input.cursor === undefined ? 0 : decodeCursor(input.cursor);
+      const after = input.cursor === undefined ? undefined : decodeDeadCursor(input.cursor);
       const rows = outbox
-        .filter((entry) => entry.status === 'dead' && entry.id > after)
+        .filter(
+          (entry) =>
+            entry.status === 'dead' &&
+            (after === undefined ||
+              entry.deadAt > after.deadAt ||
+              (entry.deadAt === after.deadAt && entry.id > after.id)),
+        )
+        .sort((left, right) => left.deadAt - right.deadAt || left.id - right.id)
         .slice(0, input.limit + 1)
-        .map((entry): BillingOutboxDeadEffect => ({
-          id: entry.id,
-          effectKey: entry.effectKey,
-          invoiceId: entry.invoiceId,
-          inboxId: entry.inboxId,
-          effectType: entry.effectType,
-          payload: structuredClone(entry.payload),
-          attempts: entry.attempts,
-          lastError: entry.lastError,
-          createdAt: entry.createdAt,
-        }));
-      return pageOf(rows, input.limit);
+        .map((entry) => ({ id: entry.id, deadAt: entry.deadAt, entry }));
+      const page = deadPageOf(rows, input.limit);
+      const items = page.items.map((row) => deadEffectOf(row.entry));
+      return page.nextCursor === undefined ? { items } : { items, nextCursor: page.nextCursor };
     },
 
     async dueOutbox(input) {
@@ -471,6 +478,7 @@ export function createMemoryBillingStore(): BillingStore {
       entry.status = input.dead ? 'dead' : 'pending';
       entry.nextAttemptAt = input.nextAttemptAt;
       entry.lastError = input.error;
+      if (input.dead) entry.deadAt = input.at;
     },
   };
 }

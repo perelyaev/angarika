@@ -462,6 +462,7 @@ export function describeBillingStoreContract(label: string, factory: BillingStor
         nextAttemptAt: 3500,
         dead: false,
         error: 'temporary',
+        at: 3400,
       });
       expect(await store.dueOutbox({ now: 3499, limit: 10 })).toEqual([]);
       const retried = await store.dueOutbox({ now: 3500, limit: 10 });
@@ -515,6 +516,7 @@ export function describeBillingStoreContract(label: string, factory: BillingStor
         nextAttemptAt: 0,
         dead: true,
         error: 'permanent',
+        at: 4300,
       });
       expect(await store.dueOutbox({ now: 5000, limit: 10 })).toEqual([]);
       const dead = await store.listDead({ limit: 10 });
@@ -599,6 +601,65 @@ export function describeBillingStoreContract(label: string, factory: BillingStor
       expect(deadPage.nextCursor).toBeUndefined();
       await expect(store.listInboxPage({ limit: 1, cursor: 'not-a-cursor' })).rejects.toThrow(
         /cursor/u,
+      );
+    });
+
+    it('dead-пагинация идёт по времени смерти: письмо, умершее позже, не теряется', async () => {
+      const store = await factory();
+      const invoices = ['inv_d1', 'inv_d2', 'inv_d3'];
+      for (const id of invoices) {
+        await store.createInvoice(invoice(id));
+        expectReady(
+          await store.beginPayment({
+            invoiceId: id,
+            attemptId: `att_${id}`,
+            provider: 'memory',
+            now: 1000,
+          }),
+        );
+        await store.completePaymentAttempt({
+          attemptId: `att_${id}`,
+          providerPaymentId: `pay_${id}`,
+          now: 1100,
+        });
+        await store.applyEvent({
+          event: { ...succeededEvent(`evt_${id}`, id, `att_${id}`), paymentId: `pay_${id}` },
+          provider: 'memory',
+          rawBody: '{}',
+          now: 1200,
+        });
+      }
+
+      const due = await store.dueOutbox({ now: 1200, limit: 10 });
+      expect(due).toHaveLength(3);
+      // Порядок создания id 1,2,3; порядок смерти другой: 1 → 5000, 2 → 1000, 3 → 3000.
+      const deathTimes = [5000, 1000, 3000];
+      for (const [index, effect] of due.entries()) {
+        await store.markOutboxFailed({
+          id: effect.id,
+          attempts: 5,
+          nextAttemptAt: 0,
+          dead: true,
+          error: `boom-${String(index)}`,
+          at: deathTimes[index] ?? 0,
+        });
+      }
+
+      const first = await store.listDeadPage({ limit: 2 });
+      expect(first.items).toHaveLength(2);
+      expect(first.nextCursor).toBeDefined();
+      const second = await store.listDeadPage({
+        limit: 2,
+        cursor: first.nextCursor ?? '',
+      });
+      expect(second.items).toHaveLength(1);
+      expect(second.nextCursor).toBeUndefined();
+
+      const pageOrder = [...first.items, ...second.items].map((entry) => entry.lastError);
+      expect(pageOrder).toEqual(['boom-1', 'boom-2', 'boom-0']);
+      const allDead = await store.listDead({ limit: 10 });
+      expect(allDead.map((entry) => entry.id)).toEqual(
+        [...first.items, ...second.items].map((entry) => entry.id),
       );
     });
   });

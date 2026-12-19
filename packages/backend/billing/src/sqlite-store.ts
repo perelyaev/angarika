@@ -14,6 +14,7 @@ import type {
   BeginPaymentStoreResult,
   BillingInboxEvent,
   BillingLedgerEntry,
+  BillingOutboxDeadEffect,
   BillingOutboxEffect,
   BillingStore,
   CompletePaymentAttemptInput,
@@ -21,7 +22,7 @@ import type {
   OutboxMarkFailedInput,
   PaymentAttempt,
 } from './billing.js';
-import { decodeCursor, pageOf } from './pagination.js';
+import { deadPageOf, decodeCursor, decodeDeadCursor, pageOf } from './pagination.js';
 
 export interface SqliteBillingStoreOptions {
   /** Открытое соединение. Владелец соединения — вызывающий код. */
@@ -112,6 +113,7 @@ interface DeadOutboxRow {
   readonly attempts: number;
   readonly last_error: string | null;
   readonly created_at: number;
+  readonly dead_at: number;
 }
 
 interface InboxInsert {
@@ -600,8 +602,8 @@ export function createSqliteBillingStore(options: SqliteBillingStoreOptions): Bi
       const rows = db
         .prepare(
           `SELECT id, effect_key, invoice_id, inbox_id, effect_type, payload_json,
-                  attempts, last_error, created_at
-           FROM billing_outbox WHERE status = 'dead' ORDER BY id LIMIT ?`,
+                  attempts, last_error, created_at, dead_at
+           FROM billing_outbox WHERE status = 'dead' ORDER BY dead_at, id LIMIT ?`,
         )
         .all(input.limit) as unknown as readonly DeadOutboxRow[];
       return rows.map((row) => ({
@@ -649,18 +651,23 @@ export function createSqliteBillingStore(options: SqliteBillingStoreOptions): Bi
     },
 
     async listDeadPage(input) {
-      const after = input.cursor === undefined ? 0 : decodeCursor(input.cursor);
+      const after = input.cursor === undefined ? undefined : decodeDeadCursor(input.cursor);
+      const deadAt = after?.deadAt ?? 0;
+      const id = after?.id ?? 0;
       const rows = db
         .prepare(
           `SELECT id, effect_key, invoice_id, inbox_id, effect_type, payload_json,
-                  attempts, last_error, created_at
+                  attempts, last_error, created_at, dead_at
            FROM billing_outbox
-           WHERE status = 'dead' AND id > ?
-           ORDER BY id LIMIT ?`,
+           WHERE status = 'dead'
+             AND (dead_at > ? OR (dead_at = ? AND id > ?))
+           ORDER BY dead_at, id LIMIT ?`,
         )
-        .all(after, input.limit + 1) as unknown as readonly DeadOutboxRow[];
-      return pageOf(
-        rows.map((row) => ({
+        .all(deadAt, deadAt, id, input.limit + 1) as unknown as readonly DeadOutboxRow[];
+      const selected = rows.map((row) => ({
+        id: row.id,
+        deadAt: row.dead_at,
+        effect: {
           id: row.id,
           effectKey: row.effect_key,
           invoiceId: row.invoice_id,
@@ -670,9 +677,11 @@ export function createSqliteBillingStore(options: SqliteBillingStoreOptions): Bi
           attempts: row.attempts,
           lastError: row.last_error,
           createdAt: row.created_at,
-        })),
-        input.limit,
-      );
+        } satisfies BillingOutboxDeadEffect,
+      }));
+      const page = deadPageOf(selected, input.limit);
+      const items = page.items.map((row) => row.effect);
+      return page.nextCursor === undefined ? { items } : { items, nextCursor: page.nextCursor };
     },
 
     async dueOutbox(input) {
@@ -715,13 +724,16 @@ export function createSqliteBillingStore(options: SqliteBillingStoreOptions): Bi
     async markOutboxFailed(input: OutboxMarkFailedInput) {
       db.prepare(
         `UPDATE billing_outbox
-           SET attempts = ?, status = ?, next_attempt_at = ?, last_error = ?
+           SET attempts = ?, status = ?, next_attempt_at = ?, last_error = ?,
+               dead_at = CASE WHEN ? THEN ? ELSE dead_at END
          WHERE id = ? AND status = 'pending'`,
       ).run(
         input.attempts,
         input.dead ? 'dead' : 'pending',
         input.nextAttemptAt,
         input.error,
+        input.dead ? 1 : 0,
+        input.at,
         input.id,
       );
     },

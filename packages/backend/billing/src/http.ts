@@ -12,13 +12,15 @@ import type { QueueConsumer, QueuePort } from '@angarika/queue';
 import type { PaymentEvent } from '@angarika/payments';
 import {
   BillingError,
+  PaymentProviderError,
+  type BillingWithPages,
   type Billing,
   type BillingOutboxHandler,
   type CreateInvoiceInput,
   type CreateInvoiceItemInput,
   type Invoice,
 } from './billing.js';
-import { billingSchemaMigration } from './migrations.js';
+import { billingOutboxDeadAtMigration, billingSchemaMigration } from './migrations.js';
 import type { BillingInboxStatus } from './types.js';
 
 export type BillingCustomerIdResolver = (
@@ -191,16 +193,7 @@ function billingHttp(handler: Handler): Handler {
 }
 
 function isProviderFailure(error: unknown): boolean {
-  if (error instanceof TypeError) return true;
-  if (error instanceof Error) {
-    return (
-      error.name === 'YooKassaHttpError' ||
-      error.name === 'AbortError' ||
-      error.name === 'TimeoutError' ||
-      error.message.startsWith('ЮKassa ')
-    );
-  }
-  return false;
+  return error instanceof PaymentProviderError;
 }
 
 /** POST /billing/invoices: host резолвит customerId, invoiceId — ключ идемпотентности. */
@@ -287,7 +280,10 @@ async function adminAllowed(options: BillingAdminRouteOptions, ctx: Context): Pr
 }
 
 /** GET /billing/admin/inbox[?status=...]: сырые события, только admin. */
-export function listInboxRoute(billing: Billing, options: BillingAdminRouteOptions): Handler {
+export function listInboxRoute(
+  billing: BillingWithPages,
+  options: BillingAdminRouteOptions,
+): Handler {
   const checked = requireAdmin(options);
   return billingHttp(async (ctx) => {
     await adminAllowed(checked, ctx);
@@ -304,7 +300,10 @@ export function listInboxRoute(billing: Billing, options: BillingAdminRouteOptio
 }
 
 /** GET /billing/admin/outbox/dead: dead-эффекты с причиной, только admin. */
-export function listDeadRoute(billing: Billing, options: BillingAdminRouteOptions): Handler {
+export function listDeadRoute(
+  billing: BillingWithPages,
+  options: BillingAdminRouteOptions,
+): Handler {
   const checked = requireAdmin(options);
   return billingHttp(async (ctx) => {
     await adminAllowed(checked, ctx);
@@ -320,7 +319,7 @@ export function listDeadRoute(billing: Billing, options: BillingAdminRouteOption
 
 export interface BillingFeatureDeps {
   /** Автономный доменный сервис; его store/соединение принадлежат хосту. */
-  readonly billing: Billing;
+  readonly billing: BillingWithPages;
   /** Очередь платежных событий; фича только открывает/закрывает свой consumer. */
   readonly queue: QueuePort;
   readonly customerId: BillingCustomerIdResolver;
@@ -417,7 +416,7 @@ export function createBillingFeature(): FeatureDefinition<BillingFeatureDeps> {
 
       return {
         routes,
-        migrations: [billingSchemaMigration],
+        migrations: [billingSchemaMigration, billingOutboxDeadAtMigration],
         async start() {
           if (started) return;
           const opened = await deps.queue.openConsumer(async (task) => {

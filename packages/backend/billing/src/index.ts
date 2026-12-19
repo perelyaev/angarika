@@ -7,14 +7,21 @@ export {
   type BillingOutboxStatus,
   type BillingPaymentAttemptStatus,
 } from './types.js';
-export { BILLING_SCHEMA_MIGRATION_ID, billingSchemaMigration } from './migrations.js';
+export {
+  BILLING_OUTBOX_DEAD_AT_MIGRATION_ID,
+  BILLING_SCHEMA_MIGRATION_ID,
+  billingOutboxDeadAtMigration,
+  billingSchemaMigration,
+} from './migrations.js';
 export {
   BillingError,
+  PaymentProviderError,
   type ApplyBillingEventInput,
   type BeginPaymentRejection,
   type BeginPaymentStoreInput,
   type BeginPaymentStoreResult,
   type Billing,
+  type BillingWithPages,
   type BillingErrorCode,
   type BillingInboxEvent,
   type BillingLedgerEntry,
