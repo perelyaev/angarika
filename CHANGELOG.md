@@ -1,5 +1,53 @@
 # Changelog
 
+## [1.22.0] - 2026-12-19
+
+### feat
+
+- **docs**: snapshot type exports and generate API reference (d0ec7a4)
+- **queue**: report worker stats and dead letters in feature health (d1ca3e3)
+- **billing**: add cursor pagination and split provider/storage failures (ac1b667)
+- **cli**: make scaffold pass the golden path (cd1e112)
+- **features**: add queue-worker and hub pilot bindings (7cfdb30)
+- add defineFeature lifecycle and pilot features (0fcd6a3)
+- extract queue consumer contract and billing store (d7733d9)
+
+### fix
+
+- **cli**: support config functions and ignore non-code in style detection (5432428)
+- **cli**: keep native CommonJS module.exports configs and apps (6020a98)
+- **billing**: validate pollOutbox clock and clarify dead cursor (c32ea03)
+- **cli**: load .ts configs in CommonJS package scope (0e9da40)
+- **cli**: register tsx hooks instead of unwrapping CJS interop (e22dd8a)
+- **billing**: make dead pagination monotonic and surface migration 003 (f2dc984)
+- **cli**: load TS entries only via tsx; ship deploy-check with pwa (b5d419d)
+- **billing**: classify provider errors and order dead pages by death time (ade70e5)
+- **queue**: degrade health when DLQ stats fail (eacf62c)
+
+### refactor
+
+- move website and demo out of public repository (dcea974)
+
+### docs
+
+- **api**: reject star exports and align reference with dead_seq (673a33e)
+- close framework finish criteria with public API golden (4fe4289)
+- adopt optional ecosystem architecture (46b1151)
+- clarify portal is optional convenience (b114255)
+- adopt local admin and hosted portal architecture (0951dbb)
+- adopt backend-to-fullstack adoption ladder (cd8d743)
+- adopt composable architecture for autonomous replaceable packages (19ad0a9)
+- inventory feature mounting and propose defineFeature contract (e1a0ef9)
+- lock 1.x framework finish criteria (d6d6131)
+- replace stale GitHub links with perelyaev/angarika (5a56784)
+- capture launch timing calendar (0f58bfe)
+- capture developer blog and promotion channels (1b2c57b)
+
+### chore
+
+- **api**: keep generated golden and reference out of prettier (da8a74b)
+- finish autonomy preconditions for defineFeature (d195f71)
+
 ## [1.21.0] - 2026-12-19
 
 ### feat

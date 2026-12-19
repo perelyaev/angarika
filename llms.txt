@@ -4,8 +4,11 @@
 
 ## Documentation
 
+- [Adapter capability matrix](https://github.com/perelyaev/angarika/blob/main/docs/adapter-matrix.md): adapter-matrix
 - [ADR: CLI и цикл схемы (MVP)](https://github.com/perelyaev/angarika/blob/main/docs/adr-cli.md): adr-cli
 - [ADR: файловый роутинг, страницы и рендеринг](https://github.com/perelyaev/angarika/blob/main/docs/adr-routing.md): adr-routing
+- [Публичные точки входа (сгенерировано)](https://github.com/perelyaev/angarika/blob/main/docs/api-reference.generated.md): api-reference.generated
+- [Angarika API reference](https://github.com/perelyaev/angarika/blob/main/docs/api-reference.md): api-reference
 - [Архитектурные решения](https://github.com/perelyaev/angarika/blob/main/docs/architecture-decisions.md): architecture-decisions
 - [Auth: guards, AuthPort, JWT HS256](https://github.com/perelyaev/angarika/blob/main/docs/auth.md): auth
 - [SQLite backup и restore-drill](https://github.com/perelyaev/angarika/blob/main/docs/backup.md): backup
@@ -44,7 +47,7 @@
 ## Packages
 
 - [@angarika/auth](https://www.npmjs.com/package/@angarika/auth): JWT HS256 и AuthPort для Angarika
-- [@angarika/billing](https://www.npmjs.com/package/@angarika/billing): Биллинг Angarika: счета, платежи, ledger, inbox/outbox на SQLite
+- [@angarika/billing](https://www.npmjs.com/package/@angarika/billing): Биллинг Angarika: доменный сервис, BillingStore, memory-эталон и SQLite-адаптер
 - [@angarika/cli](https://www.npmjs.com/package/@angarika/cli): CLI Angarika: маршруты, генерация, doctor и запуск проекта
 - [@angarika/client-generator](https://www.npmjs.com/package/@angarika/client-generator): Генератор клиента из IR: client.ts, types.ts, errors.ts, ws.ts
 - [@angarika/core](https://www.npmjs.com/package/@angarika/core): Ядро Angarika: Fetch API, роутер, middleware, контекст. Без зависимостей от Node
