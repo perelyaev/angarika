@@ -1,6 +1,6 @@
 {
   "name": "@angarika/billing",
-  "version": "1.20.0",
+  "version": "1.21.0",
   "private": false,
   "description": "Биллинг Angarika: счета, платежи, ledger, inbox/outbox на SQLite",
   "license": "MIT",

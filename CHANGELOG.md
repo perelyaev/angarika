@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.21.0] - 2026-12-19
+
+### feat
+
+- **billing**: add HTTP adapter and demo payment chain (905fa0b)
+- **billing**: add runtime service, inbox consumer and outbox poll (ca88a2e)
+- **billing**: add ADR 0007 and SQLite schema migration (ba740e2)
+
+### fix
+
+- **billing**: pin invoice uniqueness and restart outbox coverage (11404e7)
+- **billing**: expose waiting inbox and dead outbox effects (0791a08)
+
+### docs
+
+- **billing**: note invoice id oracle and harden demo ids (18a3b10)
+- close 1.20.0 review nits (4614390)
+
+### test
+
+- **pwa**: accept default condition in exports snapshot (fc1b5c6)
+
+### chore
+
+- **exports**: enforce public package export maps (b213057)
+
 ## [1.20.0] - 2026-12-19
 
 ### feat
