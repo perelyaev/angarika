@@ -1,16 +1,17 @@
 import { Context } from './context.js';
 import type { AuthPort, Guard } from './auth.js';
-import { HttpError, toHttpError, toRawErrorResponse, expectedHttpError } from './errors.js';
+import { HttpError } from './errors.js';
 import type { ErrorCode } from './errors.js';
 import type { FeatureDefinition, FeatureHealth, FeatureMigration } from './feature.js';
 import { FeatureHost } from './feature-host.js';
-import { nullLogger, type LoggerPort, type LogLevel } from './logger.js';
+import { nullLogger, type LoggerPort } from './logger.js';
 import type { RequestMetricsPort } from './metrics.js';
 import { defaultMessages, type Messages, type MessagesOverride } from './messages.js';
-import type { RawBody, RawResponse, RequestLike } from './http.js';
-import { runMiddleware, type Middleware } from './middleware.js';
+import type { RawResponse, RequestLike } from './http.js';
+import { type Middleware } from './middleware.js';
 import { standardSchemaValidator, type ValidatorPort } from './ports.js';
-import { LiteResponse } from './response.js';
+import { assertSchemas, assertWebSocketMessages, setQueryArrays } from './request-helpers.js';
+import { RequestPipeline } from './request-pipeline.js';
 import { Router, type Handler, type RouteInfo, type RouteSchemas } from './router.js';
 import type { StandardSchemaV1 } from './schema.js';
 import type { SocketHandler, UpgradeDecision, WebSocketMessageSchemas } from './ws.js';
@@ -85,18 +86,6 @@ export interface RouteOptions<B = unknown, Q = undefined, H = undefined> {
 }
 
 /**
- * Маркер «хендлер не выполнялся»: middleware мог не вызвать next().
- * Символ, а не undefined, чтобы не путать с явным `return undefined` из хендлера.
- */
-const NOT_HANDLED: unique symbol = Symbol('not-handled');
-
-/**
- * Готовый Set для query-ключей-массивов роута: строится при регистрации,
- * а не на каждом запросе (две аллокации Set в горячем пути).
- */
-const queryArraySets = new WeakMap<object, ReadonlySet<string>>();
-
-/**
  * Приложение: роуты + middleware + обработка запроса.
  *
  * Ничего не знает про Node, БД и auth — это подключается плагинами.
@@ -108,35 +97,34 @@ const queryArraySets = new WeakMap<object, ReadonlySet<string>>();
 export class App {
   private readonly router = new Router();
   private readonly middlewares: Middleware[] = [];
-  private readonly validator: ValidatorPort;
   private readonly validateResponses: boolean;
   /** Один порт на приложение: guard'ы получают результат через ctx.principal. */
   private readonly auth: AuthPort | undefined;
   /** Порт логирования: доступен транспорту для WS-событий. */
   private readonly loggerPort: LoggerPort;
-  readonly #metrics: RequestMetricsPort | undefined;
-  /** Итоговый словарь: дефолты + частичный override приложения. */
-  private readonly messages: Messages;
-  /**
-   * 404 создаётся один раз на приложение: `new Error()` снимает стек, а
-   * маршрут бьют тысячами запросов в секунду. Object.freeze — потому что
-   * объект общий: middleware не должен дописывать в него details.
-   */
-  private readonly notFound: HttpError;
   /** Handler-ы, которым нужно сырое тело без parseBody. */
   private readonly rawBodyHandlers = new WeakSet<Handler>();
   private readonly featureHost = new FeatureHost();
+  private readonly pipeline: RequestPipeline;
 
   constructor(options: AppOptions = {}) {
-    this.validator = options.validator ?? standardSchemaValidator;
     this.validateResponses = options.validateResponses === true;
     this.auth = options.auth;
     this.loggerPort = options.logger ?? nullLogger;
-    this.#metrics = options.metrics;
-    this.messages = { ...defaultMessages, ...options.messages };
-    this.notFound = Object.freeze(
-      new HttpError(404, this.messages.not_found, { code: 'not_found' }),
-    );
+    const validator = options.validator ?? standardSchemaValidator;
+    const messages: Messages = { ...defaultMessages, ...options.messages };
+    const notFound = Object.freeze(new HttpError(404, messages.not_found, { code: 'not_found' }));
+    this.pipeline = new RequestPipeline({
+      router: this.router,
+      middlewares: this.middlewares,
+      validator,
+      auth: this.auth,
+      messages,
+      notFound,
+      rawBodyHandlers: this.rawBodyHandlers,
+      logger: this.loggerPort,
+      metrics: options.metrics,
+    });
   }
 
   /** Логгер приложения: транспорт и WS-слой пишут через него. */
@@ -270,7 +258,7 @@ export class App {
     // Set для query-массивов строится один раз: в validateSchemas он нужен
     // на каждый запрос, но содержимое от запроса не зависит.
     if (routeSchemas !== undefined && queryArrays !== undefined) {
-      queryArraySets.set(routeSchemas, new Set(queryArrays));
+      setQueryArrays(routeSchemas, queryArrays);
     }
 
     // TypedRouteContext уже, чем Context (body/query выведены из схем), поэтому
@@ -392,273 +380,24 @@ export class App {
 
   /** Точка входа для Fetch API: чистая функция, удобно тестировать. */
   async fetch(request: Request): Promise<Response> {
-    return toResponse(await this.handle(request));
+    return this.pipeline.fetch(request);
   }
 
   /**
    * Апгрейд WebSocket: тот же middleware-пайплайн, что и у обычных запросов.
-   *
    * Auth на сокете работает бесплатно: middleware на /chat бросает 401 —
    * апгрейд отклоняется обычным HTTP-ответом, сокет не создаётся.
-   * WS-хендлер здесь не вызывается — его вызовет транспорт после 101.
    */
   async upgrade(request: RequestLike): Promise<UpgradeDecision> {
-    const requestId = inboundRequestId(request) ?? nextRequestId();
-    // URL нужен не только для pathname, но и для query в handshake, поэтому
-    // парсится всегда; pathname берём готовым, если транспорт его отдал.
-    const url = new URL(request.url);
-    const pathname = request.pathname ?? url.pathname;
-    const match = this.router.match('WS', pathname);
-    const ctx = new Context(request, match?.params ?? {}, requestId, this.messages, this.auth);
-
-    try {
-      if (!match) {
-        throw this.notFound;
-      }
-
-      const result = await runMiddleware(
-        ctx,
-        this.middlewares,
-        () => Promise.resolve(),
-        this.messages,
-      );
-
-      if (!result.reached) {
-        // Middleware замкнул цепочку, не пустив апгрейд: отвечаем обычным HTTP.
-        return {
-          type: 'reject',
-          response: {
-            status: 403,
-            headers: [
-              ['content-type', 'application/json; charset=utf-8'],
-              ['x-request-id', requestId],
-            ],
-            body: JSON.stringify({
-              ok: false,
-              error: this.messages.upgrade_forbidden,
-              code: 'forbidden',
-              requestId,
-            }),
-          },
-        };
-      }
-
-      // Guards WS-роута: тот же контракт, что у HTTP (401/403), до accept.
-      if (match.guards !== undefined) {
-        for (const guard of match.guards) guard.check(ctx);
-      }
-
-      const options = ctx.webSocketOptions;
-      const subprotocol = options?.subprotocol;
-
-      if (subprotocol !== undefined && !offeredSubprotocols(request).includes(subprotocol)) {
-        // Клиент не предлагал этот subprotocol — договариваться не о чем.
-        return {
-          type: 'reject',
-          response: {
-            status: 400,
-            headers: [
-              ['content-type', 'application/json; charset=utf-8'],
-              ['x-request-id', requestId],
-            ],
-            body: JSON.stringify({
-              ok: false,
-              error: this.messages.invalid_subprotocol,
-              code: 'invalid_subprotocol',
-              requestId,
-            }),
-          },
-        };
-      }
-
-      const handshakeHeaders = filterHandshakeHeaders(options?.headers);
-
-      return {
-        type: 'accept',
-        handler: match.handler as unknown as SocketHandler,
-        requestId,
-        handshake: {
-          params: match.params,
-          query: url.searchParams,
-          headers: request.headers,
-          // Снимок: guard'ы уже отработали, principal вычислен лениво.
-          principal: ctx.principal,
-        },
-        ...(subprotocol === undefined ? {} : { subprotocol }),
-        ...(handshakeHeaders.length === 0 ? {} : { headers: handshakeHeaders }),
-      };
-    } catch (error) {
-      return { type: 'reject', response: toRawErrorResponse(error, requestId, this.messages) };
-    }
+    return this.pipeline.upgrade(request);
   }
 
   /**
    * Быстрый путь: отдаём «сырой» ответ без Response.
-   *
-   * Используется Node-адаптером, чтобы не платить за конструктор Response
-   * и чтение его тела на каждом запросе. Поведение то же, что у fetch —
-   * разница только в том, кто собирает итоговый ответ.
+   * Поведение то же, что у fetch — разница только в том, кто собирает ответ.
    */
   async handle(request: RequestLike, options: HandleOptions = {}): Promise<RawResponse> {
-    const startedAt = Date.now();
-    const requestId = inboundRequestId(request) ?? nextRequestId();
-    // Транспорт может отдать путь готовым — тогда не парсим URL ради одного pathname.
-    const pathname = request.pathname ?? new URL(request.url).pathname;
-    const match = this.router.match(request.method, pathname);
-
-    const ctx = new Context(request, match?.params ?? {}, requestId, this.messages, this.auth);
-    const method = request.method;
-
-    try {
-      let result: unknown = NOT_HANDLED;
-
-      const execute = async (): Promise<void> => {
-        // У GET/HEAD тела нет: не дёргаем parseBody и не создаём промис зря.
-        if (
-          method !== 'GET' &&
-          method !== 'HEAD' &&
-          !(match !== null && this.rawBodyHandlers.has(match.handler))
-        ) {
-          await ctx.parseBody();
-        }
-
-        if (!match) {
-          throw this.notFound;
-        }
-
-        // Порядок: app.use → guards → валидация → хендлер.
-        // 401 раньше 400, хендлер получает и проверенный доступ, и данные.
-        if (match.guards !== undefined) {
-          for (const guard of match.guards) guard.check(ctx);
-        }
-
-        // Валидация — после middleware и до хендлера: auth отвечает 401 раньше,
-        // а хендлер гарантированно получает проверенные данные.
-        if (match.schemas !== undefined) {
-          validateSchemas(ctx, match.schemas, this.validator, this.messages);
-        }
-
-        result = await match.handler(ctx);
-      };
-
-      // Без middleware не нужен ни dispatch, ни замыкание на каждый запрос.
-      if (this.middlewares.length === 0) {
-        await execute();
-      } else {
-        await runMiddleware(ctx, this.middlewares, execute, this.messages);
-      }
-
-      // Middleware может замкнуть цепочку, не вызвав next(): тогда ответа нет,
-      // и это 204, а не JSON-пустота. Явный return undefined из хендлера —
-      // другое дело, он даёт JSON null.
-      if (
-        result !== NOT_HANDLED &&
-        match?.schemas?.validateResponse === true &&
-        match.schemas.response !== undefined &&
-        !(result instanceof Response) &&
-        !(result instanceof LiteResponse)
-      ) {
-        this.checkResponse(match.schemas.response, result, pathname);
-      }
-
-      const response: RawResponse = mergeResponseHeaders(
-        result === NOT_HANDLED
-          ? { status: 204, headers: [['x-request-id', requestId]], body: null }
-          : toRawResponse(result, requestId),
-        ctx.responseHeaders,
-      );
-
-      if (this.loggerPort !== nullLogger || this.#metrics !== undefined) {
-        this.logRequest({
-          method,
-          path: pathname,
-          status: response.status,
-          durationMs: Date.now() - startedAt,
-          requestId,
-          channel: options.channel ?? 'http',
-        });
-      }
-
-      return response;
-    } catch (error) {
-      const response = mergeResponseHeaders(
-        toRawErrorResponse(error, requestId, this.messages),
-        ctx.responseHeaders,
-      );
-
-      // Непойманное исключение: одна запись с error + стек, отдельной
-      // «доступ + ошибка» пары на каждый 500 нет.
-      if (this.loggerPort !== nullLogger || this.#metrics !== undefined) {
-        this.logRequest({
-          method,
-          path: pathname,
-          status: response.status,
-          durationMs: Date.now() - startedAt,
-          requestId,
-          channel: options.channel ?? 'http',
-          ...(error instanceof Error
-            ? { error: error.message, stack: error.stack ?? null }
-            : { error: String(error), stack: null }),
-        });
-      }
-
-      return response;
-    }
-  }
-
-  /**
-   * Dev-проверка ответа: не 500 и не отказ, только warn. Схема ответа — контракт
-   * для клиента; расхождение нужно увидеть в разработке, но прод не ломать.
-   */
-  private checkResponse(schema: StandardSchemaV1, result: unknown, path: string): void {
-    try {
-      const validation = this.validator.validate(schema, result);
-
-      if (!validation.ok) {
-        this.loggerPort.warn('response.validation', {
-          path,
-          issues: validation.issues.map((issue) => issue.message).join('; '),
-        });
-      }
-    } catch (error) {
-      this.loggerPort.warn('response.validation.error', {
-        path,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
-  /**
-   * Одна запись на запрос, уровень из статуса. Поля — явный список:
-   * заголовков и тел здесь нет по построению, «забыть» их нельзя.
-   */
-  private logRequest(entry: {
-    method: string;
-    path: string;
-    status: number;
-    durationMs: number;
-    requestId: string;
-    channel: string;
-    error?: string;
-    stack?: string | null;
-  }): void {
-    // nullLogger — дефолт; не строим объект и не платим за вызов впустую.
-    this.#metrics?.recordRequest(entry.status, entry.durationMs, entry.channel, entry.method);
-
-    if (this.loggerPort === nullLogger) return;
-
-    const level: LogLevel = entry.status >= 500 ? 'error' : entry.status >= 400 ? 'warn' : 'info';
-
-    this.loggerPort[level]('request', {
-      method: entry.method,
-      path: entry.path,
-      status: entry.status,
-      durationMs: entry.durationMs,
-      requestId: entry.requestId,
-      channel: entry.channel,
-      ...(entry.error === undefined ? {} : { error: entry.error }),
-      ...(entry.stack === undefined ? {} : { stack: entry.stack }),
-    });
+    return this.pipeline.handle(request, options);
   }
 }
 
@@ -666,395 +405,4 @@ export function createApp(options: AppOptions = {}): App {
   return new App(options);
 }
 
-/**
- * Результат хендлера -> «сырой» ответ.
- *
- * Для лёгких Response от ctx.json/ctx.text тело берём без всякой сборки —
- * в нём уже лежит строка. Настоящий Response с телом отдаём потоком: читать
- * его в память целиком нельзя — хендлер мог вернуть прокси или файл.
- */
-function mergeResponseHeaders(
-  response: RawResponse,
-  headers: Readonly<Record<string, string>>,
-): RawResponse {
-  const entries = Object.entries(headers);
-  if (entries.length === 0) return response;
-
-  const existing = new Set(response.headers.map(([name]) => name.toLowerCase()));
-  return {
-    ...response,
-    headers: [
-      ...response.headers,
-      ...entries.filter(([name]) => !existing.has(name.toLowerCase())),
-    ],
-  };
-}
-
-function toRawResponse(result: unknown, requestId: string): RawResponse {
-  if (result instanceof LiteResponse) {
-    const raw = result.toRaw();
-
-    if (raw !== null) {
-      // В заголовках лёгкого ответа requestId уже есть — копировать не нужно.
-      return raw;
-    }
-  }
-
-  if (result instanceof Response) {
-    const headers: [string, string][] = [];
-
-    for (const [key, value] of result.headers) {
-      headers.push([key, value]);
-    }
-
-    const outHeaders = withRequestId(headers, requestId);
-
-    if (result.body === null) {
-      return { status: result.status, headers: outHeaders, body: null };
-    }
-
-    return { status: result.status, headers: outHeaders, body: readStream(result.body) };
-  }
-
-  return {
-    status: 200,
-    headers: [
-      ['content-type', 'application/json; charset=utf-8'],
-      ['x-request-id', requestId],
-    ],
-    body: JSON.stringify(result ?? null),
-  };
-}
-
-/**
- * ReadableStream -> AsyncIterable без буферизации.
- *
- * Symbol.asyncIterator у ReadableStream есть не во всех средах, поэтому
- * используем reader напрямую — это работает везде, где есть Web Streams.
- */
-async function* readStream(stream: ReadableStream<Uint8Array>): AsyncGenerator<Uint8Array> {
-  const reader = stream.getReader();
-
-  try {
-    for (;;) {
-      const chunk = await reader.read();
-      if (chunk.done) return;
-      yield chunk.value;
-    }
-  } finally {
-    // Отмена нужна и при нормальном EOF: она освобождает Web Stream,
-    // а через Readable.toWeb — file descriptor статики. Без неё обрыв
-    // клиента оставлял бы открытые файлы.
-    try {
-      await reader.cancel();
-    } catch {
-      // Поток уже закрыт/отменён — освобождать нечего.
-    }
-    reader.releaseLock();
-  }
-}
-
-/**
- * requestId из счётчика, а не randomUUID на каждый запрос.
- *
- * crypto.randomUUID — это генерация 128 случайных бит и строка с дефисами,
- * заметная цена на горячем пути. Уникальности в пределах процесса хватает:
- * префикс случайный (не пересечётся между рестартами), счётчик монотонный.
- * Если понадобится криптостойкость (например, в токенах) — это другой API.
- */
-const REQUEST_PREFIX = crypto.randomUUID().slice(0, 8);
-let requestCounter = 0;
-
-function nextRequestId(): string {
-  requestCounter += 1;
-  return `${REQUEST_PREFIX}-${String(requestCounter)}`;
-}
-
-/** Маска входящего x-request-id; общая с клиентскими генераторами. */
-export const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{8,128}$/u;
-
-/**
- * Входящий x-request-id принимаем только в безопасном ASCII-диапазоне.
- * Пробелы, переводы строк и не-ASCII не отклоняют запрос — просто
- * заменяются сгенерированным id.
- */
-function inboundRequestId(request: RequestLike): string | undefined {
-  const value = request.headers.get('x-request-id');
-  return value !== null && REQUEST_ID_PATTERN.test(value) ? value : undefined;
-}
-
-/**
- * Транспорт может сгенерировать requestId для ответа, который не проходит
- * через app.handle (например, 413 на уровне чтения тела).
- */
-export function createRequestId(): string {
-  return nextRequestId();
-}
-
-function withRequestId(
-  headers: readonly (readonly [string, string])[],
-  requestId: string,
-): [string, string][] {
-  // Один проход и одна аллокация: раньше массив копировался дважды.
-  const out: [string, string][] = [];
-  let has = false;
-
-  for (const [key, value] of headers) {
-    if (key.toLowerCase() === 'x-request-id') has = true;
-    out.push([key, value]);
-  }
-
-  if (!has) out.push(['x-request-id', requestId]);
-  return out;
-}
-
-function toResponse(raw: RawResponse): Response {
-  const headers = new Headers();
-
-  for (const [key, value] of raw.headers) {
-    headers.set(key, value);
-  }
-
-  const init: ResponseInit = {
-    status: raw.status,
-    ...(raw.statusText === undefined ? {} : { statusText: raw.statusText }),
-    headers,
-  };
-
-  const body = raw.body;
-
-  if (isByteBody(body)) {
-    // Размер известен — Content-Length экономит chunked.
-    if (!headers.has('content-length')) {
-      headers.set(
-        'content-length',
-        String(typeof body === 'string' ? byteLength(body) : body.byteLength),
-      );
-    }
-    return new Response(body, init);
-  }
-
-  if (body === null) {
-    return new Response(null, init);
-  }
-
-  return new Response(iterableToStream(body), init);
-}
-
-function isByteBody(body: RawBody): body is string | Uint8Array<ArrayBuffer> {
-  return typeof body === 'string' || body instanceof Uint8Array;
-}
-
-// Один энкодер на модуль: TextEncoder — Web-стандарт, node:* в ядре нет.
-const textEncoder = new TextEncoder();
-
-function byteLength(value: string): number {
-  return textEncoder.encode(value).byteLength;
-}
-
-/**
- * Прогоняет схемы роута. Sync-only: спецификация Standard Schema допускает
- * промис, но в декларативном режиме async-схемы дают ветвление в горячем пути.
- * Для них есть контекстный `ctx.validate()` — он тоже sync, но позиция явная.
- */
-function validateSchemas(
-  ctx: Context,
-  schemas: RouteSchemas,
-  validator: ValidatorPort,
-  messages: Messages,
-): void {
-  if (schemas.body !== undefined) {
-    ctx.body = runSchema(validator, schemas.body, ctx.body, messages);
-  }
-
-  if (schemas.query !== undefined) {
-    // Один проход по параметрам: array-ключи получают все значения, скаляры —
-    // последнее вхождение (как Object.fromEntries раньше). getAll() и второй
-    // Set больше не нужны: их стоимость была на каждом запросе.
-    ctx.input.query = runSchema(
-      validator,
-      schemas.query,
-      queryObject(ctx.query, queryArraySets.get(schemas)),
-      messages,
-    );
-  }
-
-  if (schemas.headers !== undefined) {
-    ctx.input.headers = runSchema(validator, schemas.headers, headerObject(ctx.request), messages);
-  }
-}
-
-/**
- * Query -> объект для схемы. Один проход, без промежуточных массивов.
- *
- * `__proto__` из строки запроса не должен менять прототип объекта: раньше
- * Object.fromEntries создавал own-свойство, теперь это делает defineProperty.
- */
-function queryObject(
-  query: URLSearchParams,
-  arrays: ReadonlySet<string> | undefined,
-): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-
-  if (arrays === undefined || arrays.size === 0) {
-    for (const [key, value] of query) defineQueryValue(out, key, value);
-    return out;
-  }
-
-  for (const [key, value] of query) {
-    if (!arrays.has(key)) {
-      defineQueryValue(out, key, value);
-      continue;
-    }
-
-    const existing = out[key];
-
-    if (Array.isArray(existing)) existing.push(value);
-    else defineQueryValue(out, key, [value]);
-  }
-
-  return out;
-}
-
-function defineQueryValue(target: Record<string, unknown>, key: string, value: unknown): void {
-  if (key === '__proto__') {
-    Object.defineProperty(target, key, {
-      value,
-      enumerable: true,
-      writable: true,
-      configurable: true,
-    });
-    return;
-  }
-
-  target[key] = value;
-}
-
-function runSchema(
-  validator: ValidatorPort,
-  schema: StandardSchemaV1,
-  value: unknown,
-  messages: Messages,
-): unknown {
-  let result: ReturnType<ValidatorPort['validate']>;
-
-  try {
-    result = validator.validate(schema, value);
-  } catch (error) {
-    const httpError = toHttpError(error, messages);
-    if (httpError !== null) throw httpError;
-    throw error;
-  }
-
-  if (!result.ok) {
-    // Один throw без стека: ожидаемый 400 — нормальный исход.
-    throw expectedHttpError(400, messages.validation_error, {
-      code: 'validation_error',
-      issues: result.issues,
-    });
-  }
-
-  return result.value;
-}
-
-/** Заголовки как объект для схемы: нужен перебор, а HeadersLike его не обещает. */
-function headerObject(request: RequestLike): Record<string, string> {
-  if (request.headersEntries !== undefined) {
-    return Object.fromEntries(request.headersEntries());
-  }
-
-  const headers = request.headers as unknown as Headers;
-  if (typeof headers.entries === 'function') {
-    return Object.fromEntries(headers.entries());
-  }
-
-  throw new HttpError(500, 'Схема headers требует перечислимых заголовков', {
-    code: 'headers_not_enumerable',
-  });
-}
-
-/** Регистрация схемы: не-схема должна падать здесь, а не на первом запросе. */
-function assertSchemas(path: string, schemas: RouteSchemas): void {
-  for (const field of ['body', 'query', 'headers', 'response'] as const) {
-    const schema = schemas[field];
-    if (schema === undefined) continue;
-
-    if (!isStandardSchema(schema)) {
-      throw new TypeError(
-        `Роут ${path}: поле ${field} должно быть Standard Schema (объект с ~standard.validate)`,
-      );
-    }
-  }
-}
-
-/**
- * Контракт WS-сообщений проверяется при регистрации, но не на каждом кадре:
- * runtime-вход в ws-хендлер остаётся сырым (парсинг — ответственность хендлера).
- * Иначе не-схема просто не попадёт в IR и упадёт позже в генераторе клиента.
- */
-function assertWebSocketMessages(
-  path: string,
-  messages: WebSocketMessageSchemas | undefined,
-): void {
-  if (messages === undefined) return;
-
-  for (const field of ['inbound', 'outbound'] as const) {
-    const schema = messages[field];
-    if (schema === undefined) continue;
-
-    if (!isStandardSchema(schema)) {
-      throw new TypeError(
-        `Роут WS ${path}: messages.${field} должно быть Standard Schema (объект с ~standard.validate)`,
-      );
-    }
-  }
-}
-
-function isStandardSchema(schema: unknown): schema is StandardSchemaV1 {
-  const props = (schema as { '~standard'?: { validate?: unknown } })['~standard'];
-  return typeof props?.validate === 'function';
-}
-
-/** Из запроса: какие subprotocol'ы клиент предложил в Sec-WebSocket-Protocol. */
-function offeredSubprotocols(request: RequestLike): string[] {
-  const header = request.headers.get('sec-websocket-protocol');
-  if (header === null) return [];
-
-  return header
-    .split(',')
-    .map((value) => value.trim())
-    .filter((value) => value.length > 0);
-}
-
-/**
- * Whitelist заголовков handshake-ответа. Сейчас разрешён только subprotocol:
- * расширения (permessage-deflate) — позже, отдельным решением.
- */
-const HANDSHAKE_HEADER_WHITELIST = new Set(['sec-websocket-protocol']);
-
-function filterHandshakeHeaders(
-  headers: readonly (readonly [string, string])[] | undefined,
-): (readonly [string, string])[] {
-  if (headers === undefined) return [];
-
-  return headers.filter(([key]) => HANDSHAKE_HEADER_WHITELIST.has(key.toLowerCase()));
-}
-
-/** AsyncIterable -> ReadableStream: тело уходит клиенту по мере готовности. */
-function iterableToStream(body: AsyncIterable<Uint8Array>): ReadableStream<Uint8Array> {
-  const iterator = body[Symbol.asyncIterator]();
-
-  return new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      const chunk = await iterator.next();
-      if (chunk.done === true) {
-        controller.close();
-        return;
-      }
-      controller.enqueue(chunk.value);
-    },
-    async cancel() {
-      await iterator.return?.();
-    },
-  });
-}
+export { REQUEST_ID_PATTERN, createRequestId } from './request-helpers.js';
