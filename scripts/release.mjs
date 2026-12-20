@@ -56,7 +56,6 @@ const PUBLISH_ORDER = [
   // Адаптеры фронтенда зависят от контракта клиента (AbortSignal в init),
   // поэтому едут сразу после генератора.
   '@angarika/react',
-  '@angarika/vue',
   '@angarika/pwa',
   // SSR-страницы: runtime зависит только от core, React — peer.
   '@angarika/render',

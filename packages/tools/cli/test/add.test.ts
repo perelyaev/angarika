@@ -37,24 +37,24 @@ function npmCommand(): string | null {
 const NPM = npmCommand();
 
 describe('add render', () => {
-  it('react: web/ с @angarika/react, Vite и прокси; backend package.json не меняется', async () => {
+  it('создаёт web/ с @angarika/react, Vite и прокси; backend package.json не меняется', async () => {
     const directory = await createTempDir();
     await writeHealthyProject(directory);
     const backendBefore = await readFileIn(directory, 'package.json');
 
-    const result = await runIn(directory, ['add', 'render', 'react']);
+    const result = await runIn(directory, ['add', 'render']);
 
     expect(result.code).toBe(0);
     expect(result.stderr).toBe('');
-    expect(result.stdout).toContain('added render react');
+    expect(result.stdout).toContain('added render →');
     expect(result.stdout).toContain('backend package.json не изменён');
 
     const manifest = await readJson<WebManifest>(directory, join('web', 'package.json'));
     expect(manifest.name).toBe('fixture-app-web');
     expect(manifest.dependencies?.['@angarika/react']).toBeDefined();
     expect(manifest.dependencies?.react).toBeDefined();
-    expect(manifest.dependencies?.['@angarika/vue']).toBeUndefined();
     expect(manifest.devDependencies?.vite).toBeDefined();
+    expect(manifest.scripts?.dev).toBe('vite');
 
     const viteConfig = await readFileIn(directory, join('web', 'vite.config.ts'));
     expect(viteConfig).toContain('http://127.0.0.1:3000');
@@ -76,59 +76,51 @@ describe('add render', () => {
     // Контракт независимости: бэкенд не получает UI-рантайм.
     const backendAfter = await readFileIn(directory, 'package.json');
     expect(backendAfter).toBe(backendBefore);
-    expect(JSON.stringify(JSON.parse(backendAfter))).not.toMatch(
-      /"(react|vue|@angarika\/react|@angarika\/vue)"/u,
-    );
+    expect(JSON.stringify(JSON.parse(backendAfter))).not.toMatch(/"(react|@angarika\/react)"/u);
   });
 
-  it('vue: web/ с @angarika/vue, App.vue и плагином; без React-файлов', async () => {
+  it('форма 2.0–2.1 `add render react` принимается как React', async () => {
+    const directory = await createTempDir();
+    await writeHealthyProject(directory);
+
+    const result = await runIn(directory, ['add', 'render', 'react']);
+
+    expect(result.code).toBe(0);
+    const manifest = await readJson<WebManifest>(directory, join('web', 'package.json'));
+    expect(manifest.dependencies?.['@angarika/react']).toBeDefined();
+  });
+
+  it('`add render vue` — exit 2 с объяснением, что Vue удалён', async () => {
     const directory = await createTempDir();
     await writeHealthyProject(directory);
 
     const result = await runIn(directory, ['add', 'render', 'vue']);
 
-    expect(result.code).toBe(0);
-
-    const manifest = await readJson<WebManifest>(directory, join('web', 'package.json'));
-    expect(manifest.dependencies?.['@angarika/vue']).toBeDefined();
-    expect(manifest.dependencies?.vue).toBeDefined();
-    expect(manifest.dependencies?.['@angarika/react']).toBeUndefined();
-    expect(manifest.devDependencies?.['@vitejs/plugin-vue']).toBeDefined();
-
-    expect(await pathExists(directory, join('web', 'src', 'App.vue'))).toBe(true);
-    expect(await pathExists(directory, join('web', 'src', 'main.ts'))).toBe(true);
-    expect(await pathExists(directory, join('web', 'src', 'App.tsx'))).toBe(false);
-
-    const main = await readFileIn(directory, join('web', 'src', 'main.ts'));
-    expect(main).toContain('createAngarikaPlugin');
-    expect(main).toContain('@angarika/vue');
-
-    const app = await readFileIn(directory, join('web', 'src', 'App.vue'));
-    expect(app).toContain('useQuery');
-    expect(app).toContain('initialData');
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain('Vue-адаптер удалён');
+    expect(await pathExists(directory, join('web', 'package.json'))).toBe(false);
   });
 
   it('--dry-run: показывает план и ничего не пишет', async () => {
     const directory = await createTempDir();
     await writeHealthyProject(directory);
 
-    const result = await runIn(directory, ['add', 'render', 'react', '--dry-run']);
+    const result = await runIn(directory, ['add', 'render', '--dry-run']);
 
     expect(result.code).toBe(0);
     expect(result.stdout).toContain('would create web/package.json');
-    expect(result.stdout).toContain('would add render react → web/');
+    expect(result.stdout).toContain('would add render → web/');
     expect(await pathExists(directory, join('web', 'package.json'))).toBe(false);
   });
 
-  it('--dry-run --json: framework и список файлов', async () => {
+  it('--dry-run --json: список файлов без framework', async () => {
     const directory = await createTempDir();
     await writeHealthyProject(directory);
 
-    const result = await runIn(directory, ['add', 'render', 'vue', '--dry-run', '--json']);
+    const result = await runIn(directory, ['add', 'render', '--dry-run', '--json']);
     const payload = JSON.parse(result.stdout) as {
       command: string;
       target: string;
-      framework: string;
       dryRun: boolean;
       files: { path: string; action: string }[];
     };
@@ -136,8 +128,8 @@ describe('add render', () => {
     expect(result.code).toBe(0);
     expect(payload.command).toBe('add');
     expect(payload.target).toBe('render');
-    expect(payload.framework).toBe('vue');
     expect(payload.dryRun).toBe(true);
+    expect(payload).not.toHaveProperty('framework');
     expect(payload.files.length).toBeGreaterThan(5);
     expect(payload.files[0]?.path).toBe('web/package.json');
     expect(await pathExists(directory, join('web', 'package.json'))).toBe(false);
@@ -154,16 +146,6 @@ describe('add render', () => {
     expect(await pathExists(directory, join('web', 'package.json'))).toBe(false);
   });
 
-  it('без framework — exit 2', async () => {
-    const directory = await createTempDir();
-    await writeHealthyProject(directory);
-
-    const result = await runIn(directory, ['add', 'render']);
-
-    expect(result.code).toBe(2);
-    expect(result.stderr).toContain('укажите framework');
-  });
-
   it('неизвестная цель add — exit 2', async () => {
     const directory = await createTempDir();
     await writeHealthyProject(directory);
@@ -177,46 +159,54 @@ describe('add render', () => {
   it('вне проекта (нет package.json) — exit 1', async () => {
     const directory = await createTempDir();
 
-    const result = await runIn(directory, ['add', 'render', 'react']);
+    const result = await runIn(directory, ['add', 'render']);
 
     expect(result.code).toBe(1);
     expect(result.stderr).toContain('package.json не найден');
   });
 
-  it('существующий web/ без --force — exit 1, с --force перезаписывает и меняет framework', async () => {
+  it('существующий web/ без --force — exit 1; с --force удаляет legacy Vue-entry', async () => {
     const directory = await createTempDir();
     await writeHealthyProject(directory);
+    expect((await runIn(directory, ['add', 'render'])).code).toBe(0);
 
-    expect((await runIn(directory, ['add', 'render', 'react'])).code).toBe(0);
-
-    const blocked = await runIn(directory, ['add', 'render', 'vue']);
+    const blocked = await runIn(directory, ['add', 'render']);
     expect(blocked.code).toBe(1);
     expect(blocked.stderr).toContain('уже существует');
-    expect(await pathExists(directory, join('web', 'src', 'App.vue'))).toBe(false);
 
-    const forced = await runIn(directory, ['add', 'render', 'vue', '--force']);
+    // Проект, обновлённый с 2.0–2.1, мог сохранить Vue-entry.
+    await writeHealthyProject(directory);
+    await runIn(directory, ['add', 'render']);
+    const legacy = await import('node:fs/promises');
+    await legacy.writeFile(join(directory, 'web', 'src', 'App.vue'), '<template></template>\n');
+    await legacy.writeFile(join(directory, 'web', 'src', 'main.ts'), '// legacy vue\n');
+    await legacy.writeFile(join(directory, 'web', 'src', 'env.d.ts'), '// legacy vue\n');
+
+    const forced = await runIn(directory, ['add', 'render', '--force']);
     expect(forced.code).toBe(0);
-    expect(await pathExists(directory, join('web', 'src', 'App.vue'))).toBe(true);
-    expect(await pathExists(directory, join('web', 'src', 'App.tsx'))).toBe(false);
+    expect(await pathExists(directory, join('web', 'src', 'App.vue'))).toBe(false);
+    expect(await pathExists(directory, join('web', 'src', 'main.ts'))).toBe(false);
+    expect(await pathExists(directory, join('web', 'src', 'env.d.ts'))).toBe(false);
+    expect(await pathExists(directory, join('web', 'src', 'App.tsx'))).toBe(true);
 
     const manifest = await readJson<WebManifest>(directory, join('web', 'package.json'));
-    expect(manifest.dependencies?.['@angarika/vue']).toBeDefined();
+    expect(manifest.dependencies?.['@angarika/react']).toBeDefined();
   });
 
   it('--no-input принимается (интерактивных вопросов нет)', async () => {
     const directory = await createTempDir();
     await writeHealthyProject(directory);
 
-    const result = await runIn(directory, ['add', 'render', 'react', '--no-input']);
+    const result = await runIn(directory, ['add', 'render', '--no-input']);
 
     expect(result.code).toBe(0);
     expect(await pathExists(directory, join('web', 'package.json'))).toBe(true);
   });
 
-  it('backend остаётся независимым: в его package.json и node_modules нет react/vue', async () => {
+  it('backend остаётся независимым: в его package.json и node_modules нет React', async () => {
     const directory = await createTempDir();
     await writeHealthyProject(directory);
-    expect((await runIn(directory, ['add', 'render', 'react'])).code).toBe(0);
+    expect((await runIn(directory, ['add', 'render'])).code).toBe(0);
 
     const backend = await readJson<{
       dependencies?: Readonly<Record<string, string>>;
@@ -224,24 +214,22 @@ describe('add render', () => {
     }>(directory, 'package.json');
     const declared = { ...backend.dependencies, ...backend.devDependencies };
 
-    for (const name of ['react', 'react-dom', 'vue', '@angarika/react', '@angarika/vue']) {
+    for (const name of ['react', 'react-dom', '@angarika/react']) {
       expect(declared[name]).toBeUndefined();
     }
 
     // web/ — отдельный npm-пакет: его зависимости не попадают в node_modules
     // бэкенда и не резолвятся из него (npm ls-проверка ниже).
-    for (const name of ['react', 'vue']) {
-      expect(await pathExists(directory, join('node_modules', name))).toBe(false);
-    }
+    expect(await pathExists(directory, join('node_modules', 'react'))).toBe(false);
   });
 
-  it.skipIf(NPM === null)('npm ls react vue в backend-проекте пустой', async () => {
+  it.skipIf(NPM === null)('npm ls react в backend-проекте пустой', async () => {
     const directory = await createTempDir();
     await writeHealthyProject(directory);
-    expect((await runIn(directory, ['add', 'render', 'react'])).code).toBe(0);
+    expect((await runIn(directory, ['add', 'render'])).code).toBe(0);
 
     const npm = NPM ?? 'npm';
-    const listed = spawnSync(npm, ['ls', 'react', 'vue', '--json', '--depth=0'], {
+    const listed = spawnSync(npm, ['ls', 'react', '--json', '--depth=0'], {
       cwd: directory,
       encoding: 'utf8',
     });
@@ -254,10 +242,9 @@ describe('add render', () => {
     }
 
     if (payload !== null) {
-      expect(JSON.stringify(payload)).not.toMatch(/"(react|vue)@?[^"]*"/u);
+      expect(JSON.stringify(payload)).not.toMatch(/"react@?[^"]*"/u);
     } else {
       expect(`${listed.stdout}${listed.stderr}`).not.toContain('react@');
-      expect(`${listed.stdout}${listed.stderr}`).not.toContain('vue@');
     }
   });
 });

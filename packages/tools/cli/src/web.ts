@@ -1,24 +1,15 @@
 /**
- * Шаблоны web-пакета для `angarika add render react|vue`.
+ * Шаблоны web-пакета для `angarika add render`.
  *
  * Backend остаётся backend-only: фронтенд живёт отдельным npm-пакетом `web/`
- * со своими зависимостями. React/Vue не попадают в package.json бэкенда —
- * это и есть гарантия, что бэкенд не тянет UI-рантайм.
+ * со своими зависимостями. React не попадает в package.json бэкенда — это и
+ * есть гарантия, что бэкенд не тянет UI-рантайм.
  */
-
-export const WEB_FRAMEWORKS = ['react', 'vue'] as const;
-
-export type WebFramework = (typeof WEB_FRAMEWORKS)[number];
-
-export function isWebFramework(value: string): value is WebFramework {
-  return (WEB_FRAMEWORKS as readonly string[]).includes(value);
-}
 
 /** Порт backend'а по умолчанию (serve() в @angarika/node). */
 export const DEFAULT_BACKEND_PORT = 3000;
 
 export interface WebTemplateOptions {
-  readonly framework: WebFramework;
   /** Имя проекта бэкенда: из него получается имя пакета `<name>-web`. */
   readonly projectName: string;
 }
@@ -35,11 +26,13 @@ export function webPackageName(projectName: string): string {
   return `${clean === '' ? 'angarika' : clean}-web`;
 }
 
-/** Относительные пути файлов, которые принадлежат другому framework'у. */
-export function staleFrameworkFiles(framework: WebFramework): readonly string[] {
-  return framework === 'react'
-    ? ['web/src/App.vue', 'web/src/main.ts', 'web/src/env.d.ts']
-    : ['web/src/App.tsx', 'web/src/main.tsx'];
+/**
+ * Entry-файлы Vue-шаблона из линий <=2.1. При `add render --force` их надо
+ * удалить, иначе в web/ останутся два entry-файла и сборка станет
+ * неоднозначной.
+ */
+export function legacyVueFiles(): readonly string[] {
+  return ['web/src/App.vue', 'web/src/main.ts', 'web/src/env.d.ts'];
 }
 
 function json(value: unknown): string {
@@ -47,37 +40,8 @@ function json(value: unknown): string {
 }
 
 function packageManifest(options: WebTemplateOptions): string {
-  const name = webPackageName(options.projectName);
-
-  if (options.framework === 'react') {
-    return json({
-      name,
-      private: true,
-      version: '0.1.0',
-      type: 'module',
-      scripts: {
-        dev: 'vite',
-        build: 'vite build',
-        preview: 'vite preview',
-        typecheck: 'tsc --noEmit',
-      },
-      dependencies: {
-        '@angarika/react': '^2.0.0',
-        react: '^19.0.0',
-        'react-dom': '^19.0.0',
-      },
-      devDependencies: {
-        '@types/react': '^19.0.0',
-        '@types/react-dom': '^19.0.0',
-        '@vitejs/plugin-react': '^4.3.4',
-        typescript: '5.9.3',
-        vite: '^6.0.0',
-      },
-    });
-  }
-
   return json({
-    name,
+    name: webPackageName(options.projectName),
     private: true,
     version: '0.1.0',
     type: 'module',
@@ -85,17 +49,19 @@ function packageManifest(options: WebTemplateOptions): string {
       dev: 'vite',
       build: 'vite build',
       preview: 'vite preview',
-      typecheck: 'vue-tsc --noEmit',
+      typecheck: 'tsc --noEmit',
     },
     dependencies: {
-      '@angarika/vue': '^2.0.0',
-      vue: '^3.5.0',
+      '@angarika/react': '^2.0.0',
+      react: '^19.0.0',
+      'react-dom': '^19.0.0',
     },
     devDependencies: {
-      '@vitejs/plugin-vue': '^5.2.0',
+      '@types/react': '^19.0.0',
+      '@types/react-dom': '^19.0.0',
+      '@vitejs/plugin-react': '^4.3.4',
       typescript: '5.9.3',
       vite: '^6.0.0',
-      'vue-tsc': '^2.2.0',
     },
   });
 }
@@ -148,9 +114,8 @@ export const client = {
 `;
 }
 
-function viteConfig(framework: WebFramework): string {
-  if (framework === 'react') {
-    return `import react from '@vitejs/plugin-react';
+function viteConfig(): string {
+  return `import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
@@ -168,31 +133,9 @@ export default defineConfig({
   },
 });
 `;
-  }
-
-  return `import vue from '@vitejs/plugin-vue';
-import { defineConfig } from 'vite';
-
-export default defineConfig({
-  plugins: [vue()],
-  server: {
-    port: 5173,
-    proxy: {
-      // /api/* → backend без CORS: один origin в браузере, прокси в dev.
-      '/api': {
-        target: 'http://127.0.0.1:${String(DEFAULT_BACKEND_PORT)}',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\\/api/u, ''),
-      },
-    },
-  },
-});
-`;
 }
 
 function indexHtml(options: WebTemplateOptions): string {
-  const mountId = options.framework === 'react' ? 'root' : 'app';
-
   return `<!doctype html>
 <html lang="ru">
   <head>
@@ -201,8 +144,8 @@ function indexHtml(options: WebTemplateOptions): string {
     <title>${options.projectName}</title>
   </head>
   <body>
-    <div id="${mountId}"></div>
-    <script type="module" src="/src/main.${options.framework === 'react' ? 'tsx' : 'ts'}"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
 `;
@@ -254,53 +197,10 @@ export function App() {
   };
 }
 
-function vueSources(projectName: string): Record<string, string> {
-  return {
-    'web/src/main.ts': `import { createApp } from 'vue';
-import { createAngarikaPlugin } from '@angarika/vue';
-import App from './App.vue';
-import { client } from './api/client';
-
-createApp(App).use(createAngarikaPlugin(client)).mount('#app');
-`,
-    'web/src/App.vue': `<script setup lang="ts">
-import { useQuery } from '@angarika/vue';
-import { client, type HealthResponse } from './api/client';
-
-const initialHealth: HealthResponse = { ok: true, service: '${projectName}' };
-
-const { data, error, refetch } = useQuery((signal) => client.health(signal), {
-  initialData: initialHealth,
-});
-</script>
-
-<template>
-  <main>
-    <h1>${projectName}</h1>
-    <p>
-      API: <code>{{ data?.service ?? '…' }}</code>
-      <span v-if="error"> — {{ error }}</span>
-    </p>
-    <button type="button" @click="refetch">Проверить снова</button>
-  </main>
-</template>
-`,
-    'web/src/env.d.ts': `/// <reference types="vite/client" />
-
-declare module '*.vue' {
-  import type { DefineComponent } from 'vue';
-
-  const component: DefineComponent<Record<string, unknown>, Record<string, unknown>, unknown>;
-  export default component;
-}
-`,
-  };
-}
-
 function webReadme(options: WebTemplateOptions): string {
   return `# ${webPackageName(options.projectName)}
 
-Фронтенд для backend-проекта ${options.projectName}: Vite + @angarika/${options.framework}.
+Фронтенд для backend-проекта ${options.projectName}: Vite + React + @angarika/react.
 
 ## Запуск
 
@@ -319,10 +219,10 @@ Backend-зависимости не меняются: UI-рантайм живё
 
 /** Полный набор файлов web-пакета: путь → содержимое. */
 export function webPackageFiles(options: WebTemplateOptions): Record<string, string> {
-  const shared: Record<string, string> = {
+  return {
     'web/package.json': packageManifest(options),
     'web/index.html': indexHtml(options),
-    'web/vite.config.ts': viteConfig(options.framework),
+    'web/vite.config.ts': viteConfig(),
     'web/tsconfig.json': json({
       compilerOptions: {
         target: 'ES2022',
@@ -334,20 +234,13 @@ export function webPackageFiles(options: WebTemplateOptions): Record<string, str
         skipLibCheck: true,
         isolatedModules: true,
         verbatimModuleSyntax: true,
-        ...(options.framework === 'react'
-          ? { jsx: 'react-jsx', types: ['vite/client'] }
-          : { types: ['vite/client'] }),
+        jsx: 'react-jsx',
+        types: ['vite/client'],
       },
       include: ['src', 'vite.config.ts'],
     }),
     'web/src/api/client.ts': clientPlaceholder(),
     'web/README.md': webReadme(options),
+    ...reactSources(options.projectName),
   };
-
-  const sources =
-    options.framework === 'react'
-      ? reactSources(options.projectName)
-      : vueSources(options.projectName);
-
-  return { ...shared, ...sources };
 }

@@ -99,12 +99,6 @@
 | --- | --- | --- |
 | `.` | `MemoryMail`, `MemoryMigrationStore`, `MemorySocket`, `MemoryTransport`, `createMemoryMail`, `createMemoryMigrationStore`, `describeAtLeastOnceQueueContract`, `describeDeadLetterQueueContract`, `describeMailContract`, `describeMigrationStoreContract`, `describeQueuePortContract`, `describeRateLimitContract`, `describeStorageContract` | `AtLeastOnceQueueHarness`, `AtLeastOnceQueueInstance`, `ClockLike`, `CreateOptions`, `DeadLetterEntryLike`, `DeadLetterPageLike`, `DeadLetterQueueHarness`, `DeadLetterQueueInstance`, `MailContractFactory`, `MailContractHarness`, `MailMessageLike`, `MailPortLike`, `MemoryMailOptions`, `MigrationDriverLike`, `MigrationRecordLike`, `MigrationStoreContractOptions`, `MigrationStoreLike`, `QueueConsumerLike`, `QueueHarness`, `QueueInstance`, `QueuePortFactory`, `QueuePortLike`, `QueueStatsLike`, `QueueTaskLike`, `RateLimitContractOptions`, `StorageContractOptions`, `UpgradeResult` |
 
-## @angarika/vue
-
-| Подпуть | Runtime | Типы |
-| --- | --- | --- |
-| `.` | `createAngarikaPlugin`, `provideAngarika`, `useAngarika`, `useMutation`, `useQuery`, `useSubscription` | `MutationMutator`, `QueryFetcher`, `SubscriptionConnection`, `SubscriptionConnector`, `SubscriptionHandlers`, `UseMutationResult`, `UseQueryOptions`, `UseQueryResult`, `UseSubscriptionOptions`, `UseSubscriptionResult` |
-
 ## @angarika/websocket
 
 | Подпуть | Runtime | Типы |

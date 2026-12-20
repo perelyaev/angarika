@@ -98,7 +98,7 @@ describe('dev --web: аргументы и discovery', () => {
     const result = await runIn(directory, ['dev', '--web']);
 
     expect(result.code).toBe(3);
-    expect(result.stderr).toContain('angarika add render react|vue');
+    expect(result.stderr).toContain('angarika add render');
     expect(result.stdout).toBe('');
   });
 
@@ -109,7 +109,7 @@ describe('dev --web: аргументы и discovery', () => {
 
     expect(result.code).toBe(3);
     expect(result.stderr).toContain('script "dev"');
-    expect(result.stderr).toContain('angarika add render react|vue');
+    expect(result.stderr).toContain('angarika add render');
   });
 
   it('--web --dry-run --json: backend и web через npm', async () => {

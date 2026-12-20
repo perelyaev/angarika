@@ -55,12 +55,12 @@ deploy-check` проходит с нуля. **Windows проверяется л�
 
 ### Ранние пункты, которые уже живые (не остаток)
 
-| Пункт                             | Где живёт                                                                                                  |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| OpenAPI-экспорт из IR             | `@angarika/openapi` (`generateOpenApi`), CLI `generate:openapi`                                            |
-| MCP-генератор                     | `@angarika/mcp` (`createMcpServer`, `serveStdio`), CLI `generate:mcp`                                      |
-| Серверный file-router             | `@angarika/render` + `pages:build`: `app/**/page.tsx                                                       | page.md`, `[id]` |
-| Vue-потребитель клиент-генератора | `@angarika/vue` хуки работают с общим клиентом `@angarika/client`; `add render vue` создаёт `web/`-обвязку |
+| Пункт                               | Где живёт                                                                                                                     |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| OpenAPI-экспорт из IR               | `@angarika/openapi` (`generateOpenApi`), CLI `generate:openapi`                                                               |
+| MCP-генератор                       | `@angarika/mcp` (`createMcpServer`, `serveStdio`), CLI `generate:mcp`                                                         |
+| Серверный file-router               | `@angarika/render` + `pages:build`: `app/**/page.tsx                                                                          | page.md`, `[id]` |
+| React-потребитель клиент-генератора | `@angarika/react` работает с общим клиентом `@angarika/client`; `add render` создаёт `web/`-обвязку. Vue-адаптер удалён в 2.2 |
 
 ### Осознанно «не сейчас»
 

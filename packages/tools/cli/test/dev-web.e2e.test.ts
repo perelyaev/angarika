@@ -143,7 +143,7 @@ describe('e2e dev --web: реальный bin + fake npm', () => {
     const result = runBin(directory, ['dev', '--web']);
 
     expect(result.code).toBe(3);
-    expect(result.stderr).toContain('angarika add render react|vue');
+    expect(result.stderr).toContain('angarika add render');
   });
 
   it.skipIf(process.platform === 'win32')(

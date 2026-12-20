@@ -26,8 +26,8 @@
   Статус `node:sqlite` проверяется по документации той версии Node, на
   которой работает приложение.
 - `@angarika/node`, `@angarika/websocket`, `@angarika/mail` и
-  `@angarika/client` также Node-пакеты; `@angarika/core`, `@angarika/react`,
-  `@angarika/vue` и `@angarika/pwa` не импортируют `node:*`.
+  `@angarika/client` также Node-пакеты; `@angarika/core`, `@angarika/react`
+  и `@angarika/pwa` не импортируют `node:*`.
 
 ## Правила замены
 

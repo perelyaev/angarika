@@ -34,7 +34,7 @@ export interface ParallelPlan extends ScriptPlan {
 }
 
 const WEB_DIR = 'web';
-const WEB_HINT = 'Добавьте фронтенд: angarika add render react|vue';
+const WEB_HINT = 'Добавьте фронтенд: angarika add render';
 
 async function firstExistingFile(
   directory: string,

@@ -78,7 +78,6 @@ process.on('SIGTERM', () => {
 | `@angarika/client`    | Typed client generator from IR                                                                |
 | `@angarika/react`     | React hooks: provider, `useQuery`, `useMutation`, `useSubscription` with AbortSignal          |
 | `@angarika/render`    | SSR pages: `createPageHandler`, layouts, markdown, esbuild build                              |
-| `@angarika/vue`       | Vue composables: plugin, `useQuery`, `useMutation`, `useSubscription` with AbortSignal        |
 | `@angarika/pwa`       | PWA manifest, service worker and offline mutation queue                                       |
 | `@angarika/testing`   | `MemoryTransport` + contract suites for storage, rate-limit and queue                         |
 | `@angarika/mail`      | `MailPort` and SMTP submission client                                                         |
@@ -151,11 +150,11 @@ gate regenerates the demo artifacts from the current IR.
 
 ### Frontend adapters
 
-`@angarika/react` and `@angarika/vue` add a provider plus `useQuery`,
+`@angarika/react` adds a provider plus `useQuery`,
 `useMutation` and `useSubscription` on top of the generated client. Every
 fetcher and mutator receives an `AbortSignal`; unmount, deps change and refetch
 cancel the stale request, and WS subscriptions close the socket on unmount.
-Both packages are peer-only — the backend never depends on React or Vue.
+The package is peer-only — the backend never depends on React.
 
 ```tsx
 import { AngarikaProvider, useQuery } from '@angarika/react';
@@ -181,7 +180,7 @@ function Users() {
 </AngarikaProvider>;
 ```
 
-`angarika add render react|vue` scaffolds a separate `web/` package (Vite dev
+`angarika add render` scaffolds a separate `web/` package (Vite + React dev
 proxy to the backend) without touching the backend `package.json`.
 Details and SSR notes: [`docs/frontend.md`](docs/frontend.md).
 

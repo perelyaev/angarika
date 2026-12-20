@@ -79,7 +79,6 @@ process.on('SIGTERM', () => {
 | `@angarika/client`    | Генератор типизированного клиента из IR                                              |
 | `@angarika/react`     | React-хуки: провайдер, `useQuery`, `useMutation`, `useSubscription` с AbortSignal    |
 | `@angarika/render`    | SSR страниц: `createPageHandler`, layouts, markdown, сборка через esbuild            |
-| `@angarika/vue`       | Vue-композаблы: плагин, `useQuery`, `useMutation`, `useSubscription` с AbortSignal   |
 | `@angarika/pwa`       | Манифест, service worker и офлайн-очередь мутаций PWA                                |
 | `@angarika/testing`   | `MemoryTransport` + контракт-сьюты storage, rate-limit и очереди                     |
 | `@angarika/mail`      | `MailPort` и SMTP-клиент через submission-релей                                      |
@@ -152,11 +151,11 @@ await writeClient(files, './frontend/api/generated');
 
 ### Frontend-адаптеры
 
-`@angarika/react` и `@angarika/vue` добавляют к сгенерированному клиенту
+`@angarika/react` добавляет к сгенерированному клиенту
 провайдер и `useQuery`/`useMutation`/`useSubscription`. Каждый фетчер и мутатор
 получает `AbortSignal`: unmount, смена deps и refetch отменяют устаревший
-запрос, а WS-подписки закрывают сокет при unmount. Оба пакета — только
-peer-зависимости: бэкенд не зависит от React и Vue.
+запрос, а WS-подписки закрывают сокет при unmount. Пакет — только
+peer-зависимость: бэкенд не зависит от React.
 
 ```tsx
 import { AngarikaProvider, useQuery } from '@angarika/react';
@@ -182,7 +181,7 @@ function Users() {
 </AngarikaProvider>;
 ```
 
-`angarika add render react|vue` создаёт отдельный пакет `web/` (Vite с
+`angarika add render` создаёт отдельный пакет `web/` (Vite + React с
 dev-прокси на бэкенд), не трогая `package.json` бэкенда. Детали и SSR:
 [`docs/frontend.md`](docs/frontend.md).
 

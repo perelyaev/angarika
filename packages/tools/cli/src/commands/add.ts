@@ -13,13 +13,7 @@ import { fileExists, findProjectManifest, type ProjectManifest } from '../projec
 import { findRegisteredRoutes, patchAppRegistration } from '../app-patch.js';
 import { defineCommand, type Command, type CommandContext } from '../types.js';
 import { displayPath, isRecord } from '../util.js';
-import {
-  WEB_FRAMEWORKS,
-  isWebFramework,
-  staleFrameworkFiles,
-  webPackageFiles,
-  type WebFramework,
-} from '../web.js';
+import { legacyVueFiles, webPackageFiles } from '../web.js';
 
 /** Итоговая проверка проекта: doctor + PWA-контракт; появляется вместе с add pwa. */
 const DEPLOY_CHECK_SCRIPT = 'npm run doctor && npm run pwa:check';
@@ -28,25 +22,6 @@ interface PlannedFile {
   readonly relative: string;
   readonly path: string;
   readonly exists: boolean;
-}
-
-function parseFramework(value: string | undefined): WebFramework {
-  const framework = value?.trim().toLowerCase() ?? '';
-
-  if (framework === '') {
-    throw new UsageError(
-      `add render: укажите framework — ${WEB_FRAMEWORKS.join('|')} ` +
-        '(например: angarika add render react)',
-    );
-  }
-
-  if (!isWebFramework(framework)) {
-    throw new UsageError(
-      `add render: неизвестный framework "${value ?? ''}" — доступно: ${WEB_FRAMEWORKS.join(', ')}`,
-    );
-  }
-
-  return framework;
 }
 
 type PwaFileAction = 'create' | 'overwrite' | 'unchanged' | 'conflict';
@@ -322,7 +297,7 @@ async function runAddPwa(context: CommandContext, project: ProjectManifest): Pro
 export function createAddCommand(): Command {
   return defineCommand({
     name: 'add',
-    description: 'Добавить интеграцию в проект: add render react|vue (web/ + Vite) или add pwa',
+    description: 'Добавить интеграцию в проект: add render (web/ + Vite + React) или add pwa',
     args: [
       {
         name: 'target',
@@ -331,7 +306,7 @@ export function createAddCommand(): Command {
       },
       {
         name: 'framework',
-        description: 'react или vue (только для add render)',
+        description: 'react — для совместимости с 2.0–2.1; Vue-адаптер удалён в 2.2',
         required: false,
       },
     ],
@@ -339,9 +314,7 @@ export function createAddCommand(): Command {
       const target = (context.args[0] ?? '').trim();
 
       if (target !== 'render' && target !== 'pwa') {
-        throw new UsageError(
-          `add: неизвестная цель "${target}" — доступно: render ${WEB_FRAMEWORKS.join('|')}, pwa`,
-        );
+        throw new UsageError(`add: неизвестная цель "${target}" — доступно: render, pwa`);
       }
       const project = await findProjectManifest(context.cwd);
 
@@ -353,13 +326,22 @@ export function createAddCommand(): Command {
 
       if (target === 'pwa') return await runAddPwa(context, project);
 
-      const framework = parseFramework(context.args[1]);
-
       const projectName =
         typeof project.manifest.name === 'string' && project.manifest.name.trim() !== ''
           ? project.manifest.name
           : 'angarika-app';
-      const files = webPackageFiles({ framework, projectName });
+      // `add render react` — форма из документации 2.0–2.1; Vue-адаптер
+      // удалён, поэтому второй аргумент принимаем только как 'react'.
+      const frameworkArg = (context.args[1] ?? '').trim().toLowerCase();
+      if (frameworkArg !== '' && frameworkArg !== 'react') {
+        throw new UsageError(
+          frameworkArg === 'vue'
+            ? 'add render: Vue-адаптер удалён в 2.2 — UI строится на React'
+            : `add render: неизвестный framework "${context.args[1] ?? ''}" — доступен только React`,
+        );
+      }
+
+      const files = webPackageFiles({ projectName });
       const force = context.options.force === true;
       const dryRun = context.options['dry-run'] === true;
 
@@ -385,7 +367,6 @@ export function createAddCommand(): Command {
           context.io.outJson({
             command: 'add',
             target: 'render',
-            framework,
             dryRun: true,
             files: planned.map((file) => ({
               path: displayPath(file.path, context.cwd),
@@ -398,7 +379,7 @@ export function createAddCommand(): Command {
               `would ${file.exists ? 'overwrite' : 'create'} ${displayPath(file.path, context.cwd)}`,
             );
           }
-          context.io.out(`would add render ${framework} → web/`);
+          context.io.out('would add render → web/');
         }
 
         return 0;
@@ -412,9 +393,9 @@ export function createAddCommand(): Command {
         }
 
         if (force) {
-          // Смена framework: entry-файлы другого варианта удаляем, иначе в web/
-          // останутся main.tsx + App.vue и сборка станет неоднозначной.
-          for (const relative of staleFrameworkFiles(framework)) {
+          // В проектах, обновлённых с 2.0–2.1, мог остаться Vue-entry:
+          // без удаления в web/ будут два entry-файла.
+          for (const relative of legacyVueFiles()) {
             await rm(join(project.dir, relative), { force: true });
           }
         }
@@ -426,7 +407,6 @@ export function createAddCommand(): Command {
         context.io.outJson({
           command: 'add',
           target: 'render',
-          framework,
           dryRun: false,
           files: planned.map((file) => ({
             path: displayPath(file.path, context.cwd),
@@ -434,7 +414,7 @@ export function createAddCommand(): Command {
           })),
         });
       } else {
-        context.io.out(`added render ${framework} → ${displayPath(project.dir, context.cwd)}/web`);
+        context.io.out(`added render → ${displayPath(project.dir, context.cwd)}/web`);
         context.io.out('next: cd web && npm install && npm run dev');
         context.io.out('backend package.json не изменён: UI-зависимости живут в web/');
       }

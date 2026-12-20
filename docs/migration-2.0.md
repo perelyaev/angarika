@@ -21,8 +21,11 @@
 | `@angarika/billing`, `@angarika/payments`                      | вне публичного набора; подключаются из приватного контура                   |
 
 Пакеты 2.0: `core`, `db`, `sqlite`, `node`, `node-ws` (`@angarika/websocket`),
-`auth`, `mail`, `hub`, `openapi`, `mcp`, `client`, `testing`, `react`, `vue`,
+`auth`, `mail`, `hub`, `openapi`, `mcp`, `client`, `testing`, `react`,
 `render`, `pwa`, `cli` и `create-angarika`.
+
+> В 2.2 Vue-адаптер (`@angarika/vue`) удалён: UI строится на React
+> (`@angarika/react`). Пакет 2.1 остаётся в npm с пометкой deprecated.
 
 ## Импорты
 

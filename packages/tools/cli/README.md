@@ -43,7 +43,7 @@ config module). Without a config, commands that need one exit with code `3`.
 | `make:route`          | Create `src/routes/<name>.ts` from a template                     |
 | `make:middleware`     | Create `src/middleware/<name>.ts` from a template                 |
 | `doctor`              | Node/engines, strict TS, app loading, versions, WS, generators    |
-| `add render`          | Add a React/Vue frontend as a separate `web/` package             |
+| `add render`          | Add a React frontend as a separate `web/` package                 |
 | `add pwa`             | Add manifest/SW/offline routes, icons and a `pwa:check` smoke     |
 | `new`                 | Delegate project scaffolding to `create-angarika`                 |
 | `dev`/`build`/`start` | Run the project's scripts, with safe fallbacks                    |

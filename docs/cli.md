@@ -11,7 +11,7 @@ SQL-миграции (`db:*`), обработать durable-очередь (`que
   чего Node type-stripping не умеет), `@angarika/core` (route-scan и типы),
   `@angarika/pwa` (Node-only подпуть `./cli` с рецептом PWA) и `typescript`
   (AST-патчер `app.ts`). Остальное — только `node:*`.
-  Фронтенд-адаптеры `@angarika/react|vue` CLI не
+  Фронтенд-адаптер `@angarika/react` CLI не
   тянет: `add render` лишь пишет файлы `web/`. Пакеты-генераторы и конвертер
   схем (`generate:*`) тоже берутся из проекта, а не из зависимостей CLI.
   Так же и `db:*`: `@angarika/db` и драйвер
@@ -108,28 +108,28 @@ CJS поддерживаются `module.exports = { app }`, `exports.config = .
 
 ## Команды
 
-| Команда            | Что делает                                                            |
-| ------------------ | --------------------------------------------------------------------- |
-| `help [command]`   | Справка по CLI или конкретной команде                                 |
-| `about`            | Имя, версия, `contractVersion`, Node/платформа, ссылки                |
-| `route:list`       | IR приложения таблицей; `--json` — машинный формат                    |
-| `make:route`       | Создать `src/routes/<name>.ts` по шаблону `register<Name>Route`       |
-| `make:middleware`  | Создать `src/middleware/<name>.ts` по шаблону `<name>Middleware`      |
-| `doctor`           | Диагностика проекта: Node, strict TS, app, версии, WS, генераторы     |
-| `add`              | Добавить интеграцию: `add render react/vue` (пакет `web/`), `add pwa` |
-| `new`              | Создать проект через `create-angarika` (runtime-зависимость)          |
-| `dev`              | `script "dev"` или `node --watch`; `--web` — ещё и Vite из `web/`     |
-| `build`            | `script "build"` проекта или fallback `tsc -p tsconfig.json`          |
-| `pages:build`      | `app/**/*.tsx` и `page.md` → `.angarika/pages` (`@angarika/render`)   |
-| `start`            | `script "start"` проекта или fallback `node dist/server.js`           |
-| `generate:client`  | Клиент из IR → `src/generated/client/` (`--out`, `--check`)           |
-| `generate:openapi` | OpenAPI 3.1 из IR → `openapi.json` (`--out`, `--check`)               |
-| `generate:mcp`     | MCP-инструменты из IR → `mcp-tools.json` (`--out`, `--check`)         |
-| `db:migrate`       | Применить ожидающие SQL-миграции (`database` в конфиге)               |
-| `db:status`        | Applied/pending по каждому файлу; БД не изменяется                    |
-| `db:rollback`      | Откатить последние миграции (`--steps N`, по умолчанию 1)             |
-| `db:seed`          | Выполнить `seeds/*.sql` из `database.seeds`                           |
-| `queue:work`       | Воркер durable-очереди (`@angarika/sqlite`); `--once`                 |
+| Команда            | Что делает                                                          |
+| ------------------ | ------------------------------------------------------------------- |
+| `help [command]`   | Справка по CLI или конкретной команде                               |
+| `about`            | Имя, версия, `contractVersion`, Node/платформа, ссылки              |
+| `route:list`       | IR приложения таблицей; `--json` — машинный формат                  |
+| `make:route`       | Создать `src/routes/<name>.ts` по шаблону `register<Name>Route`     |
+| `make:middleware`  | Создать `src/middleware/<name>.ts` по шаблону `<name>Middleware`    |
+| `doctor`           | Диагностика проекта: Node, strict TS, app, версии, WS, генераторы   |
+| `add`              | Добавить интеграцию: `add render` (React + пакет `web/`), `add pwa` |
+| `new`              | Создать проект через `create-angarika` (runtime-зависимость)        |
+| `dev`              | `script "dev"` или `node --watch`; `--web` — ещё и Vite из `web/`   |
+| `build`            | `script "build"` проекта или fallback `tsc -p tsconfig.json`        |
+| `pages:build`      | `app/**/*.tsx` и `page.md` → `.angarika/pages` (`@angarika/render`) |
+| `start`            | `script "start"` проекта или fallback `node dist/server.js`         |
+| `generate:client`  | Клиент из IR → `src/generated/client/` (`--out`, `--check`)         |
+| `generate:openapi` | OpenAPI 3.1 из IR → `openapi.json` (`--out`, `--check`)             |
+| `generate:mcp`     | MCP-инструменты из IR → `mcp-tools.json` (`--out`, `--check`)       |
+| `db:migrate`       | Применить ожидающие SQL-миграции (`database` в конфиге)             |
+| `db:status`        | Applied/pending по каждому файлу; БД не изменяется                  |
+| `db:rollback`      | Откатить последние миграции (`--steps N`, по умолчанию 1)           |
+| `db:seed`          | Выполнить `seeds/*.sql` из `database.seeds`                         |
+| `queue:work`       | Воркер durable-очереди (`@angarika/sqlite`); `--once`               |
 
 ## Глобальные флаги
 
@@ -264,8 +264,8 @@ angarika dev --web --dry-run --json   # оба плана без запуска
 - Без `--web` поведение прежнее: один backend-процесс (`script "dev"` проекта
   или fallback `node --watch`).
 - С `--web` CLI требует `web/package.json` со script `dev` (его создаёт
-  `angarika add render react|vue`). Нет каталога или script — exit `3` с
-  подсказкой `angarika add render react|vue`.
+  `angarika add render`). Нет каталога или script — exit `3` с
+  подсказкой `angarika add render`.
 - Web запускается через package manager проекта: `npm --prefix web run dev`,
   `pnpm --dir web run dev`, `yarn --cwd web run dev` (lock-файл в `web/`
   важнее корневого). Web-порт остаётся за Vite (`vite.config.ts`), CLI его не
@@ -300,41 +300,42 @@ CLI. `--dry-run` показывает план без создания файл�
 `dev/build/start/typecheck/test/doctor`; `deploy-check` появляется после
 `add pwa` и объединяет `doctor` с `pwa:check`.
 
-## `add render react|vue`
+## `add render`
 
 ```bash
-angarika add render react
-angarika add render vue
-angarika add render react --dry-run
-angarika add render vue --force
-angarika add render react --json
+angarika add render
+angarika add render react          # форма 2.0–2.1, синоним
+angarika add render --dry-run
+angarika add render --force
+angarika add render --json
 ```
 
 Команда добавляет фронтенд в **существующий** backend-проект отдельным
-npm-пакетом `web/` и не меняет `package.json` бэкенда: `react`/`vue` и
-`@angarika/react|vue` живут только в `web/package.json`.
+npm-пакетом `web/` и не меняет `package.json` бэкенда: `react`/`react-dom` и
+`@angarika/react` живут только в `web/package.json`. Vue-адаптер удалён в 2.2:
+`add render vue` завершается exit `2` с объяснением.
 
 Что создаётся:
 
 ```text
-web/package.json      # @angarika/react|vue + react|vue + vite (+ plugin)
+web/package.json      # @angarika/react + react + react-dom + vite (+ plugin)
 web/vite.config.ts    # proxy /api → http://127.0.0.1:3000, rewrite префикса
 web/index.html
 web/tsconfig.json
 web/README.md
-web/src/main.tsx|ts
-web/src/App.tsx|App.vue
+web/src/main.tsx
+web/src/App.tsx
 web/src/api/client.ts # плейсхолдер клиента, уже с AbortSignal
 ```
 
 Поведение:
 
-- framework — позиционный аргумент; `--framework` не нужен. Неизвестный или
-  пропущенный framework — exit `2`.
+- framework не выбирается: шаблон всегда React. `react` вторым аргументом
+  принимается для совместимости; `vue` и неизвестное значение — exit `2`.
 - `--dry-run` печатает план и ничего не пишет; `--json` отдаёт
-  `{ command, target, framework, dryRun, files }`.
-- `--force` перезаписывает `web/` и удаляет entry-файлы другого framework'а
-  (`App.tsx`/`main.tsx` ↔ `App.vue`/`main.ts`); остальные файлы не удаляются.
+  `{ command, target, dryRun, files }`.
+- `--force` перезаписывает `web/` и удаляет legacy Vue-entry из проектов
+  <=2.1 (`App.vue`, `main.ts`, `env.d.ts`); остальные файлы не удаляются.
 - `--no-input`/`--yes` принимаются глобально; интерактивных вопросов нет.
 - Вне проекта (нет `package.json` вверх от cwd) — exit `1`.
 - Зависимости не устанавливаются: следующий шаг — `cd web && npm install && npm run dev`.
