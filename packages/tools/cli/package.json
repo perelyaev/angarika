@@ -34,16 +34,16 @@
   },
   "dependencies": {
     "@angarika/core": "workspace:^",
+    "@angarika/pwa": "workspace:^",
     "create-angarika": "workspace:*",
     "tsx": "^4.23.15",
-    "@angarika/pwa": "workspace:^"
+    "typescript": "5.9.3"
   },
   "devDependencies": {
     "@angarika/db": "workspace:^",
     "@angarika/render": "workspace:^",
     "@angarika/sqlite": "workspace:^",
     "@types/node": "^26.6.11",
-    "typescript": "5.9.3",
     "vitest": "3.2.4"
   },
   "repository": {

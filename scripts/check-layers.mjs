@@ -206,9 +206,13 @@ for (const pkg of packages) {
       }
       const internal = specifier.startsWith('@angarika/') || specifier === 'create-angarika';
       if (!internal || specifier === name) continue;
+      const importedPackage = specifier.startsWith('@angarika/')
+        ? specifier.split('/').slice(0, 2).join('/')
+        : specifier;
+      if (importedPackage === name) continue;
       internalImports += 1;
 
-      if (!declared.has(specifier) && (runtime || role !== 'tool')) {
+      if (!declared.has(importedPackage) && (runtime || role !== 'tool')) {
         errors.push(
           `${name}: dist/${relativePath}: импорт ${specifier} не объявлен в dependencies/peerDependencies`,
         );
@@ -218,21 +222,21 @@ for (const pkg of packages) {
         const allowed = AUTONOMOUS.get(name);
         const coreFeature =
           name === '@angarika/db' &&
-          specifier === '@angarika/core' &&
+          importedPackage === '@angarika/core' &&
           isDbFeatureFile(relativePath);
-        if (!allowed.includes(specifier) && !coreFeature) {
+        if (!allowed.includes(importedPackage) && !coreFeature) {
           errors.push(
             `${name}: dist/${relativePath}: автономный пакет не может импортировать ${specifier}`,
           );
         }
       } else if (role === 'core-bound') {
         const allowed = [...CORE_BOUND.get(name), '@angarika/core'];
-        if (!allowed.includes(specifier)) {
+        if (!allowed.includes(importedPackage)) {
           errors.push(
             `${name}: dist/${relativePath}: импорт ${specifier} не разрешён ролью core-bound (${allowed.join(', ')})`,
           );
         }
-      } else if (role === 'tool' && runtime && !declared.has(specifier)) {
+      } else if (role === 'tool' && runtime && !declared.has(importedPackage)) {
         errors.push(
           `${name}: dist/${relativePath}: runtime-импорт ${specifier} должен быть в dependencies/peerDependencies`,
         );

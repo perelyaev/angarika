@@ -57,6 +57,11 @@ config module). Without a config, commands that need one exit with code `3`.
 `add pwa` генерирует `registerPwa(app)` и подключает его в `src/app.ts`;
 повторный вызов на том же `app` игнорируется (first-wins), параметры первого
 вызова сохраняются. После установки зависимостей: `npm run pwa:check`.
+Шаблоны и данные рецепта живут в `@angarika/pwa/cli`, а CLI применяет их через
+TypeScript AST: import ставится после shebang/директив/комментариев, вызов —
+после объявления именно того `app`, который передан в `serve` или экспортирован
+по умолчанию. Существующие маршруты `/offline`, `/sw.js` и другие маршруты
+PWA — ошибка до записи файлов.
 
 Generators are resolved from the project's dependencies; routes with schemas
 need `zod >= 4` (or `generators.toJsonSchema` in the config). `--out` overrides

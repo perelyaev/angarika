@@ -1,14 +1,16 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { CliError, UsageError, errorMessage } from '../errors.js';
-import { fileExists, findProjectManifest, type ProjectManifest } from '../project.js';
 import {
+  PWA_APP_REGISTRATION,
   PWA_CHECK_SCRIPT,
   PWA_DEPENDENCY_RANGE,
+  PWA_ROUTES,
   PWA_TSX_RANGE,
-  patchPwaApp,
   pwaFiles,
-} from '../pwa.js';
+} from '@angarika/pwa/cli';
+import { CliError, UsageError, errorMessage } from '../errors.js';
+import { fileExists, findProjectManifest, type ProjectManifest } from '../project.js';
+import { findRegisteredRoutes, patchAppRegistration } from '../app-patch.js';
 import { defineCommand, type Command, type CommandContext } from '../types.js';
 import { displayPath, isRecord } from '../util.js';
 import {
@@ -206,7 +208,14 @@ async function runAddPwa(context: CommandContext, project: ProjectManifest): Pro
   let appContent: string | undefined;
   if (await fileExists(appPath)) {
     const source = await readFile(appPath, 'utf8');
-    const patched = patchPwaApp(source);
+    const conflicts = findRegisteredRoutes(source, PWA_ROUTES);
+    if (conflicts.length > 0) {
+      throw new CliError(
+        `add pwa: в src/app.ts уже объявлены маршруты ${conflicts.join(', ')} — ` +
+          'PWA-модуль регистрирует их повторно. Удалите или переименуйте существующие маршруты и повторите команду.',
+      );
+    }
+    const patched = patchAppRegistration(source, PWA_APP_REGISTRATION);
     if (patched.changed) {
       appAction = 'modify';
       appReason = patched.reason;

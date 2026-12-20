@@ -30,11 +30,23 @@ SW и манифест — шаблоны сборки, не импорт в я�
 `Idempotency-Key` при отправке, `scope`/`clear`/`discard`/`list`,
 `authHeaders`, барьер `seq` и таймауты. См. `docs/pwa.md`.
 
+## CLI-рецепт
+
+Node-only подпуть `@angarika/pwa/cli` — владелец рецепта `angarika add pwa`:
+шаблоны `src/pwa.ts`, `scripts/pwa-check.ts`, offline-страницы, иконок,
+диапазоны версий и описание точки подключения для патчера приложения.
+Корневой импорт `@angarika/pwa` остаётся браузерным и не загружает `node:*`.
+
+```ts
+import { PWA_APP_REGISTRATION, pwaFiles } from '@angarika/pwa/cli';
+```
+
 ## Публичный API
 
-Поддерживается только root-export `@angarika/pwa`; `exports` блокирует
-deep-import из `dist`. `computeBackoff`, `classifyResponse`, `filterHeaders`,
+Поддерживаются root-export `@angarika/pwa` и CLI-подпуть `@angarika/pwa/cli`;
+`exports` блокирует произвольный deep-import из `dist`. `computeBackoff`,
+`classifyResponse`, `filterHeaders`,
 `parseRetryAfter` и `generateRequestId` — внутренние helper'ы, помеченные
-`@deprecated`: в 1.x они остаются для совместимости, в 2.0.0 будут удалены.
+`@deprecated`: в 1.x они остаются для совместимости.
 Границы контракта и semver-политика:
 [`docs/design/pwa-semver-audit.md`](../../../docs/design/pwa-semver-audit.md).

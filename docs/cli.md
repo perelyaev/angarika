@@ -6,10 +6,11 @@ IR-маршруты, создать файл роута или middleware, до�
 SQL-миграции (`db:*`), обработать durable-очередь (`queue:work`), проверить
 проект (`doctor`) и запустить `dev`/`build`/`start` через скрипты проекта.
 
-- **Три runtime-зависимости — `create-angarika`** (команда `new`), `tsx`
+- **Runtime-зависимости**: `create-angarika` (команда `new`), `tsx`
   (загрузка `angarika.config.ts` и app-модуля с импортами `./x.js` → `./x.ts`,
-  чего Node type-stripping не умеет) и `@angarika/core` (PWA-рецепт и
-  route-scan), остальное — только `node:*`.
+  чего Node type-stripping не умеет), `@angarika/core` (route-scan и типы),
+  `@angarika/pwa` (Node-only подпуть `./cli` с рецептом PWA) и `typescript`
+  (AST-патчер `app.ts`). Остальное — только `node:*`.
   Фронтенд-адаптеры `@angarika/react|vue` CLI не
   тянет: `add render` лишь пишет файлы `web/`. Пакеты-генераторы и конвертер
   схем (`generate:*`) тоже берутся из проекта, а не из зависимостей CLI.
@@ -373,6 +374,16 @@ registerPwa(app);
 
 const handle = serve(app, ...);
 ```
+
+Патчер работает через TypeScript compiler API и вставляет import после
+shebang/директив/лицензионных комментариев, а вызов — после объявления именно
+того `app`, который передан в `serve` или экспортирован по умолчанию. Если в
+`app.ts` уже объявлены `/offline`, `/sw.js`, `/manifest.webmanifest` или
+`/pwa-register.js`, команда завершается ошибкой до записи файлов.
+
+`pwa:check` проверяет сгенерированный `src/pwa.ts` с дефолтными опциями. Если
+вы вызываете `registerPwa(app, { routes, shell, ... })` с кастомными опциями,
+их контракт нужно проверять отдельно — smoke не исполняет ваш `app.ts`.
 
 В свои HTML-страницы (например, в layout `render`) добавьте две строки:
 

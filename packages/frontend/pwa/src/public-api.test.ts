@@ -24,7 +24,7 @@ describe('публичный API @angarika/pwa', () => {
     `);
   });
 
-  it('экспортирует только root-entry и package.json: deep-import не является контрактом', () => {
+  it('экспортирует root, CLI-рецепт и package.json: произвольный deep-import не является контрактом', () => {
     const manifest = JSON.parse(
       readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
     ) as { exports?: Record<string, unknown> };
@@ -34,6 +34,11 @@ describe('публичный API @angarika/pwa', () => {
         types: './dist/index.d.ts',
         import: './dist/index.js',
         default: './dist/index.js',
+      },
+      './cli': {
+        types: './dist/cli.d.ts',
+        import: './dist/cli.js',
+        default: './dist/cli.js',
       },
       './package.json': './package.json',
     });

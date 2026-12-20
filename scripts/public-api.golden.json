@@ -164,6 +164,17 @@
         "openIndexedDbOfflineStore",
         "openOfflineQueue",
         "parseRetryAfter"
+      ],
+      "./cli": [
+        "PWA_APP_REGISTRATION",
+        "PWA_CHECK_SCRIPT",
+        "PWA_CHECK_TEMPLATE",
+        "PWA_DEPENDENCY_RANGE",
+        "PWA_MODULE_TEMPLATE",
+        "PWA_OFFLINE_HTML",
+        "PWA_ROUTES",
+        "PWA_TSX_RANGE",
+        "pwaFiles"
       ]
     },
     "@angarika/react": {
@@ -442,6 +453,9 @@
         "PwaManifestConfig",
         "ReplayResult",
         "ServiceWorkerOptions"
+      ],
+      "./cli": [
+        "PwaOptions"
       ]
     },
     "@angarika/react": {

@@ -3,7 +3,8 @@ import { mkdir, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readCliManifest } from '../src/manifest.js';
-import { patchPwaApp } from '../src/pwa.js';
+import { PWA_APP_REGISTRATION } from '@angarika/pwa/cli';
+import { patchAppRegistration } from '../src/app-patch.js';
 import {
   CLI_PACKAGE_DIR,
   createTempDir,
@@ -17,6 +18,10 @@ import {
 afterEach(removeTempDirs);
 
 const cliVersion = readCliManifest().version;
+
+function patchPwaApp(source: string): ReturnType<typeof patchAppRegistration> {
+  return patchAppRegistration(source, PWA_APP_REGISTRATION);
+}
 
 async function writePwaProject(directory: string): Promise<void> {
   await writeFileIn(
@@ -397,6 +402,33 @@ describe('add pwa', () => {
     expect(await pathExists(directory, 'src/pwa.ts')).toBe(true);
   });
 
+  it('существующий маршрут /offline — ошибка до записи файлов, а не ложный успех', async () => {
+    const directory = await createTempDir();
+    await writePwaProject(directory);
+    const appBefore = [
+      "import { createApp } from '@angarika/core';",
+      "import { serve } from '@angarika/node';",
+      '',
+      'const app = createApp()',
+      "  .get('/', () => ({ ok: true }))",
+      "  .get('/offline', () => ({ fallback: true }));",
+      '',
+      'const handle = serve(app);',
+      'await handle.ready();',
+      '',
+    ].join('\n');
+    await writeFileIn(directory, 'src/app.ts', appBefore);
+    const packageBefore = await readFileIn(directory, 'package.json');
+
+    const result = await runIn(directory, ['add', 'pwa']);
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('/offline');
+    expect(await readFileIn(directory, 'src/app.ts')).toBe(appBefore);
+    expect(await readFileIn(directory, 'package.json')).toBe(packageBefore);
+    expect(await pathExists(directory, 'src/pwa.ts')).toBe(false);
+  });
+
   it('без tsx в проекте добавляет devDependency; без package.json — exit 1', async () => {
     const directory = await createTempDir();
     await writePwaProject(directory);
@@ -433,12 +465,11 @@ describe('patchPwaApp', () => {
     expect(patched.changed).toBe(true);
     expect(patched.mounted).toBe(true);
     expect(patched.content).toContain("import { registerPwa } from './pwa.js';");
-    expect(patched.content).toContain('registerPwa(app);\n\nexport default app;');
-    expect(patched.content.indexOf('registerPwa(app);')).toBeGreaterThan(
-      patched.content.indexOf('export default app') - 100,
+    expect(patched.content).toContain(
+      'const app = createApp();\nregisterPwa(app);\n/** TODO: registerPwa(app) before serve(app) */',
     );
-    expect(patched.content.indexOf('registerPwa(app);\n\nexport default app;')).toBeGreaterThan(
-      patched.content.indexOf('*/'),
+    expect(patched.content.indexOf('registerPwa(app);')).toBeGreaterThan(
+      patched.content.indexOf('const app = createApp();'),
     );
   });
 
@@ -453,7 +484,8 @@ describe('patchPwaApp', () => {
     const patched = patchPwaApp(source);
     expect(patched.changed).toBe(true);
     const callIndex = patched.content.lastIndexOf('registerPwa(app);');
-    expect(callIndex).toBeGreaterThan(patched.content.indexOf('`'));
+    expect(callIndex).toBeGreaterThan(patched.content.indexOf('const app = createApp();'));
+    expect(patched.content).toContain('const app = createApp();\nregisterPwa(app);\nconst text =');
   });
 
   it('существующий import type из ./pwa.js не подавляет value-import registerPwa', () => {
@@ -516,7 +548,7 @@ describe('patchPwaApp', () => {
     expect(patched.content).toContain("import { registerPwa } from './other.js';");
   });
 
-  it('неоднозначные контексты serve(app) остаются manual: brace-less if, arrow, object literal', () => {
+  it('регистрирует после объявления app, даже если serve(app) в условии, функции или объекте', () => {
     const base = ["import { createApp } from '@angarika/core';", 'const app = createApp();'];
     const cases = [
       [...base, 'if (process.env.PORT)', '  serve(app);', ''].join('\n'),
@@ -526,11 +558,91 @@ describe('patchPwaApp', () => {
     ];
     for (const source of cases) {
       const patched = patchPwaApp(source);
-      expect(patched.changed).toBe(false);
-      expect(patched.mounted).toBe(false);
-      expect(patched.content).toBe(source);
-      expect(patched.reason).toContain('безопасное место');
+      expect(patched.changed).toBe(true);
+      expect(patched.mounted).toBe(true);
+      expect(patched.content).toContain('const app = createApp();\nregisterPwa(app);\n');
+      expect(patched.content.indexOf('registerPwa(app);')).toBeLessThan(
+        patched.content.indexOf('serve(app)'),
+      );
     }
+  });
+
+  it('два createApp: выбирает тот app, который передан в serve', () => {
+    const source = [
+      "import { createApp } from '@angarika/core';",
+      "import { serve } from '@angarika/node';",
+      'const admin = createApp();',
+      'const app = createApp();',
+      'if (import.meta.main) {',
+      '  await serve(app);',
+      '}',
+      '',
+    ].join('\n');
+    const patched = patchPwaApp(source);
+    expect(patched.changed).toBe(true);
+    expect(patched.content).toContain(
+      'const app = createApp();\nregisterPwa(app);\nif (import.meta.main) {',
+    );
+    expect(patched.content).not.toContain('registerPwa(admin)');
+    expect(patched.content).toContain('const admin = createApp();\nconst app = createApp();');
+    expect(patched.content).not.toContain('{\n  registerPwa(app);');
+  });
+
+  it('вставляет import после shebang, ts-nocheck, triple-slash и лицензии', () => {
+    const source = [
+      '#!/usr/bin/env node',
+      '// @ts-nocheck',
+      '/// <reference types="node" />',
+      '/* license header */',
+      "import { createApp } from '@angarika/core';",
+      'const app = createApp();',
+      'export default app;',
+      '',
+    ].join('\n');
+    const patched = patchPwaApp(source);
+    expect(patched.changed).toBe(true);
+    expect(
+      patched.content.startsWith(
+        '#!/usr/bin/env node\n// @ts-nocheck\n/// <reference types="node" />\n/* license header */\n',
+      ),
+    ).toBe(true);
+    expect(patched.content.indexOf('import { registerPwa }')).toBeGreaterThan(
+      patched.content.indexOf('/* license header */'),
+    );
+    expect(patched.content).toContain('registerPwa(app);');
+  });
+
+  it('CRLF-файл остаётся CRLF, отступ блока сохраняется', () => {
+    const source = [
+      "import { createApp } from '@angarika/core';",
+      'const app = createApp();',
+      'if (import.meta.main) {',
+      '  await serve(app);',
+      '}',
+      '',
+    ].join('\r\n');
+    const patched = patchPwaApp(source);
+    expect(patched.changed).toBe(true);
+    expect(patched.content).toContain(
+      'const app = createApp();\r\nregisterPwa(app);\r\nif (import.meta.main) {\r\n  await serve(app);',
+    );
+    expect(patched.content.replaceAll('\r\n', '')).not.toContain('\n');
+  });
+
+  it('несколько createApp без serve/export/default остаются manual', () => {
+    const source = [
+      "import { createApp } from '@angarika/core';",
+      'const admin = createApp();',
+      'const other = createApp();',
+      'void admin;',
+      'void other;',
+      '',
+    ].join('\n');
+    const patched = patchPwaApp(source);
+    expect(patched.changed).toBe(false);
+    expect(patched.mounted).toBe(false);
+    expect(patched.content).toBe(source);
+    expect(patched.reason).toContain('однозначно выбрать');
   });
 
   it('комментарий внутри import specifiers не ломает распознавание value-import', () => {
