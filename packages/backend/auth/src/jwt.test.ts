@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { encodeBase64Url } from '@angarika/core';
+import { encodeBase64Url } from './encoding.js';
 import { nodeCrypto } from '@angarika/node';
 import { jwtAuth } from './auth.js';
 import { signJwt, verifyJwt } from './jwt.js';

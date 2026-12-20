@@ -57,7 +57,6 @@ export {
 } from './router.js';
 export type { SchemaIssues, StandardSchemaV1 } from './schema.js';
 export { AsyncSchemaError, SchemaIssuesError, schemaIssuesError } from './schema.js';
-export { decodeBase64Url, encodeBase64Url } from './encoding.js';
 export {
   nullLogger,
   isLogLevel,

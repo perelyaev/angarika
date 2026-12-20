@@ -1,5 +1,4 @@
-import { decodeBase64Url, encodeBase64Url } from '@angarika/core';
-import { verifyJwt } from '@angarika/auth';
+import { decodeBase64Url, encodeBase64Url, verifyJwt } from '@angarika/auth';
 import { nodeCrypto } from '@angarika/node';
 
 /**

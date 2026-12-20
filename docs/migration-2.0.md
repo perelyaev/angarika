@@ -79,6 +79,11 @@ import { createQueueWorkerFeature } from '@angarika/db/feature';
 `MailPort` и `MailMessage` теперь принадлежат `@angarika/mail`; ядро больше
 не экспортирует типы почты. `@angarika/mail` не требует `@angarika/core`.
 
+Утилиты `encodeBase64Url`/`decodeBase64Url` перенесены из ядра в
+`@angarika/auth` и экспортируются из его корня. JWT-пакет больше не требует
+`@angarika/core`; его структурные порты совместимы с типами ядра, что
+проверяется type-level тестом.
+
 ## CLI и шаблоны
 
 CLI 2.0 и шаблон `create-angarika` ищут только новые имена пакетов:

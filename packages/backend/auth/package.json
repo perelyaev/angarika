@@ -24,9 +24,6 @@
     "test": "vitest run"
   },
   "dependencies": {},
-  "peerDependencies": {
-    "@angarika/core": "^2.0.0"
-  },
   "devDependencies": {
     "@angarika/node": "workspace:^",
     "@types/node": "^26.6.11",

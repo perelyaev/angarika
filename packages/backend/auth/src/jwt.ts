@@ -1,4 +1,5 @@
-import { decodeBase64Url, encodeBase64Url, type CryptoPort, type Principal } from '@angarika/core';
+import { decodeBase64Url, encodeBase64Url } from './encoding.js';
+import type { CryptoPort, Principal } from './port.js';
 
 /**
  * JWT HS256 (RFC 7519) — минимальная, но полная реализация для наших нужд.

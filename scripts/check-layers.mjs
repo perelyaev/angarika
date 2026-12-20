@@ -115,7 +115,6 @@ const NODE_BUILTINS = new Set(builtinModules);
  * файлах подпути feature: корневой index не должен его загружать.
  */
 const CORE_BOUND = new Map([
-  ['@angarika/auth', []],
   ['@angarika/client', []],
   ['@angarika/hub', ['@angarika/db']],
   ['@angarika/mcp', []],
@@ -127,6 +126,7 @@ const CORE_BOUND = new Map([
 const AUTONOMOUS = new Map([
   ['@angarika/core', []],
   ['@angarika/db', []],
+  ['@angarika/auth', []],
   ['@angarika/mail', []],
   ['@angarika/sqlite', ['@angarika/db']],
   ['@angarika/testing', []],

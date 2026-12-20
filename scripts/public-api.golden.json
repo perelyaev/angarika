@@ -2,6 +2,8 @@
   "runtime": {
     "@angarika/auth": {
       ".": [
+        "decodeBase64Url",
+        "encodeBase64Url",
         "jwtAuth",
         "signJwt",
         "verifyJwt"
@@ -32,10 +34,8 @@
         "createApp",
         "createMemoryRateLimit",
         "createRequestId",
-        "decodeBase64Url",
         "defaultMessages",
         "defineFeature",
-        "encodeBase64Url",
         "errorCodes",
         "installCors",
         "isLogLevel",
@@ -541,9 +541,9 @@
     }
   },
   "declarations": {
-    "@angarika/auth": "756ef2b08a1d8eaef3b1865fd20bfaf5ff97c6e3d6eefb8fa25cc60d9d40aa4d",
+    "@angarika/auth": "703dfd5eea199efe058b15f4d7c3a01fac688a67c163a773bdc151c38cb27680",
     "@angarika/client": "fb9fc3a2817b425fb333495cf6d3739b08af8f51d8905aae652fe342268b5423",
-    "@angarika/core": "f6f5aab9344627dfa8359a4054e9c5c5be65362991383597555cc81e89602987",
+    "@angarika/core": "ce3aa4a2c858a1784c4aa1e4c1b398ad42d239d7c9573bf1ff8d169e7cc30fee",
     "@angarika/db": "5424a6586df47a8a34ff65916424a5f11ef0f16069b863b6f839cf1f6ce711e2",
     "@angarika/hub": "244badd797d50c6ff8f18c033aec201119ec5cede610c6a72a3e7a9720176027",
     "@angarika/mail": "749836b1214c4eb3acea8b84265b03db83c2e67a05eb2aa6db6c0ecda3a221ee",

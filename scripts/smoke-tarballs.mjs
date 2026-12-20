@@ -222,7 +222,7 @@ if (typeof hub.broadcast !== 'function') throw new Error('hub: broadcast missing
 import { jwtAuth } from '@angarika/auth';
 if (typeof jwtAuth !== 'function') throw new Error('auth: jwtAuth missing');
 `,
-    ['@angarika/auth', '@angarika/core'],
+    ['@angarika/auth'],
   );
 
   smoke(
