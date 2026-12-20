@@ -54,14 +54,23 @@ function pack(name) {
   return path;
 }
 
-function install(scenario, names) {
+/**
+ * `targets` — пакеты, которые сценарий импортирует напрямую: только они
+ * попадают в dependencies корня. Остальные `names` остаются в overrides:
+ * так pnpm не «достраивает» резолв забытой зависимости через hoisting.
+ */
+function install(scenario, targets, names = targets) {
   const directory = join(tempRoot, 'scenarios', scenario);
   mkdirSync(directory, { recursive: true });
   const tarballs = names.map((name) => ({
     name,
     path: pack(name).replaceAll('\\', '/'),
   }));
-  const dependencies = Object.fromEntries(tarballs.map(({ name, path }) => [name, `file:${path}`]));
+  const dependencies = Object.fromEntries(
+    tarballs
+      .filter(({ name }) => targets.includes(name))
+      .map(({ name, path }) => [name, `file:${path}`]),
+  );
   writeFileSync(
     join(directory, 'package.json'),
     `${JSON.stringify(
@@ -83,12 +92,15 @@ function install(scenario, names) {
     `packages:\n  - '.'\noverrides:\n${overrides}\n`,
     'utf8',
   );
-  runPnpm(['install', '--ignore-scripts', '--config.auto-install-peers=false'], directory);
+  runPnpm(
+    ['install', '--ignore-scripts', '--config.auto-install-peers=false', '--config.hoist=false'],
+    directory,
+  );
   return directory;
 }
 
-function smoke(scenario, code, names) {
-  const directory = install(scenario, names);
+function smoke(scenario, code, targets, names = targets) {
+  const directory = install(scenario, targets, names);
   const script = join(directory, 'smoke.mjs');
   writeFileSync(script, code, 'utf8');
   execFileSync(process.execPath, [script], {
@@ -143,7 +155,6 @@ if (typeof MigrationRunner !== 'function') throw new Error('MigrationRunner miss
     'sqlite',
     `
 import { existsSync } from 'node:fs';
-import { MigrationRunner } from '@angarika/db';
 import {
   createMigrationStore,
   createQueue,
@@ -155,19 +166,8 @@ const storage = createStorage({ path: ':memory:' });
 await storage.set('smoke', { ok: true }, { ttlMs: 10_000 });
 if ((await storage.get('smoke'))?.ok !== true) throw new Error('sqlite: storage failed');
 const store = createMigrationStore({ path: ':memory:' });
-const migrations = new MigrationRunner({
-  store,
-  migrations: [
-    {
-      id: '001-smoke',
-      up: 'CREATE TABLE smoke_migration (id INTEGER PRIMARY KEY);',
-      down: 'DROP TABLE smoke_migration;',
-    },
-  ],
-});
-const migrated = await migrations.migrate();
-if (migrated.applied.length !== 1) throw new Error('sqlite: migration was not applied');
-await migrations.rollback();
+if (typeof store.setup !== 'function') throw new Error('sqlite: migration store missing');
+await store.setup();
 const queue = createQueue({ filename: 'queue.sqlite', pollIntervalMs: 10 });
 const seen = [];
 const consumer = await queue.openConsumer(async (task) => { seen.push(task.name); });
@@ -177,6 +177,7 @@ await consumer.stop();
 await queue.close();
 if (seen[0] !== 'sqlite-smoke') throw new Error('sqlite: queue consumer failed');
 `,
+    ['@angarika/sqlite'],
     ['@angarika/sqlite', '@angarika/db'],
   );
 
@@ -208,11 +209,32 @@ if (feature?.name !== 'queue-worker') throw new Error('db/feature invalid defini
   smoke(
     'hub',
     `
-import { createMemoryStorage } from '@angarika/db';
 import { createHub } from '@angarika/hub';
-const hub = createHub({ storage: createMemoryStorage() });
+const memory = new Map();
+const storage = {
+  async get(key) {
+    return memory.get(key);
+  },
+  async set(key, value) {
+    memory.set(key, value);
+  },
+  async delete(key) {
+    return memory.delete(key);
+  },
+  async has(key) {
+    return memory.has(key);
+  },
+  async keys() {
+    return [...memory.keys()];
+  },
+  async clear() {
+    memory.clear();
+  },
+};
+const hub = createHub({ storage });
 if (typeof hub.broadcast !== 'function') throw new Error('hub: broadcast missing');
 `,
+    ['@angarika/hub'],
     ['@angarika/hub', '@angarika/db'],
   );
 
@@ -246,6 +268,7 @@ const output = execFileSync(
 if (!output.includes('angarika')) throw new Error('cli: help output missing');
 if (!output.includes('add pwa')) throw new Error('cli: add pwa command missing from help');
 `,
+    ['@angarika/cli'],
     ['@angarika/cli', '@angarika/core', '@angarika/pwa', 'create-angarika'],
   );
 

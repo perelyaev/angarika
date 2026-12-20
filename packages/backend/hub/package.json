@@ -32,7 +32,7 @@
     "@angarika/db": "workspace:^"
   },
   "peerDependencies": {
-    "@angarika/core": "^2.0.0"
+    "@angarika/core": "^2.2.0"
   },
   "peerDependenciesMeta": {
     "@angarika/core": {

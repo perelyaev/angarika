@@ -193,14 +193,14 @@ async function runAddPwa(context: CommandContext, project: ProjectManifest): Pro
   let appContent: string | undefined;
   if (await fileExists(appPath)) {
     const source = await readFile(appPath, 'utf8');
-    const conflicts = findRegisteredRoutes(source, PWA_ROUTES);
+    const conflicts = await findRegisteredRoutes(source, PWA_ROUTES);
     if (conflicts.length > 0) {
       throw new CliError(
         `add pwa: в src/app.ts уже объявлены маршруты ${conflicts.join(', ')} — ` +
           'PWA-модуль регистрирует их повторно. Удалите или переименуйте существующие маршруты и повторите команду.',
       );
     }
-    const patched = patchAppRegistration(source, PWA_APP_REGISTRATION);
+    const patched = await patchAppRegistration(source, PWA_APP_REGISTRATION);
     if (patched.changed) {
       appAction = 'modify';
       appReason = patched.reason;

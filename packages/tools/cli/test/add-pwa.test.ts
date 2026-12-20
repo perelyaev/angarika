@@ -19,8 +19,10 @@ afterEach(removeTempDirs);
 
 const cliVersion = readCliManifest().version;
 
-function patchPwaApp(source: string): ReturnType<typeof patchAppRegistration> {
-  return patchAppRegistration(source, PWA_APP_REGISTRATION);
+async function patchPwaApp(
+  source: string,
+): Promise<Awaited<ReturnType<typeof patchAppRegistration>>> {
+  return await patchAppRegistration(source, PWA_APP_REGISTRATION);
 }
 
 async function writePwaProject(directory: string): Promise<void> {
@@ -476,7 +478,7 @@ describe('add pwa', () => {
 });
 
 describe('patchPwaApp', () => {
-  it('игнорирует serve(app) и registerPwa(app) в комментариях и строках', () => {
+  it('игнорирует serve(app) и registerPwa(app) в комментариях и строках', async () => {
     const comments = [
       "import { createApp } from '@angarika/core';",
       'const app = createApp();',
@@ -485,7 +487,7 @@ describe('patchPwaApp', () => {
       'export default app;',
       '',
     ].join('\n');
-    const patched = patchPwaApp(comments);
+    const patched = await patchPwaApp(comments);
     expect(patched.changed).toBe(true);
     expect(patched.mounted).toBe(true);
     expect(patched.content).toContain("import { registerPwa } from './pwa.js';");
@@ -497,7 +499,7 @@ describe('patchPwaApp', () => {
     );
   });
 
-  it('игнорирует template literal с serve(app)', () => {
+  it('игнорирует template literal с serve(app)', async () => {
     const source = [
       "import { createApp } from '@angarika/core';",
       'const app = createApp();',
@@ -505,14 +507,14 @@ describe('patchPwaApp', () => {
       'const handle = serve(app);',
       '',
     ].join('\n');
-    const patched = patchPwaApp(source);
+    const patched = await patchPwaApp(source);
     expect(patched.changed).toBe(true);
     const callIndex = patched.content.lastIndexOf('registerPwa(app);');
     expect(callIndex).toBeGreaterThan(patched.content.indexOf('const app = createApp();'));
     expect(patched.content).toContain('const app = createApp();\nregisterPwa(app);\nconst text =');
   });
 
-  it('существующий import type из ./pwa.js не подавляет value-import registerPwa', () => {
+  it('существующий import type из ./pwa.js не подавляет value-import registerPwa', async () => {
     const source = [
       "import type { PwaOptions } from './pwa.js';",
       "import { createApp } from '@angarika/core';",
@@ -520,7 +522,7 @@ describe('patchPwaApp', () => {
       'const handle = serve(app);',
       '',
     ].join('\n');
-    const patched = patchPwaApp(source);
+    const patched = await patchPwaApp(source);
     expect(patched.changed).toBe(true);
     expect(patched.content).toContain(
       "import { registerPwa } from './pwa.js';\nimport type { PwaOptions } from './pwa.js';",
@@ -528,7 +530,7 @@ describe('patchPwaApp', () => {
     expect(patched.content).toContain('registerPwa(app);');
   });
 
-  it('не дублирует value-import, если registerPwa уже импортирован', () => {
+  it('не дублирует value-import, если registerPwa уже импортирован', async () => {
     const source = [
       "import { registerPwa } from './pwa.js';",
       "import { createApp } from '@angarika/core';",
@@ -536,12 +538,12 @@ describe('patchPwaApp', () => {
       'const handle = serve(app);',
       '',
     ].join('\n');
-    const patched = patchPwaApp(source);
+    const patched = await patchPwaApp(source);
     expect(patched.changed).toBe(true);
     expect(patched.content.match(/from '\.\/pwa\.js'/gu)).toHaveLength(1);
   });
 
-  it('реальный комментарий с registerPwa не считается вызовом', () => {
+  it('реальный комментарий с registerPwa не считается вызовом', async () => {
     const source = [
       '// TODO: registerPwa(app) before serve',
       "import { createApp } from '@angarika/core';",
@@ -549,12 +551,12 @@ describe('patchPwaApp', () => {
       'const handle = serve(app);',
       '',
     ].join('\n');
-    const patched = patchPwaApp(source);
+    const patched = await patchPwaApp(source);
     expect(patched.changed).toBe(true);
     expect(patched.content).toContain('registerPwa(app);');
   });
 
-  it('registerPwa из другого модуля не считается нашим: берётся alias из ./pwa.js', () => {
+  it('registerPwa из другого модуля не считается нашим: берётся alias из ./pwa.js', async () => {
     const source = [
       "import { registerPwa } from './other.js';",
       "import { createApp } from '@angarika/core';",
@@ -562,7 +564,7 @@ describe('patchPwaApp', () => {
       'export default app;',
       '',
     ].join('\n');
-    const patched = patchPwaApp(source);
+    const patched = await patchPwaApp(source);
     expect(patched.changed).toBe(true);
     expect(patched.mounted).toBe(true);
     expect(patched.content).toContain(
@@ -572,7 +574,7 @@ describe('patchPwaApp', () => {
     expect(patched.content).toContain("import { registerPwa } from './other.js';");
   });
 
-  it('регистрирует после объявления app, даже если serve(app) в условии, функции или объекте', () => {
+  it('регистрирует после объявления app, даже если serve(app) в условии, функции или объекте', async () => {
     const base = ["import { createApp } from '@angarika/core';", 'const app = createApp();'];
     const cases = [
       [...base, 'if (process.env.PORT)', '  serve(app);', ''].join('\n'),
@@ -581,7 +583,7 @@ describe('patchPwaApp', () => {
       [...base, 'if (process.env.PORT)', '  var handle = serve(app);', ''].join('\n'),
     ];
     for (const source of cases) {
-      const patched = patchPwaApp(source);
+      const patched = await patchPwaApp(source);
       expect(patched.changed).toBe(true);
       expect(patched.mounted).toBe(true);
       expect(patched.content).toContain('const app = createApp();\nregisterPwa(app);\n');
@@ -591,7 +593,7 @@ describe('patchPwaApp', () => {
     }
   });
 
-  it('два createApp: выбирает тот app, который передан в serve', () => {
+  it('два createApp: выбирает тот app, который передан в serve', async () => {
     const source = [
       "import { createApp } from '@angarika/core';",
       "import { serve } from '@angarika/node';",
@@ -602,7 +604,7 @@ describe('patchPwaApp', () => {
       '}',
       '',
     ].join('\n');
-    const patched = patchPwaApp(source);
+    const patched = await patchPwaApp(source);
     expect(patched.changed).toBe(true);
     expect(patched.content).toContain(
       'const app = createApp();\nregisterPwa(app);\nif (import.meta.main) {',
@@ -612,7 +614,7 @@ describe('patchPwaApp', () => {
     expect(patched.content).not.toContain('{\n  registerPwa(app);');
   });
 
-  it('вставляет import после shebang, ts-nocheck, triple-slash и лицензии', () => {
+  it('вставляет import после shebang, ts-nocheck, triple-slash и лицензии', async () => {
     const source = [
       '#!/usr/bin/env node',
       '// @ts-nocheck',
@@ -623,7 +625,7 @@ describe('patchPwaApp', () => {
       'export default app;',
       '',
     ].join('\n');
-    const patched = patchPwaApp(source);
+    const patched = await patchPwaApp(source);
     expect(patched.changed).toBe(true);
     expect(
       patched.content.startsWith(
@@ -636,7 +638,7 @@ describe('patchPwaApp', () => {
     expect(patched.content).toContain('registerPwa(app);');
   });
 
-  it('CRLF-файл остаётся CRLF, отступ блока сохраняется', () => {
+  it('CRLF-файл остаётся CRLF, отступ блока сохраняется', async () => {
     const source = [
       "import { createApp } from '@angarika/core';",
       'const app = createApp();',
@@ -645,7 +647,7 @@ describe('patchPwaApp', () => {
       '}',
       '',
     ].join('\r\n');
-    const patched = patchPwaApp(source);
+    const patched = await patchPwaApp(source);
     expect(patched.changed).toBe(true);
     expect(patched.content).toContain(
       'const app = createApp();\r\nregisterPwa(app);\r\nif (import.meta.main) {\r\n  await serve(app);',
@@ -653,7 +655,7 @@ describe('patchPwaApp', () => {
     expect(patched.content.replaceAll('\r\n', '')).not.toContain('\n');
   });
 
-  it('несколько createApp без serve/export/default остаются manual', () => {
+  it('несколько createApp без serve/export/default остаются manual', async () => {
     const source = [
       "import { createApp } from '@angarika/core';",
       'const admin = createApp();',
@@ -662,14 +664,14 @@ describe('patchPwaApp', () => {
       'void other;',
       '',
     ].join('\n');
-    const patched = patchPwaApp(source);
+    const patched = await patchPwaApp(source);
     expect(patched.changed).toBe(false);
     expect(patched.mounted).toBe(false);
     expect(patched.content).toBe(source);
     expect(patched.reason).toContain('однозначно выбрать');
   });
 
-  it('комментарий внутри import specifiers не ломает распознавание value-import', () => {
+  it('комментарий внутри import specifiers не ломает распознавание value-import', async () => {
     const source = [
       'import {',
       '  // pwa helper',
@@ -680,13 +682,13 @@ describe('patchPwaApp', () => {
       'const handle = serve(app);',
       '',
     ].join('\n');
-    const patched = patchPwaApp(source);
+    const patched = await patchPwaApp(source);
     expect(patched.changed).toBe(true);
     expect(patched.content.match(/from '\.\/pwa\.js'/gu)).toHaveLength(1);
     expect(patched.content).toContain('registerPwa(app);');
   });
 
-  it('default-импорт registerPwa из ./pwa.js не считается named-binding: добавляется alias', () => {
+  it('default-импорт registerPwa из ./pwa.js не считается named-binding: добавляется alias', async () => {
     const source = [
       "import registerPwa from './pwa.js';",
       "import { createApp } from '@angarika/core';",
@@ -694,7 +696,7 @@ describe('patchPwaApp', () => {
       'export default app;',
       '',
     ].join('\n');
-    const patched = patchPwaApp(source);
+    const patched = await patchPwaApp(source);
     expect(patched.changed).toBe(true);
     expect(patched.mounted).toBe(true);
     expect(patched.content).toContain(

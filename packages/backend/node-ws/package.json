@@ -33,7 +33,7 @@
     "ws": "^8.18.0"
   },
   "peerDependencies": {
-    "@angarika/core": "^2.0.0"
+    "@angarika/core": "^2.2.0"
   },
   "devDependencies": {
     "@angarika/testing": "workspace:^",

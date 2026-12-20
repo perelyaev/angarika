@@ -152,7 +152,7 @@ BEGIN IMMEDIATE + busy_timeout, фиксированное visibility-окно, 
 TTL DLQ, shutdown с release reserved, at-least-once и идемпотентность.
 Реализован `@angarika/queue-sqlite` (в релиз 1.8.0): внутренняя миграция,
 claim/visibility/backoff/DLQ, shutdown-release, `stats()`, 12 тестов.
-Детали — docs/queue-sqlite.md, ревью — docs/review/queue-sqlite.md.
+Детали — docs/queue-sqlite.md.
 
 ### Ре-ревью queue-sqlite (1.8.1)
 
@@ -354,7 +354,7 @@ DlqNotFoundError(dlq_not_found). Тесты: две DLQ-записи, NotFound, 
 ### Патч 1.12.1 — гигиена сьюта и доки
 
 Сьюты memory/SQLite получили afterEach-реестр закрытия очередей; heartbeat
-без версии; бенч search добавлен в индекс docs/review.
+без версии; бенч search добавлен в индекс.
 
 ### 1.13.0 — request_id
 
@@ -362,15 +362,16 @@ DlqNotFoundError(dlq_not_found). Тесты: две DLQ-записи, NotFound, 
 Заголовок на всех ответах app.handle, включая ошибки; тело ошибки содержит
 requestId. HttpError остаётся чистым; scoped-логгер отложен до бенча.
 
-### 1.14.0 — PaymentProvider
+### 1.14.0 — контракт приватного платёжного модуля
 
-@angarika/payments: закрытый PaymentStatus, memory-провайдер, HMAC-вебхук,
-идемпотентность по event.id, 503 payments_unavailable, ЮKassa-скелет.
+Провайдер, закрытый статус, идемпотентность операции и HMAC-вебхук вынесены
+в приватный модуль; публичный репозиторий не содержит его деталей.
 
-### 1.15.0 — платежи, сквозной путь
+### 1.15.0 — вебхуки, сквозной путь
 
-PaymentWebhookResult (breaking: PaymentEvent → result), unknown type → 200
-ignored, rawBody route, enqueuePaymentEvent/deprecated helper, endpoint onError.
+Сквозной путь вебхука (проверка подписи по сырым байтам → durable enqueue →
+consumer) и обработка неизвестных типов событий; детали платёжного контура —
+в приватном модуле.
 
 ### 1.15.1 — restart и raw bytes
 
@@ -398,9 +399,7 @@ onError для ошибок replay; now переснимается на итер
 
 ### 1.17.2 — hotfix перед публикацией
 
-@angarika/payments: контракт-сьют вынесен в subpath ./testing (vitest —
-optional peer); webhook secret обязателен и ≥16 символов, memory генерирует
-случайный. FastRequest получил arrayBuffer(); транспортный тест вебхука.
+FastRequest получил arrayBuffer(); транспортный тест вебхука.
 PWA: networkOnly объединяется с дефолтами /api и /auth; redirect: manual,
 3xx → unauthorized; зарезервированные x-request-id/Idempotency-Key
 вырезаются на enqueue.
@@ -408,8 +407,7 @@ PWA: networkOnly объединяется с дефолтами /api и /auth; r
 ### 1.18.0 — B2 и очередь уровня Б
 
 Webhook endpoint/route: queue/onEvent, 200 после durable enqueue, сквозной
-тест route → queue → consumer. PaymentEvent: amount/currency/metadata,
-ЮKassa через getPayment. Офлайн-очередь: барьер seq/continueOnFailures,
+тест route → queue → consumer. Офлайн-очередь: барьер seq/continueOnFailures,
 дефолтный ключ = requestId, scope/list/clear/discard, authHeaders, timeout
 fetch/лока, TTL и очистка sent-тела, дедуп по телу, null при ошибке IDB,
 статусный индекс. SW: waitUntil, navigate-fallback, фильтр кэшируемых
@@ -422,14 +420,11 @@ fetch/лока, TTL и очистка sent-тела, дедуп по телу, n
 и тела возвращает sent-запись; расхождение тела → TypeError. `retry`
 использует `authHeaders()`. SW не удаляет precache при trim и не теряет
 сетевой ответ при ошибке Cache API; `maxCacheEntries` валидируется.
-ЮKassa: реальный конверт notification, поля берутся только из getPayment,
-404 → ignored без enqueue (тип из неподписанного вебхука не попадает в
-очередь), id события следует проверенному статусу API, ошибки API сохраняют
-тело ответа.
+Приватный платёжный контур: поля события берутся из проверенного API,
+неизвестный статус → ignored без enqueue, ошибки API сохраняют тело ответа.
 
-Совместимость 1.18.0: endpoint без queue/onEvent уже отвечает 500 на валидное
-событие; `OfflineStore`/`OfflineQueue` получили новые обязательные методы;
-`buildManifest` требует иконки 192 и 512.
+Совместимость 1.18.0: `OfflineStore`/`OfflineQueue` получили новые
+обязательные методы; `buildManifest` требует иконки 192 и 512.
 
 ### docs-only — PWA на docs-site
 

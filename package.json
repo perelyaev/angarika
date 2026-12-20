@@ -17,13 +17,14 @@
     "check:public-api": "node scripts/check-public-api.mjs",
     "check:api-reference": "node scripts/api-reference.mjs",
     "check:tarballs": "node scripts/smoke-tarballs.mjs",
-    "verify": "pnpm build && pnpm check:packages && pnpm check:layers && pnpm check:public-api && pnpm check:api-reference && pnpm check:tarballs && pnpm lint && pnpm typecheck && pnpm -r --workspace-concurrency=1 test",
+    "verify": "pnpm build && pnpm check:packages && pnpm check:layers && pnpm check:public-api && pnpm check:api-reference && pnpm check:private-leaks && pnpm check:tarballs && pnpm lint && pnpm typecheck && pnpm -r --workspace-concurrency=1 test",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "release": "node scripts/release.mjs",
     "llms": "node scripts/llms-txt.mjs",
-    "scaffold": "node scripts/scaffold.mjs"
+    "scaffold": "node scripts/scaffold.mjs",
+    "check:private-leaks": "node scripts/check-private-leaks.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

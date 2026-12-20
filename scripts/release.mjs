@@ -88,6 +88,9 @@ const CHANGELOG_TYPES = [
   'style',
 ];
 
+/** Коммиты приватных модулей не публикуются в CHANGELOG (release.md). */
+const PRIVATE_SUBJECT = /(billing|payments|YooKassa|ЮKassa|pollOutbox|getPayment)/iu;
+
 function parseArgs(argv) {
   const mode = argv.find((argument) => !argument.startsWith('--')) ?? 'patch';
 
@@ -162,24 +165,31 @@ export function bumpVersion(current, mode) {
 }
 
 export function parseCommits(raw) {
-  return raw
-    .split('\n')
-    .filter((line) => line.length > 0)
-    .map((line) => {
-      const tab = line.indexOf('\t');
-      const hash = line.slice(0, tab);
-      const subject = line.slice(tab + 1);
-      const match = /^(\w+)(?:\(([^)]*)\))?: (.*)$/u.exec(subject);
-      const type = match?.[1] ?? 'other';
+  return (
+    raw
+      .split('\n')
+      .filter((line) => line.length > 0)
+      // Приватные модули не попадают в публичный CHANGELOG даже как scope.
+      .filter((line) => {
+        const tab = line.indexOf('\t');
+        return tab === -1 || !PRIVATE_SUBJECT.test(line.slice(tab + 1));
+      })
+      .map((line) => {
+        const tab = line.indexOf('\t');
+        const hash = line.slice(0, tab);
+        const subject = line.slice(tab + 1);
+        const match = /^(\w+)(?:\(([^)]*)\))?: (.*)$/u.exec(subject);
+        const type = match?.[1] ?? 'other';
 
-      return {
-        hash,
-        subject,
-        type: CHANGELOG_TYPES.includes(type) ? type : 'other',
-        scope: match?.[2] ?? '',
-        text: match?.[3] ?? subject,
-      };
-    });
+        return {
+          hash,
+          subject,
+          type: CHANGELOG_TYPES.includes(type) ? type : 'other',
+          scope: match?.[2] ?? '',
+          text: match?.[3] ?? subject,
+        };
+      })
+  );
 }
 
 export function formatChangelog(version, commits, date) {
@@ -427,6 +437,12 @@ async function main() {
 
   for (const pkg of packages) {
     pkg.manifest.version = version;
+    // Core-bound пакеты объявляют ядро peer'ом с точной линией релиза:
+    // check:layers сверяет диапазон с версией core.
+    const peers = pkg.manifest.peerDependencies;
+    if (peers?.['@angarika/core'] !== undefined) {
+      peers['@angarika/core'] = `^${version}`;
+    }
     writeJson(pkg.path, pkg.manifest);
   }
 

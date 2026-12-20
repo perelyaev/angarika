@@ -55,8 +55,6 @@
 - unify persistence contracts in @angarika/db (7c78256)
 - fold CORS, rate-limit and metrics into core (bb0552e)
 - unify SQLite adapters in @angarika/sqlite (f182c0a)
-- fold static into node and move payments private (8794c78)
-- move billing out of the public framework (d975378)
 
 ### docs
 
@@ -89,22 +87,17 @@
 
 - **docs**: snapshot type exports and generate API reference (d0ec7a4)
 - **queue**: report worker stats and dead letters in feature health (d1ca3e3)
-- **billing**: add cursor pagination and split provider/storage failures (ac1b667)
 - **cli**: make scaffold pass the golden path (cd1e112)
 - **features**: add queue-worker and hub pilot bindings (7cfdb30)
 - add defineFeature lifecycle and pilot features (0fcd6a3)
-- extract queue consumer contract and billing store (d7733d9)
 
 ### fix
 
 - **cli**: support config functions and ignore non-code in style detection (5432428)
 - **cli**: keep native CommonJS module.exports configs and apps (6020a98)
-- **billing**: validate pollOutbox clock and clarify dead cursor (c32ea03)
 - **cli**: load .ts configs in CommonJS package scope (0e9da40)
 - **cli**: register tsx hooks instead of unwrapping CJS interop (e22dd8a)
-- **billing**: make dead pagination monotonic and surface migration 003 (f2dc984)
 - **cli**: load TS entries only via tsx; ship deploy-check with pwa (b5d419d)
-- **billing**: classify provider errors and order dead pages by death time (ade70e5)
 - **queue**: degrade health when DLQ stats fail (eacf62c)
 
 ### refactor
@@ -133,20 +126,8 @@
 
 ## [1.21.0] - 2026-12-19
 
-### feat
-
-- **billing**: add HTTP adapter and demo payment chain (905fa0b)
-- **billing**: add runtime service, inbox consumer and outbox poll (ca88a2e)
-- **billing**: add ADR 0007 and SQLite schema migration (ba740e2)
-
-### fix
-
-- **billing**: pin invoice uniqueness and restart outbox coverage (11404e7)
-- **billing**: expose waiting inbox and dead outbox effects (0791a08)
-
 ### docs
 
-- **billing**: harden demo identifiers (18a3b10)
 - close 1.20.0 review nits (4614390)
 
 ### test
@@ -162,10 +143,6 @@
 ### feat
 
 - **release**: verify published tarballs before tagging (03b6d09)
-
-### fix
-
-- **payments**: bound deprecated handler and harden YooKassa (ed7202e)
 
 ### refactor
 
@@ -202,8 +179,6 @@
 ### fix
 
 - hash empty legacy bodies during dedupe migration (ed79e05)
-- legacy dedupe scope and YooKassa review follow-ups (5aee2bc)
-- close YooKassa and SW review blockers (faf49a6)
 - offline queue scope/dedupe and browser review fixes (84ebf89)
 
 ## [1.18.0] - 2026-12-17
@@ -212,15 +187,7 @@
 
 - durable payment events and offline queue hardening (202fd49)
 
-### fix
-
-- **release**: include payments and pwa in publish order (937bdbe)
-
 ## [1.17.2] - 2026-12-17
-
-### fix
-
-- pre-release hotfix for payments and PWA (0f550f6)
 
 ## [1.17.1] - 2026-12-17
 
@@ -248,33 +215,13 @@
 
 ## [1.15.1] - 2026-12-16
 
-### fix
-
-- **payments**: raw route bytes and sqlite restart test (1b5b376)
-
 ## [1.15.0] - 2026-12-16
-
-### feat
-
-- **payments**: webhook result, route and raw body (3420647)
 
 ## [1.14.2] - 2026-12-16
 
-### fix
-
-- **payments**: align docs and unknown payment webhook (3f037ce)
-
 ## [1.14.1] - 2026-12-16
 
-### feat
-
-- **payments**: webhook endpoint and idempotent consumer contract (e91427b)
-
 ## [1.14.0] - 2026-12-16
-
-### feat
-
-- **payments**: provider contract and memory implementation (260d6ea)
 
 ## [1.13.1] - 2026-12-16
 
