@@ -1,5 +1,45 @@
 # Changelog
 
+## [2.0.0] - 2026-12-20
+
+### feat
+
+- **cli**: validate actual app PWA options when side-effect free (6792794)
+
+### fix
+
+- address review CR findings for 2.0 (2e13d62)
+
+### refactor
+
+- **crypto**: move CryptoPort ownership from core to node (2f11f8e)
+- **hub**: make root core-independent with optional feature peer (f277e78)
+- **auth**: make JWT package core-independent (3e15eae)
+- **mail**: own MailPort and make mail package core-independent (c6b5fe4)
+- **core**: extract request pipeline and WS upgrade from App (b1f2c71)
+- **core**: extract feature lifecycle host from App (2839319)
+- **cli**: move PWA recipe to package and patch app via AST (8ae1ba0)
+- enforce core peers and package layer boundaries (66741b7)
+- rename render-react to @angarika/render (778a0d4)
+- rename client-generator to @angarika/client (24ddce2)
+- unify persistence contracts in @angarika/db (7c78256)
+- fold CORS, rate-limit and metrics into core (bb0552e)
+- unify SQLite adapters in @angarika/sqlite (f182c0a)
+- fold static into node and move payments private (8794c78)
+- move billing out of the public framework (d975378)
+
+### docs
+
+- align queue, sqlite and testing guides with 2.0 (600f296)
+- refresh API reference summaries after package decoupling (8619c9f)
+- remove private module details from public documentation (ec754e7)
+
+### test
+
+- **smoke**: verify packed CLI help with real dependencies (5e610f7)
+- **api**: fingerprint declaration signatures in public API golden (cca4392)
+- harden tarball smoke and report SQLite busy failures (f56462c)
+
 > **Историческая запись публичной линии 1.x.** Часть упомянутых здесь
 > модулей позже перенесена в приватный контур и не входит в 2.0.0.
 > Записи сохранены для истории релизов, но не являются актуальной
