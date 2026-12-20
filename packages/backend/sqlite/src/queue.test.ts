@@ -834,6 +834,112 @@ describe('SqliteQueue: валидация', () => {
 });
 
 describe('SqliteQueue: SQLITE_BUSY', () => {
+  it('BUSY на ack сообщается через onError, задача возвращается по visibility timeout и обрабатывается повторно', async () => {
+    const filename = databasePath();
+    const queue = open({
+      filename,
+      busyTimeoutMs: 10,
+      pollIntervalMs: 5,
+      visibilityTimeoutMs: 30,
+      maxAttempts: 5,
+    });
+    const errors: unknown[] = [];
+    let calls = 0;
+    let lock: DatabaseSync | undefined;
+    const consumer = await queue.openConsumer(
+      () => {
+        calls += 1;
+        if (calls === 1) {
+          lock = new DatabaseSync(filename);
+          lock.exec('BEGIN IMMEDIATE');
+        }
+      },
+      {
+        onError: (error) => {
+          errors.push(error);
+        },
+      },
+    );
+    const id = await queue.enqueue('busy-ack', { n: 1 });
+
+    try {
+      await waitFor(() => errors.length === 1, 'BUSY ack должен попасть в onError');
+      expect(String(errors[0])).toMatch(/SQLITE_BUSY|database is locked/i);
+      expect(calls).toBe(1);
+
+      lock?.exec('COMMIT');
+      lock?.close();
+      lock = undefined;
+
+      await waitFor(() => calls >= 2, 'задача должна вернуться после visibility timeout');
+      await waitFor(async () => (await queue.stats()).reserved === 0, 'повторный ack');
+      expect(errors).toHaveLength(1);
+      const dlq = await queue.dlqList();
+      expect(dlq.entries.some((entry) => entry.id === id)).toBe(false);
+    } finally {
+      try {
+        lock?.exec('ROLLBACK');
+      } catch {
+        // Соединение уже могло закрыться.
+      }
+      lock?.close();
+      await consumer.stop();
+      await queue.close();
+    }
+  });
+
+  it('BUSY при BEGIN IMMEDIATE в nack сообщается через onError вместе с ошибкой handler-а', async () => {
+    const filename = databasePath();
+    const queue = open({
+      filename,
+      busyTimeoutMs: 10,
+      pollIntervalMs: 5,
+      visibilityTimeoutMs: 30,
+      maxAttempts: 5,
+    });
+    const errors: unknown[] = [];
+    let calls = 0;
+    let lock: DatabaseSync | undefined;
+    const consumer = await queue.openConsumer(
+      () => {
+        calls += 1;
+        if (calls === 1) {
+          lock = new DatabaseSync(filename);
+          lock.exec('BEGIN IMMEDIATE');
+          throw new Error('handler boom');
+        }
+      },
+      {
+        onError: (error) => {
+          errors.push(error);
+        },
+      },
+    );
+    await queue.enqueue('busy-nack', { n: 1 });
+
+    try {
+      await waitFor(
+        () => errors.some((error) => /SQLITE_BUSY|database is locked/i.test(String(error))),
+        'BUSY nack должен попасть в onError',
+      );
+      expect(errors.some((error) => String(error).includes('handler boom'))).toBe(true);
+
+      lock?.exec('COMMIT');
+      lock?.close();
+      lock = undefined;
+      await waitFor(() => calls >= 2, 'задача должна вернуться после visibility timeout');
+    } finally {
+      try {
+        lock?.exec('ROLLBACK');
+      } catch {
+        // Соединение уже могло закрыться.
+      }
+      lock?.close();
+      await consumer.stop();
+      await queue.close();
+    }
+  });
+
   it('BUSY на claim не роняет consumer и задача обрабатывается после освобождения', async () => {
     const filename = databasePath();
     const queue = open({ filename, busyTimeoutMs: 10, pollIntervalMs: 5 });

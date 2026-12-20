@@ -817,8 +817,14 @@ export class SqliteQueue implements DeadLetterQueuePort {
         attempts: job.attempts,
       };
     } catch (error) {
-      this.#nack(job, error);
-      this.#reportError(options, error, { id: job.id, name: job.name, payload: job.payload });
+      const failedTask: QueueTask = {
+        id: job.id,
+        name: job.name,
+        payload: job.payload,
+        attempts: job.attempts,
+      };
+      this.#nack(job, error, options, failedTask);
+      this.#reportError(options, error, failedTask);
       return;
     }
 
@@ -827,12 +833,12 @@ export class SqliteQueue implements DeadLetterQueuePort {
     } catch (error) {
       // Решение о retry/DLQ принимается до onError: колбэк видит уже финальную
       // судьбу задачи, а не «может быть, повторят».
-      this.#nack(job, error);
+      this.#nack(job, error, options, task);
       this.#reportError(options, error, task);
       return;
     }
 
-    this.#ack(job.id);
+    this.#ack(job.id, options, task);
   }
 
   #reportError(options: QueueConsumeOptions, error: unknown, task: QueueTask): void {
@@ -843,7 +849,7 @@ export class SqliteQueue implements DeadLetterQueuePort {
     }
   }
 
-  #ack(id: string): void {
+  #ack(id: string, options: QueueConsumeOptions, task: QueueTask): void {
     if (this.#dbClosed || this.#statements === undefined) return;
 
     try {
@@ -852,10 +858,13 @@ export class SqliteQueue implements DeadLetterQueuePort {
       this.#statements.deleteOwned.run(id, this.#consumerId);
     } catch (error) {
       if (!isBusyError(error)) throw error;
+      // Задача осталась reserved и вернётся по visibility timeout. Это не
+      // отменяет успешный handler, но onError обязан узнать о потере ack.
+      this.#reportError(options, error, task);
     }
   }
 
-  #nack(job: ClaimedJob, error: unknown): void {
+  #nack(job: ClaimedJob, error: unknown, options: QueueConsumeOptions, task: QueueTask): void {
     if (this.#dbClosed || this.#db === null || this.#statements === undefined) return;
 
     const db = this.#db;
@@ -864,7 +873,12 @@ export class SqliteQueue implements DeadLetterQueuePort {
     try {
       db.exec('BEGIN IMMEDIATE');
     } catch (failure) {
-      if (isBusyError(failure)) return;
+      if (isBusyError(failure)) {
+        // nack не записан: задача вернётся по visibility timeout. Сообщаем
+        // вызывающему, чтобы потеря retry/DLQ-перехода не была молчаливой.
+        this.#reportError(options, failure, task);
+        return;
+      }
       throw failure;
     }
 
@@ -902,6 +916,10 @@ export class SqliteQueue implements DeadLetterQueuePort {
         db.exec('ROLLBACK');
       } catch {
         // Соединение могло откатиться само; исходная ошибка важнее.
+      }
+      if (isBusyError(failure)) {
+        this.#reportError(options, failure, task);
+        return;
       }
       throw failure;
     }

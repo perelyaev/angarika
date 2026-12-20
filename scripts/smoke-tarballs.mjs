@@ -2,9 +2,10 @@
 /**
  * Автономный smoke упакованных tarball'ов (после pnpm build).
  *
- * Сценарии намеренно распаковывают только нужные пакеты в node_modules
- * пустого каталога: отсутствие ядра/чужого адаптера доказывается самой
- * установкой, а не проверкой исходников.
+ * Каждый сценарий — настоящий `pnpm add` локальных tarball'ов в пустой
+ * проект: проверяются объявленные dependencies/peers и резолв импортов, а не
+ * ручная распаковка. Auto-install peers выключен, чтобы отсутствие core
+ * доказывалось отсутствием пакета, а не сетью.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -18,7 +19,7 @@ const PNPM = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
 const tempRoot = mkdtempSync(join(tmpdir(), 'angarika-tarball-smoke-'));
 const tarballs = new Map();
 
-function runPnpm(args) {
+function runPnpm(args, cwd = ROOT) {
   if (process.platform === 'win32') {
     // .cmd нельзя запускать напрямую без shell (CVE-2024-27980); cmd.exe
     // избегает DEP0190 от shell:true с массивом args.
@@ -28,12 +29,15 @@ function runPnpm(args) {
       )
       .join(' ');
     execFileSync(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', line], {
-      cwd: ROOT,
-      stdio: 'ignore',
+      cwd,
+      stdio: process.env.ANGARIKA_SMOKE_DEBUG === '1' ? 'inherit' : 'ignore',
     });
     return;
   }
-  execFileSync(PNPM, args, { cwd: ROOT, stdio: 'ignore' });
+  execFileSync(PNPM, args, {
+    cwd,
+    stdio: process.env.ANGARIKA_SMOKE_DEBUG === '1' ? 'inherit' : 'ignore',
+  });
 }
 
 function pack(name) {
@@ -53,13 +57,33 @@ function pack(name) {
 function install(scenario, names) {
   const directory = join(tempRoot, 'scenarios', scenario);
   mkdirSync(directory, { recursive: true });
-  for (const name of names) {
-    const destination = join(directory, 'node_modules', ...name.split('/'));
-    mkdirSync(destination, { recursive: true });
-    execFileSync('tar', ['-xzf', pack(name), '-C', destination, '--strip-components=1'], {
-      stdio: 'ignore',
-    });
-  }
+  const tarballs = names.map((name) => ({
+    name,
+    path: pack(name).replaceAll('\\', '/'),
+  }));
+  const dependencies = Object.fromEntries(tarballs.map(({ name, path }) => [name, `file:${path}`]));
+  writeFileSync(
+    join(directory, 'package.json'),
+    `${JSON.stringify(
+      {
+        name: `angarika-smoke-${scenario.replace(/[^a-z0-9-]/gu, '-')}`,
+        private: true,
+        version: '0.0.0',
+        type: 'module',
+        dependencies,
+      },
+      null,
+      2,
+    )}\n`,
+    'utf8',
+  );
+  const overrides = tarballs.map(({ name, path }) => `  '${name}': 'file:${path}'`).join('\n');
+  writeFileSync(
+    join(directory, 'pnpm-workspace.yaml'),
+    `packages:\n  - '.'\noverrides:\n${overrides}\n`,
+    'utf8',
+  );
+  runPnpm(['install', '--ignore-scripts', '--config.auto-install-peers=false'], directory);
   return directory;
 }
 
@@ -90,8 +114,17 @@ try {
   smoke(
     'queue-alone',
     `
-import { createMemoryQueue } from '@angarika/db';
+import { existsSync } from 'node:fs';
+import {
+  MigrationRunner,
+  createMemoryQueue,
+  createMemoryStorage,
+} from '@angarika/db';
 ${waitFor}
+if (existsSync('node_modules/@angarika/core')) throw new Error('db root installed core');
+const storage = createMemoryStorage();
+await storage.set('smoke', { ok: true }, { ttlMs: 10_000 });
+if ((await storage.get('smoke'))?.ok !== true) throw new Error('storage failed');
 const queue = createMemoryQueue();
 const seen = [];
 const consumer = await queue.openConsumer((task) => { seen.push(task.name); });
@@ -101,6 +134,7 @@ await consumer.stop();
 await consumer.stop();
 await queue.close();
 if (seen[0] !== 'smoke') throw new Error('queue-alone: handle did not receive task');
+if (typeof MigrationRunner !== 'function') throw new Error('MigrationRunner missing');
 `,
     ['@angarika/db'],
   );
@@ -108,8 +142,32 @@ if (seen[0] !== 'smoke') throw new Error('queue-alone: handle did not receive ta
   smoke(
     'sqlite',
     `
-import { createQueue } from '@angarika/sqlite';
+import { existsSync } from 'node:fs';
+import { MigrationRunner } from '@angarika/db';
+import {
+  createMigrationStore,
+  createQueue,
+  createStorage,
+} from '@angarika/sqlite';
 ${waitFor}
+if (existsSync('node_modules/@angarika/core')) throw new Error('sqlite installed core');
+const storage = createStorage({ path: ':memory:' });
+await storage.set('smoke', { ok: true }, { ttlMs: 10_000 });
+if ((await storage.get('smoke'))?.ok !== true) throw new Error('sqlite: storage failed');
+const store = createMigrationStore({ path: ':memory:' });
+const migrations = new MigrationRunner({
+  store,
+  migrations: [
+    {
+      id: '001-smoke',
+      up: 'CREATE TABLE smoke_migration (id INTEGER PRIMARY KEY);',
+      down: 'DROP TABLE smoke_migration;',
+    },
+  ],
+});
+const migrated = await migrations.migrate();
+if (migrated.applied.length !== 1) throw new Error('sqlite: migration was not applied');
+await migrations.rollback();
 const queue = createQueue({ filename: 'queue.sqlite', pollIntervalMs: 10 });
 const seen = [];
 const consumer = await queue.openConsumer(async (task) => { seen.push(task.name); });
@@ -122,8 +180,62 @@ if (seen[0] !== 'sqlite-smoke') throw new Error('sqlite: queue consumer failed')
     ['@angarika/sqlite', '@angarika/db'],
   );
 
-  // testing не импортируется без vitest, но его упакованный манифест
-  // обязан быть свободен от @angarika/core.
+  smoke(
+    'db-feature-without-core',
+    `
+let failed = false;
+try {
+  await import('@angarika/db/feature');
+} catch (error) {
+  failed = error?.code === 'ERR_MODULE_NOT_FOUND' && String(error.message).includes('@angarika/core');
+}
+if (!failed) throw new Error('db/feature must require @angarika/core');
+`,
+    ['@angarika/db'],
+  );
+
+  smoke(
+    'db-feature-with-core',
+    `
+import { createQueueWorkerFeature } from '@angarika/db/feature';
+if (typeof createQueueWorkerFeature !== 'function') throw new Error('db/feature missing');
+const feature = createQueueWorkerFeature();
+if (feature?.name !== 'queue-worker') throw new Error('db/feature invalid definition');
+`,
+    ['@angarika/db', '@angarika/core'],
+  );
+
+  smoke(
+    'hub',
+    `
+import { createMemoryStorage } from '@angarika/db';
+import { createHub } from '@angarika/hub';
+const hub = createHub({ storage: createMemoryStorage() });
+if (typeof hub.broadcast !== 'function') throw new Error('hub: broadcast missing');
+`,
+    ['@angarika/hub', '@angarika/core', '@angarika/db'],
+  );
+
+  smoke(
+    'auth',
+    `
+import { jwtAuth } from '@angarika/auth';
+if (typeof jwtAuth !== 'function') throw new Error('auth: jwtAuth missing');
+`,
+    ['@angarika/auth', '@angarika/core'],
+  );
+
+  smoke(
+    'mail',
+    `
+import { SmtpMail } from '@angarika/mail';
+if (typeof SmtpMail !== 'function') throw new Error('mail: SmtpMail missing');
+`,
+    ['@angarika/mail', '@angarika/core'],
+  );
+
+  // testing не импортируется без vitest: проверяем только упакованный
+  // манифест, что он свободен от @angarika/core.
   const testingDirectory = install('testing-manifest', ['@angarika/testing']);
   const manifest = JSON.parse(
     readFileSync(
