@@ -84,6 +84,11 @@ import { createQueueWorkerFeature } from '@angarika/db/feature';
 `@angarika/core`; его структурные порты совместимы с типами ядра, что
 проверяется type-level тестом.
 
+Корень `@angarika/hub` больше не требует `@angarika/core`: пакет использует
+структурные типы сокета/логгера и зависит только от `@angarika/db` для
+`StoragePort`. `@angarika/core` остаётся необязательным peer только для
+`@angarika/hub/feature`.
+
 ## CLI и шаблоны
 
 CLI 2.0 и шаблон `create-angarika` ищут только новые имена пакетов:

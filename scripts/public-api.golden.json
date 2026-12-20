@@ -545,7 +545,7 @@
     "@angarika/client": "fb9fc3a2817b425fb333495cf6d3739b08af8f51d8905aae652fe342268b5423",
     "@angarika/core": "ce3aa4a2c858a1784c4aa1e4c1b398ad42d239d7c9573bf1ff8d169e7cc30fee",
     "@angarika/db": "5424a6586df47a8a34ff65916424a5f11ef0f16069b863b6f839cf1f6ce711e2",
-    "@angarika/hub": "244badd797d50c6ff8f18c033aec201119ec5cede610c6a72a3e7a9720176027",
+    "@angarika/hub": "b668a75dde19e4ca160c272627a68ff7de9324015e33fe383fbd724dd4a1862c",
     "@angarika/mail": "749836b1214c4eb3acea8b84265b03db83c2e67a05eb2aa6db6c0ecda3a221ee",
     "@angarika/mcp": "bc1e75e21503aa253f15cad39516429a0d511e9ef812f1ab9033a200eb3c8084",
     "@angarika/node": "6150a2402a45e7936fb4d51c192e7ab86ea122b6bafe4d687c77d2ad14de17a6",

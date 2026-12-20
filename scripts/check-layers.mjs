@@ -116,7 +116,6 @@ const NODE_BUILTINS = new Set(builtinModules);
  */
 const CORE_BOUND = new Map([
   ['@angarika/client', []],
-  ['@angarika/hub', ['@angarika/db']],
   ['@angarika/mcp', []],
   ['@angarika/node', []],
   ['@angarika/websocket', ['@angarika/node']],
@@ -126,6 +125,7 @@ const CORE_BOUND = new Map([
 const AUTONOMOUS = new Map([
   ['@angarika/core', []],
   ['@angarika/db', []],
+  ['@angarika/hub', ['@angarika/db']],
   ['@angarika/auth', []],
   ['@angarika/mail', []],
   ['@angarika/sqlite', ['@angarika/db']],
@@ -137,12 +137,16 @@ const AUTONOMOUS = new Map([
 ]);
 const TOOLS = new Map([['@angarika/cli', []]]);
 
-function isDbFeatureFile(relativePath) {
+function isOptionalCoreFile(packageName, relativePath) {
+  if (packageName === '@angarika/hub') {
+    return relativePath === 'feature.js' || relativePath === 'feature.d.ts';
+  }
   return (
-    relativePath === 'feature.js' ||
-    relativePath === 'feature.d.ts' ||
-    relativePath === 'queue/feature.js' ||
-    relativePath === 'queue/feature.d.ts'
+    packageName === '@angarika/db' &&
+    (relativePath === 'feature.js' ||
+      relativePath === 'feature.d.ts' ||
+      relativePath === 'queue/feature.js' ||
+      relativePath === 'queue/feature.d.ts')
   );
 }
 
@@ -221,9 +225,7 @@ for (const pkg of packages) {
       if (role === 'autonomous') {
         const allowed = AUTONOMOUS.get(name);
         const coreFeature =
-          name === '@angarika/db' &&
-          importedPackage === '@angarika/core' &&
-          isDbFeatureFile(relativePath);
+          importedPackage === '@angarika/core' && isOptionalCoreFile(name, relativePath);
         if (!allowed.includes(importedPackage) && !coreFeature) {
           errors.push(
             `${name}: dist/${relativePath}: автономный пакет не может импортировать ${specifier}`,

@@ -34,6 +34,11 @@
   "peerDependencies": {
     "@angarika/core": "^2.0.0"
   },
+  "peerDependenciesMeta": {
+    "@angarika/core": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@angarika/testing": "workspace:^",
     "typescript": "5.9.3",

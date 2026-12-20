@@ -213,7 +213,7 @@ import { createHub } from '@angarika/hub';
 const hub = createHub({ storage: createMemoryStorage() });
 if (typeof hub.broadcast !== 'function') throw new Error('hub: broadcast missing');
 `,
-    ['@angarika/hub', '@angarika/core', '@angarika/db'],
+    ['@angarika/hub', '@angarika/db'],
   );
 
   smoke(

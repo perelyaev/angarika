@@ -1,3 +1,5 @@
+import type { StoragePort } from '@angarika/db';
+import { createLocalBroker, type BrokerPort } from './broker.js';
 import {
   nullLogger,
   SEND_BACKPRESSURED,
@@ -5,9 +7,7 @@ import {
   type LoggerPort,
   type SendStatus,
   type SocketLike,
-} from '@angarika/core';
-import type { StoragePort } from '@angarika/db';
-import { createLocalBroker, type BrokerPort } from './broker.js';
+} from './port.js';
 
 export interface HubHistoryRecord {
   seq: number;
