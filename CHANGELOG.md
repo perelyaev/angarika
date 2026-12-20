@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.1] - 2026-12-20
+
+### fix
+
+- **sqlite**: accept path in createQueue alongside filename (e683f38)
+
 ## [2.0.0] - 2026-12-20
 
 ### feat
