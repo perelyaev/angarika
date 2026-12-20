@@ -77,7 +77,11 @@ create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптеры React/Vue 
 подпути с golden `scripts/public-api.golden.json`: новый или удалённый экспорт
 виден в diff и требует осознанного обновления (`--update`). Входы
 контракт-сьютов, которые нельзя импортировать вне тест-раннера, снимаются
-статически из `.d.ts` без `type`-экспортов. `pnpm check:api-reference`
+статически из `.d.ts` без `type`-экспортов. Дополнительно golden хранит
+SHA-256 отпечаток всех `.d.ts` каждого пакета (нормализованные переводы строк,
+без `sourceMappingURL`): изменение сигнатуры, членов интерфейса или
+необъявленного типа видно как `type-signatures`, даже если имена экспортов не
+изменились. `pnpm check:api-reference`
 проверяет, что `docs/api-reference.generated.md` соответствует golden.
 Все три проверки входят в `pnpm verify`; новый пакет из `scripts/scaffold.mjs`
 получает карту сразу.

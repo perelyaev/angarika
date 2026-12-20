@@ -539,5 +539,24 @@
         "ToJsonSchema"
       ]
     }
+  },
+  "declarations": {
+    "@angarika/auth": "756ef2b08a1d8eaef3b1865fd20bfaf5ff97c6e3d6eefb8fa25cc60d9d40aa4d",
+    "@angarika/client": "fb9fc3a2817b425fb333495cf6d3739b08af8f51d8905aae652fe342268b5423",
+    "@angarika/core": "f6f5aab9344627dfa8359a4054e9c5c5be65362991383597555cc81e89602987",
+    "@angarika/db": "5424a6586df47a8a34ff65916424a5f11ef0f16069b863b6f839cf1f6ce711e2",
+    "@angarika/hub": "244badd797d50c6ff8f18c033aec201119ec5cede610c6a72a3e7a9720176027",
+    "@angarika/mail": "749836b1214c4eb3acea8b84265b03db83c2e67a05eb2aa6db6c0ecda3a221ee",
+    "@angarika/mcp": "bc1e75e21503aa253f15cad39516429a0d511e9ef812f1ab9033a200eb3c8084",
+    "@angarika/node": "6150a2402a45e7936fb4d51c192e7ab86ea122b6bafe4d687c77d2ad14de17a6",
+    "@angarika/websocket": "4628a38c977aab6a05acdb0748282a227282c1a694baf8a83dc408885970b9d6",
+    "@angarika/openapi": "04c81affffc40f07719848acbcf4d10301200e6e2494ad10897df6cb06ee52d5",
+    "@angarika/sqlite": "f28da387a355c816e7ccd5de115cca3b3554a10fa0bb7fcbbae239803229eed8",
+    "@angarika/testing": "e2a7c0334ade4438c5571a190500132b399b36f4ed0682781f85be0b56872fb9",
+    "@angarika/pwa": "d2f2347b0968d042ffc989ba9d557973dfbf337536aa756e94a3215aabce8981",
+    "@angarika/react": "b6ee2a101a643275b9d888bbadee3f2afa35c84f19e59c4659a160af0ae574a4",
+    "@angarika/render": "e1e45ffde0a510761b0b8e7fffebda8ff3eb83ced7145d0eddeddb8801d972ac",
+    "@angarika/vue": "1f09df99b5ff2c4ad01ccc45ec951d573b20c610c9597d3ad02d94133913bbbd",
+    "@angarika/cli": "01bdb043bde10338ae3bfb75e53dd6f690cf21e5e481595db0334e620cfdc7a0"
   }
 }

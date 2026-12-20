@@ -16,6 +16,7 @@
  */
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -84,6 +85,37 @@ function hasStarExport(resolved) {
   const path = declarationOf(resolved);
   if (path === null) return false;
   return /export\s*\*\s*(?:as\s+[A-Za-z_$][\w$]*\s+)?from/u.test(readFileSync(path, 'utf8'));
+}
+
+/**
+ * Байтовый отпечаток всех публичных .d.ts пакета (нормализованные переводы
+ * строк, без sourceMappingURL). Имена экспортов golden уже видит; отпечаток
+ * ловит изменение сигнатур/членов интерфейсов, которые имена не различают.
+ */
+function declarationFingerprint(packageDir) {
+  const files = [];
+  const walk = (directory, prefix) => {
+    if (!existsSync(directory)) return;
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name);
+      const relativePath = prefix === '' ? entry.name : `${prefix}/${entry.name}`;
+      if (entry.isDirectory()) walk(path, relativePath);
+      else if (entry.name.endsWith('.d.ts')) files.push([relativePath, path]);
+    }
+  };
+  walk(join(packageDir, 'dist'), '');
+  if (files.length === 0) return null;
+  const hash = createHash('sha256');
+  for (const [relativePath, path] of files.sort(([left], [right]) => left.localeCompare(right))) {
+    const text = readFileSync(path, 'utf8')
+      .replaceAll('\r\n', '\n')
+      .replace(/^\/\/# sourceMappingURL=.*$/gmu, '');
+    hash.update(relativePath);
+    hash.update('\0');
+    hash.update(text);
+    hash.update('\0');
+  }
+  return hash.digest('hex');
 }
 
 /**
@@ -157,6 +189,7 @@ function typeExports(resolved) {
 async function snapshot() {
   const runtime = {};
   const types = {};
+  const declarations = {};
   const problems = [];
 
   for (const { packageDir, manifest } of publishedPackages()) {
@@ -217,9 +250,11 @@ async function snapshot() {
 
     runtime[name] = entryRuntime;
     if (Object.keys(entryTypes).length > 0) types[name] = entryTypes;
+    const fingerprint = declarationFingerprint(packageDir);
+    if (fingerprint !== null) declarations[name] = fingerprint;
   }
 
-  return { runtime, types, problems };
+  return { runtime, types, declarations, problems };
 }
 
 function diffMap(golden, current, label) {
@@ -270,14 +305,27 @@ function diffMap(golden, current, label) {
   return changes;
 }
 
-const { runtime, types, problems } = await snapshot();
+function diffDeclarations(golden, current) {
+  const changes = [];
+  const names = new Set([...Object.keys(golden), ...Object.keys(current)]);
+  for (const name of [...names].sort()) {
+    const before = golden[name];
+    const after = current[name];
+    if (before === undefined) changes.push(`+ type-signatures пакет ${name}`);
+    else if (after === undefined) changes.push(`- type-signatures пакет ${name}`);
+    else if (before !== after) changes.push(`~ type-signatures ${name}: .d.ts изменились`);
+  }
+  return changes;
+}
+
+const { runtime, types, declarations, problems } = await snapshot();
 
 if (problems.length > 0) {
   console.error(`public API: найдено проблем — ${String(problems.length)}`);
   for (const problem of problems) console.error(`- ${problem}`);
   process.exitCode = 1;
 } else if (update) {
-  writeFileSync(GOLDEN, `${JSON.stringify({ runtime, types }, null, 2)}\n`);
+  writeFileSync(GOLDEN, `${JSON.stringify({ runtime, types, declarations }, null, 2)}\n`);
   const packages = Object.keys(runtime).length;
   console.log(
     `public API: golden обновлён — ${String(packages)} пакетов → ${relative(ROOT, GOLDEN)}`,
@@ -290,6 +338,7 @@ if (problems.length > 0) {
   const changes = [
     ...diffMap(golden.runtime ?? {}, runtime, 'runtime'),
     ...diffMap(golden.types ?? {}, types, 'type'),
+    ...diffDeclarations(golden.declarations ?? {}, declarations),
   ];
 
   if (changes.length > 0) {
