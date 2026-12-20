@@ -14,7 +14,7 @@ const manifest = buildManifest({
 const sw = buildServiceWorker({
   version: '1',
   routes: [{ prefix: '/docs', mode: 'force-cache' }],
-  networkOnly: ['/api', '/auth', '/payments/webhook'],
+  networkOnly: ['/api', '/auth', '/api/webhooks'],
 });
 ```
 

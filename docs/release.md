@@ -82,6 +82,46 @@ create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптеры React/Vue 
 Все три проверки входят в `pnpm verify`; новый пакет из `scripts/scaffold.mjs`
 получает карту сразу.
 
+## Приватные модули и старые имена
+
+Публикация 2.0.0 не отменяет уже опубликованные в npm MIT-версии старых
+пакетов и не стирает историю Git. Меры для приватного контура:
+
+- приватные модули не публикуются под старыми публичными именами
+  (`@angarika/billing`, `@angarika/payments`) и не продолжают их
+  semver-линию 1.x; используются отдельные имена или линия `2.x+`;
+- scope приватного реестра привязывается явно (например,
+  `@angarika:registry=<private-registry>` в `.npmrc` приватного
+  репозитория и `publishConfig`), чтобы `npm install` не подтянул публичную
+  копию по тому же имени;
+- после публикации 2.0.0 старые публичные имена помечаются `npm deprecate`
+  с указанием замены. Ориентировочные команды (выполнять после релиза, из
+  окружения с npm-логином):
+
+  ```bash
+  npm deprecate "@angarika/cors@<=1.22.1" "Merged into @angarika/core; see migration-2.0.md"
+  npm deprecate "@angarika/rate-limit@<=1.22.1" "Merged into @angarika/core; see migration-2.0.md"
+  npm deprecate "@angarika/metrics@<=1.22.1" "Merged into @angarika/core and @angarika/node; see migration-2.0.md"
+  npm deprecate "@angarika/queue-sqlite@<=1.22.1" "Use @angarika/sqlite#createQueue; see migration-2.0.md"
+  npm deprecate "@angarika/storage-sqlite@<=1.22.1" "Use @angarika/sqlite#createStorage; see migration-2.0.md"
+  npm deprecate "@angarika/file-server@<=1.22.1" "Merged into @angarika/node; see migration-2.0.md"
+  npm deprecate "@angarika/queue@<=1.22.1" "Merged into @angarika/db; see migration-2.0.md"
+  npm deprecate "@angarika/storage@<=1.22.1" "Merged into @angarika/db; see migration-2.0.md"
+  npm deprecate "@angarika/migrations@<=1.22.1" "Merged into @angarika/db; see migration-2.0.md"
+  npm deprecate "@angarika/client-generator@<=1.22.1" "Renamed to @angarika/client; see migration-2.0.md"
+  npm deprecate "@angarika/render-react@<=1.22.1" "Renamed to @angarika/render; see migration-2.0.md"
+  npm deprecate "@angarika/billing@<=1.22.1" "Private module; public line is deprecated and not part of Angarika 2.0"
+  npm deprecate "@angarika/payments@<=1.22.1" "Private module; public line is deprecated and not part of Angarika 2.0"
+  ```
+
+  Это операционный чек-лист, а не автоматический шаг `scripts/release.mjs`:
+  deprecate меняет registry-метаданные и необратим без `npm deprecate --undo`.
+
+Публичные документы и ADR не должны содержать путей, имён функций, номеров
+миграций, схем и маршрутов приватных модулей. `CHANGELOG.md` сохранён как
+историческая запись с явным предупреждением; конкретные security-подсказки
+из старых записей удаляются.
+
 ## Scaffold пакета
 
 ```bash
