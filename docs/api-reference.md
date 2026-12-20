@@ -12,7 +12,7 @@ API (см. `pnpm check:packages`).
 | Пакет                 | Публичные точки входа | Назначение                                                                                                                                                  |
 | --------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@angarika/core`      | `.`                   | `createApp`, `App`, `Context`, `HttpError`, `defineFeature`, middleware, guards, IR; `cors`, `installCors`, `rateLimit`, `createMemoryRateLimit`, `Metrics` |
-| `@angarika/node`      | `.`                   | `serve`/`listen`, `ListenHandle`, `serveStatic`, `resolvePath`, `startMetricsServer`; `ready()`/`shutdown()`                                                |
+| `@angarika/node`      | `.`                   | `serve`/`listen`, `ListenHandle`, `serveStatic`, `resolvePath`, `startMetricsServer`, `nodeCrypto`/`CryptoPort`; `ready()`/`shutdown()`                     |
 | `@angarika/websocket` | `.`                   | WebSocket-транспорт и `websocket(app)` для `serve()`                                                                                                        |
 
 ## Возможности и адаптеры
@@ -21,18 +21,18 @@ API (см. `pnpm check:packages`).
 | ------------------ | --------------------- | -------------------------------------------------------------------------------------------------------- |
 | `@angarika/db`     | `.`, `./feature`      | `StoragePort`, `QueuePort`, memory-адаптеры, `MigrationRunner`; `./feature` — `createQueueWorkerFeature` |
 | `@angarika/sqlite` | `.`                   | `createQueue`, `createStorage`, `createMigrationStore`; SQLite-адаптеры на `node:sqlite`                 |
-| `@angarika/mail`   | `.`                   | `MailPort` и SMTP-отправка                                                                               |
-| `@angarika/auth`   | `.`                   | `AuthPort`, JWT HS256-провайдер                                                                          |
+| `@angarika/mail`   | `.`                   | `MailPort`, `MailMessage` и SMTP-отправка                                                                |
+| `@angarika/auth`   | `.`                   | JWT HS256 (`jwtAuth`, `signJwt`, `verifyJwt`) и base64url-утилиты                                        |
 
 ## Домены и рендеринг
 
-| Пакет              | Публичные точки входа | Назначение                                                          |
-| ------------------ | --------------------- | ------------------------------------------------------------------- |
-| `@angarika/hub`    | `.`, `./feature`      | комнаты/broadcast; `createHubFeature` с `drainHistory()` в `stop()` |
-| `@angarika/render` | `.`, `./build-pages`  | SSR page handler, layouts, markdown, сборка `app/`                  |
-| `@angarika/pwa`    | `.`                   | манифест, service worker, cache-режимы                              |
-| `@angarika/react`  | `.`                   | React-провайдер и хуки с `AbortSignal`                              |
-| `@angarika/vue`    | `.`                   | Vue-плагин и хуки с `AbortSignal`                                   |
+| Пакет              | Публичные точки входа | Назначение                                                             |
+| ------------------ | --------------------- | ---------------------------------------------------------------------- |
+| `@angarika/hub`    | `.`, `./feature`      | комнаты/broadcast; `createHubFeature` с `drainHistory()` в `stop()`    |
+| `@angarika/render` | `.`, `./build-pages`  | SSR page handler, layouts, markdown, сборка `app/`                     |
+| `@angarika/pwa`    | `.`, `./cli`          | манифест, service worker, cache-режимы; `./cli` — рецепт для `add pwa` |
+| `@angarika/react`  | `.`                   | React-провайдер и хуки с `AbortSignal`                                 |
+| `@angarika/vue`    | `.`                   | Vue-плагин и хуки с `AbortSignal`                                      |
 
 ## Генераторы, тестирование, инструменты
 
