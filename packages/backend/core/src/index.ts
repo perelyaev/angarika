@@ -29,7 +29,6 @@ export {
   type ErrorCode,
 } from './errors.js';
 export type { HeadersLike, RawBody, RawResponse, RequestLike } from './http.js';
-export type { MailMessage, MailPort } from './mail.js';
 export { runMiddleware, type Middleware, type Next } from './middleware.js';
 export type { RequestMetricsPort } from './metrics.js';
 export { Metrics } from './prometheus.js';

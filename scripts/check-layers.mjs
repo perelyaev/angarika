@@ -118,7 +118,6 @@ const CORE_BOUND = new Map([
   ['@angarika/auth', []],
   ['@angarika/client', []],
   ['@angarika/hub', ['@angarika/db']],
-  ['@angarika/mail', []],
   ['@angarika/mcp', []],
   ['@angarika/node', []],
   ['@angarika/websocket', ['@angarika/node']],
@@ -128,6 +127,7 @@ const CORE_BOUND = new Map([
 const AUTONOMOUS = new Map([
   ['@angarika/core', []],
   ['@angarika/db', []],
+  ['@angarika/mail', []],
   ['@angarika/sqlite', ['@angarika/db']],
   ['@angarika/testing', []],
   ['@angarika/pwa', []],

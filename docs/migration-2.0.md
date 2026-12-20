@@ -76,6 +76,9 @@ import { createQueueWorkerFeature } from '@angarika/db/feature';
 Старые структурные копии в `@angarika/testing` остаются тестовыми helper-ами,
 а не публичным контрактом.
 
+`MailPort` и `MailMessage` теперь принадлежат `@angarika/mail`; ядро больше
+не экспортирует типы почты. `@angarika/mail` не требует `@angarika/core`.
+
 ## CLI и шаблоны
 
 CLI 2.0 и шаблон `create-angarika` ищут только новые имена пакетов:

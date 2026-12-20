@@ -231,7 +231,7 @@ if (typeof jwtAuth !== 'function') throw new Error('auth: jwtAuth missing');
 import { SmtpMail } from '@angarika/mail';
 if (typeof SmtpMail !== 'function') throw new Error('mail: SmtpMail missing');
 `,
-    ['@angarika/mail', '@angarika/core'],
+    ['@angarika/mail'],
   );
 
   // testing не импортируется без vitest: проверяем только упакованный

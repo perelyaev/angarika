@@ -25,14 +25,10 @@
     "test": "vitest run"
   },
   "dependencies": {},
-  "peerDependencies": {
-    "@angarika/core": "^2.0.0"
-  },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "typescript": "5.9.3",
-    "vitest": "3.2.4",
-    "@angarika/core": "workspace:^"
+    "vitest": "3.2.4"
   },
   "repository": {
     "type": "git",

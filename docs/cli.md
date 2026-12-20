@@ -630,7 +630,7 @@ export default defineConfig({
 
 ```ts
 // src/queue-worker.ts — handler не должен запускать сервер
-import type { QueueTask } from '@angarika/core';
+import type { QueueTask } from '@angarika/db';
 
 export async function handle(task: QueueTask): Promise<void> {
   // ... бизнес-логика; throw → onError, задача уходит в retry/DLQ

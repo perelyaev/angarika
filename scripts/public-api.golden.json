@@ -263,8 +263,6 @@
         "LogFields",
         "LogLevel",
         "LoggerPort",
-        "MailMessage",
-        "MailPort",
         "Match",
         "MemoryRateLimitOptions",
         "Messages",
@@ -355,6 +353,8 @@
     },
     "@angarika/mail": {
       ".": [
+        "MailMessage",
+        "MailPort",
         "SmtpMailOptions"
       ]
     },
