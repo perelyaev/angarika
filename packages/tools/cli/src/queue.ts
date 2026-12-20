@@ -127,7 +127,7 @@ export async function loadQueuePackage(
 
   if (location === null) {
     throw new ConfigNotFoundError(
-      `${label}: пакет ${QUEUE_PACKAGE} не найден в проекте. Установите его: npm i ${QUEUE_PACKAGE}`,
+      `${label}: пакет ${QUEUE_PACKAGE} не найден в проекте. Установите его как зависимость проекта.`,
     );
   }
 

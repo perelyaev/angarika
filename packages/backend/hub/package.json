@@ -1,6 +1,6 @@
 {
   "name": "@angarika/hub",
-  "version": "1.22.1",
+  "version": "2.0.0",
   "private": false,
   "description": "Комнаты и broadcast для Angarika: BrokerPort + LocalBroker",
   "license": "MIT",
@@ -29,10 +29,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@angarika/core": "workspace:^"
+    "@angarika/core": "workspace:^",
+    "@angarika/db": "workspace:^"
   },
   "devDependencies": {
-    "@angarika/db": "workspace:^",
     "@angarika/testing": "workspace:^",
     "typescript": "5.9.3",
     "vitest": "3.2.4"

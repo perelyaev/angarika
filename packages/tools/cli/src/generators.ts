@@ -63,7 +63,7 @@ export async function loadGenerator(
   if (location === null) {
     throw new CliError(
       `generate:${kind}: пакет ${spec.packageName} не найден в проекте. ` +
-        `Установите его: npm i -D ${spec.packageName}`,
+        `Установите его как dev-зависимость проекта.`,
       ExitCode.NoConfig,
     );
   }
@@ -93,7 +93,7 @@ export function createUnavailableConverter(kind: GeneratorKind): ToJsonSchema {
   return (): never => {
     throw new CliError(
       `generate:${kind}: для схем нужен конвертер Standard Schema → JSON Schema, но zod ` +
-        'не найден в проекте. Установите zod >= 4 (npm i -D zod) или задайте ' +
+        'не найден в проекте. Установите zod >= 4 в зависимости проекта или задайте ' +
         'generators.toJsonSchema в angarika.config.',
       ExitCode.NoConfig,
     );

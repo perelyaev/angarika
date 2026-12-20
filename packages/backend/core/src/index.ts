@@ -43,17 +43,9 @@ export {
 export type {
   CryptoPort,
   JsonSchema,
-  QueueConsumeOptions,
-  QueueErrorHandler,
-  QueueHandler,
-  // eslint-disable-next-line @typescript-eslint/no-deprecated -- переходный реэкспорт 1.x.
-  QueuePort,
-  QueueTask,
   RateLimitOptions,
   RateLimitPort,
   RateLimitResult,
-  StoragePort,
-  StorageSetOptions,
   ValidatorPort,
 } from './ports.js';
 export {
@@ -94,4 +86,4 @@ export {
   type WebSocketPort,
 } from './ws.js';
 
-export const VERSION = '1.22.1';
+export const VERSION = '2.0.0';

@@ -152,10 +152,10 @@ importers:
       '@angarika/core':
         specifier: workspace:^
         version: link:../core
-    devDependencies:
       '@angarika/db':
         specifier: workspace:^
         version: link:../db
+    devDependencies:
       '@angarika/testing':
         specifier: workspace:^
         version: link:../testing

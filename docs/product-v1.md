@@ -1,5 +1,9 @@
 # Product v1.0: safety and operations decisions
 
+> **Исторический документ.** Это срез продуктовых решений линии 1.x;
+> структура пакетов и имена в нём устарели. Актуальная карта пакетов —
+> [README](../README.md), переход на 2.0 — [migration-2.0.md](migration-2.0.md).
+
 Граница: **single-node production**. Multi-node (Redis pub/sub, distributed
 history, durable queue across processes) — v1.x.
 

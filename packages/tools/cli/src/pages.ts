@@ -176,7 +176,7 @@ async function loadBuildPagesModule(projectDir: string): Promise<BuildPagesModul
   if (manifestPath === null) {
     throw new CliError(
       `pages:build: ${RENDER_PACKAGE} не установлен в проекте — ` +
-        `добавьте его: npm i -D ${RENDER_PACKAGE} react react-dom`,
+        `добавьте его в зависимости проекта вместе с react и react-dom`,
     );
   }
 

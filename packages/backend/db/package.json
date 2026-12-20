@@ -1,6 +1,6 @@
 {
   "name": "@angarika/db",
-  "version": "1.22.1",
+  "version": "2.0.0",
   "private": false,
   "description": "Контракты данных Angarika: StoragePort, QueuePort, миграции и memory-адаптеры",
   "license": "MIT",
@@ -34,7 +34,7 @@
   },
   "dependencies": {},
   "peerDependencies": {
-    "@angarika/core": "^1.22.1"
+    "@angarika/core": "^2.0.0"
   },
   "peerDependenciesMeta": {
     "@angarika/core": {

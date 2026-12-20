@@ -27,65 +27,33 @@ rawBody, зависимости без lifecycle); оба теперь прив�
 повторяется и является кандидатом на перенос; что уникально и остаётся у хоста;
 порядок зависимостей/lifecycle; health.
 
-### Billing (приватный модуль, историческая инвентаризация)
+### Приватный фоновый модуль (историческая инвентаризация)
 
-Точки: `demo/backend/billing.ts` `createDemoBillingRuntime`,
-`demo/backend/server.ts`, `packages/backend/billing/src/http.ts`.
+- **Руками хоста:** открыть БД и применить миграции; создать очередь,
+  потребителя и доменный сервис; запустить периодический poll; смонтировать
+  HTTP-маршруты; при остановке в обратном порядке остановить poll, дренировать
+  consumer, закрыть очередь и БД.
+- **Повторяется:** lifecycle фонового сервиса, graceful stop и health.
+- **Уникально:** пути и конфигурация, бизнес-политики, выбор провайдера и БД.
+- **Lifecycle/порядок:** poll и consumer должны остановиться до закрытия БД;
+  `stop()` обязан дождаться уже начатого poll.
+- **Health:** доступность БД, состояние consumer/poll и диагностический
+  счётчик отложенных проблем.
 
-Код billing, demo и HTTP-привязка находятся вне публичного репозитория.
-Раздел сохранён как обоснование контракта `defineFeature`.
+### Приватный HTTP webhook (историческая инвентаризация)
 
-- **Руками хоста:** `mkdir` каталогов; `MigrationRunner` +
-  `createSqliteMigrationStore` для `billingMigrations` (`002` + `003`); открытие
-  `DatabaseSync`; выбор `MemoryPaymentProvider`/секрета; создание
-  `createSqliteQueue`; `createBilling`; `queue.consume`; `setInterval` с
-  `pollOutbox`; монтирование 5 HTTP-маршрутов и `payments/webhook`;
-  `close()` вручную чистит interval, закрывает queue, ждёт consumer и закрывает
-  БД. В `server.ts` остановка: `handle.shutdown()` → `billingRuntime.close()`
-  → metrics close.
-- **Повторяется у любого приложения:** открытие/миграция SQLite; создание
-  billing и queue; запуск consumer и outbox-poll; монтирование routes с
-  `rawBody`; graceful stop в обратном порядке. Это не «5 строк `app.post`» —
-  lifecycle и владение адаптерами реальные.
-- **Уникально и остаётся хосту:** пути/имена файлов, env и секрет вебхука;
-  `customerId(ctx)`, `canAccessInvoice(ctx, invoice)`, `admin(ctx)` и
-  auth-политика demo; `onOutboxEffect`/логирование; лимит admin-роутов как
-  политика; выбор конкретного провайдера/БД/очереди.
-- **Lifecycle/порядок:** queue и billing должны пережить start; outbox-poll и
-  consumer должны быть остановлены до закрытия БД; сейчас `close()` не
-  отслеживает уже начатый `pollOnce()` — в фиче `stop()` обязан дождаться
-  in-flight poll. Consumer `queue.close()` дренирует in-flight задачи.
-- **Health:** сейчас у billing нет `health()`; есть `listDead()`/`listInbox()`
-  и БД-состояние, а demo readiness проверяет только storage. В фиче billing
-  должен декларировать health (БД доступна, consumer/poll остановлены или
-  живы, dead-outbox — диагностический счётчик).
+- **Руками хоста:** создать провайдера и очередь, смонтировать POST-маршрут
+  с `rawBody`, обеспечить сетевую фильтрацию вне контракта.
+- **Повторяется:** маршрут с `rawBody` и передача очереди как durable-приёмника.
+- **Уникально:** конкретный провайдер, секрет, таймауты и сетевая политика.
+- **Lifecycle/порядок:** своего start/stop нет; очередь должна быть готова до
+  приёма; HTTP останавливается раньше зависимостей.
+- **Health:** зависимость очереди может быть readiness-условием.
 
-### Payments webhook (приватный модуль, историческая инвентаризация)
+### Queue worker (CLI)
 
-Точки: `packages/backend/payments/src/route.ts`, `endpoint.ts`,
-`demo/backend/billing.ts` (`app.post('/payments/webhook', ...)`).
-
-Код payments, HTTP-привязка и demo находятся вне публичного репозитория.
-
-- **Руками хоста:** создать `PaymentProvider` (memory/YooKassa) и очередь,
-  смонтировать `app.post('/payments/webhook', { handler:
-createPaymentWebhookRoute(provider, { queue }), rawBody: true })`; обеспечить
-  IP-фильтрацию/проксирацию вне контракта; при необходимости передать
-  `onEvent`/`onError`.
-- **Повторяется:** route + `rawBody: true`, передача queue как durable-приёмника,
-  привязка provider; для feature — декларация маршрута и зависимостей.
-- **Уникально:** конкретный provider и его секрет/таймауты; IP/network policy;
-  выбор queue; логирование `onError`.
-- **Lifecycle/порядок:** собственного start/stop нет; `enqueue` требует, чтобы
-  queue была готова/не закрыта. При остановке HTTP сначала перестаёт
-  принимать, затем зависимости (queue) закрываются в обратном порядке.
-- **Health:** сейчас нет; webhook может декларировать зависимость queue как
-  readiness-условие (без собственного `start`).
-
-### Queue worker (demo + CLI)
-
-Точки: `demo/backend/billing.ts` (`queue.consume`),
-`packages/tools/cli/src/commands/queue.ts` (`queue:work`), `queue-sqlite`.
+Точки: `packages/tools/cli/src/commands/queue.ts` (`queue:work`) и
+`@angarika/sqlite`.
 
 - **Руками хоста:** создать queue-adapter из конфига, загрузить handler,
   вызвать `consume`, подписаться на сигналы/`--once`, на остановке сделать
@@ -104,8 +72,8 @@ createPaymentWebhookRoute(provider, { queue }), rawBody: true })`; обеспе�
 
 ### Hub
 
-Точки: `packages/backend/hub/src/hub.ts`, `demo/backend/app.ts`
-(`.ws('/chat')`).
+Точки: `packages/backend/hub/src/hub.ts` и пример подключения `.ws('/chat')`
+в приложении.
 
 - **Руками хоста:** создать hub с storage/broker/logger; смонтировать
   `app.ws('/chat', handler)`; в handler делать `join`/`broadcast`, слушать
@@ -241,26 +209,23 @@ lifecycle: start фич до готовности, после HTTP drain — sto
 
 ### Пилотная раскладка
 
-- **billing feature** получает доменный сервис с его `BillingStore`,
-  `provider`, очередь и host-политику (`customerId`, `canAccessInvoice`,
-  `admin`, `onOutboxEffect`). Маршруты и декларация миграции остаются
-  привязкой. `start()` получает handle consumer и запускает outbox-poll;
-  `stop()` останавливает только этот consumer и poll и ждёт их in-flight.
-  Очередь, хранилище и соединение с БД принадлежат хосту и закрываются
-  после `app.stop()`. health проверяет доступность store и состояние
-  собственных consumer/poll, отдаёт dead-счётчик.
-- **payments-webhook feature** получает `provider` и `queue`, объявляет один
-  route `/payments/webhook` с `rawBody: true`, lifecycle не имеет; queue —
-  borrowed и не закрывается им. Порядок stop гарантирует, что HTTP/webhook
-  перестают принимать до закрытия queue.
+- **Приватный фоновый модуль** получает доменный сервис, провайдера, очередь
+  и host-политики. `start()` открывает handle consumer и запускает
+  периодический poll; `stop()` останавливает только их и ждёт in-flight.
+  Очередь, хранилище и соединение с БД принадлежат хосту и закрываются после
+  `app.stop()`. Health проверяет доступность store, состояние собственных
+  consumer/poll и отложенных проблем.
+- **Приватный HTTP webhook** получает провайдера и очередь, объявляет route
+  с `rawBody: true`, lifecycle не имеет; queue — borrowed и не закрывается
+  им. HTTP перестаёт принимать запросы до закрытия queue.
 - **hub** — третий профиль после стабилизации: проверит `drainHistory()` как
   `stop()` in-flight без routes/migrations.
 
 ## Чего в фиче не будет (отрицательный список)
 
 - конфигурация приложения/env, чтение секретов и генерация паролей;
-- auth-политики, guards, `customerId`/`canAccessInvoice`/`admin` —
-  передаются хостом как зависимости/колбэки;
+- auth-политики, guards и бизнес-проверки доступа передаются хостом как
+  зависимости/колбэки;
 - создание провайдеров, IP-фильтрация, сетевые политики и подключение внешних
   сервисов;
 - DI-контейнер, service locator, строковые имена сервисов, автопоиск плагинов;
@@ -285,13 +250,12 @@ lifecycle: start фич до готовности, после HTTP drain — sto
   декларации.
 - `@angarika/node`: `handle.ready()` ждёт `app.start()`, а `shutdown()`
   после HTTP drain вызывает `app.stop()`.
-- Приватный billing-модуль использует тот же контракт: `start()` открывает
-  свой `queue.openConsumer()` и запускает poll, `stop()` останавливает их и
-  ждёт in-flight; store/queue/provider принадлежат хосту и не закрываются.
-  Его код и фичевая привязка не входят в публичный репозиторий.
-- Приватный payments-модуль использует тот же контракт: один
-  `POST /payments/webhook` с `rawBody: true`, без lifecycle. Его код и
-  HTTP-привязка не входят в публичный репозиторий.
+- Приватный фоновый модуль использует тот же контракт: `start()` открывает
+  consumer и запускает poll, `stop()` останавливает их и ждёт in-flight;
+  store/queue/provider принадлежат хосту и не закрываются. Его код и
+  фичевая привязка не входят в публичный репозиторий.
+- Приватный HTTP webhook использует route с `rawBody: true`, без lifecycle.
+  Его код и HTTP-привязка не входят в публичный репозиторий.
 - Queue worker: `createQueueWorkerFeature()` из `@angarika/db/feature`;
   `start()` открывает consumer, `stop()` отпускает только свой handle и ждёт
   in-flight; очередь не закрывается.

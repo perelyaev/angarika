@@ -757,6 +757,32 @@ describe('offline concurrency and persistence', () => {
         scope: '',
         status: 'failed',
       },
+      {
+        ...base,
+        id: 'legacy-empty-a',
+        seq: 14,
+        method: 'POST',
+        url: '/api/empty-key',
+        body: '{"same":1}',
+        requestId: 'legacy-request-empty-a',
+        idempotencyKey: '',
+        dedupeKey: 'old-empty-a',
+        scope: '',
+        status: 'pending',
+      },
+      {
+        ...base,
+        id: 'legacy-empty-b',
+        seq: 15,
+        method: 'POST',
+        url: '/api/empty-key',
+        body: '{"same":1}',
+        requestId: 'legacy-request-empty-b',
+        idempotencyKey: '',
+        dedupeKey: 'old-empty-b',
+        scope: '',
+        status: 'pending',
+      },
     ];
     await new Promise<void>((resolve, reject) => {
       const request = factory.open(name, 3);
@@ -772,7 +798,7 @@ describe('offline concurrency and persistence', () => {
         const db = request.result;
         const tx = db.transaction(['mutations', 'meta'], 'readwrite');
         for (const record of records) tx.objectStore('mutations').add(record);
-        tx.objectStore('meta').put({ key: 'seq', value: 13 });
+        tx.objectStore('meta').put({ key: 'seq', value: 15 });
         tx.oncomplete = () => {
           db.close();
           resolve();
@@ -792,10 +818,18 @@ describe('offline concurrency and persistence', () => {
 
     const all = await store.listAll();
     expect(all.map((record) => record.id).sort()).toEqual([
+      'legacy-empty-a',
+      'legacy-empty-b',
       'legacy-failed-empty',
       'legacy-no-scope',
       'legacy-pending',
     ]);
+    for (const id of ['legacy-empty-a', 'legacy-empty-b']) {
+      const record = await store.get(id);
+      expect(record?.scope).toBe('');
+      expect(record?.dedupeKey).toBeUndefined();
+      expect(typeof record?.bodyHash).toBe('string');
+    }
     await expect(store.get('legacy-sent-no-hash')).resolves.toBeUndefined();
     await expect(store.get('legacy-pending')).resolves.toMatchObject({
       scope: 'user-a',
@@ -877,7 +911,12 @@ describe('offline concurrency and persistence', () => {
         throw new Error('SecurityError');
       },
     } as unknown as IDBFactory;
-    await expect(openOfflineQueue({ factory: broken })).resolves.toBeNull();
+    const errors: unknown[] = [];
+    await expect(
+      openOfflineQueue({ factory: broken, onError: (error) => errors.push(error) }),
+    ).resolves.toBeNull();
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toBeInstanceOf(Error);
   });
 
   it('claim-fallback: второй replay не стартует при занятом claim', async () => {

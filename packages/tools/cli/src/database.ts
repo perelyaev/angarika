@@ -177,7 +177,7 @@ async function loadProjectModule<T>(
 
   if (location === null) {
     throw new ConfigNotFoundError(
-      `${label}: пакет ${packageName} не найден в проекте. Установите его: npm i ${packageName}`,
+      `${label}: пакет ${packageName} не найден в проекте. Установите его как зависимость проекта.`,
     );
   }
 

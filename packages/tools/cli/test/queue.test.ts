@@ -106,7 +106,8 @@ describe('queue:work: конфиг и зависимости', () => {
     const result = await runIn(directory, ['queue:work', '--once']);
 
     expect(result.code).toBe(3);
-    expect(result.stderr).toContain('npm i @angarika/sqlite');
+    expect(result.stderr).toContain('@angarika/sqlite');
+    expect(result.stderr).toContain('Установите его как зависимость проекта');
   });
 
   it('пустой --queue — exit 2', async () => {

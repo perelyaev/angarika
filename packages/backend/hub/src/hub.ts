@@ -5,8 +5,8 @@ import {
   type LoggerPort,
   type SendStatus,
   type SocketLike,
-  type StoragePort,
 } from '@angarika/core';
+import type { StoragePort } from '@angarika/db';
 import { createLocalBroker, type BrokerPort } from './broker.js';
 
 export interface HubHistoryRecord {

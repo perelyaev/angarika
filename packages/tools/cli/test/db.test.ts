@@ -427,7 +427,7 @@ describe('db:*: exit 3 — конфиг, драйвер, каталоги', () =
 
     expect(result.code).toBe(3);
     expect(result.stderr).toContain('@angarika/db');
-    expect(result.stderr).toContain('npm i @angarika/db');
+    expect(result.stderr).toContain('Установите его как зависимость проекта');
   });
 });
 

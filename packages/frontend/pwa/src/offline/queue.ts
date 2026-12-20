@@ -568,7 +568,8 @@ export async function openOfflineQueue(
       }
     }
     return createOfflineQueue({ ...options, store });
-  } catch {
+  } catch (error) {
+    options.onError?.(error);
     return null;
   }
 }

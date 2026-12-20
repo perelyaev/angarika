@@ -228,6 +228,10 @@ export async function openIndexedDbOfflineStore(
       // это терминальная запись, удаляем её.
       const transaction = open.transaction;
       if (transaction !== null && event.oldVersion > 0 && event.oldVersion < 4) {
+        // Legacy v3 мог не иметь dedupeKey (или имел старый формат). Новый
+        // уникальный индекс не должен падать на двух pending-записях без
+        // idempotencyKey: для них дедуп не ведётся, поле остаётся отсутствующим.
+        const assignedDedupeKeys = new Set<string>();
         const cursorRequest = transaction.objectStore(STORE).openCursor();
         cursorRequest.onsuccess = () => {
           const cursor = cursorRequest.result;
@@ -238,15 +242,21 @@ export async function openIndexedDbOfflineStore(
           if (storedHash === undefined && raw.status === 'sent' && raw.body === '') {
             cursor.delete();
           } else {
-            const dedupeKey = JSON.stringify([scope, raw.method, raw.url, raw.idempotencyKey]);
+            const candidate =
+              raw.idempotencyKey === ''
+                ? undefined
+                : JSON.stringify([scope, raw.method, raw.url, raw.idempotencyKey]);
+            const dedupeKey =
+              candidate !== undefined && !assignedDedupeKeys.has(candidate) ? candidate : undefined;
+            if (dedupeKey !== undefined) assignedDedupeKeys.add(dedupeKey);
             const bodyHash = storedHash ?? hashBody(raw.body);
-            if (
-              raw.scope !== scope ||
-              raw.dedupeKey !== dedupeKey ||
-              (raw as unknown as { bodyHash?: string }).bodyHash !== bodyHash
-            ) {
-              cursor.update({ ...raw, scope, dedupeKey, bodyHash });
-            }
+            const { dedupeKey: _legacyDedupeKey, ...rest } = raw;
+            cursor.update({
+              ...rest,
+              scope,
+              bodyHash,
+              ...(dedupeKey === undefined ? {} : { dedupeKey }),
+            });
           }
           cursor.continue();
         };

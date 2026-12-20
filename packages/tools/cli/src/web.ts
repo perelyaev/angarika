@@ -62,7 +62,7 @@ function packageManifest(options: WebTemplateOptions): string {
         typecheck: 'tsc --noEmit',
       },
       dependencies: {
-        '@angarika/react': '^1.0.2',
+        '@angarika/react': '^2.0.0',
         react: '^19.0.0',
         'react-dom': '^19.0.0',
       },
@@ -88,7 +88,7 @@ function packageManifest(options: WebTemplateOptions): string {
       typecheck: 'vue-tsc --noEmit',
     },
     dependencies: {
-      '@angarika/vue': '^1.0.2',
+      '@angarika/vue': '^2.0.0',
       vue: '^3.5.0',
     },
     devDependencies: {

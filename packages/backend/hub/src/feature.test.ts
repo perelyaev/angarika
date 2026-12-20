@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createApp, type StoragePort } from '@angarika/core';
+import { createApp } from '@angarika/core';
+import type { StoragePort } from '@angarika/db';
 import { createHub } from './hub.js';
 import { createHubFeature } from './feature.js';
 

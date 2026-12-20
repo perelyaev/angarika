@@ -28,6 +28,7 @@
 - [Логирование: LoggerPort](https://github.com/perelyaev/angarika/blob/main/docs/logging.md): logging
 - [MCP-инструменты из IR](https://github.com/perelyaev/angarika/blob/main/docs/mcp.md): mcp
 - [Metrics: Prometheus без зависимостей](https://github.com/perelyaev/angarika/blob/main/docs/metrics.md): metrics
+- [Миграция на Angarika 2.0](https://github.com/perelyaev/angarika/blob/main/docs/migration-2.0.md): migration-2.0
 - [Миграции и сиды](https://github.com/perelyaev/angarika/blob/main/docs/migrations.md): migrations
 - [Рендер страниц `page.tsx` и `page.md`](https://github.com/perelyaev/angarika/blob/main/docs/page-render.md): page-render
 - [Product v1.0: safety and operations decisions](https://github.com/perelyaev/angarika/blob/main/docs/product-v1.md): product-v1

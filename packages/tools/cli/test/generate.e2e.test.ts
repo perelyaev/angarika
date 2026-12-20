@@ -164,6 +164,7 @@ describe('e2e generate:* с реальными пакетами монорепы
 
     expect(result.code).toBe(3);
     expect(result.stderr).toContain('@angarika/openapi');
-    expect(result.stderr).toContain('npm i -D @angarika/openapi');
+    expect(result.stderr).toContain('@angarika/openapi');
+    expect(result.stderr).toContain('dev-зависимость проекта');
   });
 });
