@@ -234,6 +234,21 @@ if (typeof SmtpMail !== 'function') throw new Error('mail: SmtpMail missing');
     ['@angarika/mail'],
   );
 
+  smoke(
+    'cli-help',
+    `
+import { execFileSync } from 'node:child_process';
+const output = execFileSync(
+  process.execPath,
+  ['node_modules/@angarika/cli/dist/bin.js', 'help'],
+  { encoding: 'utf8' },
+);
+if (!output.includes('angarika')) throw new Error('cli: help output missing');
+if (!output.includes('add pwa')) throw new Error('cli: add pwa command missing from help');
+`,
+    ['@angarika/cli', '@angarika/core', '@angarika/pwa', 'create-angarika'],
+  );
+
   // testing не импортируется без vitest: проверяем только упакованный
   // манифест, что он свободен от @angarika/core.
   const testingDirectory = install('testing-manifest', ['@angarika/testing']);
