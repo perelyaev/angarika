@@ -802,9 +802,21 @@ describe('SqliteQueue: shutdown', () => {
 });
 
 describe('SqliteQueue: валидация', () => {
+  it('принимает path как имя файла наравне с filename', async () => {
+    const queue = createSqliteQueue({ path: databasePath() });
+    try {
+      const id = await queue.enqueue('path-job', { ok: true });
+      expect(typeof id).toBe('string');
+      await expect(queue.stats()).resolves.toMatchObject({ queued: 1 });
+    } finally {
+      await queue.close();
+    }
+  });
+
   it('отклоняет :memory: и невалидные числовые опции', () => {
     expect(() => createSqliteQueue({ filename: '' })).toThrow(RangeError);
     expect(() => createSqliteQueue({ filename: ':memory:' })).toThrow(RangeError);
+    expect(() => createSqliteQueue({ path: ':memory:' })).toThrow(RangeError);
     expect(() => createSqliteQueue({ filename: databasePath(), queue: '' })).toThrow(RangeError);
     expect(() => createSqliteQueue({ filename: databasePath(), maxAttempts: 0 })).toThrow(
       RangeError,

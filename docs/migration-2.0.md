@@ -58,6 +58,10 @@ import { createPageHandler } from '@angarika/render';
 import { createQueueWorkerFeature } from '@angarika/db/feature';
 ```
 
+SQLite-фабрики принимают `path` (как и раньше у `createStorage` /
+`createMigrationStore`); `createQueue` дополнительно понимает `filename` как
+совместимый алиас.
+
 Корень `@angarika/db` не зависит от `@angarika/core`; `core` объявлен
 необязательным peer только для `./feature`. `@angarika/sqlite` зависит от
 контрактов `@angarika/db`, а не от ядра.

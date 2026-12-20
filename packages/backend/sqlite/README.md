@@ -10,7 +10,7 @@
 import { createQueue, createStorage, createMigrationStore } from '@angarika/sqlite';
 
 const queue = createQueue({
-  filename: './data/queue.sqlite',
+  path: './data/queue.sqlite',
 });
 
 const storage = createStorage({
@@ -21,6 +21,9 @@ const migrations = createMigrationStore({
   path: './data/app.sqlite',
 });
 ```
+
+Все три фабрики принимают `path`; у `createQueue` имя `filename` осталось
+совместимым алиасом 2.0.
 
 Функции независимы: можно использовать только очередь, только KV-хранилище,
 только драйвер миграций или любую комбинацию. Все они открывают собственное

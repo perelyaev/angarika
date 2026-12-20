@@ -551,7 +551,7 @@
     "@angarika/node": "bacd625d55319d8a7de8c20fa042c8d94b7d24979c22e27bd5ee74778f6928f9",
     "@angarika/websocket": "4628a38c977aab6a05acdb0748282a227282c1a694baf8a83dc408885970b9d6",
     "@angarika/openapi": "04c81affffc40f07719848acbcf4d10301200e6e2494ad10897df6cb06ee52d5",
-    "@angarika/sqlite": "f28da387a355c816e7ccd5de115cca3b3554a10fa0bb7fcbbae239803229eed8",
+    "@angarika/sqlite": "37d4806972cbc7ee19b7a65b6dfc0bf7ed80ce2fedf55d00324c51b0c9fc2eb4",
     "@angarika/testing": "e2a7c0334ade4438c5571a190500132b399b36f4ed0682781f85be0b56872fb9",
     "@angarika/pwa": "3878b6c90d12b7dc88e9fbfe70d6f9dedbc6f0fd039a08dddd0d5e25e1edd259",
     "@angarika/react": "b6ee2a101a643275b9d888bbadee3f2afa35c84f19e59c4659a160af0ae574a4",

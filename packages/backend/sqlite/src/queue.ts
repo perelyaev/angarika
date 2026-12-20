@@ -90,9 +90,7 @@ interface Statements {
   readonly selectDeadById: Statement;
 }
 
-export interface SqliteQueueOptions {
-  /** Файл SQLite. `:memory:` не поддерживается: миграции и runtime — разные соединения. */
-  filename: string;
+interface SqliteQueueCommonOptions {
   /** Имя очереди в общем файле. По умолчанию `default`. */
   queue?: string;
   /** Фиксированное окно резервирования; heartbeat пока нет. */
@@ -112,6 +110,16 @@ export interface SqliteQueueOptions {
   /** Источник времени для тестов и детерминированного восстановления. */
   now?: () => number;
 }
+
+/**
+ * Файл БД задаётся `path` — как у `createStorage`/`createMigrationStore`.
+ * `filename` остаётся совместимым алиасом 2.0.
+ */
+export type SqliteQueueOptions = SqliteQueueCommonOptions &
+  (
+    | { readonly path: string; readonly filename?: string }
+    | { readonly path?: string; readonly filename: string }
+  );
 
 export interface SqliteQueueStats {
   /** Задачи в `queued`, включая отложенные (`available_at` в будущем). */
@@ -439,11 +447,12 @@ export class SqliteQueue implements DeadLetterQueuePort {
   #nextDeadCleanupAt = 0;
 
   constructor(options: SqliteQueueOptions) {
-    if (typeof options.filename !== 'string' || options.filename.trim() === '') {
-      throw new RangeError('Queue: filename обязателен');
+    const filename = options.path ?? options.filename;
+    if (typeof filename !== 'string' || filename.trim() === '') {
+      throw new RangeError('Queue: path (или filename) обязателен');
     }
 
-    if (options.filename === ':memory:' || options.filename.startsWith('file::memory:')) {
+    if (filename === ':memory:' || filename.startsWith('file::memory:')) {
       throw new RangeError(
         'Queue: :memory: не поддерживается — миграции и runtime используют разные соединения, ' +
           'укажите файл БД',
@@ -475,7 +484,7 @@ export class SqliteQueue implements DeadLetterQueuePort {
       throw new TypeError('Queue: now должен быть функцией');
     }
 
-    this.#filename = resolve(options.filename);
+    this.#filename = resolve(filename);
     this.#queue = queue;
     this.#visibilityTimeoutMs = visibilityTimeoutMs;
     this.#maxAttempts = maxAttempts;
