@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createSecureContext, TLSSocket } from 'node:tls';
 import { afterEach, describe, expect, it } from 'vitest';
+import { describeMailContract, type MailMessageLike } from '@angarika/testing';
 import { SmtpError, SmtpMail } from './smtp.js';
 
 interface FakeSmtp {
@@ -513,6 +514,33 @@ describe('SmtpMail', () => {
       mail.send({ to: 'user@example.com', subject: 'x', text: 'a'.repeat(999) }),
     ).rejects.toThrow(/998/u);
   });
+});
+
+describeMailContract('SmtpMail', async () => {
+  const server = await fakeSmtp();
+  const smtp = new SmtpMail({
+    host: '127.0.0.1',
+    port: server.port,
+    from: 'info@angarika.ru',
+    user: 'info',
+    pass: 'secret',
+    requireTls: false,
+    onWarning: () => {
+      /* тесты не засоряют stderr */
+    },
+  });
+  const delivered: MailMessageLike[] = [];
+
+  return {
+    mail: {
+      send: async (message: MailMessageLike): Promise<void> => {
+        await smtp.send(message);
+        delivered.push(message);
+      },
+    },
+    received: () => delivered,
+    close: () => server.close(),
+  };
 });
 
 describe('SmtpMail: CRLF-инъекции', () => {

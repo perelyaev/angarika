@@ -169,6 +169,9 @@ importers:
 
   packages/backend/mail:
     devDependencies:
+      '@angarika/testing':
+        specifier: workspace:^
+        version: link:../testing
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11

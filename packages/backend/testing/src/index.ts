@@ -1,4 +1,20 @@
 export { MemorySocket, MemoryTransport, type UpgradeResult } from './memory-transport.js';
+export {
+  describeMailContract,
+  type MailContractFactory,
+  type MailContractHarness,
+  type MailMessageLike,
+  type MailPortLike,
+} from './mail-contract.js';
+export { createMemoryMail, MemoryMail, type MemoryMailOptions } from './memory-mail.js';
+export {
+  describeMigrationStoreContract,
+  type MigrationDriverLike,
+  type MigrationRecordLike,
+  type MigrationStoreContractOptions,
+  type MigrationStoreLike,
+} from './migration-store-contract.js';
+export { createMemoryMigrationStore, MemoryMigrationStore } from './memory-migration-store.js';
 export { describeStorageContract, type StorageContractOptions } from './storage-contract.js';
 export { describeRateLimitContract, type RateLimitContractOptions } from './rate-limit-contract.js';
 export {

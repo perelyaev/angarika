@@ -53,6 +53,12 @@ DMARC alignment requirement).
 No attachments, HTML templates, MX resolution, queue, or bounce handling.
 Attachments and templates are a separate scope for when there is real need.
 
+## Testing
+
+`SmtpMail` проходит общий `describeMailContract` из `@angarika/testing`
+рядом с memory-эталоном `MemoryMail`; для тестов приложения без сети
+используйте `MemoryMail`.
+
 Docs: https://angarika.ru
 
 MIT © Angarika contributors
