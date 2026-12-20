@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.2.0] - 2026-12-20
+
+### feat
+
+- **cli**: add ui recipe with dependency-free shadcn-style components (a155318)
+
+### docs
+
+- **frontend**: mark React and Vue adapters as published in 2.x (73b9834)
+
+### other
+
+- refactor(cli)!: drop Vue adapter and make the frontend React-only (cc242c8)
+
 ## [2.1.0] - 2026-12-20
 
 ### feat
