@@ -110,6 +110,10 @@
         "serveStatic",
         "startMetricsServer",
         "stderrLogger"
+      ],
+      "./testing": [
+        "createHttpContractApp",
+        "describeHttpTransportContract"
       ]
     },
     "@angarika/websocket": {
@@ -117,6 +121,10 @@
         "WsSocket",
         "upgradeWebSockets",
         "websocket"
+      ],
+      "./testing": [
+        "createWebSocketContractApp",
+        "describeWebSocketTransportContract"
       ]
     },
     "@angarika/openapi": {
@@ -388,6 +396,10 @@
         "StderrLoggerOptions",
         "UpgradeContext",
         "UpgradeListener"
+      ],
+      "./testing": [
+        "HttpTransportFactory",
+        "HttpTransportHarness"
       ]
     },
     "@angarika/websocket": {
@@ -395,6 +407,11 @@
         "WebSocketOptions",
         "WebSocketRuntimeOptions",
         "WsSocketOptions"
+      ],
+      "./testing": [
+        "WsConnectionLike",
+        "WsTransportFactory",
+        "WsTransportHarness"
       ]
     },
     "@angarika/openapi": {
@@ -563,8 +580,8 @@
     "@angarika/hub": "b668a75dde19e4ca160c272627a68ff7de9324015e33fe383fbd724dd4a1862c",
     "@angarika/mail": "749836b1214c4eb3acea8b84265b03db83c2e67a05eb2aa6db6c0ecda3a221ee",
     "@angarika/mcp": "bc1e75e21503aa253f15cad39516429a0d511e9ef812f1ab9033a200eb3c8084",
-    "@angarika/node": "bacd625d55319d8a7de8c20fa042c8d94b7d24979c22e27bd5ee74778f6928f9",
-    "@angarika/websocket": "4628a38c977aab6a05acdb0748282a227282c1a694baf8a83dc408885970b9d6",
+    "@angarika/node": "969bcf025d6966e1a764f318e5b0890761ec284fe2531707dbe3043093a5d8ed",
+    "@angarika/websocket": "685483db159ae7381de34a5d5a7818d87ed5ee929bc2ffe98f22a362668708a5",
     "@angarika/openapi": "04c81affffc40f07719848acbcf4d10301200e6e2494ad10897df6cb06ee52d5",
     "@angarika/sqlite": "37d4806972cbc7ee19b7a65b6dfc0bf7ed80ce2fedf55d00324c51b0c9fc2eb4",
     "@angarika/testing": "4d044c836caa635906897bca6465973dea9a952206d9afec7cb4921b4900f092",

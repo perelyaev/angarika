@@ -59,6 +59,7 @@
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
 | `.` | `listen`, `nodeCrypto`, `resolvePath`, `serve`, `serveStatic`, `startMetricsServer`, `stderrLogger` | `CryptoPort`, `HealthOptions`, `ListenHandle`, `ListenOptions`, `ListenStats`, `MetricsServer`, `ResolveResult`, `ServeStaticOptions`, `ShutdownOptions`, `ShutdownResult`, `SocketState`, `StderrLoggerOptions`, `UpgradeContext`, `UpgradeListener` |
+| `./testing` | `createHttpContractApp`, `describeHttpTransportContract` | `HttpTransportFactory`, `HttpTransportHarness` |
 
 ## @angarika/openapi
 
@@ -109,6 +110,7 @@
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
 | `.` | `WsSocket`, `upgradeWebSockets`, `websocket` | `WebSocketOptions`, `WebSocketRuntimeOptions`, `WsSocketOptions` |
+| `./testing` | `createWebSocketContractApp`, `describeWebSocketTransportContract` | `WsConnectionLike`, `WsTransportFactory`, `WsTransportHarness` |
 
 ## create-angarika
 

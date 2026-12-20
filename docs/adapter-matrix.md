@@ -13,8 +13,8 @@
 | Rate limit  | `@angarika/core` MemoryRateLimit | fixed window; до 2× лимита на стыке окон                                                                                 | `describeRateLimitContract`                                                                        | один процесс / тесты                                                                                 |
 | Mail        | `@angarika/mail` SMTP            | single relay, без MX/очереди; отправка через submission                                                                  | `describeMailContract` (+ memory-эталон `MemoryMail`)                                              | почта через собственный Postfix/SMTP                                                                 |
 | Migrations  | `@angarika/sqlite`               | checksum, строгий порядок, rollback, транзакция на миграцию; журнал `MigrationStore`                                     | `describeMigrationStoreContract` (+ memory-эталон `MemoryMigrationStore`)                          | SQLite-приложения                                                                                    |
-| Transport   | `@angarika/node`                 | Fetch-совместимый HTTP, статика с ETag/Range, graceful shutdown, health                                                  | node transport и static tests                                                                      | Node single-node                                                                                     |
-| Transport   | `@angarika/websocket`            | WebSocket поверх `ws`; WS route compatibility                                                                            | transport tests                                                                                    | realtime-комнаты/hub                                                                                 |
+| Transport   | `@angarika/node`                 | Fetch-совместимый HTTP, статика с ETag/Range, graceful shutdown, health                                                  | `describeHttpTransportContract` (`@angarika/node/testing`; `app.fetch` и `serve`)                  | Node single-node                                                                                     |
+| Transport   | `@angarika/websocket`            | WebSocket поверх `ws`; WS route compatibility                                                                            | `describeWebSocketTransportContract` (`@angarika/websocket/testing`; `MemoryTransport` и `ws`)     | realtime-комнаты/hub                                                                                 |
 
 ## Платформа
 
@@ -31,11 +31,11 @@
 
 ## Правила замены
 
-Граница доказанности: сьюты из `@angarika/testing` есть для storage,
-rate-limit и queue (базовый профиль, at-least-once, DLQ).
-Для mail, migrations, node-транспорта и WebSocket второго адаптера и общего
-сьюта пока нет — это остаток критерия 6 `framework-finish.md`, а не
-заявленная гарантия.
+Граница доказанности: сьюты есть для storage, rate-limit, queue (базовый
+профиль, at-least-once, DLQ), mail и журнала миграций (`@angarika/testing`),
+HTTP-транспорта (`@angarika/node/testing`) и WebSocket
+(`@angarika/websocket/testing`). Каждый сьют прогнан по двум реализациям:
+memory + рабочий адаптер (SMTP/`app.fetch`/`serve`/`ws`).
 
 - Адаптер зависит от своего контракта и фундамента, но не от другого адаптера.
 - `QueuePort` не обещает exactly-once: at-least-once допускает повтор;

@@ -224,6 +224,9 @@ importers:
       '@angarika/core':
         specifier: workspace:^
         version: link:../core
+      '@angarika/testing':
+        specifier: workspace:^
+        version: link:../testing
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11

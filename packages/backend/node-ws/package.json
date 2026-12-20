@@ -13,6 +13,11 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js",
+      "default": "./dist/testing/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -31,6 +36,7 @@
     "@angarika/core": "^2.0.0"
   },
   "devDependencies": {
+    "@angarika/testing": "workspace:^",
     "@types/node": "^26.6.11",
     "@types/ws": "^8.5.13",
     "typescript": "5.9.3",
