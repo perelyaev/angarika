@@ -1,9 +1,10 @@
 # @angarika/sqlite
 
 Официальные адаптеры Angarika на встроенном `node:sqlite` (Node ≥ 24).
-Пакет технологический: контракты очереди и хранилища остаются в
-`@angarika/db` и `@angarika/db`, а здесь находятся их SQLite-реализации
-и драйвер миграций.
+Пакет технологический: контракты очереди, KV-хранилища и миграций
+(`QueuePort`, `StoragePort`, `MigrationRunner`/`MigrationStore`) остаются в
+`@angarika/db`, а здесь находятся их SQLite-реализации: `createQueue`,
+`createStorage` и `createMigrationStore`.
 
 ```ts
 import { createQueue, createStorage, createMigrationStore } from '@angarika/sqlite';

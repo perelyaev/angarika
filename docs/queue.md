@@ -1,7 +1,7 @@
 # Queue: фоновые задачи
 
-`QueuePort` — асинхронная очередь в ядре. Первая реализация —
-`@angarika/db` (`MemoryQueue`) — живёт в процессе, без брокера.
+`QueuePort` принадлежит `@angarika/db`. Там же находится `MemoryQueue` —
+реализация в процессе, без брокера.
 Durable-вариант для single-node — [`@angarika/sqlite`](queue-sqlite.md)
 на SQLite (at-least-once, visibility timeout, retry/DLQ).
 
@@ -10,8 +10,15 @@ Durable-вариант для single-node — [`@angarika/sqlite`](queue-sqlite.
 ```ts
 interface QueuePort {
   enqueue(name: string, payload: unknown, options?: { delayMs?: number }): Promise<string>;
-  consume(handler: QueueHandler, options?: { onError?: QueueErrorHandler }): Promise<void>;
+  openConsumer(handler: QueueHandler, options?: QueueConsumeOptions): Promise<QueueConsumer>;
+  /** @deprecated Используйте openConsumer(). */
+  consume(handler: QueueHandler, options?: QueueConsumeOptions): Promise<void>;
   close(): Promise<void>;
+}
+
+interface QueueConsumer {
+  readonly done: Promise<void>;
+  stop(): Promise<void>;
 }
 
 interface QueueTask {
@@ -28,7 +35,7 @@ import { createMemoryQueue } from '@angarika/db';
 
 const queue = createMemoryQueue();
 
-const done = queue.consume(
+const consumer = await queue.openConsumer(
   async (task) => {
     await handle(task);
   },
@@ -38,8 +45,8 @@ const done = queue.consume(
 await queue.enqueue('send-mail', { to: 'user@example.com' });
 await queue.enqueue('remind', { id: 42 }, { delayMs: 60_000 });
 
+await consumer.stop();
 await queue.close();
-await done;
 ```
 
 ## Семантика
@@ -66,17 +73,21 @@ await done;
 - **Ошибка хендлера.** Задача считается взятой и не ретраится; ошибка уходит
   в `onError`. Если колбэка нет — ошибка игнорируется, а очередь продолжает
   работу.
-- **Graceful close.** `close()` перестаёт принимать `enqueue`, дожидается
-  in-flight задач и не ждёт отложенные: держать процесс живым ради задачи,
-  которую никто не гарантирует, — хуже, чем её потерять. Не вызывайте
-  `close()` из хендлера: он ждёт завершения этого же хендлера.
-- **Один потребитель.** Вторая `consume` на той же очереди — ошибка.
+- **Остановка и закрытие.** `consumer.stop()` идемпотентен: прекращает новые
+  захваты, дожидается только своих in-flight задач и не закрывает очередь.
+  `close()` принадлежит владельцу адаптера: перестаёт принимать `enqueue`,
+  дожидается in-flight и не ждёт отложенные задачи. Не вызывайте `close()`
+  из хендлера: он ждёт завершения этого же хендлера.
+- **Один активный потребитель.** Второй `openConsumer` на том же инстансе
+  очереди — ошибка. После `stop()` можно открыть следующего, пока очередь
+  не закрыта. Legacy `consume()` оставлен как `@deprecated`-обёртка 1.x:
+  остановить такого потребителя без закрытия очереди нельзя.
 
 ## Durable-адаптер
 
 `@angarika/sqlite` реализует тот же `QueuePort` поверх SQLite и меняет
 гарантии: at-least-once, окно `visibilityTimeoutMs`, retry с backoff и DLQ
-после `maxAttempts`. `consume` сам делает reserve → handler → ack/nack;
+после `maxAttempts`. `openConsumer` сам делает reserve → handler → ack/nack;
 `onError` получает ошибку после решения о retry/DLQ. `enqueue` поддерживает
 `delayMs`, `stats()` отдаёт `{ queued, reserved, dead }`.
 
@@ -93,6 +104,7 @@ await queue.enqueue('send-mail', { to: 'user@example.com' });
 
 ## Границы
 
-Порт в ядре, адаптер в пакете: Redis/Go-sidecar подключатся тем же
-контрактом, когда появится вторая нода. Очередь не заменяет storage:
+Порт в `@angarika/db`, адаптер в `@angarika/sqlite`: Redis/Go-sidecar
+подключатся тем же контрактом, когда появится вторая нода. Очередь не
+заменяет storage:
 хранение состояния — `StoragePort`, доставка — `QueuePort`.

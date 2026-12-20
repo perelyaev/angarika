@@ -28,6 +28,15 @@ if (result.decision.type === 'accept') {
 }
 ```
 
+## Contract suites
+
+`describeQueuePortContract`, `describeAtLeastOnceQueueContract`,
+`describeDeadLetterQueueContract`, `describeStorageContract` и
+`describeRateLimitContract` рассчитаны на **последовательный** запуск тестов
+внутри одного файла: сьюты используют общее module-level состояние/часы.
+Конкурентный запуск тестов одного файла не поддерживается. Запускайте
+адаптеры в отдельных тестовых файлах или последовательно.
+
 Docs: https://angarika.ru
 
 MIT © Angarika contributors
