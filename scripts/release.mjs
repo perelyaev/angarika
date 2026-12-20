@@ -213,13 +213,17 @@ function collectCommits(from) {
   return exec('git', ['log', range, '--pretty=format:%h\t%s']);
 }
 
-/** Сетевой fetch с backoff: CDN/npm рвут соединения чаще, чем хотелось бы. */
+/**
+ * Сетевой fetch с backoff: CDN/npm рвут соединения чаще, чем хотелось бы.
+ * Каждый запрос ограничен по времени: без таймаута зависшее соединение
+ * держит весь релиз, и дедлайн проверки не срабатывает.
+ */
 async function fetchWithRetry(url, label) {
   const attempts = 5;
 
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      const response = await fetch(url);
+      const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
 
       if (response.status >= 500 && attempt < attempts) {
         await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** (attempt - 1)));
