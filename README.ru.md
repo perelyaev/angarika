@@ -182,7 +182,10 @@ function Users() {
 ```
 
 `angarika add render` создаёт отдельный пакет `web/` (Vite + React с
-dev-прокси на бэкенд), не трогая `package.json` бэкенда. Детали и SSR:
+dev-прокси на бэкенд), не трогая `package.json` бэкенда.
+`angarika add ui` копирует набор компонентов в стиле shadcn (Button, Input,
+Card, Alert, Badge, Skeleton, Spinner и токены) в `web/` — без дополнительных
+зависимостей, на CSS-переменных. Детали:
 [`docs/frontend.md`](docs/frontend.md).
 
 ### Серверный рендер страниц

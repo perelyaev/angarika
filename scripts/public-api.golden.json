@@ -564,6 +564,6 @@
     "@angarika/pwa": "3878b6c90d12b7dc88e9fbfe70d6f9dedbc6f0fd039a08dddd0d5e25e1edd259",
     "@angarika/react": "b6ee2a101a643275b9d888bbadee3f2afa35c84f19e59c4659a160af0ae574a4",
     "@angarika/render": "e1e45ffde0a510761b0b8e7fffebda8ff3eb83ced7145d0eddeddb8801d972ac",
-    "@angarika/cli": "fcc0168d369e1753dc12a7bccdf15325c5be2d75cde9e7db48eef361cfcc2317"
+    "@angarika/cli": "73c0dacb3a0f01a8f35c3ca8023d83328dae01e4cc66373da6ec02e7f674e099"
   }
 }

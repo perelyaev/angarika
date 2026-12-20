@@ -1,0 +1,93 @@
+# UI-кит Angarika (shadcn-стиль без зависимостей)
+
+Статус: базовый набор с 2.2. Компоненты копируются в проект командой
+`angarika add ui` и принадлежат проекту; дополнительных зависимостей нет —
+только `react` (он уже в `web/` после `add render`).
+
+## Зачем такой подход
+
+shadcn доказал модель «код в вашем репозитории, а не библиотека»: компонент
+можно переписать, стиль — поменять токенами, поведение — расширить. Обычно
+эта модель тянет Tailwind, Radix и `class-variance-authority`. Здесь те же
+идеи без зависимостей:
+
+- стили — один `ui.css` с CSS-переменными (`--ui-*`) и обычными классами;
+- поведение — нативные `button`/`input`/`textarea`/`label` и React;
+- варианты — классы (`ui-button--outline`) через `cn()` вместо CVA;
+- тёмная тема — `.dark` или `[data-theme='dark']` на `<html>`;
+- никаких Radix: компоненты с собственной логикой (dialog, menu) появятся
+  отдельно и тоже без внешних зависимостей.
+
+## Установка
+
+```bash
+angarika add render      # создаёт web/ (React + Vite), если его ещё нет
+angarika add ui          # копирует компоненты в web/src/components/ui
+cd web && npm install
+```
+
+Повторный запуск идемпотентен: неизменённые файлы не трогаются. Если файл
+изменён вручную, команда завершится с exit `1`; `--force` перезапишет набор.
+
+## Компоненты
+
+| Компонент                | Экспорт                                                                           | Варианты / заметки                                                                                                 |
+| ------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Button                   | `Button`                                                                          | `variant`: primary, secondary, outline, ghost, destructive; `size`: sm, md, lg, icon; `type="button"` по умолчанию |
+| Input / Textarea / Label | `Input`, `Textarea`, `Label`                                                      | нативные атрибуты и `aria-*` передаются как есть                                                                   |
+| Card                     | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` | семантические секции                                                                                               |
+| Badge                    | `Badge`                                                                           | default, secondary, outline, success, warning                                                                      |
+| Alert                    | `Alert`, `AlertTitle`, `AlertDescription`                                         | `role="alert"`; info, success, warning, error                                                                      |
+| Separator                | `Separator`                                                                       | `orientation`: horizontal, vertical; `role="separator"`                                                            |
+| Skeleton                 | `Skeleton`                                                                        | шиммер, отключается при `prefers-reduced-motion`                                                                   |
+| Spinner                  | `Spinner`                                                                         | `role="status"`, `aria-label` (по умолчанию «Загрузка»)                                                            |
+
+Импорт — из одного barrel-файла:
+
+```tsx
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Input,
+} from './components/ui';
+```
+
+## Токены
+
+`ui.css` задаёт переменные на `:root` и переопределяет их для тёмной темы.
+Меняйте значения, не трогая компоненты:
+
+```css
+:root {
+  --ui-radius: 0.5rem;
+  --ui-primary: #0f172a;
+  --ui-primary-foreground: #f8fafc;
+}
+```
+
+Ключевые группы: `background/foreground`, `card`, `muted`,
+`border/input`, `primary`, `secondary`, `destructive`, `success/warning/info`,
+`ring`, `radius`, `font`.
+
+## Доступность
+
+- фокус виден через `box-shadow` из `--ui-ring` на `:focus-visible`;
+- Button соблюдает `disabled`, Input/Textarea — `disabled` и `placeholder`;
+- Alert имеет `role="alert"`, Spinner — `role="status"` с `aria-label`,
+  Skeleton — `aria-hidden`;
+- `prefers-reduced-motion` отключает шиммер и замедляет спиннер;
+- контраст держится на токенах: при замене цветов проверьте пары
+  `foreground/background` и `primary-foreground/primary`.
+
+## Границы
+
+- Компоненты не зависят от ядра и сетевого клиента: это чистый UI-слой.
+- В `web/package.json` не добавляется ни одной зависимости.
+- Готовые паттерны (dialog, dropdown, toast, form) — следующий этап; сначала
+  базовый набор и токены, чтобы не тащить в проект неподдерживаемые
+  абстракции.

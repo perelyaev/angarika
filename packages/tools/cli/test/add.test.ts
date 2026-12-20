@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
+import { readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   createTempDir,
@@ -246,5 +247,136 @@ describe('add render', () => {
     } else {
       expect(`${listed.stdout}${listed.stderr}`).not.toContain('react@');
     }
+  });
+});
+
+describe('add ui', () => {
+  async function projectWithWeb(): Promise<string> {
+    const directory = await createTempDir();
+    await writeHealthyProject(directory);
+    const render = await runIn(directory, ['add', 'render']);
+    expect(render.code).toBe(0);
+    return directory;
+  }
+
+  it('без web/ — exit 3 с подсказкой add render', async () => {
+    const directory = await createTempDir();
+    await writeHealthyProject(directory);
+
+    const result = await runIn(directory, ['add', 'ui']);
+
+    expect(result.code).toBe(3);
+    expect(result.stderr).toContain('angarika add render');
+    expect(await pathExists(directory, join('web', 'src', 'components', 'ui'))).toBe(false);
+  });
+
+  it('копирует компоненты и токены; web/package.json не меняется', async () => {
+    const directory = await projectWithWeb();
+    const webBefore = await readFileIn(directory, join('web', 'package.json'));
+
+    const result = await runIn(directory, ['add', 'ui']);
+
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toContain('added ui →');
+    expect(result.stdout).toContain('14 файлов');
+
+    const files = await readdir(join(directory, 'web', 'src', 'components', 'ui'));
+    expect(files.sort()).toEqual(
+      [
+        'README.md',
+        'alert.tsx',
+        'badge.tsx',
+        'button.tsx',
+        'card.tsx',
+        'cn.ts',
+        'index.ts',
+        'input.tsx',
+        'label.tsx',
+        'separator.tsx',
+        'skeleton.tsx',
+        'spinner.tsx',
+        'textarea.tsx',
+        'ui.css',
+      ].sort(),
+    );
+
+    const css = await readFileIn(directory, join('web', 'src', 'components', 'ui', 'ui.css'));
+    expect(css).toContain('--ui-primary');
+    expect(css).toContain(":root[data-theme='dark']");
+    expect(css).toContain('.ui-button--outline');
+
+    const button = await readFileIn(
+      directory,
+      join('web', 'src', 'components', 'ui', 'button.tsx'),
+    );
+    expect(button).toContain("import * as React from 'react'");
+    expect(button).toContain('React.forwardRef');
+    expect(button).not.toContain('@radix-ui');
+    expect(button).not.toContain('class-variance-authority');
+
+    const webAfter = await readFileIn(directory, join('web', 'package.json'));
+    expect(webAfter).toBe(webBefore);
+  });
+
+  it('повторный запуск — идемпотентный: already up to date', async () => {
+    const directory = await projectWithWeb();
+    expect((await runIn(directory, ['add', 'ui'])).code).toBe(0);
+
+    const again = await runIn(directory, ['add', 'ui']);
+
+    expect(again.code).toBe(0);
+    expect(again.stdout).toContain('ui already up to date');
+  });
+
+  it('ручная правка без --force — exit 1, с --force перезаписывает', async () => {
+    const directory = await projectWithWeb();
+    expect((await runIn(directory, ['add', 'ui'])).code).toBe(0);
+
+    const buttonPath = join(directory, 'web', 'src', 'components', 'ui', 'button.tsx');
+    await writeFile(buttonPath, '// custom\n', 'utf8');
+
+    const blocked = await runIn(directory, ['add', 'ui']);
+    expect(blocked.code).toBe(1);
+    expect(blocked.stderr).toContain('изменены вручную');
+
+    const forced = await runIn(directory, ['add', 'ui', '--force']);
+    expect(forced.code).toBe(0);
+    const button = await readFileIn(
+      directory,
+      join('web', 'src', 'components', 'ui', 'button.tsx'),
+    );
+    expect(button).toContain('React.forwardRef');
+  });
+
+  it('--dry-run и --json: план без записи', async () => {
+    const directory = await projectWithWeb();
+
+    const dry = await runIn(directory, ['add', 'ui', '--dry-run', '--json']);
+    const payload = JSON.parse(dry.stdout) as {
+      command: string;
+      target: string;
+      dryRun: boolean;
+      files: { path: string; action: string }[];
+    };
+
+    expect(dry.code).toBe(0);
+    expect(payload.command).toBe('add');
+    expect(payload.target).toBe('ui');
+    expect(payload.dryRun).toBe(true);
+    expect(payload.files).toHaveLength(14);
+    expect(payload.files.every((file) => file.action === 'create')).toBe(true);
+    expect(await pathExists(directory, join('web', 'src', 'components', 'ui', 'button.tsx'))).toBe(
+      false,
+    );
+  });
+
+  it('вне проекта (нет package.json) — exit 1', async () => {
+    const directory = await createTempDir();
+
+    const result = await runIn(directory, ['add', 'ui']);
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('package.json не найден');
   });
 });

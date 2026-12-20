@@ -8,12 +8,13 @@ import {
   PWA_TSX_RANGE,
   pwaFiles,
 } from '@angarika/pwa/cli';
-import { CliError, UsageError, errorMessage } from '../errors.js';
+import { CliError, ExitCode, UsageError, errorMessage } from '../errors.js';
 import { fileExists, findProjectManifest, type ProjectManifest } from '../project.js';
 import { findRegisteredRoutes, patchAppRegistration } from '../app-patch.js';
 import { defineCommand, type Command, type CommandContext } from '../types.js';
 import { displayPath, isRecord } from '../util.js';
 import { legacyVueFiles, webPackageFiles } from '../web.js';
+import { uiPackageFiles } from '../ui.js';
 
 /** Итоговая проверка проекта: doctor + PWA-контракт; появляется вместе с add pwa. */
 const DEPLOY_CHECK_SCRIPT = 'npm run doctor && npm run pwa:check';
@@ -32,6 +33,15 @@ interface PwaFilePlan {
   readonly path: string;
   readonly action: PwaFileAction;
   readonly content: string | Uint8Array;
+}
+
+type UiFileAction = 'create' | 'overwrite' | 'unchanged' | 'conflict';
+
+interface UiFilePlan {
+  readonly relative: string;
+  readonly path: string;
+  readonly action: UiFileAction;
+  readonly content: string;
 }
 
 interface PwaPackagePlan {
@@ -294,14 +304,97 @@ async function runAddPwa(context: CommandContext, project: ProjectManifest): Pro
   return 0;
 }
 
+async function runAddUi(context: CommandContext, project: ProjectManifest): Promise<number> {
+  const webManifest = join(project.dir, 'web', 'package.json');
+  if (!(await fileExists(webManifest))) {
+    throw new CliError(
+      'add ui: нет web/package.json — сначала выполните `angarika add render`',
+      ExitCode.NoConfig,
+    );
+  }
+
+  const force = context.options.force === true;
+  const dryRun = context.options['dry-run'] === true;
+  const plan: UiFilePlan[] = [];
+
+  for (const [relative, content] of Object.entries(uiPackageFiles())) {
+    const path = join(project.dir, relative);
+    const exists = await fileExists(path);
+    let action: UiFileAction;
+
+    if (!exists) {
+      action = 'create';
+    } else if (force) {
+      action = 'overwrite';
+    } else {
+      const current = await readFile(path, 'utf8');
+      action = current === content ? 'unchanged' : 'conflict';
+    }
+
+    plan.push({ relative, path, action, content });
+  }
+
+  const conflicts = plan.filter((file) => file.action === 'conflict');
+  const actions = plan.map((file) => ({
+    path: displayPath(file.path, context.cwd),
+    action: file.action,
+  }));
+
+  if (dryRun) {
+    if (context.io.json) {
+      context.io.outJson({ command: 'add', target: 'ui', dryRun: true, files: actions });
+    } else {
+      for (const action of actions) context.io.out(`would ${action.action} ${action.path}`);
+      context.io.out('would add ui → web/src/components/ui');
+    }
+    return 0;
+  }
+
+  if (conflicts.length > 0) {
+    throw new CliError(
+      `add ui: файлы изменены вручную — ${conflicts
+        .map((file) => displayPath(file.path, context.cwd))
+        .join(', ')}. Используйте --force, чтобы перезаписать, или --dry-run, чтобы увидеть план.`,
+    );
+  }
+
+  let written = 0;
+  try {
+    for (const file of plan) {
+      if (file.action !== 'create' && file.action !== 'overwrite') continue;
+      await mkdir(dirname(file.path), { recursive: true });
+      await writeFile(file.path, file.content, 'utf8');
+      written += 1;
+    }
+  } catch (error) {
+    throw new CliError(`add ui: не удалось записать компоненты: ${errorMessage(error)}`);
+  }
+
+  const unchanged = plan.length - written;
+  if (context.io.json) {
+    context.io.outJson({ command: 'add', target: 'ui', dryRun: false, files: actions });
+  } else if (written === 0) {
+    context.io.out(`ui already up to date → ${displayPath(project.dir, context.cwd)}/web`);
+  } else {
+    context.io.out(
+      `added ui → ${displayPath(project.dir, context.cwd)}/web/src/components/ui ` +
+        `(${String(written)} файлов, ${String(unchanged)} без изменений)`,
+    );
+    context.io.out('next: импортируйте компоненты из web/src/components/ui');
+  }
+
+  return 0;
+}
+
 export function createAddCommand(): Command {
   return defineCommand({
     name: 'add',
-    description: 'Добавить интеграцию в проект: add render (web/ + Vite + React) или add pwa',
+    description:
+      'Добавить интеграцию в проект: add render (web/ + Vite + React), add ui (shadcn-компоненты) или add pwa',
     args: [
       {
         name: 'target',
-        description: 'Что добавить: render (фронтенд в отдельном пакете web/) или pwa',
+        description: 'Что добавить: render (web/), ui (компоненты) или pwa',
         required: true,
       },
       {
@@ -313,8 +406,8 @@ export function createAddCommand(): Command {
     run: async (context) => {
       const target = (context.args[0] ?? '').trim();
 
-      if (target !== 'render' && target !== 'pwa') {
-        throw new UsageError(`add: неизвестная цель "${target}" — доступно: render, pwa`);
+      if (target !== 'render' && target !== 'pwa' && target !== 'ui') {
+        throw new UsageError(`add: неизвестная цель "${target}" — доступно: render, ui, pwa`);
       }
       const project = await findProjectManifest(context.cwd);
 
@@ -325,6 +418,8 @@ export function createAddCommand(): Command {
       }
 
       if (target === 'pwa') return await runAddPwa(context, project);
+
+      if (target === 'ui') return await runAddUi(context, project);
 
       const projectName =
         typeof project.manifest.name === 'string' && project.manifest.name.trim() !== ''
