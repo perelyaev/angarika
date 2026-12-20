@@ -24,6 +24,8 @@ const CORE_INDEX = join(PACKAGES_DIR, 'core', 'src', 'index.ts');
 
 /** На Windows pnpm — это pnpm.cmd: execFileSync не ищет по PATHEXT. */
 const PNPM = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+/** npm CLI ходит в registry иначе, чем raw fetch: нужен как fallback проверки. */
+const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 /**
  * Node 24 (CVE-2024-27980) запрещает spawn .cmd напрямую, поэтому на Windows
@@ -35,6 +37,15 @@ function runPnpm(args) {
     stdio: 'inherit',
     ...(process.platform === 'win32' ? { shell: true } : {}),
   });
+}
+
+/** Синхронный вызов npm CLI с захватом stdout (аргументы — наши). */
+function runNpmCapture(args) {
+  return execFileSync(NPM, args, {
+    cwd: ROOT,
+    encoding: 'utf8',
+    ...(process.platform === 'win32' ? { shell: true } : {}),
+  }).trim();
 }
 
 /** Порядок публикации: ядро → всё, что от него зависит; инструменты — рядом. */
@@ -260,7 +271,35 @@ async function isPublished(name, version) {
   const document = await response.json();
   const meta = document.versions?.[version];
 
-  if (meta === undefined) return false;
+  if (meta !== undefined) {
+    await verifyTarball(name, version, meta);
+    return true;
+  }
+
+  // CDN-край registry иногда отстаёт от записи: тот же пакет уже виден
+  // npm CLI (другой путь к registry), а raw packument — ещё нет.
+  return isPublishedViaNpm(name, version);
+}
+
+async function isPublishedViaNpm(name, version) {
+  let meta;
+  try {
+    const raw = runNpmCapture([
+      'view',
+      `${name}@${version}`,
+      'dist.integrity',
+      'dist.tarball',
+      '--json',
+    ]);
+    if (raw === '') return false;
+
+    const parsed = JSON.parse(raw);
+    meta = {
+      dist: { integrity: parsed['dist.integrity'], tarball: parsed['dist.tarball'] },
+    };
+  } catch {
+    return false;
+  }
 
   await verifyTarball(name, version, meta);
   return true;
@@ -281,7 +320,9 @@ async function verifyTarball(name, version, meta) {
     );
   }
 
-  const response = await fetchWithRetry(tarball, `${name}@${version} tarball`);
+  // Cache-buster: у CDN может остаться 404 на свежий tarball.
+  const cacheBusted = `${tarball}${tarball.includes('?') ? '&' : '?'}t=${String(Date.now())}`;
+  const response = await fetchWithRetry(cacheBusted, `${name}@${version} tarball`);
 
   if (!response.ok) {
     throw new Error(`${name}@${version}: tarball ${tarball} — HTTP ${String(response.status)}`);
