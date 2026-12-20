@@ -381,9 +381,13 @@ shebang/директив/лицензионных комментариев, а �
 `app.ts` уже объявлены `/offline`, `/sw.js`, `/manifest.webmanifest` или
 `/pwa-register.js`, команда завершается ошибкой до записи файлов.
 
-`pwa:check` проверяет сгенерированный `src/pwa.ts` с дефолтными опциями. Если
-вы вызываете `registerPwa(app, { routes, shell, ... })` с кастомными опциями,
-их контракт нужно проверять отдельно — smoke не исполняет ваш `app.ts`.
+`pwa:check` использует фактический экспорт `src/app.ts`, если модуль
+side-effect-free (нет top-level `serve`/`listen`) и экспортирует `app`.
+Тогда проверяются реальные опции `registerPwa(app, { routes, shell, ... })`.
+Если `app.ts` сам стартует сервер или не экспортирует app, smoke безопасно
+переключается на свежий `createPwaApp()` с дефолтами и печатает NOTE.
+Дефолтно-специфичные проверки (`/api`/`/auth` network-only, запрет
+`force-cache` для HTML) выполняются только в fallback-режиме.
 
 В свои HTML-страницы (например, в layout `render`) добавьте две строки:
 
@@ -436,7 +440,8 @@ npm run pwa:check
 npm run deploy-check   # doctor + pwa:check; скрипт добавлен вместе с add pwa
 ```
 
-`pwa:check` поднимает `createPwaApp()` in-process и проверяет: MIME и
+`pwa:check` использует фактический app.ts, когда это безопасно, иначе
+поднимает `createPwaApp()` in-process. Проверяются: MIME и
 `cache-control` manifest/SW, `Service-Worker-Allowed`, `/pwa-register.js`,
 иконки 192/512 как настоящие PNG, `/offline` как HTML с публичным
 cache-control, наличие версии/offline/иконок в precache, `/api` + `/auth` в

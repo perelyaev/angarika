@@ -222,7 +222,8 @@ export const PWA_CHECK_TEMPLATE = `/**
 import { readFileSync } from 'node:fs';
 import { createPwaApp, registerPwa } from '../src/pwa.js';
 
-const app = createPwaApp({ version: 'pwa-check' });
+let app: ReturnType<typeof createPwaApp> = createPwaApp({ version: 'pwa-check' });
+let usingActualApp = false;
 let failures = 0;
 
 function check(name: string, ok: boolean): void {
@@ -244,6 +245,21 @@ try {
   appSource = readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8');
 } catch {
   appSource = '';
+}
+if (appSource !== '' && !/\\b(?:serve|listen)\\s*\\(/.test(appSource)) {
+  try {
+    const actual = (await import('../src/app.js')) as {
+      readonly app?: ReturnType<typeof createPwaApp>;
+      readonly default?: ReturnType<typeof createPwaApp>;
+    };
+    const candidate = actual.app ?? actual.default;
+    if (candidate !== undefined && typeof candidate.fetch === 'function') {
+      app = candidate;
+      usingActualApp = true;
+    }
+  } catch {
+    // app.ts не загрузился вне tsx — проверяем свежий модуль с дефолтами.
+  }
 }
 function scanAppCode(source: string): { readonly noComments: string; readonly codeOnly: string } {
   let noComments = '';
@@ -408,23 +424,28 @@ check(
     swResponse.headers.get('service-worker-allowed') === '/',
 );
 check('sw.js: cache-control no-cache', swResponse.headers.get('cache-control') === 'no-cache');
+const versionMatches = usingActualApp
+  ? /const VERSION = "[^"]+";/.test(sw)
+  : sw.includes('const VERSION = "pwa-check";');
 check(
   'sw.js: version, offline и precache иконок',
-  sw.includes('const VERSION = "pwa-check";') &&
+  versionMatches &&
     sw.includes('const OFFLINE = "/offline";') &&
     sw.includes('"/icons/icon-192.png"') &&
     sw.includes('"/icons/icon-512.png"') &&
     sw.includes('"/pwa-register.js"'),
 );
-check(
-  'sw.js: /api и /auth остаются network-only',
-  sw.includes('"/api"') && sw.includes('"/auth"'),
-);
-check(
-  'sw.js: безопасный дефолт — HTML не кэшируется как force-cache',
-  !sw.includes('"prefix":"/","mode":"force-cache"') &&
-    !sw.includes('"prefix":"/docs","mode":"force-cache"'),
-);
+if (!usingActualApp) {
+  check(
+    'sw.js: /api и /auth остаются network-only',
+    sw.includes('"/api"') && sw.includes('"/auth"'),
+  );
+  check(
+    'sw.js: безопасный дефолт — HTML не кэшируется как force-cache',
+    !sw.includes('"prefix":"/","mode":"force-cache"') &&
+      !sw.includes('"prefix":"/docs","mode":"force-cache"'),
+  );
+}
 
 const registerResponse = await get('/pwa-register.js');
 const registerScript = await registerResponse.text();
@@ -473,6 +494,11 @@ if (failures > 0) {
 }
 console.log(
   'NOTE: проверен PWA-модуль; manifest-ссылка и /pwa-register.js в HTML проверяются браузерной приёмкой.',
+);
+console.log(
+  usingActualApp
+    ? 'NOTE: проверен фактический экспорт src/app.ts; кастомные опции PWA учтены.'
+    : 'NOTE: src/app.ts с top-level serve/listen или без экспорта — проверен модуль с дефолтными опциями.',
 );
 `;
 

@@ -553,7 +553,7 @@
     "@angarika/openapi": "04c81affffc40f07719848acbcf4d10301200e6e2494ad10897df6cb06ee52d5",
     "@angarika/sqlite": "f28da387a355c816e7ccd5de115cca3b3554a10fa0bb7fcbbae239803229eed8",
     "@angarika/testing": "e2a7c0334ade4438c5571a190500132b399b36f4ed0682781f85be0b56872fb9",
-    "@angarika/pwa": "d2f2347b0968d042ffc989ba9d557973dfbf337536aa756e94a3215aabce8981",
+    "@angarika/pwa": "3878b6c90d12b7dc88e9fbfe70d6f9dedbc6f0fd039a08dddd0d5e25e1edd259",
     "@angarika/react": "b6ee2a101a643275b9d888bbadee3f2afa35c84f19e59c4659a160af0ae574a4",
     "@angarika/render": "e1e45ffde0a510761b0b8e7fffebda8ff3eb83ced7145d0eddeddb8801d972ac",
     "@angarika/vue": "1f09df99b5ff2c4ad01ccc45ec951d573b20c610c9597d3ad02d94133913bbbd",

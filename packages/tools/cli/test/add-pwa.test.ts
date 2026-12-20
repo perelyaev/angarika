@@ -172,6 +172,30 @@ describe('add pwa', () => {
     expect(checked.stdout).toContain('pwa-check: OK');
   });
 
+  it('pwa:check проверяет фактический экспорт app.ts, если он без top-level serve', async () => {
+    const directory = await createTempDir();
+    await writePwaProject(directory);
+    await writeFileIn(
+      directory,
+      'src/app.ts',
+      [
+        "import { createApp } from '@angarika/core';",
+        'export const app = createApp().get("/", () => ({ ok: true }));',
+        'export default app;',
+        '',
+      ].join('\n'),
+    );
+
+    expect((await runIn(directory, ['add', 'pwa'])).code).toBe(0);
+    await linkWorkspacePackages(directory);
+
+    const checked = runPwaCheck(directory);
+
+    expect(checked.status, `${String(checked.stdout)}${String(checked.stderr)}`).toBe(0);
+    expect(checked.stdout).toContain('проверен фактический экспорт src/app.ts');
+    expect(checked.stdout).toContain('pwa-check: OK');
+  });
+
   it('pwa:check не считает закомментированные import/вызов подключением', async () => {
     const directory = await createTempDir();
     await writePwaProject(directory);
