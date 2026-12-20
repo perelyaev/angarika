@@ -20,7 +20,7 @@ import {
   type RequestLike,
 } from '@angarika/core';
 
-export { nodeCrypto } from './crypto.js';
+export { nodeCrypto, type CryptoPort } from './crypto.js';
 export { stderrLogger, type StderrLoggerOptions } from './logger.js';
 export { startMetricsServer, type MetricsServer } from './metrics.js';
 export { serveStatic, type ServeStaticOptions } from './static.js';

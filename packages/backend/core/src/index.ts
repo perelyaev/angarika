@@ -40,7 +40,6 @@ export {
   type RateLimitMiddlewareOptions,
 } from './rate-limit/index.js';
 export type {
-  CryptoPort,
   JsonSchema,
   RateLimitOptions,
   RateLimitPort,

@@ -1,5 +1,11 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { CryptoPort } from '@angarika/core';
+
+/** Крипто-порт для JWT/HMAC/OTP; владелец контракта — пакет реализации. */
+export interface CryptoPort {
+  sign(payload: Uint8Array, key: Uint8Array): Uint8Array;
+  verify(payload: Uint8Array, signature: Uint8Array, key: Uint8Array): boolean;
+  randomBytes(size: number): Uint8Array;
+}
 
 /**
  * CryptoPort на node:crypto: HMAC-SHA256 и случайные байты.

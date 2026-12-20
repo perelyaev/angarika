@@ -225,8 +225,8 @@ Redis-клиент или ORM не обязаны знать про Angarika. З
   guard'ов;
 - `QueuePort` живёт в `@angarika/db`, `StoragePort` — в
   `@angarika/db`, `MailPort` — в `@angarika/mail`;
-- `CryptoPort` уходит туда, где он используется (например, в auth), а не
-  остаётся в ядре «на будущее»;
+- `CryptoPort` живёт в `@angarika/node` рядом с реализацией `nodeCrypto`;
+  auth использует структурный тип и не зависит от node в рантайме;
 - внешний провайдер и его порт принадлежат своему доменному модулю.
 
 Перемещение — ломающее изменение для импортов из `@angarika/core`. В 1.x

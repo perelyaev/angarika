@@ -84,6 +84,10 @@ import { createQueueWorkerFeature } from '@angarika/db/feature';
 `@angarika/core`; его структурные порты совместимы с типами ядра, что
 проверяется type-level тестом.
 
+`CryptoPort` больше не экспортируется ядром: владелец контракта —
+`@angarika/node` (там же реализация `nodeCrypto`). Auth-пакет использует
+структурный тип и совместим с ним без импорта node в рантайме.
+
 Корень `@angarika/hub` больше не требует `@angarika/core`: пакет использует
 структурные типы сокета/логгера и зависит только от `@angarika/db` для
 `StoragePort`. `@angarika/core` остаётся необязательным peer только для
