@@ -62,6 +62,12 @@ import { createQueueWorkerFeature } from '@angarika/db/feature';
 необязательным peer только для `./feature`. `@angarika/sqlite` зависит от
 контрактов `@angarika/db`, а не от ядра.
 
+Платформенная граница: `@angarika/db` и `@angarika/sqlite` требуют
+**Node.js >= 24**. Корень `db` использует `node:fs`/`node:crypto`/`node:path`
+для миграций и не рассчитан на edge/browser; `sqlite` дополнительно требует
+встроенный `node:sqlite`. Автономность `db` относится к независимости от
+`@angarika/core`, а не к работе вне Node.
+
 ### Порты
 
 Типы `QueuePort`, `QueueTask`, `QueueHandler`, `QueueErrorHandler`,

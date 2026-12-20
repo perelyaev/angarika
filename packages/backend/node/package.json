@@ -23,13 +23,15 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
-  "dependencies": {
-    "@angarika/core": "workspace:^"
+  "dependencies": {},
+  "peerDependencies": {
+    "@angarika/core": "^2.0.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "typescript": "5.9.3",
-    "vitest": "3.2.4"
+    "vitest": "3.2.4",
+    "@angarika/core": "workspace:^"
   },
   "repository": {
     "type": "git",

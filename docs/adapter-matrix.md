@@ -16,6 +16,19 @@
 | Transport   | `@angarika/node`                 | Fetch-совместимый HTTP, статика с ETag/Range, graceful shutdown, health                                                  | node transport и static tests                                                                      | Node single-node                                                                                     |
 | Transport   | `@angarika/websocket`            | WebSocket поверх `ws`; WS route compatibility                                                                            | transport tests                                                                                    | realtime-комнаты/hub                                                                                 |
 
+## Платформа
+
+- `@angarika/db` требует **Node.js >= 24**: корень использует
+  `node:fs`/`node:crypto`/`node:path` (discovery и checksum миграций), это не
+  edge/browser-пакет. Его автономность — отсутствие зависимости от
+  `@angarika/core`, а не переносимость за пределы Node.
+- `@angarika/sqlite` требует **Node.js >= 24** и встроенного `node:sqlite`.
+  Статус `node:sqlite` проверяется по документации той версии Node, на
+  которой работает приложение.
+- `@angarika/node`, `@angarika/websocket`, `@angarika/mail` и
+  `@angarika/client` также Node-пакеты; `@angarika/core`, `@angarika/react`,
+  `@angarika/vue` и `@angarika/pwa` не импортируют `node:*`.
+
 ## Правила замены
 
 Граница доказанности: сьюты из `@angarika/testing` есть для storage,

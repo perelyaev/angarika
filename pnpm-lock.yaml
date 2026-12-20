@@ -20,6 +20,9 @@ importers:
       prettier:
         specifier: ^3.10.1
         version: 3.10.1
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
       typescript-eslint:
         specifier: ^8.74.0
         version: 8.74.0(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
@@ -86,11 +89,10 @@ importers:
         version: 4.6.7
 
   packages/backend/auth:
-    dependencies:
+    devDependencies:
       '@angarika/core':
         specifier: workspace:^
         version: link:../core
-    devDependencies:
       '@angarika/node':
         specifier: workspace:^
         version: link:../node
@@ -105,11 +107,10 @@ importers:
         version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
 
   packages/backend/client:
-    dependencies:
+    devDependencies:
       '@angarika/core':
         specifier: workspace:^
         version: link:../core
-    devDependencies:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -149,13 +150,13 @@ importers:
 
   packages/backend/hub:
     dependencies:
-      '@angarika/core':
-        specifier: workspace:^
-        version: link:../core
       '@angarika/db':
         specifier: workspace:^
         version: link:../db
     devDependencies:
+      '@angarika/core':
+        specifier: workspace:^
+        version: link:../core
       '@angarika/testing':
         specifier: workspace:^
         version: link:../testing
@@ -167,11 +168,10 @@ importers:
         version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
 
   packages/backend/mail:
-    dependencies:
+    devDependencies:
       '@angarika/core':
         specifier: workspace:^
         version: link:../core
-    devDependencies:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -183,11 +183,10 @@ importers:
         version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
 
   packages/backend/mcp:
-    dependencies:
+    devDependencies:
       '@angarika/core':
         specifier: workspace:^
         version: link:../core
-    devDependencies:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -199,11 +198,10 @@ importers:
         version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
 
   packages/backend/node:
-    dependencies:
+    devDependencies:
       '@angarika/core':
         specifier: workspace:^
         version: link:../core
-    devDependencies:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -216,9 +214,6 @@ importers:
 
   packages/backend/node-ws:
     dependencies:
-      '@angarika/core':
-        specifier: workspace:^
-        version: link:../core
       '@angarika/node':
         specifier: workspace:^
         version: link:../node
@@ -226,6 +221,9 @@ importers:
         specifier: ^8.18.0
         version: 8.23.1
     devDependencies:
+      '@angarika/core':
+        specifier: workspace:^
+        version: link:../core
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -240,11 +238,10 @@ importers:
         version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
 
   packages/backend/openapi:
-    dependencies:
+    devDependencies:
       '@angarika/core':
         specifier: workspace:^
         version: link:../core
-    devDependencies:
       ajv:
         specifier: ^8.17.1
         version: 8.20.0
@@ -339,9 +336,6 @@ importers:
 
   packages/frontend/render:
     dependencies:
-      '@angarika/core':
-        specifier: workspace:^
-        version: link:../../backend/core
       highlight.js:
         specifier: 11.12.0
         version: 11.12.0
@@ -349,6 +343,9 @@ importers:
         specifier: 18.4.1
         version: 18.4.1
     devDependencies:
+      '@angarika/core':
+        specifier: workspace:^
+        version: link:../../backend/core
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -403,6 +400,9 @@ importers:
       '@angarika/core':
         specifier: workspace:^
         version: link:../../backend/core
+      '@angarika/pwa':
+        specifier: workspace:^
+        version: link:../../frontend/pwa
       create-angarika:
         specifier: workspace:*
         version: link:../create-angarika-backend

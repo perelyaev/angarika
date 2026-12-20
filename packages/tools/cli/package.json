@@ -35,7 +35,8 @@
   "dependencies": {
     "@angarika/core": "workspace:^",
     "create-angarika": "workspace:*",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.15",
+    "@angarika/pwa": "workspace:^"
   },
   "devDependencies": {
     "@angarika/db": "workspace:^",
