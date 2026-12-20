@@ -1,6 +1,6 @@
 {
   "name": "@angarika/sqlite",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "private": false,
   "description": "SQLite-адаптеры Angarika: очередь, KV-хранилище и драйвер миграций на node:sqlite",
   "license": "MIT",

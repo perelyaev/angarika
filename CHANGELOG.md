@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.1.0] - 2026-12-20
+
+### feat
+
+- **testing**: add HTTP and WebSocket transport contract suites (c70b1d3)
+
+### test
+
+- **contracts**: add mail and migration store suites with memory adapters (cc79168)
+
 ## [2.0.1] - 2026-12-20
 
 ### fix
