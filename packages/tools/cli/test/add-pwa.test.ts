@@ -78,17 +78,13 @@ async function linkWorkspacePackages(directory: string): Promise<void> {
 }
 
 function runPwaCheck(directory: string): ReturnType<typeof spawnSync> {
-  const bin = join(
-    CLI_PACKAGE_DIR,
-    'node_modules',
-    '.bin',
-    process.platform === 'win32' ? 'tsx.CMD' : 'tsx',
-  );
-  return spawnSync(bin, ['scripts/pwa-check.ts'], {
+  // Через node + tsx/cli.mjs, а не .bin/tsx.CMD: путь репозитория может
+  // содержать пробелы ("DeepSeek Harnes"), и shell-запуск разваливается.
+  const tsx = join(CLI_PACKAGE_DIR, 'node_modules', 'tsx', 'dist', 'cli.mjs');
+  return spawnSync(process.execPath, [tsx, 'scripts/pwa-check.ts'], {
     cwd: directory,
     encoding: 'utf8',
     timeout: 60_000,
-    shell: process.platform === 'win32',
     env: { ...process.env, NO_COLOR: '1' },
   });
 }
