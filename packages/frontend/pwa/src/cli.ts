@@ -18,6 +18,7 @@ export const PWA_DEPENDENCY_RANGE = `^${pwaVersion}`;
 export const PWA_TSX_RANGE = '^4.23.15';
 export const PWA_CHECK_SCRIPT = 'tsx scripts/pwa-check.ts';
 
+/** @deprecated Внутренний шаблон рецепта; используйте pwaFiles(). Удаляется из public exports в 3.0. */
 export const PWA_OFFLINE_HTML = `<!doctype html>
 <html lang="ru">
 <head>
@@ -44,6 +45,7 @@ export const PWA_OFFLINE_HTML = `<!doctype html>
 </html>
 `;
 
+/** @deprecated Внутренний шаблон рецепта; используйте pwaFiles(). Удаляется из public exports в 3.0. */
 export const PWA_MODULE_TEMPLATE = `/**
  * PWA-маршруты Angarika. Сгенерировано командой angarika add pwa.
  *
@@ -215,6 +217,7 @@ export function createPwaApp(options: PwaOptions = {}): App {
 export default registerPwa;
 `;
 
+/** @deprecated Внутренний шаблон рецепта; используйте pwaFiles(). Удаляется из public exports в 3.0. */
 export const PWA_CHECK_TEMPLATE = `/**
  * Smoke-проверка PWA-контракта. Сгенерировано командой angarika add pwa.
  * Запуск: npm run pwa:check (или pnpm pwa:check) после установки зависимостей.
@@ -503,8 +506,11 @@ console.log(
 `;
 
 const PWA_TEXT_FILES: Readonly<Record<string, string>> = {
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- внутренний рецепт использует шаблон
   'src/pwa.ts': PWA_MODULE_TEMPLATE,
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- внутренний рецепт использует шаблон
   'scripts/pwa-check.ts': PWA_CHECK_TEMPLATE,
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- внутренний рецепт использует шаблон
   'pwa/offline.html': PWA_OFFLINE_HTML,
 };
 

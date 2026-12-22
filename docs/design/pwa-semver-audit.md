@@ -10,15 +10,16 @@
 внутренних файлов из `dist` больше не является контрактом и не
 поддерживается. `main`/`types` сохранены для старых инструментов.
 
-| Runtime-экспорт                                         | Статус               | Комментарий                                             |
-| ------------------------------------------------------- | -------------------- | ------------------------------------------------------- |
-| `buildManifest`, `buildServiceWorker`                   | public               | генераторы уровня А                                     |
-| `DEFAULT_NETWORK_ONLY`                                  | public               | опорный список для `networkOnly`                        |
-| `openOfflineQueue`, `createOfflineQueue`                | public               | очередь уровня Б                                        |
-| `createMemoryOfflineStore`, `openIndexedDbOfflineStore` | public               | store-адаптеры                                          |
-| `DEFAULT_BLOCKED_HEADERS`, `REQUEST_ID_PATTERN`         | public               | читаемые константы политики/валидации                   |
-| `computeBackoff`, `classifyResponse`, `filterHeaders`   | internal, deprecated | внутренние helper'ы очереди; не документированы как API |
-| `parseRetryAfter`, `generateRequestId`                  | internal, deprecated | внутренние helper'ы очереди                             |
+| Runtime-экспорт                                                           | Статус               | Комментарий                                             |
+| ------------------------------------------------------------------------- | -------------------- | ------------------------------------------------------- |
+| `buildManifest`, `buildServiceWorker`                                     | public               | генераторы уровня А                                     |
+| `DEFAULT_NETWORK_ONLY`                                                    | public               | опорный список для `networkOnly`                        |
+| `openOfflineQueue`, `createOfflineQueue`                                  | public               | очередь уровня Б                                        |
+| `createMemoryOfflineStore`, `openIndexedDbOfflineStore`                   | public               | store-адаптеры                                          |
+| `DEFAULT_BLOCKED_HEADERS`, `REQUEST_ID_PATTERN`                           | public               | читаемые константы политики/валидации                   |
+| `computeBackoff`, `classifyResponse`, `filterHeaders`                     | internal, deprecated | внутренние helper'ы очереди; не документированы как API |
+| `parseRetryAfter`, `generateRequestId`                                    | internal, deprecated | внутренние helper'ы очереди                             |
+| `PWA_MODULE_TEMPLATE`, `PWA_CHECK_TEMPLATE`, `PWA_OFFLINE_HTML` (`./cli`) | internal, deprecated | сырые шаблоны рецепта; используйте `pwaFiles()`         |
 
 Public-типы (`OfflineQueueOptions`, `OfflineMutationInput`,
 `OfflineMutationRecord`, `ReplayResult`, `OfflineQueue`, `OfflineStore`,

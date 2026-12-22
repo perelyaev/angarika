@@ -47,6 +47,10 @@ import { PWA_APP_REGISTRATION, pwaFiles } from '@angarika/pwa/cli';
 `exports` блокирует произвольный deep-import из `dist`. `computeBackoff`,
 `classifyResponse`, `filterHeaders`,
 `parseRetryAfter` и `generateRequestId` — внутренние helper'ы, помеченные
-`@deprecated`: в 1.x они остаются для совместимости.
+`@deprecated`: в 2.x они остаются для совместимости, удаление запланировано
+на 3.0.
+Сырые строковые шаблоны `PWA_MODULE_TEMPLATE`, `PWA_CHECK_TEMPLATE` и
+`PWA_OFFLINE_HTML` в `@angarika/pwa/cli` тоже помечены `@deprecated` и будут
+скрыты из public exports в 3.0; для рецепта используйте `pwaFiles()`.
 Границы контракта и semver-политика:
 [`docs/design/pwa-semver-audit.md`](../../../docs/design/pwa-semver-audit.md).
