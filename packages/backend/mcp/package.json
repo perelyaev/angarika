@@ -1,6 +1,6 @@
 {
   "name": "@angarika/mcp",
-  "version": "2.2.2",
+  "version": "2.2.3",
   "private": false,
   "description": "MCP-инструменты из IR Angarika: JSON-RPC over stdio",
   "license": "MIT",
@@ -25,7 +25,7 @@
   },
   "dependencies": {},
   "peerDependencies": {
-    "@angarika/core": "^2.2.2"
+    "@angarika/core": "^2.2.3"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

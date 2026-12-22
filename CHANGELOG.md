@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.2.3] - 2026-12-22
+
+### feat
+
+- **pwa**: check registerPwa options statically without executing app (7caa74b)
+
 ## [2.2.2] - 2026-12-22
 
 ### feat

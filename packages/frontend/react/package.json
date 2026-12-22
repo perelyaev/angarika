@@ -1,6 +1,6 @@
 {
   "name": "@angarika/react",
-  "version": "2.2.2",
+  "version": "2.2.3",
   "private": false,
   "description": "React-адаптеры Angarika: провайдер клиента, useQuery и useMutation с AbortSignal",
   "license": "MIT",
