@@ -69,6 +69,12 @@ SQLite-фабрики принимают `path` (как и раньше у `crea
 необязательным peer только для `./feature`. `@angarika/sqlite` зависит от
 контрактов `@angarika/db`, а не от ядра.
 
+У девяти пакетов `@angarika/*` ядро объявлено обязательным peer'ом (без
+`peerDependenciesMeta.optional`). Если в проекте выключена автоустановка
+peer'ов (`auto-install-peers=false` в pnpm, настройки yarn, `--legacy-peer-deps`),
+`npm i @angarika/auth` не поставит `@angarika/core` автоматически — добавьте
+его в зависимости явно.
+
 Платформенная граница: `@angarika/db` и `@angarika/sqlite` требуют
 **Node.js >= 24**. Корень `db` использует `node:fs`/`node:crypto`/`node:path`
 для миграций и не рассчитан на edge/browser; `sqlite` дополнительно требует
@@ -95,9 +101,10 @@ SQLite-фабрики принимают `path` (как и раньше у `crea
 `@angarika/node` (там же реализация `nodeCrypto`). Auth-пакет использует
 структурный тип и совместим с ним без импорта node в рантайме.
 
-Корень `@angarika/hub` больше не требует `@angarika/core`: пакет использует
-структурные типы сокета/логгера и зависит только от `@angarika/db` для
-`StoragePort`. `@angarika/core` остаётся необязательным peer только для
+Корень `@angarika/hub` не требует ни `@angarika/core`, ни `@angarika/db`:
+пакет использует структурные типы сокета/логгера и `HubStoragePort` (минимум
+`get`/`set`/`keys` — подходит memory/SQLite-адаптер или свой). `@angarika/core`
+остаётся необязательным peer только для
 `@angarika/hub/feature`.
 
 ## CLI и шаблоны

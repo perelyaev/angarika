@@ -1,4 +1,3 @@
-import type { StoragePort } from '@angarika/db';
 import { createLocalBroker, type BrokerPort } from './broker.js';
 import {
   nullLogger,
@@ -15,12 +14,24 @@ export interface HubHistoryRecord {
   data: string;
 }
 
+/**
+ * Структурный минимум `StoragePort`, нужный hub для истории.
+ *
+ * Hub не зависит от `@angarika/db` в рантайме: подходит любой адаптер с
+ * этими методами (memory/SQLite из `@angarika/db`, собственный).
+ */
+export interface HubStoragePort {
+  get<T = unknown>(key: string): Promise<T | undefined>;
+  set(key: string, value: unknown, options?: { readonly ttlMs?: number }): Promise<void>;
+  keys(prefix?: string): Promise<readonly string[]>;
+}
+
 export interface HubOptions {
   /** По умолчанию — LocalBroker: «не настроил — работает». */
   broker?: BrokerPort;
   logger?: LoggerPort;
   /** Без storage история выключена: history() возвращает []. */
-  storage?: StoragePort;
+  storage?: HubStoragePort;
   /** TTL записи истории; фактический механизм очистки. */
   historyTtlMs?: number;
   /** Ориентир для history(); не жёсткое кольцо — чистит TTL. */

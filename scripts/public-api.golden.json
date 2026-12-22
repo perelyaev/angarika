@@ -349,7 +349,8 @@
         "BrokerPort",
         "Hub",
         "HubHistoryRecord",
-        "HubOptions"
+        "HubOptions",
+        "HubStoragePort"
       ],
       "./feature": [
         "HubFeatureDeps",
@@ -552,7 +553,7 @@
     "@angarika/client": "fb9fc3a2817b425fb333495cf6d3739b08af8f51d8905aae652fe342268b5423",
     "@angarika/core": "9912557295dea9439f61c79745f65c8a8df2b2f37e94cbee98f71d400c3d444a",
     "@angarika/db": "5424a6586df47a8a34ff65916424a5f11ef0f16069b863b6f839cf1f6ce711e2",
-    "@angarika/hub": "b668a75dde19e4ca160c272627a68ff7de9324015e33fe383fbd724dd4a1862c",
+    "@angarika/hub": "d5fa76548a5989ebeede847d305b5ea9f6b8b4c453623c0258f9c680af385da3",
     "@angarika/mail": "766426dfe4f402d7848eb4392d544b33983ac58ee06d31a3051d03197be3993f",
     "@angarika/mcp": "bc1e75e21503aa253f15cad39516429a0d511e9ef812f1ab9033a200eb3c8084",
     "@angarika/node": "969bcf025d6966e1a764f318e5b0890761ec284fe2531707dbe3043093a5d8ed",
@@ -560,9 +561,9 @@
     "@angarika/openapi": "04c81affffc40f07719848acbcf4d10301200e6e2494ad10897df6cb06ee52d5",
     "@angarika/sqlite": "37d4806972cbc7ee19b7a65b6dfc0bf7ed80ce2fedf55d00324c51b0c9fc2eb4",
     "@angarika/testing": "4d044c836caa635906897bca6465973dea9a952206d9afec7cb4921b4900f092",
-    "@angarika/pwa": "521a2a691261b505098e3d5660608f4965fcc241abe001d053f21c8369dd2385",
+    "@angarika/pwa": "38e852c5dd1e245ba77e0c751fe8affda65131030e2b837e130560afca37022a",
     "@angarika/react": "b6ee2a101a643275b9d888bbadee3f2afa35c84f19e59c4659a160af0ae574a4",
     "@angarika/render": "e1e45ffde0a510761b0b8e7fffebda8ff3eb83ced7145d0eddeddb8801d972ac",
-    "@angarika/cli": "8c002ff94c3917609b892f108723fa3e9c3d7c5f171d69b1a33bd8e84bc10a41"
+    "@angarika/cli": "aeebdba0145e8978b8ecf243277e93a4a8f6681a899eaaf0f2ea90bc399e59dd"
   }
 }

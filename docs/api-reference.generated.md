@@ -39,7 +39,7 @@
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `createHub`, `createLocalBroker` | `BrokerPort`, `Hub`, `HubHistoryRecord`, `HubOptions` |
+| `.` | `createHub`, `createLocalBroker` | `BrokerPort`, `Hub`, `HubHistoryRecord`, `HubOptions`, `HubStoragePort` |
 | `./feature` | `createHubFeature` | `HubFeatureDeps`, `HubFeatureWebSocketOptions` |
 
 ## @angarika/mail

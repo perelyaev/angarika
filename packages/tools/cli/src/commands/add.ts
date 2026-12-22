@@ -296,7 +296,7 @@ async function runAddPwa(context: CommandContext, project: ProjectManifest): Pro
     if (appAction === 'modify') context.io.out(`modified src/app.ts — ${appReason}`);
     else if (appAction === 'manual') context.io.out(`manual: src/app.ts — ${appReason}`);
     else context.io.out(`src/app.ts — ${appReason}`);
-    context.io.out('next: npm install && npm run pwa:check');
+    context.io.out('next: установите зависимости и выполните скрипт pwa:check');
     context.io.out(
       'html: <link rel="manifest" href="/manifest.webmanifest"> + <script src="/pwa-register.js" defer></script>',
     );
@@ -510,7 +510,7 @@ export function createAddCommand(): Command {
         });
       } else {
         context.io.out(`added render → ${displayPath(project.dir, context.cwd)}/web`);
-        context.io.out('next: cd web && npm install && npm run dev');
+        context.io.out('next: cd web, установите зависимости и запустите dev');
         context.io.out('backend package.json не изменён: UI-зависимости живут в web/');
       }
 

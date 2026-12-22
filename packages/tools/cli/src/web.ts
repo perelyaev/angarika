@@ -205,8 +205,8 @@ function webReadme(options: WebTemplateOptions): string {
 ## Запуск
 
 \`\`\`bash
-npm install
-npm run dev   # Vite: http://127.0.0.1:5173
+установите зависимости (npm install / pnpm install / yarn)
+запустите dev-скрипт: Vite на http://127.0.0.1:5173
 \`\`\`
 
 Backend запускается отдельно (порт ${String(DEFAULT_BACKEND_PORT)}); Vite проксирует

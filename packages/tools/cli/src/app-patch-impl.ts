@@ -45,6 +45,14 @@ function isFactoryInitializer(expression: ts.Expression | undefined, factoryName
     } else if (ts.isPropertyAccessExpression(current)) {
       current = current.expression;
     } else if (ts.isCallExpression(current)) {
+      // `createApp().routes()` возвращает IR, а не приложение: такой
+      // кандидат не должен принимать registerPwa.
+      if (
+        ts.isPropertyAccessExpression(current.expression) &&
+        TERMINAL_FACTORY_METHODS.has(current.expression.name.text)
+      ) {
+        return false;
+      }
       if (ts.isIdentifier(current.expression) && current.expression.text === factoryName)
         return true;
       current = current.expression;
@@ -54,6 +62,9 @@ function isFactoryInitializer(expression: ts.Expression | undefined, factoryName
   }
   return false;
 }
+
+/** Методы результата фабрики, которые возвращают не App. */
+const TERMINAL_FACTORY_METHODS = new Set(['routes']);
 
 function isExported(statement: ts.VariableStatement): boolean {
   return (
@@ -247,21 +258,67 @@ export function patchAppRegistration(source: string, recipe: AppRegistrationReci
   };
 }
 
-/** Находит уже объявленные GET/ON-маршруты из списка, не выполняя код. */
+/**
+ * Находит уже объявленные HTTP/WS-маршруты из списка, не выполняя код.
+ *
+ * Поддерживаются строковые литералы, шаблоны без подстановок и локальные
+ * константы (`const ROUTE = '/offline'; app.get(ROUTE)`). Для `on` метод —
+ * первый аргумент, поэтому путь ищется среди всех разрешимых строковых
+ * аргументов вызова (поддерживаются и `app.on('GET', path)`, и обратный
+ * порядок аргументов).
+ */
 export function findRegisteredRoutes(source: string, routes: readonly string[]): string[] {
   const sourceFile = parse(source);
   const found = new Set<string>();
+  const stringConstants = collectStringConstants(sourceFile);
+
+  const resolvePath = (node: ts.Expression | undefined): string | undefined => {
+    if (node === undefined) return undefined;
+
+    let current: ts.Expression = node;
+    while (
+      ts.isParenthesizedExpression(current) ||
+      ts.isAsExpression(current) ||
+      ts.isSatisfiesExpression(current) ||
+      ts.isNonNullExpression(current)
+    ) {
+      current = current.expression;
+    }
+
+    if (ts.isStringLiteral(current) || ts.isNoSubstitutionTemplateLiteral(current)) {
+      return current.text;
+    }
+    if (ts.isIdentifier(current)) return stringConstants.get(current.text);
+    return undefined;
+  };
+
   walk(sourceFile, (node) => {
     if (
       !ts.isCallExpression(node) ||
       !ts.isPropertyAccessExpression(node.expression) ||
-      !ts.isStringLiteral(node.arguments[0] ?? node) ||
-      !['get', 'on'].includes(node.expression.name.text)
+      !['get', 'on', 'ws'].includes(node.expression.name.text)
     ) {
       return;
     }
-    const path = (node.arguments[0] as ts.StringLiteral).text;
-    if (routes.includes(path)) found.add(path);
+
+    for (const argument of node.arguments) {
+      const path = resolvePath(argument);
+      if (path !== undefined && routes.includes(path)) found.add(path);
+    }
   });
   return routes.filter((route) => found.has(route));
+}
+
+/** Локальные `const NAME = 'literal'` / `const NAME = \`literal\``. */
+function collectStringConstants(sourceFile: ts.SourceFile): ReadonlyMap<string, string> {
+  const constants = new Map<string, string>();
+  walk(sourceFile, (node) => {
+    if (!ts.isVariableDeclaration(node) || !ts.isIdentifier(node.name)) return;
+    const initializer = node.initializer;
+    if (initializer === undefined) return;
+    if (ts.isStringLiteral(initializer) || ts.isNoSubstitutionTemplateLiteral(initializer)) {
+      constants.set(node.name.text, initializer.text);
+    }
+  });
+  return constants;
 }

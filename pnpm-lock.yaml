@@ -149,14 +149,13 @@ importers:
         version: 3.2.4(@types/node@26.6.11)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.15)
 
   packages/backend/hub:
-    dependencies:
-      '@angarika/db':
-        specifier: workspace:^
-        version: link:../db
     devDependencies:
       '@angarika/core':
         specifier: workspace:^
         version: link:../core
+      '@angarika/db':
+        specifier: workspace:^
+        version: link:../db
       '@angarika/testing':
         specifier: workspace:^
         version: link:../testing

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readCliManifest } from '../src/manifest.js';
 import { PWA_APP_REGISTRATION } from '@angarika/pwa/cli';
-import { patchAppRegistration } from '../src/app-patch.js';
+import { findRegisteredRoutes, patchAppRegistration } from '../src/app-patch.js';
 import {
   CLI_PACKAGE_DIR,
   createTempDir,
@@ -107,7 +107,7 @@ describe('add pwa', () => {
     expect(result.stderr).toBe('');
     expect(result.stdout).toContain('added pwa');
     expect(result.stdout).toContain('modified src/app.ts');
-    expect(result.stdout).toContain('next: npm install && npm run pwa:check');
+    expect(result.stdout).toContain('next: установите зависимости и выполните скрипт pwa:check');
 
     for (const relative of [
       'src/pwa.ts',
@@ -704,5 +704,38 @@ describe('patchPwaApp', () => {
     );
     expect(patched.content).toContain('registerAngarikaPwa(app);');
     expect(patched.content).toContain("import registerPwa from './pwa.js';");
+  });
+});
+
+describe('AST-патчер: маршруты и кандидаты', () => {
+  it('findRegisteredRoutes видит get/on/ws, локальные константы и шаблоны', async () => {
+    const source = [
+      "const OFFLINE = '/offline';",
+      "const WS = '/ws';",
+      'const app = createApp();',
+      'app.get(OFFLINE);',
+      "app.on('GET', '/done');",
+      'app.ws(`/ws`);',
+      "app.get('/missing');",
+    ].join('\n');
+
+    const found = await findRegisteredRoutes(source, ['/offline', '/done', '/ws', '/missing']);
+    expect(found).toEqual(['/offline', '/done', '/ws', '/missing']);
+
+    const partial = await findRegisteredRoutes(source, ['/offline', '/absent']);
+    expect(partial).toEqual(['/offline']);
+  });
+
+  it('on с путём вторым аргументом не путает метод с путём', async () => {
+    const found = await findRegisteredRoutes("app.on('GET', '/healthz');", ['/healthz', '/GET']);
+    expect(found).toEqual(['/healthz']);
+  });
+
+  it('createApp().routes() не считается приложением для registerPwa', async () => {
+    const patched = await patchPwaApp('const routes = createApp().routes();\n');
+
+    expect(patched.mounted).toBe(false);
+    expect(patched.reason).toContain('не найден const app = createApp');
+    expect(patched.content).not.toContain('registerPwa(routes)');
   });
 });

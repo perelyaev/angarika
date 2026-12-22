@@ -22,7 +22,7 @@ describe('new', () => {
 
     expect(result.code).toBe(0);
     expect(result.stdout).toContain('created my-app');
-    expect(result.stdout).toContain('npm install');
+    expect(result.stdout).toContain('установите зависимости');
 
     const packageJson = JSON.parse(await readFileIn(directory, join('my-app', 'package.json'))) as {
       name: string;

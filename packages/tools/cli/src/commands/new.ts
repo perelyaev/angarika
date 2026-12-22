@@ -136,7 +136,7 @@ export function createNewCommand(): Command {
       const createProject = await loadCreateProject(context.cwd);
       if (createProject === null) {
         throw new CliError(
-          `${CREATE_ANGARIKA} не найден. Установите его (npm i -D ${CREATE_ANGARIKA}) ` +
+          `${CREATE_ANGARIKA} не найден. Установите его своим менеджером (например, npm i -D ${CREATE_ANGARIKA}) ` +
             `или выполните npm create angarika@latest ${parts.file}.`,
         );
       }
@@ -176,7 +176,7 @@ export function createNewCommand(): Command {
       } else {
         context.io.out(`created ${packageName} → ${displayPath(createdTarget, context.cwd)}`);
         context.io.out(
-          `next: cd ${displayPath(createdTarget, context.cwd)} && npm install && npm run dev`,
+          `next: cd ${displayPath(createdTarget, context.cwd)}, установите зависимости и запустите dev`,
         );
       }
 

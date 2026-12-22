@@ -28,9 +28,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
-  "dependencies": {
-    "@angarika/db": "workspace:^"
-  },
+  "dependencies": {},
   "peerDependencies": {
     "@angarika/core": "^2.2.0"
   },
@@ -43,7 +41,8 @@
     "@angarika/testing": "workspace:^",
     "typescript": "5.9.3",
     "vitest": "3.2.4",
-    "@angarika/core": "workspace:^"
+    "@angarika/core": "workspace:^",
+    "@angarika/db": "workspace:^"
   },
   "repository": {
     "type": "git",
