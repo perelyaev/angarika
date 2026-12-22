@@ -143,6 +143,7 @@ node scripts/scaffold.mjs cache --desc "Кэш на порту"
 ```bash
 pnpm verify                           # единый гейт: build/exports/lint/typecheck/тесты
 pnpm check:packages                   # только публичная граница (после build)
+pnpm check:naming                     # ADR 0009: имена пакетов, подпути, экспорты
 node scripts/release.mjs minor        # dry-run на текущем HEAD
 node --check scripts/release.mjs
 ```
