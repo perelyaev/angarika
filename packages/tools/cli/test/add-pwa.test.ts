@@ -233,6 +233,60 @@ describe('add pwa', () => {
     expect(output).toContain('опции src/app.ts проверены статически');
   });
 
+  it('add pwa видит PWA-маршрут, объявленный в локальном импорте app.ts', async () => {
+    const directory = await createTempDir();
+    await writePwaProject(directory);
+    await writeFileIn(
+      directory,
+      'src/routes/extra.ts',
+      [
+        "import { createApp } from '@angarika/core';",
+        "export const extra = createApp().get('/offline', () => ({ ok: true }));",
+        '',
+      ].join('\n'),
+    );
+    await writeFileIn(
+      directory,
+      'src/app.ts',
+      [
+        "import './routes/extra.js';",
+        "import { createApp } from '@angarika/core';",
+        'export const app = createApp().get("/", () => ({ ok: true }));',
+        'export default app;',
+        '',
+      ].join('\n'),
+    );
+
+    const result = await runIn(directory, ['add', 'pwa']);
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('подключённых модулях');
+    expect(result.stderr).toContain('/offline');
+  });
+
+  it('add pwa предупреждает о нерезолвленном локальном импорте', async () => {
+    const directory = await createTempDir();
+    await writePwaProject(directory);
+    await writeFileIn(
+      directory,
+      'src/app.ts',
+      [
+        "import './routes/missing.js';",
+        "import { createApp } from '@angarika/core';",
+        'export const app = createApp().get("/", () => ({ ok: true }));',
+        'export default app;',
+        '',
+      ].join('\n'),
+    );
+
+    const result = await runIn(directory, ['add', 'pwa']);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain(
+      'note: не удалось проверить локальные модули: ./routes/missing.js',
+    );
+  });
+
   it('pwa:check не считает закомментированные import/вызов подключением', async () => {
     const directory = await createTempDir();
     await writePwaProject(directory);

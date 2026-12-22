@@ -322,3 +322,31 @@ function collectStringConstants(sourceFile: ts.SourceFile): ReadonlyMap<string, 
   });
   return constants;
 }
+
+/**
+ * Локальные (`./`, `../`) импорты и реэкспорты модуля.
+ *
+ * Нужны, чтобы `add pwa` видел маршруты, объявленные не в самом `app.ts`,
+ * а в подключённых файлах (`import './routes/pwa.js'`).
+ */
+export function collectRelativeImportSpecifiers(source: string): string[] {
+  const sourceFile = parse(source);
+  const specifiers = new Set<string>();
+
+  const addSpecifier = (node: ts.Expression | undefined): void => {
+    if (node !== undefined && ts.isStringLiteral(node)) {
+      const value = node.text;
+      if (value.startsWith('./') || value.startsWith('../')) specifiers.add(value);
+    }
+  };
+
+  walk(sourceFile, (node) => {
+    if (ts.isImportDeclaration(node)) addSpecifier(node.moduleSpecifier);
+    else if (ts.isExportDeclaration(node)) addSpecifier(node.moduleSpecifier);
+    else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      addSpecifier(node.arguments[0]);
+    }
+  });
+
+  return [...specifiers];
+}

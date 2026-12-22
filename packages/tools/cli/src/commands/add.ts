@@ -10,7 +10,8 @@ import {
 } from '@angarika/pwa/cli';
 import { CliError, ExitCode, UsageError, errorMessage } from '../errors.js';
 import { fileExists, findProjectManifest, type ProjectManifest } from '../project.js';
-import { findRegisteredRoutes, patchAppRegistration } from '../app-patch.js';
+import { patchAppRegistration } from '../app-patch.js';
+import { scanProjectRoutes } from '../project-routes.js';
 import { defineCommand, type Command, type CommandContext } from '../types.js';
 import { displayPath, isRecord } from '../util.js';
 import { legacyVueFiles, webPackageFiles } from '../web.js';
@@ -191,13 +192,24 @@ async function runAddPwa(context: CommandContext, project: ProjectManifest): Pro
   let appAction: PwaAppAction = 'manual';
   let appReason = 'src/app.ts не найден';
   let appContent: string | undefined;
+  const appNotes: string[] = [];
   if (await fileExists(appPath)) {
     const source = await readFile(appPath, 'utf8');
-    const conflicts = await findRegisteredRoutes(source, PWA_ROUTES);
-    if (conflicts.length > 0) {
+    // src/pwa.ts — файл самого рецепта: внутри registerPwa он объявляет
+    // /offline, /sw.js и т.п., это не конфликт пользовательских маршрутов.
+    const scan = await scanProjectRoutes(appPath, PWA_ROUTES, {
+      ignore: [join(project.dir, 'src', 'pwa.ts')],
+    });
+    if (scan.found.length > 0) {
       throw new CliError(
-        `add pwa: в src/app.ts уже объявлены маршруты ${conflicts.join(', ')} — ` +
+        `add pwa: в src/app.ts или подключённых модулях уже объявлены маршруты ${scan.found.join(', ')} — ` +
           'PWA-модуль регистрирует их повторно. Удалите или переименуйте существующие маршруты и повторите команду.',
+      );
+    }
+    if (scan.unresolved.length > 0) {
+      appNotes.push(
+        `не удалось проверить локальные модули: ${scan.unresolved.join(', ')} — ` +
+          'если они регистрируют PWA-маршруты, приложение упадёт при старте',
       );
     }
     const patched = await patchAppRegistration(source, PWA_APP_REGISTRATION);
@@ -228,6 +240,7 @@ async function runAddPwa(context: CommandContext, project: ProjectManifest): Pro
           conflicts: packagePlan.conflicts,
         },
         app: { path: 'src/app.ts', action: appAction, reason: appReason },
+        notes: appNotes,
         next: nextSteps,
       });
     } else {
@@ -246,6 +259,7 @@ async function runAddPwa(context: CommandContext, project: ProjectManifest): Pro
       }
       if (appAction === 'modify') context.io.out(`would modify src/app.ts — ${appReason}`);
       else if (appAction === 'manual') context.io.out(`manual: src/app.ts — ${appReason}`);
+      for (const note of appNotes) context.io.out(`note: ${note}`);
       context.io.out('would add pwa → manifest.webmanifest, sw.js, /offline, /icons/*');
     }
     return 0;
@@ -279,6 +293,7 @@ async function runAddPwa(context: CommandContext, project: ProjectManifest): Pro
         conflicts: packagePlan.conflicts,
       },
       app: { path: 'src/app.ts', action: appAction, reason: appReason },
+      notes: appNotes,
       next: nextSteps,
     });
   } else {
@@ -296,6 +311,7 @@ async function runAddPwa(context: CommandContext, project: ProjectManifest): Pro
     if (appAction === 'modify') context.io.out(`modified src/app.ts — ${appReason}`);
     else if (appAction === 'manual') context.io.out(`manual: src/app.ts — ${appReason}`);
     else context.io.out(`src/app.ts — ${appReason}`);
+    for (const note of appNotes) context.io.out(`note: ${note}`);
     context.io.out('next: установите зависимости и выполните скрипт pwa:check');
     context.io.out(
       'html: <link rel="manifest" href="/manifest.webmanifest"> + <script src="/pwa-register.js" defer></script>',

@@ -170,6 +170,8 @@ PNG-иконки 192/512, `scripts/pwa-check.ts`; добавляет `@angarika/
 перед `serve(app)` в типовом стартере. Файлы сравниваются побайтно,
 повторный запуск идемпотентен, чужое без `--force` не перезаписывается;
 `--dry-run` при конфликте показывает `conflict` и не падает.
+Конфликт PWA-маршрутов ищется не только в `app.ts`, но и в его локальных
+импортах; нерезолвленные модули печатаются как `note`.
 После `npm install && npm run pwa:check` проверяются MIME и cache headers
 manifest/sw, `Service-Worker-Allowed`, PNG-иконки, `/offline`, precache и
 network-only `/api`/`/auth`, `/pwa-register.js`, идемпотентность

@@ -25,3 +25,8 @@ export async function findRegisteredRoutes(
   const { findRegisteredRoutes: find } = await import('./app-patch-impl.js');
   return find(source, routes);
 }
+
+export async function collectRelativeImportSpecifiers(source: string): Promise<string[]> {
+  const { collectRelativeImportSpecifiers: collect } = await import('./app-patch-impl.js');
+  return collect(source);
+}
