@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.2.1] - 2026-12-22
+
+### fix
+
+- **cli,hub**: cover review findings for route scan, hub storage and hints (b8e93e3)
+
 ## [2.2.0] - 2026-12-20
 
 ### feat

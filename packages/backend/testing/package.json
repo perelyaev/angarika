@@ -1,6 +1,6 @@
 {
   "name": "@angarika/testing",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "private": false,
   "description": "Тестовые контракт-сьюты Angarika: транспорт, storage, rate-limit и очередь",
   "license": "MIT",
