@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.2.4] - 2026-12-22
+
+### feat
+
+- **cli**: scan local imports for existing PWA routes (95a23bd)
+
 ## [2.2.3] - 2026-12-22
 
 ### feat
