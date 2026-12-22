@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.2.2] - 2026-12-22
+
+### feat
+
+- **db**: type ack/nack loss as QueueAckError (8491812)
+
 ## [2.2.1] - 2026-12-22
 
 ### fix

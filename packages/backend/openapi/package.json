@@ -1,6 +1,6 @@
 {
   "name": "@angarika/openapi",
-  "version": "2.2.1",
+  "version": "2.2.2",
   "private": false,
   "description": "Генератор OpenAPI 3.1 из инспекции роутов Angarika (IR)",
   "license": "MIT",
@@ -25,7 +25,7 @@
   },
   "dependencies": {},
   "peerDependencies": {
-    "@angarika/core": "^2.2.1"
+    "@angarika/core": "^2.2.2"
   },
   "devDependencies": {
     "ajv": "^8.17.1",
