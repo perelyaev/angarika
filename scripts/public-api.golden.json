@@ -552,7 +552,7 @@
   "declarations": {
     "@angarika/auth": "4eb1a04af969551b6daadd20acdf3c26156514a686025849015b775334c0f08d",
     "@angarika/client": "fb9fc3a2817b425fb333495cf6d3739b08af8f51d8905aae652fe342268b5423",
-    "@angarika/core": "7301c7038fd3c4cd073c91a4236d2c9053bbed6a6c722ee5bd4727ca07a2cc7b",
+    "@angarika/core": "4c66cb4ac718e367d706fa3e3ecf8ae16b7f8ae0be386dce08726c1565c32d14",
     "@angarika/db": "97e7b50edfa3694453a80cea647d7a6e2e4b2e6d7fb028e98b835f571c209853",
     "@angarika/hub": "d5fa76548a5989ebeede847d305b5ea9f6b8b4c453623c0258f9c680af385da3",
     "@angarika/mail": "766426dfe4f402d7848eb4392d544b33983ac58ee06d31a3051d03197be3993f",
@@ -562,7 +562,7 @@
     "@angarika/openapi": "04c81affffc40f07719848acbcf4d10301200e6e2494ad10897df6cb06ee52d5",
     "@angarika/sqlite": "37d4806972cbc7ee19b7a65b6dfc0bf7ed80ce2fedf55d00324c51b0c9fc2eb4",
     "@angarika/testing": "4d044c836caa635906897bca6465973dea9a952206d9afec7cb4921b4900f092",
-    "@angarika/pwa": "38e852c5dd1e245ba77e0c751fe8affda65131030e2b837e130560afca37022a",
+    "@angarika/pwa": "f902fccd8fe065ae03a9c132aadde187ab0667101f221f69df3bd4cfbcc80a4e",
     "@angarika/react": "b6ee2a101a643275b9d888bbadee3f2afa35c84f19e59c4659a160af0ae574a4",
     "@angarika/render": "e1e45ffde0a510761b0b8e7fffebda8ff3eb83ced7145d0eddeddb8801d972ac",
     "@angarika/cli": "aeebdba0145e8978b8ecf243277e93a4a8f6681a899eaaf0f2ea90bc399e59dd"

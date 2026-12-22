@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdir, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -67,6 +68,13 @@ async function linkWorkspacePackages(directory: string): Promise<void> {
   const packages = join(CLI_PACKAGE_DIR, '..', '..');
   await symlink(join(packages, 'backend', 'core'), join(scope, 'core'), type);
   await symlink(join(packages, 'frontend', 'pwa'), join(scope, 'pwa'), type);
+
+  // pwa:check разбирает app.ts статически через typescript; в фикстуре
+  // node_modules нет, поэтому линкуем пакет из CLI-окружения.
+  const typescript = join(CLI_PACKAGE_DIR, 'node_modules', 'typescript');
+  if (existsSync(typescript)) {
+    await symlink(typescript, join(directory, 'node_modules', 'typescript'), type);
+  }
 }
 
 function runPwaCheck(directory: string): ReturnType<typeof spawnSync> {
@@ -174,7 +182,7 @@ describe('add pwa', () => {
     expect(checked.stdout).toContain('pwa-check: OK');
   });
 
-  it('pwa:check проверяет фактический экспорт app.ts, если он без top-level serve', async () => {
+  it('pwa:check разбирает опции app.ts статически, без исполнения приложения', async () => {
     const directory = await createTempDir();
     await writePwaProject(directory);
     await writeFileIn(
@@ -194,8 +202,35 @@ describe('add pwa', () => {
     const checked = runPwaCheck(directory);
 
     expect(checked.status, `${String(checked.stdout)}${String(checked.stderr)}`).toBe(0);
-    expect(checked.stdout).toContain('проверен фактический экспорт src/app.ts');
+    expect(checked.stdout).toContain('кастомные опции registerPwa не найдены');
     expect(checked.stdout).toContain('pwa-check: OK');
+  });
+
+  it('pwa:check статически ловит force-cache на нестандартном HTML-префиксе', async () => {
+    const directory = await createTempDir();
+    await writePwaProject(directory);
+    expect((await runIn(directory, ['add', 'pwa'])).code).toBe(0);
+    await linkWorkspacePackages(directory);
+    await writeFileIn(
+      directory,
+      'src/app.ts',
+      [
+        "import { createApp } from '@angarika/core';",
+        "import { registerPwa } from './pwa.js';",
+        'export const app = createApp().get("/", () => ({ ok: true }));',
+        "registerPwa(app, { routes: { '/docs': { cache: 'force-cache' } } });",
+        'export default app;',
+        '',
+      ].join('\n'),
+    );
+
+    const checked = runPwaCheck(directory);
+    const output = `${String(checked.stdout)}${String(checked.stderr)}`;
+
+    expect(checked.status, output).not.toBe(0);
+    expect(output).toContain('FAIL custom options: force-cache только на безопасных префиксах');
+    expect(output).toContain('/docs');
+    expect(output).toContain('опции src/app.ts проверены статически');
   });
 
   it('pwa:check не считает закомментированные import/вызов подключением', async () => {

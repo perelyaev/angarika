@@ -424,13 +424,13 @@ shebang/директив/лицензионных комментариев, а �
 `app.ts` уже объявлены `/offline`, `/sw.js`, `/manifest.webmanifest` или
 `/pwa-register.js`, команда завершается ошибкой до записи файлов.
 
-`pwa:check` использует фактический экспорт `src/app.ts`, если модуль
-side-effect-free (нет top-level `serve`/`listen`) и экспортирует `app`.
-Тогда проверяются реальные опции `registerPwa(app, { routes, shell, ... })`.
-Если `app.ts` сам стартует сервер или не экспортирует app, smoke безопасно
-переключается на свежий `createPwaApp()` с дефолтами и печатает NOTE.
-Дефолтно-специфичные проверки (`/api`/`/auth` network-only, запрет
-`force-cache` для HTML) выполняются только в fallback-режиме.
+`pwa:check` не исполняет `src/app.ts`: опции `registerPwa(app, { routes, ... })`
+разбираются статически через TypeScript AST. Если у маршрута с `force-cache`
+префикс не входит в безопасные (`/offline`, `/icons`, `/pwa-register.js`),
+smoke печатает `FAIL custom options` и подсказку. Если `typescript` в проекте
+недоступен, статическая проверка опций пропускается с NOTE. Остальной контракт
+(manifest/sw/icons/offline/`pwa-register.js`) проверяется на свежем
+`createPwaApp()` с дефолтными опциями.
 
 В свои HTML-страницы (например, в layout `render`) добавьте две строки:
 

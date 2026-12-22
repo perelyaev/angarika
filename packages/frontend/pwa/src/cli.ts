@@ -232,7 +232,6 @@ import { readFileSync } from 'node:fs';
 import { createPwaApp, registerPwa } from '../src/pwa.js';
 
 let app: ReturnType<typeof createPwaApp> = createPwaApp({ version: 'pwa-check' });
-let usingActualApp = false;
 let failures = 0;
 
 function check(name: string, ok: boolean): void {
@@ -255,21 +254,8 @@ try {
 } catch {
   appSource = '';
 }
-if (appSource !== '' && !/\\b(?:serve|listen)\\s*\\(/.test(appSource)) {
-  try {
-    const actual = (await import('../src/app.js')) as {
-      readonly app?: ReturnType<typeof createPwaApp>;
-      readonly default?: ReturnType<typeof createPwaApp>;
-    };
-    const candidate = actual.app ?? actual.default;
-    if (candidate !== undefined && typeof candidate.fetch === 'function') {
-      app = candidate;
-      usingActualApp = true;
-    }
-  } catch {
-    // app.ts не загрузился вне tsx — проверяем свежий модуль с дефолтами.
-  }
-}
+// app.ts не исполняется: опции registerPwa разбираются статически ниже.
+const usingActualApp = false;
 function scanAppCode(source: string): { readonly noComments: string; readonly codeOnly: string } {
   let noComments = '';
   let codeOnly = '';
@@ -388,6 +374,87 @@ if (!appWired) {
     'HINT: если registerPwa импортирован как default или namespace — это ложный FAIL; проверьте подключение вручную.',
   );
 }
+let staticOptionsParsed = false;
+let staticOptionsUnavailable = false;
+const staticRoutes: { readonly path: string; readonly cache: string }[] = [];
+if (appWired && appSource !== '') {
+  try {
+    const ts = (await import('typescript')) as typeof import('typescript');
+    const sourceFile = ts.createSourceFile(
+      'app.ts',
+      appSource,
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TS,
+    );
+    const visit = (node: import('typescript').Node): void => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        pwaBindings.includes(node.expression.text)
+      ) {
+        const options = node.arguments[1];
+        if (options !== undefined && ts.isObjectLiteralExpression(options)) {
+          for (const property of options.properties) {
+            if (!ts.isPropertyAssignment(property)) continue;
+            const name = ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)
+              ? property.name.text
+              : '';
+            if (name !== 'routes' || !ts.isObjectLiteralExpression(property.initializer)) continue;
+            staticOptionsParsed = true;
+            for (const routeProperty of property.initializer.properties) {
+              if (!ts.isPropertyAssignment(routeProperty)) continue;
+              const routeName = ts.isStringLiteral(routeProperty.name)
+                ? routeProperty.name.text
+                : ts.isIdentifier(routeProperty.name)
+                  ? routeProperty.name.text
+                  : '';
+              if (routeName === '') continue;
+              let cache = '';
+              if (ts.isObjectLiteralExpression(routeProperty.initializer)) {
+                for (const option of routeProperty.initializer.properties) {
+                  if (
+                    ts.isPropertyAssignment(option) &&
+                    ts.isIdentifier(option.name) &&
+                    option.name.text === 'cache' &&
+                    ts.isStringLiteral(option.initializer)
+                  ) {
+                    cache = option.initializer.text;
+                  }
+                }
+              }
+              staticRoutes.push({ path: routeName, cache });
+            }
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sourceFile);
+  } catch {
+    // typescript недоступен: статический разбор опций пропускается.
+    staticOptionsParsed = false;
+    staticOptionsUnavailable = true;
+  }
+}
+if (staticOptionsParsed) {
+  const safePrefixes = ['/offline', '/icons', '/pwa-register.js'];
+  const unsafeForceCache = staticRoutes.filter(
+    (route) =>
+      route.cache === 'force-cache' &&
+      !safePrefixes.some((prefix) => route.path.startsWith(prefix)),
+  );
+  check(
+    'custom options: force-cache только на безопасных префиксах',
+    unsafeForceCache.length === 0,
+  );
+  if (unsafeForceCache.length > 0) {
+    console.log(
+      'HINT: force-cache на HTML-маршрутах устаревает и ломает обновления: ' +
+        unsafeForceCache.map((route) => route.path).join(', '),
+    );
+  }
+}
 let idempotent = false;
 try {
   registerPwa(app);
@@ -433,9 +500,7 @@ check(
     swResponse.headers.get('service-worker-allowed') === '/',
 );
 check('sw.js: cache-control no-cache', swResponse.headers.get('cache-control') === 'no-cache');
-const versionMatches = usingActualApp
-  ? /const VERSION = "[^"]+";/.test(sw)
-  : sw.includes('const VERSION = "pwa-check";');
+const versionMatches = sw.includes('const VERSION = "pwa-check";');
 check(
   'sw.js: version, offline и precache иконок',
   versionMatches &&
@@ -505,9 +570,11 @@ console.log(
   'NOTE: проверен PWA-модуль; manifest-ссылка и /pwa-register.js в HTML проверяются браузерной приёмкой.',
 );
 console.log(
-  usingActualApp
-    ? 'NOTE: проверен фактический экспорт src/app.ts; кастомные опции PWA учтены.'
-    : 'NOTE: src/app.ts с top-level serve/listen или без экспорта — проверен модуль с дефолтными опциями.',
+  staticOptionsParsed
+    ? 'NOTE: опции src/app.ts проверены статически, приложение не исполнялось.'
+    : staticOptionsUnavailable
+      ? 'NOTE: typescript недоступен — статическая проверка опций пропущена.'
+      : 'NOTE: кастомные опции registerPwa не найдены — проверен модуль с дефолтными опциями.',
 );
 `;
 

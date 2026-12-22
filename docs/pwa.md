@@ -173,7 +173,11 @@ PNG-иконки 192/512, `scripts/pwa-check.ts`; добавляет `@angarika/
 После `npm install && npm run pwa:check` проверяются MIME и cache headers
 manifest/sw, `Service-Worker-Allowed`, PNG-иконки, `/offline`, precache и
 network-only `/api`/`/auth`, `/pwa-register.js`, идемпотентность
-`registerPwa` и подключение в `src/app.ts`. В HTML-layout
+`registerPwa` и подключение в `src/app.ts`. Опции `registerPwa(app, { routes })`
+разбираются **статически** через TypeScript AST, без исполнения `app.ts`:
+`force-cache` на нестандартных HTML-префиксах даёт `FAIL custom options` и
+подсказку. Если `typescript` в проекте недоступен, проверка опций
+пропускается с NOTE. В HTML-layout
 добавьте `<link rel="manifest" href="/manifest.webmanifest">` и
 `<script src="/pwa-register.js" defer></script>`; произвольную разметку CLI не
 переписывает. Браузерный E2E остаётся отдельной приёмкой.
