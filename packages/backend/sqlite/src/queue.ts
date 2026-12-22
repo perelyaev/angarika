@@ -8,7 +8,7 @@ import type {
   QueueHandler,
   QueueTask,
 } from '@angarika/db';
-import { MigrationExecutionError, MigrationRunner } from '@angarika/db';
+import { MigrationExecutionError, MigrationRunner, QueueAckError } from '@angarika/db';
 import { createMigrationStore } from './migration-store.js';
 import { queueSchemaMigration } from './queue-migrations.js';
 
@@ -869,7 +869,7 @@ export class SqliteQueue implements DeadLetterQueuePort {
       if (!isBusyError(error)) throw error;
       // Задача осталась reserved и вернётся по visibility timeout. Это не
       // отменяет успешный handler, но onError обязан узнать о потере ack.
-      this.#reportError(options, error, task);
+      this.#reportError(options, new QueueAckError('ack', task.id, error), task);
     }
   }
 
@@ -885,7 +885,7 @@ export class SqliteQueue implements DeadLetterQueuePort {
       if (isBusyError(failure)) {
         // nack не записан: задача вернётся по visibility timeout. Сообщаем
         // вызывающему, чтобы потеря retry/DLQ-перехода не была молчаливой.
-        this.#reportError(options, failure, task);
+        this.#reportError(options, new QueueAckError('nack', task.id, failure), task);
         return;
       }
       throw failure;
@@ -927,7 +927,7 @@ export class SqliteQueue implements DeadLetterQueuePort {
         // Соединение могло откатиться само; исходная ошибка важнее.
       }
       if (isBusyError(failure)) {
-        this.#reportError(options, failure, task);
+        this.#reportError(options, new QueueAckError('nack', task.id, failure), task);
         return;
       }
       throw failure;

@@ -66,6 +66,7 @@
         "MigrationOrderError",
         "MigrationRunner",
         "MissingDownMigrationError",
+        "QueueAckError",
         "SeedExecutionError",
         "checksumOf",
         "createMemoryQueue",
@@ -551,8 +552,8 @@
   "declarations": {
     "@angarika/auth": "4eb1a04af969551b6daadd20acdf3c26156514a686025849015b775334c0f08d",
     "@angarika/client": "fb9fc3a2817b425fb333495cf6d3739b08af8f51d8905aae652fe342268b5423",
-    "@angarika/core": "9912557295dea9439f61c79745f65c8a8df2b2f37e94cbee98f71d400c3d444a",
-    "@angarika/db": "5424a6586df47a8a34ff65916424a5f11ef0f16069b863b6f839cf1f6ce711e2",
+    "@angarika/core": "7301c7038fd3c4cd073c91a4236d2c9053bbed6a6c722ee5bd4727ca07a2cc7b",
+    "@angarika/db": "97e7b50edfa3694453a80cea647d7a6e2e4b2e6d7fb028e98b835f571c209853",
     "@angarika/hub": "d5fa76548a5989ebeede847d305b5ea9f6b8b4c453623c0258f9c680af385da3",
     "@angarika/mail": "766426dfe4f402d7848eb4392d544b33983ac58ee06d31a3051d03197be3993f",
     "@angarika/mcp": "bc1e75e21503aa253f15cad39516429a0d511e9ef812f1ab9033a200eb3c8084",

@@ -95,6 +95,8 @@ WHERE id IN (...) AND status='queued' RETURNING ...`;
   задача остаётся у нового владельца. Повторный `ack` идемпотентен.
 - `SQLITE_BUSY` на claim/nack/ack — транзиентный: claim повторяется на
   следующем тике, nack/ack оставляют задачу до visibility timeout.
+  Потеря ack/nack сообщается в `onError` типом `QueueAckError`
+  (`operation`, `taskId`, `cause`), чтобы не путать её с ошибкой handler-а.
 - Ошибка — `available_at = now + min(1000 * 2^attempts + jitter, 60_000)`.
   База и потолок зафиксированы в адаптере; `jitter` — до 1 с. `onError`
   вызывается после решения о retry/DLQ и получает исходную ошибку и задачу.

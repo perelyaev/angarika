@@ -24,6 +24,31 @@ export type QueueHandler = (task: QueueTask) => void | Promise<void>;
 
 export type QueueErrorHandler = (error: unknown, task: QueueTask) => void;
 
+/**
+ * Решение по задаче (ack/nack) не записано: handler отработал, но адаптер
+ * не смог зафиксировать результат (например, SQLITE_BUSY).
+ *
+ * Отделён от ошибки handler-а: в `onError` вызывающий отличает сбой задачи
+ * (`error`) от сбоя учёта (`QueueAckError`) и может, например, не считать
+ * задачу проваленной.
+ */
+export class QueueAckError extends Error {
+  readonly operation: 'ack' | 'nack';
+  readonly taskId: string;
+  override readonly cause: unknown;
+
+  constructor(operation: 'ack' | 'nack', taskId: string, cause: unknown) {
+    super(
+      `Queue: ${operation} не записан для задачи ${taskId}: ` +
+        (cause instanceof Error ? cause.message : String(cause)),
+    );
+    this.name = 'QueueAckError';
+    this.operation = operation;
+    this.taskId = taskId;
+    this.cause = cause;
+  }
+}
+
 export interface QueueConsumeOptions {
   /**
    * Судьба задачи уже решена адаптером до вызова колбэка.

@@ -17,6 +17,7 @@ export {
   type QueueStats,
   type QueueTask,
 } from './queue/contract.js';
+export { QueueAckError } from './queue/contract.js';
 export { MemoryQueue, createMemoryQueue, type MemoryQueueOptions } from './queue/memory.js';
 
 export { checksumOf, normalizeSql } from './migrations/checksum.js';

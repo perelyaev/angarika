@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { QueueTask } from '@angarika/db';
+import { QueueAckError, type QueueTask } from '@angarika/db';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   CannotRequeueError,
@@ -876,7 +876,10 @@ describe('SqliteQueue: SQLITE_BUSY', () => {
 
     try {
       await waitFor(() => errors.length === 1, 'BUSY ack должен попасть в onError');
-      expect(String(errors[0])).toMatch(/SQLITE_BUSY|database is locked/i);
+      expect(errors[0]).toBeInstanceOf(QueueAckError);
+      const ackError = errors[0] as QueueAckError;
+      expect(ackError.operation).toBe('ack');
+      expect(String(ackError.cause)).toMatch(/SQLITE_BUSY|database is locked/i);
       expect(calls).toBe(1);
 
       lock?.exec('COMMIT');
