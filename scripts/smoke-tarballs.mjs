@@ -241,8 +241,9 @@ if (typeof hub.broadcast !== 'function') throw new Error('hub: broadcast missing
   smoke(
     'auth',
     `
-import { jwtAuth } from '@angarika/auth';
-if (typeof jwtAuth !== 'function') throw new Error('auth: jwtAuth missing');
+import { createJwtAuth, jwtAuth } from '@angarika/auth';
+if (typeof createJwtAuth !== 'function') throw new Error('auth: createJwtAuth missing');
+if (jwtAuth !== createJwtAuth) throw new Error('auth: jwtAuth alias broken');
 `,
     ['@angarika/auth'],
   );
@@ -250,8 +251,9 @@ if (typeof jwtAuth !== 'function') throw new Error('auth: jwtAuth missing');
   smoke(
     'mail',
     `
-import { SmtpMail } from '@angarika/mail';
+import { SmtpMail, createSmtpMail } from '@angarika/mail';
 if (typeof SmtpMail !== 'function') throw new Error('mail: SmtpMail missing');
+if (typeof createSmtpMail !== 'function') throw new Error('mail: createSmtpMail missing');
 `,
     ['@angarika/mail'],
   );

@@ -16,7 +16,7 @@ export interface JwtAuthOptions {
 }
 
 /** AuthPort поверх JWT: ядро извлекает токен, порт только проверяет. */
-export function jwtAuth(options: JwtAuthOptions): AuthPort {
+export function createJwtAuth(options: JwtAuthOptions): AuthPort {
   if (options.key.length < 32) {
     throw new RangeError('JWT HS256: ключ должен быть не короче 32 байт');
   }
@@ -32,3 +32,6 @@ export function jwtAuth(options: JwtAuthOptions): AuthPort {
     },
   };
 }
+
+/** @deprecated Используйте createJwtAuth(); алиас сохранён для 2.x. */
+export const jwtAuth: typeof createJwtAuth = createJwtAuth;

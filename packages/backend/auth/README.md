@@ -13,13 +13,13 @@ npm i @angarika/core @angarika/auth @angarika/node
 
 ```ts
 import { createApp, requireAuth } from '@angarika/core';
-import { jwtAuth } from '@angarika/auth';
+import { createJwtAuth } from '@angarika/auth';
 import { nodeCrypto } from '@angarika/node';
 
 const key = new TextEncoder().encode(process.env.JWT_SECRET);
 
 const app = createApp({
-  auth: jwtAuth({ key, crypto: nodeCrypto }),
+  auth: createJwtAuth({ key, crypto: nodeCrypto }),
 });
 
 app.get('/me', {

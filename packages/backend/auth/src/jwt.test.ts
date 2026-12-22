@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { encodeBase64Url } from './encoding.js';
 import { nodeCrypto } from '@angarika/node';
-import { jwtAuth } from './auth.js';
+import { createJwtAuth, jwtAuth } from './auth.js';
 import { signJwt, verifyJwt } from './jwt.js';
 
 const encoder = new TextEncoder();
@@ -181,8 +181,8 @@ describe('JWT HS256', () => {
     expect(verifyJwt(`${head}.${body}.ab+cd`, key, nodeCrypto, { now })).toBeNull();
   });
 
-  it('jwtAuth отдаёт AuthPort', () => {
-    const auth = jwtAuth({ key, crypto: nodeCrypto, now: () => now });
+  it('createJwtAuth отдаёт AuthPort', () => {
+    const auth = createJwtAuth({ key, crypto: nodeCrypto, now: () => now });
     const token = signJwt({ id: 'user-3', roles: ['user'] }, key, nodeCrypto, {
       expiresInSeconds: 60,
       now,
@@ -240,14 +240,14 @@ describe('JWT HS256', () => {
     expect(() => verifyJwt(token, key, nodeCrypto, { now, leewaySeconds: -1 })).toThrow(RangeError);
   });
 
-  it('jwtAuth передаёт issuer/audience/leeway', () => {
+  it('createJwtAuth передаёт issuer/audience/leeway', () => {
     const token = signJwt({ id: 'user-4' }, key, nodeCrypto, {
       expiresInSeconds: 60,
       now,
       issuer: 'issuer-a',
       audience: 'aud-a',
     });
-    const auth = jwtAuth({
+    const auth = createJwtAuth({
       key,
       crypto: nodeCrypto,
       now: () => now,
@@ -257,14 +257,21 @@ describe('JWT HS256', () => {
 
     expect(auth.verify(token)).toEqual({ id: 'user-4' });
     expect(
-      jwtAuth({ key, crypto: nodeCrypto, now: () => now, audience: 'aud-b' }).verify(token),
+      createJwtAuth({ key, crypto: nodeCrypto, now: () => now, audience: 'aud-b' }).verify(token),
     ).toBeNull();
   });
 });
 
-describe('jwtAuth: длина ключа', () => {
+describe('createJwtAuth: длина ключа', () => {
   it('отклоняет пустой и короткий ключ', () => {
-    expect(() => jwtAuth({ key: new Uint8Array(), crypto: nodeCrypto })).toThrow(RangeError);
-    expect(() => jwtAuth({ key: new Uint8Array(31), crypto: nodeCrypto })).toThrow(/32/);
+    expect(() => createJwtAuth({ key: new Uint8Array(), crypto: nodeCrypto })).toThrow(RangeError);
+    expect(() => createJwtAuth({ key: new Uint8Array(31), crypto: nodeCrypto })).toThrow(/32/);
+  });
+});
+
+describe('jwtAuth alias', () => {
+  it('указывает на createJwtAuth', () => {
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- проверяем совместимый алиас 2.x
+    expect(jwtAuth).toBe(createJwtAuth);
   });
 });

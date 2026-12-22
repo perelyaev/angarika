@@ -16,9 +16,9 @@ It fits your own Postfix/OpenDKIM (mail goes to 587, the relay signs and
 delivers) or an external SMTP provider.
 
 ```ts
-import { SmtpMail } from '@angarika/mail';
+import { createSmtpMail } from '@angarika/mail';
 
-const mail = new SmtpMail({
+const mail = createSmtpMail({
   host: 'mail.angarika.ru',
   port: 587,
   from: 'info@angarika.ru',

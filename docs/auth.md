@@ -9,7 +9,7 @@
   Отказ — `throw HttpError` (401/403), тексты из словаря сообщений (9a).
 - **`ctx.principal`** — ленивый геттер с кэшем на запрос: роуты без auth-логики
   не платят за `verify`, токен при этом валиден для любого роута.
-- **JWT HS256** (`@angarika/auth`): `signJwt`/`verifyJwt`/`jwtAuth`,
+- **JWT HS256** (`@angarika/auth`): `signJwt`/`verifyJwt`/`createJwtAuth` (`jwtAuth` — deprecated alias),
   `exp` обязателен, `algorithm` — allowlist из одного значения.
 - **`nodeCrypto`** (`@angarika/node`): HMAC-SHA256 + `timingSafeEqual`.
 

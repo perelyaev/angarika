@@ -22,7 +22,7 @@ API (см. `pnpm check:packages`).
 | `@angarika/db`     | `.`, `./feature`      | `StoragePort`, `QueuePort`, memory-адаптеры, `MigrationRunner`; `./feature` — `createQueueWorkerFeature` |
 | `@angarika/sqlite` | `.`                   | `createQueue`, `createStorage`, `createMigrationStore`; SQLite-адаптеры на `node:sqlite`                 |
 | `@angarika/mail`   | `.`                   | `MailPort`, `MailMessage` и SMTP-отправка                                                                |
-| `@angarika/auth`   | `.`                   | JWT HS256 (`jwtAuth`, `signJwt`, `verifyJwt`) и base64url-утилиты                                        |
+| `@angarika/auth`   | `.`                   | JWT HS256 (`createJwtAuth`, `signJwt`, `verifyJwt`) и base64url-утилиты; `jwtAuth` — deprecated alias    |
 
 ## Домены и рендеринг
 

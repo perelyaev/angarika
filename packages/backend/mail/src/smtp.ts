@@ -539,3 +539,8 @@ export class SmtpMail implements MailPort {
     }
   }
 }
+
+/** Каноничная фабрика SMTP-релея: то же, что `new SmtpMail(options)`. */
+export function createSmtpMail(options: SmtpMailOptions): SmtpMail {
+  return new SmtpMail(options);
+}

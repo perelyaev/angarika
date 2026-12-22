@@ -5,7 +5,7 @@
  * Для каждого exports-подпути импортируется реальный dist-вход и снимается
  * отсортированный список runtime-экспортов. Отдельно из .d.ts снимаются имена
  * type-only экспортов: добавление только типа тоже видно в diff. Изменение
- * должно быть осознанным и additive в 1.x.
+ * должно быть осознанным и допустимым для текущей major-линии.
  *
  * Пакеты только с bin фиксируются как исключение.
  *
@@ -17,6 +17,7 @@
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import ts from 'typescript';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -118,72 +119,51 @@ function declarationFingerprint(packageDir) {
   return hash.digest('hex');
 }
 
-/**
- * Runtime-имена из .d.ts: `export declare ...` и `export { ... }` без `type`.
- * Нужен только для входов, которые нельзя импортировать без тест-раннера.
- */
-function staticRuntimeExports(resolved) {
+/** Имена экспортов из .d.ts по AST: строковые шаблоны внутри объектов не считаются экспортами. */
+function declarationExports(resolved) {
   const path = declarationOf(resolved);
   if (path === null) return null;
+  const source = ts.createSourceFile(
+    path,
+    readFileSync(path, 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  );
+  const runtime = new Set();
+  const types = new Set();
+  const exported = (node) =>
+    ts.canHaveModifiers(node) &&
+    ts.getModifiers(node)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) ===
+      true;
 
-  const source = readFileSync(path, 'utf8');
-  const names = new Set();
-
-  for (const match of source.matchAll(
-    /export\s+declare\s+(?:const|function|class|enum|namespace|let|var)\s+([A-Za-z_$][\w$]*)/gu,
-  )) {
-    if (match[1] !== undefined) names.add(match[1]);
-  }
-
-  // `export type { ... }` не содержит runtime-значений вовсе.
-  const withoutTypeBlocks = source.replace(/export\s+type\s*\{[^}]*\}/gu, '');
-
-  for (const match of withoutTypeBlocks.matchAll(/export\s*\{([^}]*)\}/gu)) {
-    for (const part of (match[1] ?? '').split(',')) {
-      const item = part.trim();
-      if (item === '' || item.startsWith('type ')) continue;
-      const alias = item.split(/\s+as\s+/u)[1] ?? item;
-      if (/^[A-Za-z_$][\w$]*$/u.test(alias)) names.add(alias);
+  for (const statement of source.statements) {
+    if (ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)) {
+      if (exported(statement)) types.add(statement.name.text);
+    } else if (
+      ts.isFunctionDeclaration(statement) ||
+      ts.isClassDeclaration(statement) ||
+      ts.isEnumDeclaration(statement) ||
+      ts.isModuleDeclaration(statement)
+    ) {
+      if (exported(statement) && statement.name !== undefined && ts.isIdentifier(statement.name)) {
+        runtime.add(statement.name.text);
+      }
+    } else if (ts.isVariableStatement(statement) && exported(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name)) runtime.add(declaration.name.text);
+      }
+    } else if (ts.isExportDeclaration(statement)) {
+      if (statement.exportClause === undefined || !ts.isNamedExports(statement.exportClause))
+        continue;
+      for (const element of statement.exportClause.elements) {
+        const name = element.name.text;
+        if (statement.isTypeOnly || element.isTypeOnly) types.add(name);
+        else runtime.add(name);
+      }
     }
   }
-
-  return [...names].sort();
-}
-
-/** Type-only имена из .d.ts: `interface`, `type` и `export type { ... }`. */
-function typeExports(resolved) {
-  const path = declarationOf(resolved);
-  if (path === null) return [];
-
-  const source = readFileSync(path, 'utf8');
-  const names = new Set();
-
-  for (const match of source.matchAll(
-    /export\s+(?:declare\s+)?(?:interface|type)\s+([A-Za-z_$][\w$]*)/gu,
-  )) {
-    if (match[1] !== undefined) names.add(match[1]);
-  }
-
-  for (const match of source.matchAll(/export\s+type\s*\{([^}]*)\}/gu)) {
-    for (const part of (match[1] ?? '').split(',')) {
-      const item = part.trim().replace(/^type\s+/u, '');
-      if (item === '') continue;
-      const alias = item.split(/\s+as\s+/u)[1] ?? item;
-      if (/^[A-Za-z_$][\w$]*$/u.test(alias)) names.add(alias);
-    }
-  }
-
-  for (const match of source.matchAll(/export\s*\{([^}]*)\}/gu)) {
-    for (const part of (match[1] ?? '').split(',')) {
-      const item = part.trim();
-      if (!item.startsWith('type ')) continue;
-      const withoutType = item.replace(/^type\s+/u, '');
-      const alias = withoutType.split(/\s+as\s+/u)[1] ?? withoutType;
-      if (alias !== undefined && /^[A-Za-z_$][\w$]*$/u.test(alias)) names.add(alias);
-    }
-  }
-
-  return [...names].sort();
+  return { runtime: [...runtime].sort(), types: [...types].sort() };
 }
 
 async function snapshot() {
@@ -232,7 +212,8 @@ async function snapshot() {
         entryRuntime[subpath] = Object.keys(module).sort();
       } catch (error) {
         // Контракт-сьюты импортируют vitest и падают вне тест-раннера.
-        const names = isVitestRuntimeError(error) ? staticRuntimeExports(resolved) : null;
+        const declarations = declarationExports(resolved);
+        const names = isVitestRuntimeError(error) ? (declarations?.runtime ?? null) : null;
         if (names === null || names.length === 0) {
           problems.push(
             `${name}: exports["${subpath}"] падает при импорте: ${
@@ -244,7 +225,7 @@ async function snapshot() {
         entryRuntime[subpath] = names;
       }
 
-      const declaredTypes = typeExports(resolved);
+      const declaredTypes = declarationExports(resolved)?.types ?? [];
       if (declaredTypes.length > 0) entryTypes[subpath] = declaredTypes;
     }
 
@@ -344,9 +325,7 @@ if (problems.length > 0) {
   if (changes.length > 0) {
     console.error(`public API: публичный API изменился — ${String(changes.length)} строк:`);
     for (const change of changes) console.error(`- ${change}`);
-    console.error(
-      'Если изменение осознанное и additive в 1.x: node scripts/check-public-api.mjs --update',
-    );
+    console.error('Если изменение осознанное: node scripts/check-public-api.mjs --update');
     process.exitCode = 1;
   } else {
     console.log(`public API: ${String(Object.keys(runtime).length)} пакетов — OK`);

@@ -2,6 +2,7 @@
   "runtime": {
     "@angarika/auth": {
       ".": [
+        "createJwtAuth",
         "decodeBase64Url",
         "encodeBase64Url",
         "jwtAuth",
@@ -89,7 +90,8 @@
     "@angarika/mail": {
       ".": [
         "SmtpError",
-        "SmtpMail"
+        "SmtpMail",
+        "createSmtpMail"
       ]
     },
     "@angarika/mcp": {
@@ -475,9 +477,6 @@
         "PwaManifestConfig",
         "ReplayResult",
         "ServiceWorkerOptions"
-      ],
-      "./cli": [
-        "PwaOptions"
       ]
     },
     "@angarika/react": {
@@ -549,12 +548,12 @@
     }
   },
   "declarations": {
-    "@angarika/auth": "703dfd5eea199efe058b15f4d7c3a01fac688a67c163a773bdc151c38cb27680",
+    "@angarika/auth": "4eb1a04af969551b6daadd20acdf3c26156514a686025849015b775334c0f08d",
     "@angarika/client": "fb9fc3a2817b425fb333495cf6d3739b08af8f51d8905aae652fe342268b5423",
     "@angarika/core": "9912557295dea9439f61c79745f65c8a8df2b2f37e94cbee98f71d400c3d444a",
     "@angarika/db": "5424a6586df47a8a34ff65916424a5f11ef0f16069b863b6f839cf1f6ce711e2",
     "@angarika/hub": "b668a75dde19e4ca160c272627a68ff7de9324015e33fe383fbd724dd4a1862c",
-    "@angarika/mail": "749836b1214c4eb3acea8b84265b03db83c2e67a05eb2aa6db6c0ecda3a221ee",
+    "@angarika/mail": "766426dfe4f402d7848eb4392d544b33983ac58ee06d31a3051d03197be3993f",
     "@angarika/mcp": "bc1e75e21503aa253f15cad39516429a0d511e9ef812f1ab9033a200eb3c8084",
     "@angarika/node": "969bcf025d6966e1a764f318e5b0890761ec284fe2531707dbe3043093a5d8ed",
     "@angarika/websocket": "685483db159ae7381de34a5d5a7818d87ed5ee929bc2ffe98f22a362668708a5",

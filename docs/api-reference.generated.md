@@ -8,7 +8,7 @@
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `decodeBase64Url`, `encodeBase64Url`, `jwtAuth`, `signJwt`, `verifyJwt` | `JwtAuthOptions`, `JwtSignOptions`, `JwtVerifyOptions` |
+| `.` | `createJwtAuth`, `decodeBase64Url`, `encodeBase64Url`, `jwtAuth`, `signJwt`, `verifyJwt` | `JwtAuthOptions`, `JwtSignOptions`, `JwtVerifyOptions` |
 
 ## @angarika/cli
 
@@ -46,7 +46,7 @@
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `SmtpError`, `SmtpMail` | `MailMessage`, `MailPort`, `SmtpMailOptions` |
+| `.` | `SmtpError`, `SmtpMail`, `createSmtpMail` | `MailMessage`, `MailPort`, `SmtpMailOptions` |
 
 ## @angarika/mcp
 
@@ -72,7 +72,7 @@
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
 | `.` | `DEFAULT_BLOCKED_HEADERS`, `DEFAULT_NETWORK_ONLY`, `REQUEST_ID_PATTERN`, `buildManifest`, `buildServiceWorker`, `classifyResponse`, `computeBackoff`, `createMemoryOfflineStore`, `createOfflineQueue`, `filterHeaders`, `generateRequestId`, `openIndexedDbOfflineStore`, `openOfflineQueue`, `parseRetryAfter` | `CacheMode`, `CacheRoute`, `LockManagerLike`, `NewMutation`, `OfflineListOptions`, `OfflineMethod`, `OfflineMutationInput`, `OfflineMutationRecord`, `OfflineQueue`, `OfflineQueueOptions`, `OfflineQueueRuntimeOptions`, `OfflineStatus`, `OfflineStore`, `OpenOfflineQueueOptions`, `PwaIcon`, `PwaManifestConfig`, `ReplayResult`, `ServiceWorkerOptions` |
-| `./cli` | `PWA_APP_REGISTRATION`, `PWA_CHECK_SCRIPT`, `PWA_CHECK_TEMPLATE`, `PWA_DEPENDENCY_RANGE`, `PWA_MODULE_TEMPLATE`, `PWA_OFFLINE_HTML`, `PWA_ROUTES`, `PWA_TSX_RANGE`, `pwaFiles` | `PwaOptions` |
+| `./cli` | `PWA_APP_REGISTRATION`, `PWA_CHECK_SCRIPT`, `PWA_CHECK_TEMPLATE`, `PWA_DEPENDENCY_RANGE`, `PWA_MODULE_TEMPLATE`, `PWA_OFFLINE_HTML`, `PWA_ROUTES`, `PWA_TSX_RANGE`, `pwaFiles` | — |
 
 ## @angarika/react
 

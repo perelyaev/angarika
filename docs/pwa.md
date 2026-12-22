@@ -16,7 +16,7 @@
 `computeBackoff`, `classifyResponse`, `filterHeaders`, `parseRetryAfter` и
 `generateRequestId` — внутренние helper'ы очереди. Они остаются в
 root-экспортах 1.x ради совместимости, помечены `@deprecated` и не являются
-поддерживаемым контрактом; в `2.0.0` будут удалены. Использующие их
+поддерживаемым контрактом; в `3.0.0` будут удалены. Использующие их
 приложения должны перейти на `openOfflineQueue`/`createOfflineQueue` и
 `requestIdFactory`; см. [design/pwa-semver-audit.md](design/pwa-semver-audit.md).
 Golden-тест `src/public-api.test.ts` фиксирует runtime-экспорты и

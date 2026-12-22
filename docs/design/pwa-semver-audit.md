@@ -28,9 +28,10 @@ Public-типы (`OfflineQueueOptions`, `OfflineMutationInput`,
 ## Совместимость
 
 - Runtime-поведение и сигнатуры 1.19.0 не меняются.
-- Внутренние helper'ы остаются в root-экспортах до `2.0.0` с JSDoc
-  `@deprecated`; новые потребители не должны на них опираться.
-- Удаление helper'ов из root-экспортов — breaking change, только `2.0.0`.
+- Внутренние helper'ы остаются в root-экспортах 2.x с JSDoc `@deprecated`
+  для совместимости; новые потребители не должны на них опираться.
+- Удаление helper'ов из root-экспортов — breaking change, запланировано на
+  `3.0.0`.
 - Добавление нового runtime-экспорта — minor; несовместимое изменение
   существующего — major; удаление — major (после deprecation-window).
 - Deep-import из `dist` не является semver-контрактом; `exports` делает это
