@@ -262,6 +262,13 @@ serve(app, { port: 3000, richRequest: true }); // полный Request: clone, s
 это 400. HSTS и CSP по умолчанию не выставляются — добавьте их на периметре
 или в middleware, если приложение открыто браузеру.
 
+Для редиректов и абсолютных ссылок задайте `publicOrigin`:
+
+```ts
+serve(app, { publicOrigin: 'https://api.example.com' });
+// ctx.request.url → https://api.example.com/users/42
+```
+
 ## Статика и Range
 
 ```ts

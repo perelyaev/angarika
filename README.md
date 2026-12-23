@@ -269,6 +269,13 @@ never shapes the path; it is exposed as untrusted `ctx.host`, and an invalid
 Host is a 400. HSTS and CSP are not set by default — add them at the edge or in
 middleware when the app is browser-facing.
 
+For redirects and absolute links set `publicOrigin`:
+
+```ts
+serve(app, { publicOrigin: 'https://api.example.com' });
+// ctx.request.url → https://api.example.com/users/42
+```
+
 ## Static files and Range
 
 ```ts

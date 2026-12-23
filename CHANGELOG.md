@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### feat
+
+- **node**: `publicOrigin` option for absolute links and redirects; Host stays untrusted
+
 ## [3.0.1] - 2026-12-23
 
 ### fix
