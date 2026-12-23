@@ -2,6 +2,7 @@ import { Context } from './context.js';
 import { toRawErrorResponse } from './errors.js';
 import type { RequestLike } from './http.js';
 import { runMiddleware } from './middleware.js';
+import { decodeParams } from './params.js';
 import {
   filterHandshakeHeaders,
   inboundRequestId,
@@ -22,10 +23,17 @@ export async function upgradeWebSocket(
   const requestId = inboundRequestId(request) ?? nextRequestId();
   const url = new URL(request.url);
   const pathname = request.pathname ?? url.pathname;
-  const match = deps.router.match('WS', pathname);
-  const ctx = new Context(request, match?.params ?? {}, requestId, deps.messages, deps.auth);
 
   try {
+    const match = deps.router.match('WS', pathname);
+    const ctx = new Context(
+      request,
+      match === null ? {} : decodeParams(match.params, deps.messages),
+      requestId,
+      deps.messages,
+      deps.auth,
+    );
+
     if (!match) {
       throw deps.notFound;
     }
@@ -61,6 +69,33 @@ export async function upgradeWebSocket(
     }
 
     const options = ctx.webSocketOptions;
+    const allowedOrigins = options?.allowedOrigins;
+
+    if (allowedOrigins !== undefined) {
+      const origin = request.headers.get('origin');
+      const allowed =
+        origin !== null && (allowedOrigins.includes('*') || allowedOrigins.includes(origin));
+
+      if (!allowed) {
+        return {
+          type: 'reject',
+          response: {
+            status: 403,
+            headers: [
+              ['content-type', 'application/json; charset=utf-8'],
+              ['x-request-id', requestId],
+            ],
+            body: JSON.stringify({
+              ok: false,
+              error: deps.messages.upgrade_forbidden,
+              code: 'forbidden',
+              requestId,
+            }),
+          },
+        };
+      }
+    }
+
     const subprotocol = options?.subprotocol;
 
     if (subprotocol !== undefined && !offeredSubprotocols(request).includes(subprotocol)) {

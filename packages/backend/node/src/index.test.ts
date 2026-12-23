@@ -228,7 +228,7 @@ describe('serve()', () => {
     });
   });
 
-  it('Host не меняет маршрут и отдаётся отдельно как ctx.host', async () => {
+  it('Host не меняет маршрут, невалидный Host — 400, валидный — ctx.host', async () => {
     const app = createApp()
       .get('/public', () => ({ route: 'public' }))
       .get('/secret/x', () => ({ route: 'secret' }))
@@ -240,11 +240,13 @@ describe('serve()', () => {
       const port = instance.handle.port;
       const label = `rich=${String(richRequest)}`;
 
-      const trick = await rawHttp(
-        port,
-        'GET /x HTTP/1.1\r\nHost: a/secret\r\nConnection: close\r\n\r\n',
-      );
-      expect(trick, label).toContain('404 Not Found');
+      for (const host of ['a/secret', 'a@b', 'localhost:99999999', '[::1', 'exa mple']) {
+        const trick = await rawHttp(
+          port,
+          `GET /x HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`,
+        );
+        expect(trick, `${label} ${host}`).toContain('400 Bad Request');
+      }
 
       const valid = await rawHttp(
         port,
@@ -253,11 +255,60 @@ describe('serve()', () => {
       expect(valid, label).toContain('"host":"example.com:8080"');
       expect(valid, label).toContain('"url":"http://localhost/host"');
 
+      const noHost = await rawHttp(port, 'GET /x HTTP/1.0\r\n\r\n');
+      expect(noHost, label).toContain('404 Not Found');
+    }
+  });
+
+  it('dot-сегменты канонизируются одинаково в fast и rich', async () => {
+    const app = createApp()
+      .get('/files/*', (ctx) => ({ file: ctx.params['*'] }))
+      .get('/admin/panel', () => ({ panel: true }));
+
+    for (const richRequest of [false, true]) {
+      const instance = await startServer(app, { richRequest });
+      running.push(instance);
+      const port = instance.handle.port;
+      const label = `rich=${String(richRequest)}`;
+
+      const traversal = await rawHttp(
+        port,
+        'GET /files/../../etc/passwd HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n',
+      );
+      expect(traversal, label).toContain('404 Not Found');
+
+      const encoded = await rawHttp(
+        port,
+        'GET /files/%2e%2e/%2e%2e/etc/passwd HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n',
+      );
+      expect(encoded, label).toContain('404 Not Found');
+
+      const normalized = await rawHttp(
+        port,
+        'GET /files/a/../b HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n',
+      );
+      expect(normalized, label).toContain('"file":"b"');
+    }
+  });
+
+  it('X-Forwarded-For: невалидные значения отбрасываются, порт срезается', async () => {
+    const app = createApp().get('/', (ctx) => ({ ip: ctx.request.ip }));
+    const instance = await startServer(app, { trustedProxies: ['127.0.0.1'] });
+    running.push(instance);
+    const port = instance.handle.port;
+
+    const valid = await rawHttp(
+      port,
+      'GET / HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: 1.2.3.4:5555\r\nConnection: close\r\n\r\n',
+    );
+    expect(valid).toContain('"ip":"1.2.3.4"');
+
+    for (const value of ['<script>alert(1)</script>', '1.2.3.4:abc', 'x'.repeat(300)]) {
       const invalid = await rawHttp(
         port,
-        'GET /host HTTP/1.1\r\nHost: a/secret\r\nConnection: close\r\n\r\n',
+        `GET / HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: ${value}\r\nConnection: close\r\n\r\n`,
       );
-      expect(invalid, label).toContain('"host":null');
+      expect(invalid, value).toContain('"ip":"127.0.0.1"');
     }
   });
 

@@ -18,6 +18,7 @@ export interface Messages {
   unauthorized: string;
   forbidden: string;
   invalid_body: string;
+  invalid_path: string;
   payload_too_large: string;
 }
 
@@ -33,6 +34,7 @@ export const defaultMessages: Messages = {
   unauthorized: 'Требуется аутентификация',
   forbidden: 'Недостаточно прав',
   invalid_body: 'Некорректное тело запроса',
+  invalid_path: 'Некорректное кодирование параметра пути',
   payload_too_large: 'Тело запроса слишком велико',
 };
 

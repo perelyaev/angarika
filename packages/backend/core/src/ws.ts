@@ -98,6 +98,12 @@ export type SocketHandler = (socket: SocketLike, handshake: Handshake) => void;
 export interface WebSocketHandshakeOptions {
   subprotocol?: string;
   headers?: readonly (readonly [string, string])[];
+  /**
+   * Разрешённые Origin для рукопожатия. Если задан, запрос без Origin или с
+   * чужим Origin получает 403 до апгрейда (CSWSH). `'*'` отключает проверку.
+   * По умолчанию не задан: небраузерные клиенты (curl, боты) продолжат работать.
+   */
+  allowedOrigins?: readonly string[];
 }
 
 // --- Апгрейд -----------------------------------------------------------------

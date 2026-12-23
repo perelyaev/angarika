@@ -161,14 +161,14 @@ describe('createMcpServer', () => {
     expect(JSON.parse(result.content[0]?.text ?? 'null')).toEqual({ name: 'Аня' });
   });
 
-  it('path-параметр кодируется: спецсимволы не ломают маршрут', async () => {
+  it('path-параметр кодируется в URL и декодируется в handler', async () => {
     const server = createMcpServer(makeApp(), { toJsonSchema });
 
     const response = await call(server, 'get_users_id', { id: 'a/b' });
     const result = response?.result as { isError: boolean; content: { text: string }[] };
 
     expect(result.isError).toBe(false);
-    expect(JSON.parse(result.content[0]?.text ?? 'null')).toEqual({ id: 'a%2Fb' });
+    expect(JSON.parse(result.content[0]?.text ?? 'null')).toEqual({ id: 'a/b' });
   });
 
   it('отсутствует обязательный path-параметр — -32602 до Request', async () => {

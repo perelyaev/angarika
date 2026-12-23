@@ -113,6 +113,11 @@ Validation runs after middleware and before the handler: auth can return 401
 before a body is parsed, and the handler never sees invalid input. A failed
 schema returns 400 with `issues` and `requestId` in the shared error shape.
 
+Path parameters are decoded once: `/u/john%20doe` gives `john doe`, and
+malformed percent-encoding is a 400 rather than a 500 from `decodeURIComponent`
+in user code. The wildcard `*` stays raw (decoding `%2F` would create path
+segments); decode it yourself only after checking the root boundary.
+
 `queryArrays` declares repeated query parameters:
 
 ```ts
@@ -258,7 +263,11 @@ serve(app, { port: 3000, richRequest: true }); // full Request: clone, signal, s
 
 The table of differences (headers API, `pathname`, `body`, `instanceof
 Request`) is in [`packages/backend/node/README.md`](packages/backend/node/README.md).
-Passing both flags logs `serve.flags.conflict`; `richRequest` wins.
+Both modes canonicalize the request target with the same URL parser: `.`/`..`
+and their percent-encoded forms cannot reach a handler as raw segments. `Host`
+never shapes the path; it is exposed as untrusted `ctx.host`, and an invalid
+Host is a 400. HSTS and CSP are not set by default — add them at the edge or in
+middleware when the app is browser-facing.
 
 ## Static files and Range
 

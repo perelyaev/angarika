@@ -4,7 +4,7 @@ import type { CryptoPort, Principal } from './port.js';
 /**
  * JWT HS256 (RFC 7519) — минимальная, но полная реализация для наших нужд.
  *
- * Осознанно нет: nbf/iat-валидации, clock skew, RS256/ES256, вложенных claims.
+ * Осознанно нет: iat-валидации, RS256/ES256, вложенных claims.
  * Всё это — по скоуп-гейту, когда появится реальная нужда (см. docs/auth.md).
  */
 
@@ -112,6 +112,10 @@ export function verifyJwt(
   // Allowlist: alg: none и подмена алгоритма отсекаются до проверки подписи.
   if (header.alg !== ALGORITHM) return null;
 
+  // Никаких расширений JWT мы не поддерживаем: любое `crit` означает, что
+  // токен требует обработки, которой нет, — такой токен невалиден (RFC 7515).
+  if (header.crit !== undefined) return null;
+
   const signature = decodeBase64Url(signaturePart);
   if (signature === null) return null;
 
@@ -136,6 +140,15 @@ export function verifyJwt(
   // expires = Number.MAX_SAFE_INTEGER.
   const nowSeconds = Math.floor((options.now ?? Date.now()) / 1000);
   if (expires <= nowSeconds - leeway) return null;
+
+  // nbf необязателен, но если он есть — токен до этого момента невалиден.
+  const notBefore = payload.nbf;
+  if (notBefore !== undefined) {
+    if (typeof notBefore !== 'number' || !Number.isSafeInteger(notBefore) || notBefore < 0) {
+      return null;
+    }
+    if (notBefore > nowSeconds + leeway) return null;
+  }
 
   if (options.issuer !== undefined && payload.iss !== options.issuer) return null;
 

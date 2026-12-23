@@ -66,6 +66,19 @@ export function describeStorageContract(title: string, options: StorageContractO
       await expect(storage.keys()).resolves.toEqual(['b:1']);
     });
 
+    it('keys/clear: символы вне BMP сразу после префикса', async () => {
+      const keys = ['user:1', 'user:日本', 'user:😀', 'user:𠀀'];
+      for (const key of keys) await storage.set(key, key);
+      await storage.set('other:1', 1);
+
+      await expect(storage.keys('user:')).resolves.toEqual(keys);
+      await expect(storage.keys('user:😀')).resolves.toEqual(['user:😀']);
+
+      await storage.clear('user:');
+
+      await expect(storage.keys()).resolves.toEqual(['other:1']);
+    });
+
     it('TTL: просроченная запись не видна get/has/keys', async () => {
       await storage.set('session', 'token', { ttlMs: 30 });
 

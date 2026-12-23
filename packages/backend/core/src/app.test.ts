@@ -431,4 +431,20 @@ describe('App', () => {
     await expect(response.json()).resolves.toEqual({ path: '/cache', a: '1' });
     expect(same).toBe(true);
   });
+
+  it('декодирует именованные параметры, битое кодирование — 400', async () => {
+    const app = createApp()
+      .get('/u/:name', (ctx) => ({ name: ctx.params.name }))
+      .get('/files/*', (ctx) => ({ rest: ctx.params['*'] }));
+
+    const decoded = await app.fetch(request('/u/john%20doe'));
+    await expect(decoded.json()).resolves.toEqual({ name: 'john doe' });
+
+    const bad = await app.fetch(request('/u/%ZZ'));
+    expect(bad.status).toBe(400);
+
+    // Wildcard остаётся сырым: %2F не должен становиться границей сегмента.
+    const wildcard = await app.fetch(request('/files/a%2Fb/c'));
+    await expect(wildcard.json()).resolves.toEqual({ rest: 'a%2Fb/c' });
+  });
 });

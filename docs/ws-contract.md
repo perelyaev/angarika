@@ -213,6 +213,12 @@ app.use(async (ctx, next) => {
 ```
 
 - `UpgradeAccept` получает `subprotocol?: string` и `headers?: readonly [string, string][]`.
+- `allowedOrigins?: readonly string[]` — проверка `Origin` до `101`. Если
+  список задан, запрос без Origin или с чужим Origin получает `reject 403`
+  (`forbidden`) после middleware и guards. `['*']` отключает проверку. По
+  умолчанию опция не задана: небраузерные клиенты продолжают работать, но
+  для сокетов на cookie-аутентификации её нужно задать явно — это защита от
+  CSWSH.
 - Ядро валидирует: subprotocol, которого клиент не предлагал в
   `Sec-WebSocket-Protocol`, — `reject 400` (`invalid_subprotocol`).
 - Если клиент предложил subprotocol, а приложение не выбрало ни один, сервер

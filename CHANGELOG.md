@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### fix
+
+- **core**: decode named path params once; malformed encoding returns 400; wildcard stays raw
+- **node**: strict Host validation (400), one canonical request target for fast/rich, validate X-Forwarded-For and strip ports
+- **core**: WebSocket `allowedOrigins` rejects foreign/missing Origin with 403 before upgrade
+- **auth**: verify `nbf`, reject tokens with unsupported `crit`
+- **sqlite**: `keys`/`clear` with a prefix no longer miss astral-plane keys
+
 ## [3.0.0] - 2026-12-23
 
 ### breaking

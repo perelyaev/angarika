@@ -247,4 +247,24 @@ describe('App.upgrade()', () => {
 
     expect(app.routes().find((route) => route.method === 'WS')?.messages).toBeUndefined();
   });
+
+  it('allowedOrigins: чужой или отсутствующий Origin — 403 до апгрейда', async () => {
+    const app = createApp();
+
+    app.use(async (ctx, next) => {
+      ctx.webSocket({ allowedOrigins: ['https://app.test'] });
+      await next();
+    });
+    app.ws('/chat', () => undefined);
+
+    const allowed = await app.upgrade(upgradeRequest('/chat', { origin: 'https://app.test' }));
+    expect(allowed.type).toBe('accept');
+
+    for (const headers of [{ origin: 'https://evil.test' }, {}]) {
+      const decision = await app.upgrade(upgradeRequest('/chat', headers));
+      expect(decision.type).toBe('reject');
+      if (decision.type !== 'reject') return;
+      expect(decision.response.status).toBe(403);
+    }
+  });
 });

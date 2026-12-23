@@ -257,6 +257,19 @@ async function handleRequest(
   health: HealthOptions | undefined,
 ): Promise<void> {
   const method = incoming.method ?? 'GET';
+
+  const hostResult = parseHostHeader(incoming.headers.host);
+  if (!hostResult.ok) {
+    writeBadRequest(outgoing, incoming);
+    return;
+  }
+
+  const target = canonicalTarget(incoming.url ?? '/');
+  if (target === null) {
+    writeBadRequest(outgoing, incoming);
+    return;
+  }
+
   const healthResult = await answerHealth(incoming, method, health);
   if (healthResult !== null) {
     writeHealth(outgoing, healthResult);
@@ -276,17 +289,24 @@ async function handleRequest(
 
   const body = bodyResult.body;
 
-  const request = new Request(`${REQUEST_ORIGIN}${incoming.url ?? '/'}`, {
-    method,
-    headers: toHeaders(incoming),
-    ...(body !== null && body.length > 0 ? { body } : {}),
-    duplex: 'half',
-  });
+  let request: Request;
+
+  try {
+    request = new Request(target.url, {
+      method,
+      headers: toHeaders(incoming),
+      ...(body !== null && body.length > 0 ? { body } : {}),
+      duplex: 'half',
+    });
+  } catch {
+    writeBadRequest(outgoing, incoming);
+    return;
+  }
   // Request — платформенный объект; ip кладём own-свойством, чтобы ядро
   // видело клиента без отдельного порта.
   Object.defineProperty(request, 'ip', { value: ip, enumerable: false });
   Object.defineProperty(request, 'host', {
-    value: sanitizeHost(incoming.headers.host),
+    value: hostResult.host,
     enumerable: false,
   });
 
@@ -350,18 +370,22 @@ class FastRequest implements RequestLike {
   readonly #body: Buffer | null;
   #headers: HeadersLike | undefined;
 
-  constructor(incoming: IncomingMessage, body: Buffer | null, ip: string) {
+  constructor(
+    incoming: IncomingMessage,
+    body: Buffer | null,
+    ip: string,
+    host: string | null,
+    url: string,
+    pathname: string,
+  ) {
     this.#rawHeaders = incoming.headers;
     this.#body = body;
     this.ip = ip;
-    this.host = sanitizeHost(incoming.headers.host);
-
-    const rawUrl = incoming.url ?? '/';
-    const queryIndex = rawUrl.indexOf('?');
-
-    this.url = `${REQUEST_ORIGIN}${rawUrl}`;
-    // Путь отдаём готовым: ядру не нужно парсить URL ради pathname.
-    this.pathname = queryIndex === -1 ? rawUrl : rawUrl.slice(0, queryIndex);
+    this.host = host;
+    this.url = url;
+    // Путь уже канонизирован тем же URL-парсером, что и в rich-режиме:
+    // dot-сегменты и закодированные формы не расходятся между режимами.
+    this.pathname = pathname;
     this.method = incoming.method ?? 'GET';
   }
 
@@ -410,6 +434,19 @@ async function handleRequestFast(
   health: HealthOptions | undefined,
 ): Promise<void> {
   const method = incoming.method ?? 'GET';
+
+  const hostResult = parseHostHeader(incoming.headers.host);
+  if (!hostResult.ok) {
+    writeBadRequest(outgoing, incoming);
+    return;
+  }
+
+  const target = canonicalTarget(incoming.url ?? '/');
+  if (target === null) {
+    writeBadRequest(outgoing, incoming);
+    return;
+  }
+
   const healthResult = await answerHealth(incoming, method, health);
   if (healthResult !== null) {
     writeHealth(outgoing, healthResult);
@@ -425,7 +462,9 @@ async function handleRequestFast(
     return;
   }
 
-  const raw = await app.handle(new FastRequest(incoming, bodyResult.body, ip));
+  const raw = await app.handle(
+    new FastRequest(incoming, bodyResult.body, ip, hostResult.host, target.url, target.pathname),
+  );
 
   // Парсинг закончен, начинаем писать ответ.
   onState('writing');
@@ -526,18 +565,126 @@ function normalizeIp(ip: string): string {
   return ip.startsWith('::ffff:') ? ip.slice('::ffff:'.length) : ip;
 }
 
+type HostResult = { ok: true; host: string | null } | { ok: false };
+
 /**
- * Host -> ctx.host. Допускаем только то, что бывает в authority: буквы,
- * цифры, точка, дефис, двоеточие (порт) и IPv6-скобки. Всё остальное —
- * null: контролируемая строка не должна попадать в ответы и ссылки.
+ * Строгий разбор Host. Хост не влияет на путь (URL собирается от
+ * константного origin), но синтаксически невалидный Host — это 400, а не
+ * молчаливый `null`: иначе клиент управляет долей 5xx в метриках.
  */
-function sanitizeHost(value: string | string[] | undefined): string | null {
-  if (typeof value !== 'string') return null;
+function parseHostHeader(value: string | string[] | undefined): HostResult {
+  if (value === undefined) return { ok: true, host: null };
+  if (typeof value !== 'string') return { ok: false };
 
-  const host = value.trim().toLowerCase();
-  if (host === '' || host.length > 253) return null;
+  const raw = value.trim().toLowerCase();
+  if (raw === '' || raw.length > 260) return { ok: false };
+  if (raw.includes('@') || /[\s/\\?#]/u.test(raw)) return { ok: false };
 
-  return /^[a-z0-9.:[\]]+$/u.test(host) ? host : null;
+  let portPart: string | undefined;
+
+  if (raw.startsWith('[')) {
+    const bracketed = /^\[([0-9a-f:.]+)\](?::(\d{1,5}))?$/u.exec(raw);
+    if (bracketed === null) return { ok: false };
+    const inner = bracketed[1];
+    if (inner === undefined || isIP(inner) !== 6) return { ok: false };
+    portPart = bracketed[2];
+  } else {
+    let hostPart: string;
+    const colon = raw.lastIndexOf(':');
+    if (colon === -1) {
+      hostPart = raw;
+    } else {
+      // Второе двоеточие без скобок — IPv6 в недопустимой форме.
+      if (raw.indexOf(':') !== colon) return { ok: false };
+      hostPart = raw.slice(0, colon);
+      portPart = raw.slice(colon + 1);
+      if (hostPart === '') return { ok: false };
+    }
+
+    if (hostPart.length > 253) return { ok: false };
+
+    if (isIP(hostPart) === 0) {
+      const labels = hostPart.split('.');
+      const validLabel = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u;
+      if (!labels.every((label) => validLabel.test(label))) return { ok: false };
+    }
+  }
+
+  if (portPart !== undefined) {
+    if (!/^\d{1,5}$/u.test(portPart)) return { ok: false };
+    const port = Number(portPart);
+    if (port < 1 || port > 65535) return { ok: false };
+  }
+
+  return { ok: true, host: raw };
+}
+
+interface RequestTarget {
+  url: string;
+  pathname: string;
+}
+
+/**
+ * Одна канонизация request-target для обоих режимов: dot-сегменты,
+ * закодированные `.`/`..` и повторные слэши обрабатывает URL-парсер, а не
+ * самодельный split. Некорректный target — 400.
+ */
+function canonicalTarget(rawUrl: string): RequestTarget | null {
+  if (rawUrl === '' || rawUrl === '*') return null;
+
+  const absolute = /^[a-z][a-z0-9+.-]*:\/\//iu.test(rawUrl);
+  let url: URL;
+
+  try {
+    url = new URL(absolute ? rawUrl : `${REQUEST_ORIGIN}${rawUrl}`);
+  } catch {
+    return null;
+  }
+
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+  if (url.username !== '' || url.password !== '') return null;
+
+  return {
+    url: `${REQUEST_ORIGIN}${url.pathname}${url.search}`,
+    pathname: url.pathname,
+  };
+}
+
+/** 400 до чтения тела: невалидный Host/target не должен доходить до app. */
+function writeBadRequest(outgoing: ServerResponse, incoming: IncomingMessage): void {
+  const requestId = createRequestId();
+  const raw = toRawErrorResponse(
+    new HttpError(400, 'Некорректный HTTP-запрос', { code: 'bad_request' }),
+    requestId,
+    defaultMessages,
+  );
+
+  outgoing.statusCode = raw.status;
+  for (const [key, value] of raw.headers) outgoing.setHeader(key, value);
+  outgoing.setHeader('x-request-id', requestId);
+  outgoing.setHeader('connection', 'close');
+  outgoing.end(typeof raw.body === 'string' ? raw.body : undefined, () => {
+    incoming.destroy();
+  });
+}
+
+/** Адрес из X-Forwarded-For: только валидный IP, опционально с портом. */
+function parseForwardedIp(raw: string): string | null {
+  const value = raw.trim();
+  if (value === '' || value.length > 64) return null;
+
+  const direct = isIP(value);
+  if (direct !== 0) return normalizeIp(value);
+
+  if (value.startsWith('[')) {
+    const bracketed = /^\[([^\]]+)\](?::\d{1,5})?$/u.exec(value);
+    const inner = bracketed?.[1];
+    return inner !== undefined && isIP(inner) === 6 ? normalizeIp(inner) : null;
+  }
+
+  const ipv4Port = /^(\d{1,3}(?:\.\d{1,3}){3}):\d{1,5}$/u.exec(value);
+  const host = ipv4Port?.[1];
+  return host !== undefined && isIP(host) === 4 ? normalizeIp(host) : null;
 }
 
 function resolveClientIp(incoming: IncomingMessage, trusted: ReadonlySet<string>): string {
@@ -551,14 +698,13 @@ function resolveClientIp(incoming: IncomingMessage, trusted: ReadonlySet<string>
   // Прод-форма: HAProxy/nginx кладут ровно один адрес. Не аллоцируем
   // массивы/замыкания ради цепочки, которой нет.
   if (typeof raw === 'string' && !raw.includes(',')) {
-    const single = normalizeIp(raw.trim());
-    return single === '' ? peer : single;
+    return parseForwardedIp(raw) ?? peer;
   }
 
   const chain = (Array.isArray(raw) ? raw.join(',') : raw)
     .split(',')
-    .map((item) => normalizeIp(item.trim()))
-    .filter((item) => item !== '');
+    .map((item) => parseForwardedIp(item))
+    .filter((item): item is string => item !== null);
 
   chain.push(peer);
 
@@ -746,10 +892,34 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
       return;
     }
 
+    const hostResult = parseHostHeader(incoming.headers.host);
+    const target = canonicalTarget(incoming.url ?? '/');
+
+    if (!hostResult.ok || target === null) {
+      const body = JSON.stringify({
+        ok: false,
+        error: 'Некорректный HTTP-запрос',
+        code: 'bad_request',
+      });
+      socket.end(
+        `HTTP/1.1 400 Bad Request\r\nConnection: close\r\n` +
+          `Content-Type: application/json; charset=utf-8\r\n` +
+          `Content-Length: ${String(Buffer.byteLength(body))}\r\n\r\n${body}`,
+      );
+      return;
+    }
+
     const connection = connections.get(socket);
 
     const context: UpgradeContext = {
-      request: new FastRequest(incoming, null, resolveClientIp(incoming, trustedProxies)),
+      request: new FastRequest(
+        incoming,
+        null,
+        resolveClientIp(incoming, trustedProxies),
+        hostResult.host,
+        target.url,
+        target.pathname,
+      ),
       incoming,
       socket,
       head,

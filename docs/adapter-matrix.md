@@ -24,7 +24,9 @@
   `@angarika/core`, а не переносимость за пределы Node.
 - `@angarika/sqlite` требует **Node.js >= 24** и встроенного `node:sqlite`.
   Статус `node:sqlite` проверяется по документации той версии Node, на
-  которой работает приложение.
+  которой работает приложение. CI гоняет контрактный сьют на Node 24 и 26:
+  версия SQLite и API `node:sqlite` привязаны к версии Node, поэтому обе
+  линии должны оставаться зелёными.
 - `@angarika/node`, `@angarika/websocket`, `@angarika/mail` и
   `@angarika/client` также Node-пакеты; `@angarika/core`, `@angarika/react`
   и `@angarika/pwa` не импортируют `node:*`.

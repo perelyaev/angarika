@@ -212,6 +212,32 @@ describe('JWT HS256', () => {
     expect(verifyJwt(token, key, nodeCrypto, { now, audience: 'other-api' })).toBeNull();
   });
 
+  it('nbf: будущий токен отклоняется, прошлый принимается, мусор — null', () => {
+    const header = { alg: 'HS256', typ: 'JWT' };
+    const seconds = Math.floor(now / 1000);
+
+    const future = forge(header, { ...basePayload, nbf: seconds + 60 });
+    expect(verifyJwt(future, key, nodeCrypto, { now })).toBeNull();
+
+    const past = forge(header, { ...basePayload, nbf: seconds - 60 });
+    expect(verifyJwt(past, key, nodeCrypto, { now })).toEqual({
+      id: 'user-1',
+      roles: ['admin'],
+    });
+
+    const garbage = forge(header, { ...basePayload, nbf: 'soon' });
+    expect(verifyJwt(garbage, key, nodeCrypto, { now })).toBeNull();
+  });
+
+  it('crit отклоняется: расширений JWT нет', () => {
+    const token = forge(
+      { alg: 'HS256', typ: 'JWT', crit: ['exp'] },
+      { ...basePayload, exp: Math.floor(now / 1000) + 60 },
+    );
+
+    expect(verifyJwt(token, key, nodeCrypto, { now })).toBeNull();
+  });
+
   it('leeway принимает небольшой clock skew и не спасает сильно просроченный', () => {
     const exp = Math.floor(now / 1000);
     const token = forge({ alg: 'HS256', typ: 'JWT' }, { sub: 'user-1', exp: exp - 10 });

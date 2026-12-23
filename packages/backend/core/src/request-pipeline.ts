@@ -23,6 +23,7 @@ import type { Handler, Router } from './router.js';
 import type { StandardSchemaV1 } from './schema.js';
 import type { UpgradeDecision } from './ws.js';
 import { upgradeWebSocket } from './ws-upgrade.js';
+import { decodeParams } from './params.js';
 
 export interface RequestPipelineDeps {
   readonly router: Router;
@@ -78,11 +79,20 @@ export class RequestPipeline {
     const startedAt = Date.now();
     const requestId = inboundRequestId(request) ?? nextRequestId();
     const pathname = request.pathname ?? new URL(request.url).pathname;
-    const match = deps.router.match(request.method, pathname);
-    const ctx = new Context(request, match?.params ?? {}, requestId, deps.messages, deps.auth);
     const method = request.method;
+    let ctx: Context | undefined;
 
     try {
+      const match = deps.router.match(method, pathname);
+      const context = new Context(
+        request,
+        match === null ? {} : decodeParams(match.params, deps.messages),
+        requestId,
+        deps.messages,
+        deps.auth,
+      );
+      ctx = context;
+
       let result: unknown = NOT_HANDLED;
 
       const execute = async (): Promise<void> => {
@@ -93,24 +103,24 @@ export class RequestPipeline {
         }
 
         if (method !== 'GET' && method !== 'HEAD' && !deps.rawBodyHandlers.has(match.handler)) {
-          await ctx.parseBody();
+          await context.parseBody();
         }
 
         if (match.guards !== undefined) {
-          for (const guard of match.guards) guard.check(ctx);
+          for (const guard of match.guards) guard.check(context);
         }
 
         if (match.schemas !== undefined) {
-          validateSchemas(ctx, match.schemas, deps.validator, deps.messages);
+          validateSchemas(context, match.schemas, deps.validator, deps.messages);
         }
 
-        result = await match.handler(ctx);
+        result = await match.handler(context);
       };
 
       if (deps.middlewares.length === 0) {
         await execute();
       } else {
-        await runMiddleware(ctx, deps.middlewares, execute, deps.messages);
+        await runMiddleware(context, deps.middlewares, execute, deps.messages);
       }
 
       if (
@@ -127,7 +137,7 @@ export class RequestPipeline {
         result === NOT_HANDLED
           ? { status: 204, headers: [['x-request-id', requestId]], body: null }
           : toRawResponse(result, requestId),
-        ctx.responseHeaders,
+        context.responseHeaders,
       );
 
       if (deps.logger !== nullLogger || deps.metrics !== undefined) {
@@ -148,7 +158,7 @@ export class RequestPipeline {
         error instanceof MethodNotAllowedError
           ? { ...raw, headers: [...raw.headers, ['allow', error.allowed.join(', ')] as const] }
           : raw;
-      const response = mergeResponseHeaders(withAllow, ctx.responseHeaders);
+      const response = mergeResponseHeaders(withAllow, ctx?.responseHeaders ?? {});
 
       if (deps.logger !== nullLogger || deps.metrics !== undefined) {
         this.#logRequest({

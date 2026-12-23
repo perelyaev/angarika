@@ -50,6 +50,20 @@ serve(app, { port: 3000, richRequest: true });
 
 Use `richRequest: true` for the full `Request`; there is no second flag.
 
+## Host and request target
+
+`Host` never shapes the path: `request.url` is built from a constant
+`http://localhost` origin, and the header is exposed as untrusted `ctx.host`
+(lowercased, with the port). A syntactically invalid Host — credentials,
+slashes, port above 65535, unbalanced IPv6 brackets — is rejected with `400`
+in both modes, before the app sees the request.
+
+Both modes canonicalize the request target with the same URL parser. `.`/`..`
+segments and their percent-encoded forms are normalized identically, so a
+wildcard handler never receives `../../etc/passwd` as `ctx.params['*']`.
+Named path parameters are decoded once (malformed encoding is a `400`); the
+wildcard stays raw.
+
 ## Server timeouts
 
 Defaults match Node: `keepAliveTimeout` 5 s, `headersTimeout` 60 s,

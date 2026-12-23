@@ -43,8 +43,10 @@ export class SqliteStorage implements StoragePort {
   readonly #stmtHas: Prepared;
   readonly #stmtKeys: Prepared;
   readonly #stmtKeysPrefix: Prepared;
+  readonly #stmtKeysPrefixOpen: Prepared;
   readonly #stmtClear: Prepared;
   readonly #stmtClearPrefix: Prepared;
+  readonly #stmtClearPrefixOpen: Prepared;
   readonly #stmtSweep: Prepared;
   readonly #stmtCount: Prepared;
 
@@ -89,8 +91,14 @@ export class SqliteStorage implements StoragePort {
        WHERE key >= ? AND key < ? AND (expires_at IS NULL OR expires_at > ?)
        ORDER BY key`,
     );
+    this.#stmtKeysPrefixOpen = this.#db.prepare(
+      `SELECT key FROM kv
+       WHERE key >= ? AND (expires_at IS NULL OR expires_at > ?)
+       ORDER BY key`,
+    );
     this.#stmtClear = this.#db.prepare('DELETE FROM kv');
     this.#stmtClearPrefix = this.#db.prepare('DELETE FROM kv WHERE key >= ? AND key < ?');
+    this.#stmtClearPrefixOpen = this.#db.prepare('DELETE FROM kv WHERE key >= ?');
     this.#stmtSweep = this.#db.prepare(
       'DELETE FROM kv WHERE expires_at IS NOT NULL AND expires_at <= ?',
     );
@@ -157,10 +165,13 @@ export class SqliteStorage implements StoragePort {
   }
 
   keys(prefix = ''): Promise<readonly string[]> {
+    const upper = prefix === '' ? '' : prefixUpperBound(prefix);
     const rows =
       prefix === ''
         ? this.#stmtKeys.all(Date.now())
-        : this.#stmtKeysPrefix.all(prefix, `${prefix}\uffff`, Date.now());
+        : upper === ''
+          ? this.#stmtKeysPrefixOpen.all(prefix, Date.now())
+          : this.#stmtKeysPrefix.all(prefix, upper, Date.now());
 
     return Promise.resolve(rows.map((row) => (row as { key: string }).key));
   }
@@ -171,7 +182,12 @@ export class SqliteStorage implements StoragePort {
       return Promise.resolve();
     }
 
-    this.#stmtClearPrefix.run(prefix, `${prefix}\uffff`);
+    const upper = prefixUpperBound(prefix);
+    if (upper === '') {
+      this.#stmtClearPrefixOpen.run(prefix);
+    } else {
+      this.#stmtClearPrefix.run(prefix, upper);
+    }
 
     return Promise.resolve();
   }
@@ -195,6 +211,31 @@ export class SqliteStorage implements StoragePort {
   #deleteKey(key: string): void {
     this.#stmtDelete.run(key);
   }
+}
+
+/**
+ * Наименьшая строка, которая больше любого продолжения `prefix`.
+ *
+ * `prefix + '\uffff'` не работает: U+FFFF не максимум (эмодзи, CJK Ext-B),
+ * а продолжение с самим U+FFFF вообще выпадает из диапазона. Инкремент
+ * последней code point даёт точную границу; для префикса из U+10FFFF —
+ * открытый диапазон `key >= prefix`.
+ */
+function prefixUpperBound(prefix: string): string {
+  const points = Array.from(prefix);
+
+  for (let index = points.length - 1; index >= 0; index -= 1) {
+    const point = points[index];
+    if (point === undefined) continue;
+
+    const codePoint = point.codePointAt(0);
+    if (codePoint === undefined || codePoint === 0x10ffff) continue;
+
+    points[index] = String.fromCodePoint(codePoint + 1);
+    return points.slice(0, index + 1).join('');
+  }
+
+  return '';
 }
 
 export function createStorage(options: SqliteStorageOptions = {}): SqliteStorage {
