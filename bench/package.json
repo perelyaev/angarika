@@ -13,7 +13,7 @@
     "@angarika/hub": "workspace:*",
     "@angarika/websocket": "workspace:*",
     "@angarika/db": "workspace:*",
-    "@hono/node-server": "^2.1.11",
+    "@hono/node-server": "^2.1.13",
     "@types/autocannon": "^7.12.7",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
