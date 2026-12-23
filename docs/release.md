@@ -64,6 +64,25 @@ create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптер React еде
 5. Тег создавайте только после того, как все пакеты из `PUBLISH_ORDER` показывают нужную
    версию; иначе тег будет указывать на неполный релиз.
 
+### Публикация из CI (provenance)
+
+Для supply-chain предпочтителен релиз из GitHub Actions, а не с локальной
+машины: npm тогда прикладывает provenance-attestation к каждому tarball.
+
+1. В настройках пакета на npmjs.com добавьте **Trusted Publisher**:
+   GitHub, репозиторий `perelyaev/angarika`, workflow `publish.yml`.
+   Либо заведите секрет `NPM_TOKEN` (granular, publish на `@angarika/*` и
+   `create-angarika`) — workflow использует его как fallback.
+2. Создайте GitHub Release (или запустите workflow `Publish` вручную).
+   Он ставит зависимости, прогоняет `pnpm verify` и вызывает
+   `scripts/publish-ci.mjs`.
+3. Скрипт идёт по `PUBLISH_ORDER`, пропускает уже опубликованные версии,
+   публикует остальные с `--provenance` и ждёт подтверждения tarball в
+   registry. Версия берётся из корневого `package.json`.
+
+Локальный `release.mjs --publish` остаётся запасным путём; не запускайте его
+параллельно с workflow — `concurrency` в workflow сериализует только CI-запуски.
+
 ### Токен npm: где взять
 
 Публикация идёт от аккаунта, у которого есть права на `@angarika/*` и

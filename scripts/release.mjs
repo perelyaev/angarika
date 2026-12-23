@@ -538,7 +538,7 @@ async function main() {
   console.log(`готово: ${version}`);
 }
 
-export { isPublished, verifyTarball, waitForPublished };
+export { isPublished, PUBLISH_ORDER, verifyTarball, waitForPublished };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   main().catch((error) => {
