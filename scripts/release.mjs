@@ -116,7 +116,7 @@ function envMs(name, fallback) {
 }
 
 /** Пост-проверка публикации: registry/CDN может отставать на минуты. */
-const VERIFY_TIMEOUT_MS = envMs('RELEASE_VERIFY_TIMEOUT_MS', 300_000);
+const VERIFY_TIMEOUT_MS = envMs('RELEASE_VERIFY_TIMEOUT_MS', 600_000);
 const VERIFY_INTERVAL_MS = envMs('RELEASE_VERIFY_INTERVAL_MS', 2_000);
 
 function exec(command, args) {
@@ -454,6 +454,15 @@ async function main() {
   // в публикуемых пакетах.
   console.log('build...');
   runPnpm(['-r', 'build']);
+
+  // VERSION попадает в .d.ts ядра, поэтому golden и api-reference надо
+  // пересобрать до релизного коммита: иначе CI падает уже после тега.
+  for (const script of ['check-public-api.mjs', 'api-reference.mjs']) {
+    const path = join(ROOT, 'scripts', script);
+    if (existsSync(path)) {
+      execFileSync(process.execPath, [path, '--update'], { cwd: ROOT, stdio: 'inherit' });
+    }
+  }
 
   const changelogPath = join(ROOT, 'CHANGELOG.md');
   const header = '# Changelog\n\n';
