@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { createConnection as netConnect, type Socket } from 'node:net';
+import { createConnection as netConnect, isIP, type Socket } from 'node:net';
 import { hostname } from 'node:os';
 import { createInterface, type Interface } from 'node:readline';
 import { connect as tlsConnect, type TLSSocket } from 'node:tls';
@@ -142,7 +142,13 @@ function connectTls(
   rejectUnauthorized: boolean,
 ): Promise<TLSSocket> {
   return new Promise((resolve, reject) => {
-    const socket = tlsConnect({ host, port, servername: host, rejectUnauthorized });
+    const servername = serverNameOf(host);
+    const socket = tlsConnect({
+      host,
+      port,
+      ...(servername === undefined ? {} : { servername }),
+      rejectUnauthorized,
+    });
     socket.setTimeout(timeoutMs, () => {
       socket.destroy(new Error('SMTP: TLS timeout'));
     });
@@ -160,7 +166,12 @@ function upgradeTls(
   rejectUnauthorized: boolean,
 ): Promise<TLSSocket> {
   return new Promise((resolve, reject) => {
-    const secured = tlsConnect({ socket, servername: host, rejectUnauthorized });
+    const servername = serverNameOf(host);
+    const secured = tlsConnect({
+      socket,
+      ...(servername === undefined ? {} : { servername }),
+      rejectUnauthorized,
+    });
     secured.setTimeout(timeoutMs, () => {
       secured.destroy(new Error('SMTP: TLS timeout'));
     });
@@ -169,6 +180,14 @@ function upgradeTls(
     });
     secured.once('error', reject);
   });
+}
+
+/**
+ * SNI для TLS: Node 26 отклоняет IP-адрес в `servername` (ERR_INVALID_ARG_VALUE).
+ * Для IP SNI не нужен — проверка сертификата идёт по IP SAN.
+ */
+function serverNameOf(host: string): string | undefined {
+  return isIP(host) === 0 ? host : undefined;
 }
 
 async function ehlo(
