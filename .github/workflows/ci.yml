@@ -26,4 +26,15 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm verify
+
+      - name: Run pnpm verify
+        shell: bash
+        run: pnpm verify 2>&1 | tee verify.log
+
+      # Логи workflow-run анонимно недоступны; хвост verify.log уходит в
+      # аннотацию check-run, которую видно через API и в UI.
+      - name: Report verify failure
+        if: failure()
+        shell: bash
+        run: |
+          echo "::error title=verify failed::$(tail -n 40 verify.log | tr '\n' '|' | cut -c1-3500)"
