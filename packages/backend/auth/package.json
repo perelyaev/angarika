@@ -1,6 +1,6 @@
 {
   "name": "@angarika/auth",
-  "version": "2.2.4",
+  "version": "3.0.0",
   "private": false,
   "description": "JWT HS256 и AuthPort для Angarika",
   "license": "MIT",
@@ -46,5 +46,6 @@
     "jwt",
     "hmac",
     "security"
-  ]
+  ],
+  "sideEffects": false
 }

@@ -192,6 +192,8 @@ async function snapshot() {
       if (subpath === './package.json') continue;
       const target = importTarget(value);
       if (target === null) {
+        // CSS-ассет — не JS-вход; его наличие проверяет check:packages.
+        if (typeof value === 'string' && /\.css$/u.test(value)) continue;
         problems.push(`${name}: exports["${subpath}"] без import/default`);
         continue;
       }

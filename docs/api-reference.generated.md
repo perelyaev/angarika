@@ -8,7 +8,7 @@
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `createJwtAuth`, `decodeBase64Url`, `encodeBase64Url`, `jwtAuth`, `signJwt`, `verifyJwt` | `JwtAuthOptions`, `JwtSignOptions`, `JwtVerifyOptions` |
+| `.` | `createJwtAuth`, `decodeBase64Url`, `encodeBase64Url`, `signJwt`, `verifyJwt` | `JwtAuthOptions`, `JwtSignOptions`, `JwtVerifyOptions` |
 
 ## @angarika/cli
 
@@ -58,7 +58,7 @@
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `listen`, `nodeCrypto`, `resolvePath`, `serve`, `serveStatic`, `startMetricsServer`, `stderrLogger` | `CryptoPort`, `HealthOptions`, `ListenHandle`, `ListenOptions`, `ListenStats`, `MetricsServer`, `ResolveResult`, `ServeStaticOptions`, `ShutdownOptions`, `ShutdownResult`, `SocketState`, `StderrLoggerOptions`, `UpgradeContext`, `UpgradeListener` |
+| `.` | `nodeCrypto`, `resolvePath`, `serve`, `serveStatic`, `startMetricsServer`, `stderrLogger` | `CryptoPort`, `HealthOptions`, `ListenHandle`, `ListenOptions`, `ListenStats`, `MetricsServer`, `ResolveResult`, `ServeStaticOptions`, `ShutdownOptions`, `ShutdownResult`, `SocketState`, `StderrLoggerOptions`, `UpgradeContext`, `UpgradeListener` |
 | `./testing` | `createHttpContractApp`, `describeHttpTransportContract` | `HttpTransportFactory`, `HttpTransportHarness` |
 
 ## @angarika/openapi
@@ -71,8 +71,8 @@
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `DEFAULT_BLOCKED_HEADERS`, `DEFAULT_NETWORK_ONLY`, `REQUEST_ID_PATTERN`, `buildManifest`, `buildServiceWorker`, `classifyResponse`, `computeBackoff`, `createMemoryOfflineStore`, `createOfflineQueue`, `filterHeaders`, `generateRequestId`, `openIndexedDbOfflineStore`, `openOfflineQueue`, `parseRetryAfter` | `CacheMode`, `CacheRoute`, `LockManagerLike`, `NewMutation`, `OfflineListOptions`, `OfflineMethod`, `OfflineMutationInput`, `OfflineMutationRecord`, `OfflineQueue`, `OfflineQueueOptions`, `OfflineQueueRuntimeOptions`, `OfflineStatus`, `OfflineStore`, `OpenOfflineQueueOptions`, `PwaIcon`, `PwaManifestConfig`, `ReplayResult`, `ServiceWorkerOptions` |
-| `./cli` | `PWA_APP_REGISTRATION`, `PWA_CHECK_SCRIPT`, `PWA_CHECK_TEMPLATE`, `PWA_DEPENDENCY_RANGE`, `PWA_MODULE_TEMPLATE`, `PWA_OFFLINE_HTML`, `PWA_ROUTES`, `PWA_TSX_RANGE`, `pwaFiles` | — |
+| `.` | `DEFAULT_BLOCKED_HEADERS`, `DEFAULT_NETWORK_ONLY`, `REQUEST_ID_PATTERN`, `buildManifest`, `buildServiceWorker`, `createMemoryOfflineStore`, `createOfflineQueue`, `openIndexedDbOfflineStore`, `openOfflineQueue` | `CacheMode`, `CacheRoute`, `LockManagerLike`, `NewMutation`, `OfflineListOptions`, `OfflineMethod`, `OfflineMutationInput`, `OfflineMutationRecord`, `OfflineQueue`, `OfflineQueueOptions`, `OfflineQueueRuntimeOptions`, `OfflineStatus`, `OfflineStore`, `OpenOfflineQueueOptions`, `PwaIcon`, `PwaManifestConfig`, `ReplayResult`, `ServiceWorkerOptions` |
+| `./cli` | `PWA_APP_REGISTRATION`, `PWA_CHECK_SCRIPT`, `PWA_DEPENDENCY_RANGE`, `PWA_ROUTES`, `PWA_TSX_RANGE`, `pwaFiles` | — |
 
 ## @angarika/react
 
@@ -99,11 +99,18 @@
 | --- | --- | --- |
 | `.` | `MemoryMail`, `MemoryMigrationStore`, `MemorySocket`, `MemoryTransport`, `createMemoryMail`, `createMemoryMigrationStore`, `describeAtLeastOnceQueueContract`, `describeDeadLetterQueueContract`, `describeMailContract`, `describeMigrationStoreContract`, `describeQueuePortContract`, `describeRateLimitContract`, `describeStorageContract` | `AtLeastOnceQueueHarness`, `AtLeastOnceQueueInstance`, `ClockLike`, `CreateOptions`, `DeadLetterEntryLike`, `DeadLetterPageLike`, `DeadLetterQueueHarness`, `DeadLetterQueueInstance`, `MailContractFactory`, `MailContractHarness`, `MailMessageLike`, `MailPortLike`, `MemoryMailOptions`, `MigrationDriverLike`, `MigrationRecordLike`, `MigrationStoreContractOptions`, `MigrationStoreLike`, `QueueConsumerLike`, `QueueHarness`, `QueueInstance`, `QueuePortFactory`, `QueuePortLike`, `QueueStatsLike`, `QueueTaskLike`, `RateLimitContractOptions`, `StorageContractOptions`, `UpgradeResult` |
 
+## @angarika/ui
+
+| Подпуть | Runtime | Типы |
+| --- | --- | --- |
+| `.` | `Alert`, `AlertDescription`, `AlertTitle`, `Badge`, `Button`, `Card`, `CardContent`, `CardDescription`, `CardFooter`, `CardHeader`, `CardTitle`, `Input`, `Label`, `Separator`, `Skeleton`, `Spinner`, `Textarea`, `cn` | `AlertProps`, `AlertVariant`, `BadgeProps`, `BadgeVariant`, `ButtonProps`, `ButtonSize`, `ButtonVariant`, `CardDescriptionProps`, `CardProps`, `CardTitleProps`, `InputProps`, `LabelProps`, `SeparatorProps`, `SkeletonProps`, `SpinnerProps`, `TextareaProps` |
+| `./cli` | `UI_DIR`, `uiFiles` | — |
+
 ## @angarika/websocket
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `WsSocket`, `upgradeWebSockets`, `websocket` | `WebSocketOptions`, `WebSocketRuntimeOptions`, `WsSocketOptions` |
+| `.` | `WsSocket`, `websocket` | `WebSocketOptions`, `WebSocketRuntimeOptions`, `WsSocketOptions` |
 | `./testing` | `createWebSocketContractApp`, `describeWebSocketTransportContract` | `WsConnectionLike`, `WsTransportFactory`, `WsTransportHarness` |
 
 ## create-angarika

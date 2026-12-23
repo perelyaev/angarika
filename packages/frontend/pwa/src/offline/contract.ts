@@ -81,8 +81,8 @@ export interface OfflineQueueOptions {
 }
 
 /**
- * @deprecated Внутренний helper очереди; не входит в поддерживаемый контракт
- * и будет удалён из root-экспортов в 2.0.0. Используйте `requestId`/`requestIdFactory`.
+ * Внутренний helper очереди: публичным контрактом не является.
+ * Используйте `requestId`/`requestIdFactory`.
  */
 export function generateRequestId(seq: number): string {
   const uuid =
@@ -105,8 +105,8 @@ export function hashBody(body: string | Uint8Array): string {
 }
 
 /**
- * @deprecated Внутренний helper очереди; не входит в поддерживаемый контракт
- * и будет удалён из root-экспортов в 2.0.0. Используйте `openOfflineQueue`.
+ * Внутренний helper очереди: публичным контрактом не является.
+ * Используйте `openOfflineQueue`.
  */
 export function filterHeaders(
   headers: Readonly<Record<string, string>> | undefined,
@@ -142,8 +142,8 @@ export interface RetryAfter {
 }
 
 /**
- * @deprecated Внутренний helper очереди; не входит в поддерживаемый контракт
- * и будет удалён из root-экспортов в 2.0.0. Используйте `openOfflineQueue`.
+ * Внутренний helper очереди: публичным контрактом не является.
+ * Используйте `openOfflineQueue`.
  */
 export function classifyResponse(status: number): RetryAfter {
   if (status >= 200 && status < 300) return { status, reason: '', retry: false };
@@ -164,8 +164,8 @@ export function classifyResponse(status: number): RetryAfter {
 /**
  * Retry-After: секунды или HTTP-дата; иначе undefined.
  *
- * @deprecated Внутренний helper очереди; не входит в поддерживаемый контракт
- * и будет удалён из root-экспортов в 2.0.0. Используйте `openOfflineQueue`.
+ * Внутренний helper очереди: публичным контрактом не является.
+ * Используйте `openOfflineQueue`.
  */
 export function parseRetryAfter(value: string | null, nowMs: number): number | undefined {
   if (value === null) return undefined;
@@ -178,8 +178,8 @@ export function parseRetryAfter(value: string | null, nowMs: number): number | u
 }
 
 /**
- * @deprecated Внутренний helper очереди; не входит в поддерживаемый контракт
- * и будет удалён из root-экспортов в 2.0.0. Используйте `openOfflineQueue`.
+ * Внутренний helper очереди: публичным контрактом не является.
+ * Используйте `openOfflineQueue`.
  */
 export function computeBackoff(
   attempts: number,

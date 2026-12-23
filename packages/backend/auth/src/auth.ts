@@ -21,6 +21,15 @@ export function createJwtAuth(options: JwtAuthOptions): AuthPort {
     throw new RangeError('JWT HS256: ключ должен быть не короче 32 байт');
   }
 
+  // Fail-fast: кривая опция — ошибка конфигурации на старте, а не 500/401
+  // на первом запросе.
+  if (
+    options.leewaySeconds !== undefined &&
+    (!Number.isSafeInteger(options.leewaySeconds) || options.leewaySeconds < 0)
+  ) {
+    throw new RangeError('JWT: leewaySeconds должен быть неотрицательным целым');
+  }
+
   return {
     verify(token: string): Principal | null {
       return verifyJwt(token, options.key, options.crypto, {
@@ -32,6 +41,3 @@ export function createJwtAuth(options: JwtAuthOptions): AuthPort {
     },
   };
 }
-
-/** @deprecated Используйте createJwtAuth(); алиас сохранён для 2.x. */
-export const jwtAuth: typeof createJwtAuth = createJwtAuth;

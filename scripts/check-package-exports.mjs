@@ -20,6 +20,8 @@ const PACKAGE_DIRS = [
 
 const problems = [];
 let checked = 0;
+/** Ассеты (CSS) публикуются как есть: условия types/import к ним неприменимы. */
+const ASSET_SUBPATH = /\.css$/u;
 
 function isRecord(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -72,6 +74,26 @@ function checkConditionMap(packageName, subpath, value, packageDir) {
   }
 }
 
+/** CSS-подпуть: существует, лежит внутри пакета, но не обязан быть в dist. */
+function checkAssetTarget(packageName, label, target, packageDir) {
+  if (typeof target !== 'string' || !target.startsWith('./')) {
+    problems.push(`${packageName}: ${label} должен начинаться с "./"`);
+    return;
+  }
+
+  const resolved = resolve(packageDir, target);
+  const inside = relative(packageDir, resolved);
+
+  if (inside === '' || inside.startsWith('..')) {
+    problems.push(`${packageName}: ${label} выходит за границу пакета: ${target}`);
+    return;
+  }
+
+  if (!existsSync(resolved)) {
+    problems.push(`${packageName}: ${label} не найден: ${target} (сначала выполните pnpm build)`);
+  }
+}
+
 function checkPackage(packageDir, manifestPath) {
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   if (manifest.private === true) return;
@@ -114,6 +136,10 @@ function checkPackage(packageDir, manifestPath) {
 
   for (const [subpath, value] of Object.entries(exports)) {
     if (subpath === '.' || subpath === './package.json') continue;
+    if (typeof value === 'string' && ASSET_SUBPATH.test(subpath)) {
+      checkAssetTarget(name, `exports["${subpath}"]`, value, packageDir);
+      continue;
+    }
     checkConditionMap(name, subpath, value, packageDir);
   }
 

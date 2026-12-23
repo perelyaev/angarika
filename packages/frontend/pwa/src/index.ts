@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-deprecated -- root-экспорт внутренних helper'ов сохранён для 1.x совместимости */
 export { buildManifest, type PwaIcon, type PwaManifestConfig } from './manifest.js';
 export {
   buildServiceWorker,
@@ -10,11 +9,6 @@ export {
 export {
   DEFAULT_BLOCKED_HEADERS,
   REQUEST_ID_PATTERN,
-  classifyResponse,
-  computeBackoff,
-  filterHeaders,
-  generateRequestId,
-  parseRetryAfter,
   type OfflineMethod,
   type OfflineMutationInput,
   type OfflineMutationRecord,

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-deprecated -- внутренние helper'ы используются самой очередью */
 import {
   REQUEST_ID_PATTERN,
   classifyResponse,

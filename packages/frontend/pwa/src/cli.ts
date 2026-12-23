@@ -23,7 +23,7 @@ export const PWA_CHECK_SCRIPT = 'tsx scripts/pwa-check.ts';
 
 /** @deprecated Внутренний шаблон рецепта; используйте pwaFiles(). Удаляется из public exports в 3.0. */
 /** @internal Шаблон рецепта CLI; не публичный контракт. */
-export const PWA_OFFLINE_HTML = `<!doctype html>
+const PWA_OFFLINE_HTML = `<!doctype html>
 <html lang="ru">
 <head>
   <meta charset="utf-8">
@@ -51,7 +51,7 @@ export const PWA_OFFLINE_HTML = `<!doctype html>
 
 /** @deprecated Внутренний шаблон рецепта; используйте pwaFiles(). Удаляется из public exports в 3.0. */
 /** @internal Шаблон рецепта CLI; не публичный контракт. */
-export const PWA_MODULE_TEMPLATE = `/**
+const PWA_MODULE_TEMPLATE = `/**
  * PWA-маршруты Angarika. Сгенерировано командой angarika add pwa.
  *
  * registerPwa(app) подключает manifest.webmanifest, sw.js, /pwa-register.js,
@@ -224,7 +224,7 @@ export default registerPwa;
 
 /** @deprecated Внутренний шаблон рецепта; используйте pwaFiles(). Удаляется из public exports в 3.0. */
 /** @internal Шаблон рецепта CLI; не публичный контракт. */
-export const PWA_CHECK_TEMPLATE = `/**
+const PWA_CHECK_TEMPLATE = `/**
  * Smoke-проверка PWA-контракта. Сгенерировано командой angarika add pwa.
  * Запуск: npm run pwa:check (или pnpm pwa:check) после установки зависимостей.
  */

@@ -81,13 +81,17 @@ export interface ListenOptions {
    * false (дефолт) — только method/url/pathname/headers/text().
    */
   richRequest?: boolean;
-  /**
-   * Legacy alias: fast: true — дефолт, fast: false — богатый Request.
-   * Новый код использует richRequest; при конфликте rich выигрывает.
-   */
-  fast?: boolean;
   /** Сколько ждать in-flight при shutdown. По умолчанию 10 секунд. */
   shutdownTimeout?: number;
+  /**
+   * keep-alive соединения. По умолчанию 5 с (как в Node). За прокси с
+   * таймаутом 60 с+ поднимите до 65 с, иначе прокси увидит обрыв раньше.
+   */
+  keepAliveTimeout?: number;
+  /** Тайм-аут заголовков. По умолчанию 60 с и обязан быть больше keepAlive. */
+  headersTimeout?: number;
+  /** Тайм-аут всего запроса. По умолчанию 300 с; 0 — отключить. */
+  requestTimeout?: number;
   /**
    * Точные IP reverse-proxy, которым доверяем X-Forwarded-For.
    * Пусто (по умолчанию) — заголовок игнорируется. CIDR — в v1.x.
@@ -140,6 +144,14 @@ export type UpgradeListener = (context: UpgradeContext) => Promise<void> | void;
  * Лимит проверяется до накопления: превышение не оставляет тело в памяти.
  */
 const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
+
+/**
+ * База для `request.url`. Хост ядру не нужен: pathname берётся из сырого
+ * `incoming.url`, а абсолютный URL в контракте не участвует. Собирать URL из
+ * заголовка Host нельзя — `Host: a/secret` подмешивается в путь и меняет
+ * маршрут в rich-режиме. Реальный хост отдаём отдельно, как `ctx.host`.
+ */
+const REQUEST_ORIGIN = 'http://localhost';
 
 type BodyResult = { ok: true; body: Buffer | null } | { ok: false; tooLarge: true };
 
@@ -264,18 +276,19 @@ async function handleRequest(
 
   const body = bodyResult.body;
 
-  const request = new Request(
-    `http://${incoming.headers.host ?? 'localhost'}${incoming.url ?? '/'}`,
-    {
-      method,
-      headers: toHeaders(incoming),
-      ...(body !== null && body.length > 0 ? { body } : {}),
-      duplex: 'half',
-    },
-  );
+  const request = new Request(`${REQUEST_ORIGIN}${incoming.url ?? '/'}`, {
+    method,
+    headers: toHeaders(incoming),
+    ...(body !== null && body.length > 0 ? { body } : {}),
+    duplex: 'half',
+  });
   // Request — платформенный объект; ip кладём own-свойством, чтобы ядро
   // видело клиента без отдельного порта.
   Object.defineProperty(request, 'ip', { value: ip, enumerable: false });
+  Object.defineProperty(request, 'host', {
+    value: sanitizeHost(incoming.headers.host),
+    enumerable: false,
+  });
 
   const response = await app.fetch(request);
   const skipBody = method === 'HEAD' || response.body === null;
@@ -330,6 +343,7 @@ class FastRequest implements RequestLike {
   readonly url: string;
   readonly method: string;
   readonly ip: string;
+  readonly host: string | null;
   readonly pathname: string;
 
   readonly #rawHeaders: IncomingHttpHeaders;
@@ -340,11 +354,12 @@ class FastRequest implements RequestLike {
     this.#rawHeaders = incoming.headers;
     this.#body = body;
     this.ip = ip;
+    this.host = sanitizeHost(incoming.headers.host);
 
     const rawUrl = incoming.url ?? '/';
     const queryIndex = rawUrl.indexOf('?');
 
-    this.url = `http://${incoming.headers.host ?? 'localhost'}${rawUrl}`;
+    this.url = `${REQUEST_ORIGIN}${rawUrl}`;
     // Путь отдаём готовым: ядру не нужно парсить URL ради pathname.
     this.pathname = queryIndex === -1 ? rawUrl : rawUrl.slice(0, queryIndex);
     this.method = incoming.method ?? 'GET';
@@ -511,6 +526,20 @@ function normalizeIp(ip: string): string {
   return ip.startsWith('::ffff:') ? ip.slice('::ffff:'.length) : ip;
 }
 
+/**
+ * Host -> ctx.host. Допускаем только то, что бывает в authority: буквы,
+ * цифры, точка, дефис, двоеточие (порт) и IPv6-скобки. Всё остальное —
+ * null: контролируемая строка не должна попадать в ответы и ссылки.
+ */
+function sanitizeHost(value: string | string[] | undefined): string | null {
+  if (typeof value !== 'string') return null;
+
+  const host = value.trim().toLowerCase();
+  if (host === '' || host.length > 253) return null;
+
+  return /^[a-z0-9.:[\]]+$/u.test(host) ? host : null;
+}
+
 function resolveClientIp(incoming: IncomingMessage, trusted: ReadonlySet<string>): string {
   const peer = normalizeIp(incoming.socket.remoteAddress ?? '');
 
@@ -603,20 +632,15 @@ function applySecurityHeaders(outgoing: ServerResponse): void {
  * опционален: Bun/Deno используют своё, а те, кому не нужен сервер (CF Workers,
  * тесты), не тащат node:http вообще.
  *
- * `serve()` — основная точка входа; `listen` оставлен deprecated-алиасом.
+ * `serve()` — единственная точка входа.
  */
 export function serve(app: App, options: ListenOptions = {}): ListenHandle {
-  if (options.fast !== undefined && options.richRequest !== undefined) {
-    app.logger.warn('serve.flags.conflict', {
-      fast: options.fast,
-      richRequest: options.richRequest,
-    });
-  }
-
-  // richRequest выигрывает: явный opt-in на богатый режим сильнее старого alias.
-  const richRequest = options.richRequest === true || options.fast === false;
+  const richRequest = options.richRequest === true;
   const run = richRequest ? handleRequest : handleRequestFast;
   const shutdownTimeout = options.shutdownTimeout ?? 10_000;
+  const keepAliveTimeout = options.keepAliveTimeout ?? 5_000;
+  const headersTimeout = options.headersTimeout ?? 60_000;
+  const requestTimeout = options.requestTimeout ?? 300_000;
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
   const maxHeaderBytes = options.maxHeaderBytes ?? 16 * 1024;
   const securityHeaders = options.securityHeaders !== false;
@@ -639,6 +663,18 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
 
   if (!Number.isSafeInteger(maxHeaderBytes) || maxHeaderBytes < 1024) {
     throw new TypeError('serve: maxHeaderBytes должен быть целым >= 1024');
+  }
+
+  if (!Number.isSafeInteger(keepAliveTimeout) || keepAliveTimeout < 0) {
+    throw new TypeError('serve: keepAliveTimeout должен быть неотрицательным целым');
+  }
+
+  if (!Number.isSafeInteger(headersTimeout) || headersTimeout <= keepAliveTimeout) {
+    throw new TypeError('serve: headersTimeout должен быть целым и больше keepAliveTimeout');
+  }
+
+  if (!Number.isSafeInteger(requestTimeout) || requestTimeout < 0) {
+    throw new TypeError('serve: requestTimeout должен быть неотрицательным целым');
   }
 
   // Реестр соединений: closeIdleConnections не знает ни про наши стримы, ни
@@ -676,6 +712,10 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
         if (connection) connection.state = 'idle';
       });
   });
+
+  server.keepAliveTimeout = keepAliveTimeout;
+  server.headersTimeout = headersTimeout;
+  server.requestTimeout = requestTimeout;
 
   server.on('connection', (socket: Socket) => {
     connections.set(socket, { state: 'idle' });
@@ -859,9 +899,3 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
     },
   };
 }
-
-/**
- * @deprecated Переименовано в `serve()`; алиас сохранён для обратной
- * совместимости и будет удалён в следующем мажорном релизе.
- */
-export const listen: typeof serve = serve;

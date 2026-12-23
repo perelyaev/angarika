@@ -30,6 +30,6 @@ app.post('/validated', {
   handler: (ctx) => ctx.body,
 });
 
-// Тот же код, что angarika.ts, но с включённым быстрым путём:
+// Тот же код, что angarika.ts, но с быстрым путём по умолчанию:
 // без настоящего Request и без Response на каждый запрос.
-serve(app, { port, fast: true });
+serve(app, { port });

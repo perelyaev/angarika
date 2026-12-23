@@ -1,6 +1,6 @@
 {
   "name": "create-angarika",
-  "version": "2.2.4",
+  "version": "3.0.0",
   "private": false,
   "description": "Создание приложения Angarika: npm create angarika",
   "license": "MIT",
@@ -16,10 +16,13 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "vitest": "3.2.4"
+    "vitest": "3.2.4",
+    "@types/node": "^26.6.11",
+    "typescript": "5.9.3"
   },
   "repository": {
     "type": "git",
@@ -35,5 +38,9 @@
     "create",
     "scaffold",
     "template"
-  ]
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24"
+  }
 }

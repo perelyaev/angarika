@@ -29,6 +29,7 @@
 - [MCP-инструменты из IR](https://github.com/perelyaev/angarika/blob/main/docs/mcp.md): mcp
 - [Metrics: Prometheus без зависимостей](https://github.com/perelyaev/angarika/blob/main/docs/metrics.md): metrics
 - [Миграция на Angarika 2.0](https://github.com/perelyaev/angarika/blob/main/docs/migration-2.0.md): migration-2.0
+- [Переход с 2.x на 3.0](https://github.com/perelyaev/angarika/blob/main/docs/migration-3.0.md): migration-3.0
 - [Миграции и сиды](https://github.com/perelyaev/angarika/blob/main/docs/migrations.md): migrations
 - [Рендер страниц `page.tsx` и `page.md`](https://github.com/perelyaev/angarika/blob/main/docs/page-render.md): page-render
 - [Product v1.0: safety and operations decisions](https://github.com/perelyaev/angarika/blob/main/docs/product-v1.md): product-v1
@@ -62,6 +63,7 @@
 - [@angarika/render](https://www.npmjs.com/package/@angarika/render): SSR-рендер страниц Angarika: createPageHandler, layouts, markdown и сборка app/ через esbuild/marked
 - [@angarika/sqlite](https://www.npmjs.com/package/@angarika/sqlite): SQLite-адаптеры Angarika: очередь, KV-хранилище и драйвер миграций на node:sqlite
 - [@angarika/testing](https://www.npmjs.com/package/@angarika/testing): Тестовые контракт-сьюты Angarika: транспорт, storage, rate-limit и очередь
+- [@angarika/ui](https://www.npmjs.com/package/@angarika/ui): React UI-кит Angarika: доступные компоненты и CSS-токены без runtime-зависимостей
 - [@angarika/websocket](https://www.npmjs.com/package/@angarika/websocket): WebSocket-транспорт Angarika для Node на основе ws
 - [create-angarika](https://www.npmjs.com/package/create-angarika): Создание приложения Angarika: npm create angarika
 

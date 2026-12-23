@@ -88,6 +88,14 @@ export function verifyJwt(
   crypto: CryptoPort,
   options: JwtVerifyOptions = {},
 ): Principal | null {
+  const leeway = options.leewaySeconds ?? 0;
+
+  // Опция проверяется до разбора токена: невалидная конфигурация не должна
+  // зависеть от содержимого запроса (мусорный токен не «лечит» ошибку опции).
+  if (!Number.isSafeInteger(leeway) || leeway < 0) {
+    throw new RangeError('JWT: leewaySeconds должен быть неотрицательным целым');
+  }
+
   if (typeof token !== 'string') return null;
 
   const parts = token.split('.');
@@ -123,15 +131,11 @@ export function verifyJwt(
   // формально «не истёк», но это не дата, а мусор; за 2^53 точность теряется.
   if (typeof expires !== 'number' || !Number.isSafeInteger(expires) || expires < 0) return null;
 
-  const leeway = options.leewaySeconds ?? 0;
-
-  if (!Number.isSafeInteger(leeway) || leeway < 0) {
-    throw new RangeError('JWT: leewaySeconds должен быть неотрицательным целым');
-  }
-
-  // Сравниваем в секундах, как NumericDate: умножение на 1000 уводило бы
-  // большие exp за 2^53 (Number.MAX_VALUE * 1000 = Infinity).
-  if (expires + leeway <= Math.floor((options.now ?? Date.now()) / 1000)) return null;
+  // Сравниваем в секундах, как NumericDate. `expires <= now - leeway`
+  // эквивалентно `expires + leeway <= now`, но не переполняется при
+  // expires = Number.MAX_SAFE_INTEGER.
+  const nowSeconds = Math.floor((options.now ?? Date.now()) / 1000);
+  if (expires <= nowSeconds - leeway) return null;
 
   if (options.issuer !== undefined && payload.iss !== options.issuer) return null;
 

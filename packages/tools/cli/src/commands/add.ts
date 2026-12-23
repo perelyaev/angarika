@@ -15,7 +15,7 @@ import { scanProjectRoutes } from '../project-routes.js';
 import { defineCommand, type Command, type CommandContext } from '../types.js';
 import { displayPath, isRecord } from '../util.js';
 import { legacyVueFiles, webPackageFiles } from '../web.js';
-import { uiPackageFiles } from '../ui.js';
+import { uiFiles } from '@angarika/ui/cli';
 
 /** Итоговая проверка проекта: doctor + PWA-контракт; появляется вместе с add pwa. */
 const DEPLOY_CHECK_SCRIPT = 'npm run doctor && npm run pwa:check';
@@ -333,7 +333,7 @@ async function runAddUi(context: CommandContext, project: ProjectManifest): Prom
   const dryRun = context.options['dry-run'] === true;
   const plan: UiFilePlan[] = [];
 
-  for (const [relative, content] of Object.entries(uiPackageFiles())) {
+  for (const [relative, content] of Object.entries(uiFiles())) {
     const path = join(project.dir, relative);
     const exists = await fileExists(path);
     let action: UiFileAction;

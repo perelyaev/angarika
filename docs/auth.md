@@ -9,7 +9,7 @@
   Отказ — `throw HttpError` (401/403), тексты из словаря сообщений (9a).
 - **`ctx.principal`** — ленивый геттер с кэшем на запрос: роуты без auth-логики
   не платят за `verify`, токен при этом валиден для любого роута.
-- **JWT HS256** (`@angarika/auth`): `signJwt`/`verifyJwt`/`createJwtAuth` (`jwtAuth` — deprecated alias),
+- **JWT HS256** (`@angarika/auth`): `signJwt`/`verifyJwt`/`createJwtAuth`,
   `exp` обязателен, `algorithm` — allowlist из одного значения.
 - **`nodeCrypto`** (`@angarika/node`): HMAC-SHA256 + `timingSafeEqual`.
 
@@ -22,6 +22,9 @@
 4. `exp` — обязателен, целое число секунд в безопасном диапазоне (`Number.isSafeInteger`,
    `Number.MAX_VALUE` — мусор, а не дата), не истёк с учётом `leewaySeconds`
    (по умолчанию 0; 30–60 с — разумная настройка для расхождения часов).
+   `leewaySeconds` валидируется до разбора токена и при создании
+   `createJwtAuth`: невалидное значение — `RangeError` на старте, а не
+   401/500 на первом запросе.
 5. `iss`/`aud` — проверяются только если заданы `issuer`/`audience`; не задал —
    поведение как раньше, ноль миграции. `aud` может быть строкой или массивом.
 6. `sub` и `roles`; `expiresInSeconds` в `signJwt` — положительное целое,

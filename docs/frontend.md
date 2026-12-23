@@ -1,6 +1,6 @@
 # Frontend-адаптер React
 
-Статус: `@angarika/react` опубликован в линии 2.x; Vue-адаптер удалён в 2.2.
+Статус: `@angarika/react` опубликован в линии 3.x; Vue-адаптер удалён в 2.2.
 Пакет peer-only и не тянет React в бэкенд. Документ фиксирует контракт:
 отмена запросов, SSR и границы ответственности между бэкендом и фронтендом.
 
@@ -28,9 +28,10 @@
 
 ## Пакеты
 
-| Пакет             | Peer               | Экспорт                                                                         |
-| ----------------- | ------------------ | ------------------------------------------------------------------------------- |
-| `@angarika/react` | `react >=18.2 <20` | `AngarikaProvider`, `useAngarika`, `useQuery`, `useMutation`, `useSubscription` |
+| Пакет             | Peer               | Экспорт                                                                                                    |
+| ----------------- | ------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `@angarika/react` | `react >=18.2 <20` | `AngarikaProvider`, `useAngarika`, `useQuery`, `useMutation`, `useSubscription`                            |
+| `@angarika/ui`    | `react >=18.2 <20` | `Button`, `Input`, `Textarea`, `Label`, `Card`, `Badge`, `Alert`, `Separator`, `Skeleton`, `Spinner`, `cn` |
 
 ## Отмена в сгенерированном клиенте
 

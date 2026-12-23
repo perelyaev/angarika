@@ -95,6 +95,49 @@ describe('generateClient', () => {
     expect(types).toContain('tags?: { id: number }[];');
   });
 
+  it('двоеточие в статическом сегменте не становится параметром', () => {
+    const app = createApp().get('/time/12:30', () => ({ ok: true }));
+    const generated = generateClient(app.routes(), { toJsonSchema });
+    const client = generated['client.ts'] ?? '';
+
+    expect(client).toContain('12:30');
+    expect(client).not.toContain('encodeURIComponent(30)');
+  });
+
+  it('схемы с разным порядком ключей дают один тип', () => {
+    const first = schema({
+      type: 'object',
+      properties: { a: { type: 'string' }, b: { type: 'number' } },
+    });
+    const second = schema({
+      properties: { b: { type: 'number' }, a: { type: 'string' } },
+      type: 'object',
+    });
+    const app = createApp()
+      .post('/one', { body: first, handler: () => ({}) })
+      .post('/two', { body: second, handler: () => ({}) });
+
+    const generated = generateClient(app.routes(), { toJsonSchema });
+    const types = generated['types.ts'] ?? '';
+
+    expect(types).toContain('PostOneBody');
+    expect(types).not.toContain('PostTwoBody');
+  });
+
+  it('ws.ts ловит битый JSON и закрывает сокет кодом 1007', () => {
+    const app = createApp().ws('/chat', {
+      messages: { outbound },
+      handler: () => undefined,
+    });
+
+    const generated = generateClient(app.routes(), { toJsonSchema });
+    const ws = generated['ws.ts'] ?? '';
+
+    expect(ws).toContain('try {');
+    expect(ws).toContain('1007');
+    expect(ws).toContain('handlers.onClose?.(1007');
+  });
+
   it('types.ts: query-поля опциональны, enum — union', () => {
     const types = files['types.ts'] ?? '';
 

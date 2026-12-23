@@ -7,6 +7,7 @@ import { nullLogger, type LoggerPort, type LogLevel } from './logger.js';
 import type { Messages } from './messages.js';
 import type { RequestMetricsPort } from './metrics.js';
 import { runMiddleware, type Middleware } from './middleware.js';
+import { MethodNotAllowedError } from './method-not-allowed.js';
 import type { ValidatorPort } from './ports.js';
 import {
   inboundRequestId,
@@ -85,16 +86,14 @@ export class RequestPipeline {
       let result: unknown = NOT_HANDLED;
 
       const execute = async (): Promise<void> => {
-        if (
-          method !== 'GET' &&
-          method !== 'HEAD' &&
-          !(match !== null && deps.rawBodyHandlers.has(match.handler))
-        ) {
-          await ctx.parseBody();
+        // 404/405 решаются до чтения тела: неизвестный маршрут не должен
+        // буферизовать тело и получать 400 за битый JSON вместо 404.
+        if (!match) {
+          throw this.#missError(pathname);
         }
 
-        if (!match) {
-          throw deps.notFound;
+        if (method !== 'GET' && method !== 'HEAD' && !deps.rawBodyHandlers.has(match.handler)) {
+          await ctx.parseBody();
         }
 
         if (match.guards !== undefined) {
@@ -144,10 +143,12 @@ export class RequestPipeline {
 
       return response;
     } catch (error) {
-      const response = mergeResponseHeaders(
-        toRawErrorResponse(error, requestId, deps.messages),
-        ctx.responseHeaders,
-      );
+      const raw = toRawErrorResponse(error, requestId, deps.messages);
+      const withAllow: RawResponse =
+        error instanceof MethodNotAllowedError
+          ? { ...raw, headers: [...raw.headers, ['allow', error.allowed.join(', ')] as const] }
+          : raw;
+      const response = mergeResponseHeaders(withAllow, ctx.responseHeaders);
 
       if (deps.logger !== nullLogger || deps.metrics !== undefined) {
         this.#logRequest({
@@ -184,6 +185,19 @@ export class RequestPipeline {
         error: error instanceof Error ? error.message : String(error),
       });
     }
+  }
+
+  /** Промах по методу: 405 + Allow, если путь существует; иначе 404. */
+  #missError(pathname: string): HttpError {
+    const allowed = this.#deps.router.allowedMethods(pathname);
+    // CORS ставит OPTIONS /* — глобальный preflight не должен превращать
+    // любой неизвестный путь в «существующий». 405 — только если путь
+    // поддерживает хотя бы один содержательный метод.
+    const meaningful = allowed.filter((method) => method !== 'OPTIONS');
+
+    return meaningful.length === 0
+      ? this.#deps.notFound
+      : new MethodNotAllowedError(this.#deps.messages.method_not_allowed, allowed);
   }
 
   #logRequest(entry: LogEntry): void {

@@ -1,6 +1,6 @@
 {
   "name": "@angarika/websocket",
-  "version": "2.2.4",
+  "version": "3.0.0",
   "private": false,
   "description": "WebSocket-транспорт Angarika для Node на основе ws",
   "license": "MIT",
@@ -33,7 +33,7 @@
     "ws": "^8.18.0"
   },
   "peerDependencies": {
-    "@angarika/core": "^2.2.4"
+    "@angarika/core": "^3.0.0"
   },
   "devDependencies": {
     "@angarika/testing": "workspace:^",
@@ -57,5 +57,9 @@
     "websocket",
     "ws",
     "server"
-  ]
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24"
+  }
 }

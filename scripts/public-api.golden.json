@@ -5,7 +5,6 @@
         "createJwtAuth",
         "decodeBase64Url",
         "encodeBase64Url",
-        "jwtAuth",
         "signJwt",
         "verifyJwt"
       ]
@@ -106,7 +105,6 @@
     },
     "@angarika/node": {
       ".": [
-        "listen",
         "nodeCrypto",
         "resolvePath",
         "serve",
@@ -122,7 +120,6 @@
     "@angarika/websocket": {
       ".": [
         "WsSocket",
-        "upgradeWebSockets",
         "websocket"
       ],
       "./testing": [
@@ -172,23 +169,15 @@
         "REQUEST_ID_PATTERN",
         "buildManifest",
         "buildServiceWorker",
-        "classifyResponse",
-        "computeBackoff",
         "createMemoryOfflineStore",
         "createOfflineQueue",
-        "filterHeaders",
-        "generateRequestId",
         "openIndexedDbOfflineStore",
-        "openOfflineQueue",
-        "parseRetryAfter"
+        "openOfflineQueue"
       ],
       "./cli": [
         "PWA_APP_REGISTRATION",
         "PWA_CHECK_SCRIPT",
-        "PWA_CHECK_TEMPLATE",
         "PWA_DEPENDENCY_RANGE",
-        "PWA_MODULE_TEMPLATE",
-        "PWA_OFFLINE_HTML",
         "PWA_ROUTES",
         "PWA_TSX_RANGE",
         "pwaFiles"
@@ -214,6 +203,32 @@
         "buildPages",
         "renderMarkdown",
         "watchPages"
+      ]
+    },
+    "@angarika/ui": {
+      ".": [
+        "Alert",
+        "AlertDescription",
+        "AlertTitle",
+        "Badge",
+        "Button",
+        "Card",
+        "CardContent",
+        "CardDescription",
+        "CardFooter",
+        "CardHeader",
+        "CardTitle",
+        "Input",
+        "Label",
+        "Separator",
+        "Skeleton",
+        "Spinner",
+        "Textarea",
+        "cn"
+      ],
+      "./cli": [
+        "UI_DIR",
+        "uiFiles"
       ]
     },
     "@angarika/cli": {
@@ -525,6 +540,26 @@
         "WatchPagesOptions"
       ]
     },
+    "@angarika/ui": {
+      ".": [
+        "AlertProps",
+        "AlertVariant",
+        "BadgeProps",
+        "BadgeVariant",
+        "ButtonProps",
+        "ButtonSize",
+        "ButtonVariant",
+        "CardDescriptionProps",
+        "CardProps",
+        "CardTitleProps",
+        "InputProps",
+        "LabelProps",
+        "SeparatorProps",
+        "SkeletonProps",
+        "SpinnerProps",
+        "TextareaProps"
+      ]
+    },
     "@angarika/cli": {
       ".": [
         "AngarikaConfig",
@@ -550,21 +585,22 @@
     }
   },
   "declarations": {
-    "@angarika/auth": "4eb1a04af969551b6daadd20acdf3c26156514a686025849015b775334c0f08d",
+    "@angarika/auth": "3d98117361af50f75022c87978e409859ccb518f5f85e35fb2494eb74af0b3f6",
     "@angarika/client": "fb9fc3a2817b425fb333495cf6d3739b08af8f51d8905aae652fe342268b5423",
-    "@angarika/core": "9fd026703e211695ffca8d6221674b195d616386c289a5b0a70d814edeb109b3",
+    "@angarika/core": "f5df9db3a0d079433fc889fb64c4d2ca76ecf7ac29605d2d0f20302059c89db6",
     "@angarika/db": "97e7b50edfa3694453a80cea647d7a6e2e4b2e6d7fb028e98b835f571c209853",
     "@angarika/hub": "d5fa76548a5989ebeede847d305b5ea9f6b8b4c453623c0258f9c680af385da3",
     "@angarika/mail": "766426dfe4f402d7848eb4392d544b33983ac58ee06d31a3051d03197be3993f",
     "@angarika/mcp": "bc1e75e21503aa253f15cad39516429a0d511e9ef812f1ab9033a200eb3c8084",
-    "@angarika/node": "969bcf025d6966e1a764f318e5b0890761ec284fe2531707dbe3043093a5d8ed",
-    "@angarika/websocket": "685483db159ae7381de34a5d5a7818d87ed5ee929bc2ffe98f22a362668708a5",
+    "@angarika/node": "5cb9ac3e8fcba351caa60cfa6ade56a3c7f5442bd6e5abf0a045b95a3f58555e",
+    "@angarika/websocket": "d147cd489396d8c9071f2d07bb6a632b9b8619680af563872bc2ef11078f3bc5",
     "@angarika/openapi": "04c81affffc40f07719848acbcf4d10301200e6e2494ad10897df6cb06ee52d5",
     "@angarika/sqlite": "37d4806972cbc7ee19b7a65b6dfc0bf7ed80ce2fedf55d00324c51b0c9fc2eb4",
     "@angarika/testing": "4d044c836caa635906897bca6465973dea9a952206d9afec7cb4921b4900f092",
-    "@angarika/pwa": "f902fccd8fe065ae03a9c132aadde187ab0667101f221f69df3bd4cfbcc80a4e",
+    "@angarika/pwa": "a38c11efad5ca1bfcd7acd4a0e53fe8e2778d3af656e8ddf5d99a259a536ef83",
     "@angarika/react": "b6ee2a101a643275b9d888bbadee3f2afa35c84f19e59c4659a160af0ae574a4",
     "@angarika/render": "e1e45ffde0a510761b0b8e7fffebda8ff3eb83ced7145d0eddeddb8801d972ac",
+    "@angarika/ui": "4ae08ebd6e85e0a96301400e1d463e3d7fcf3738ec4ff842f569fa2d6ca0ac9d",
     "@angarika/cli": "8ce6d9ed017f244e13ea98afc6e0346598613fa032e9f4c9f0fb8eb351f21aca"
   }
 }

@@ -43,14 +43,6 @@ export function websocket(app: App, options: WebSocketOptions = {}): WebSocketRu
   return { upgrade: createUpgradeListener(app, options) };
 }
 
-/**
- * @deprecated Переименовано в `websocket()`; алиас сохранён для обратной
- * совместимости и будет удалён в следующем мажорном релизе. Учтите, что
- * deprecated-алиас возвращает те же runtime-опции `{ upgrade }`, а не листенер:
- * `serve(app, { ...upgradeWebSockets(app) })`.
- */
-export const upgradeWebSockets: typeof websocket = websocket;
-
 function createUpgradeListener(app: App, options: WebSocketOptions): UpgradeListener {
   // handleProtocols видит только request, а выбранный ядром subprotocol
   // известен на момент апгрейда — передаём его через WeakMap.

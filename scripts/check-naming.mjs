@@ -19,6 +19,7 @@ const ALLOWED_SUBPATHS = new Set([
   './testing',
   './cli',
   './build-pages',
+  './ui.css',
   './package.json',
 ]);
 const EXPORT_NAME = /^(?:[A-Z][A-Za-z0-9]*|[a-z][A-Za-z0-9]*|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*)$/u;

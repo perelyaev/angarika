@@ -1,9 +1,9 @@
 # Docs-site MVP — дизайн
 
-Статус: реализовано в `docs-site/` (11 контентных страниц, включая `/offline`,
-кастомная 404 через `createPageHandler({ notFound })`, PWA на `@angarika/pwa`);
-эксплуатация — в
-[`docs-site/README.md`](../../docs-site/README.md).
+Статус: исторический дизайн; сайт вынесен в приватный репозиторий
+[`perelyaev/angarika.ru`](https://github.com/perelyaev/angarika.ru)
+(11 контентных страниц, включая `/offline`, кастомная 404 через
+`createPageHandler({ notFound })`, PWA на `@angarika/pwa`).
 
 Цель: 6–8 страниц документации на `angarika.ru`, собранных из `app/` через
 `@angarika/render`: layouts + markdown + watch уже готовы.

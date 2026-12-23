@@ -12,3 +12,5 @@ site/static/playground
 # побайтовый гейт сравнивает их с выводом генератора.
 scripts/public-api.golden.json
 docs/api-reference.generated.md
+# Копируемый UI-набор генерируется из packages/frontend/ui/src.
+packages/frontend/ui/copy

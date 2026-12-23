@@ -56,5 +56,20 @@ describe('cors', () => {
     );
 
     expect(response.headers.get('access-control-allow-origin')).toBeNull();
+    expect(response.headers.get('vary')).toBe('Origin');
+  });
+
+  it('OPTIONS /* не делает неизвестные пути существующими для 405', async () => {
+    const app = installCors(
+      createApp().get('/api', () => 'ok'),
+      { origins: ['*'] },
+    );
+
+    const missing = await app.fetch(new Request('http://localhost/nope', { method: 'POST' }));
+    expect(missing.status).toBe(404);
+
+    const wrong = await app.fetch(new Request('http://localhost/api', { method: 'POST' }));
+    expect(wrong.status).toBe(405);
+    expect(wrong.headers.get('allow')).toContain('OPTIONS');
   });
 });

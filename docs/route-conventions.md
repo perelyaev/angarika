@@ -76,7 +76,7 @@ SOURCE. Это включает:
 - `route`-экспорт страницы задаёт путь её мутациям;
 - `--filter` работает и в IR-fallback без `app/`.
 
-index.page.tsx трактуется как страница каталога: pp/webhooks/index.page.tsx`n→ GET /webhooks, без сегмента index.
+`index.page.tsx` трактуется как страница каталога: `app/webhooks/index.page.tsx` → GET /webhooks, без сегмента index.
 
 method в объектной форме — только строковый литерал: { method: 'PUT' }.
 Константа/enum/без кавычек не распознаются (fallback GET). Регистр

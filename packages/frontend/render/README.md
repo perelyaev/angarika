@@ -99,7 +99,7 @@ module paths relative to `buildDir` (`['layout.js', 'docs/layout.js']`).
 
 # Getting started
 
-Content with [links](./index.md), lists, tables and fenced code.
+Content with [links](/docs), lists, tables and fenced code.
 ```
 
 - `page.md` is a page on par with `page.tsx`; the build turns it into a

@@ -117,7 +117,7 @@ export default function DocsLayout({ children }: PageLayoutProps) {
 
 # Getting started
 
-Текст с [ссылкой](./index.md), списками, таблицами и code fence.
+Текст с [ссылкой](/docs), списками, таблицами и code fence.
 ```
 
 - `page.md` — полноценная страница наравне с `page.tsx`;

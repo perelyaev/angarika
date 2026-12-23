@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { connect } from 'node:net';
 import { createApp } from '@angarika/core';
-import { listen, serve, type ListenHandle } from './index.js';
+import { serve, type ListenHandle } from './index.js';
 
 interface Running {
   handle: ListenHandle;
@@ -14,10 +15,12 @@ interface Running {
 async function startServer(
   app: ReturnType<typeof createApp>,
   options: {
-    fast?: boolean;
     richRequest?: boolean;
     trustedProxies?: readonly string[];
     securityHeaders?: boolean;
+    keepAliveTimeout?: number;
+    headersTimeout?: number;
+    requestTimeout?: number;
     health?: { readyCheck?: () => boolean | Promise<boolean> };
   } = {},
 ): Promise<Running> {
@@ -30,13 +33,28 @@ function stop(handle: ListenHandle): Promise<void> {
   return handle.shutdown({ signal: AbortSignal.timeout(1000) }).then(() => undefined);
 }
 
-describe('serve()', () => {
-  it('listen — deprecated alias serve()', () => {
-    // Проверяем сам deprecated-алиас — здесь его использование намеренное.
-    // eslint-disable-next-line @typescript-eslint/no-deprecated
-    expect(listen).toBe(serve);
-  });
+/** Сырой HTTP-запрос: нужен, чтобы задать произвольный Host и не зависеть от fetch. */
+function rawHttp(port: number, request: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const socket = connect(port, '127.0.0.1', () => socket.write(request));
+    let data = '';
 
+    socket.setEncoding('utf8');
+    socket.on('data', (chunk: string) => {
+      data += chunk;
+    });
+    socket.on('close', () => {
+      resolve(data);
+    });
+    socket.on('error', reject);
+    socket.setTimeout(2000, () => {
+      socket.destroy();
+      resolve(data);
+    });
+  });
+}
+
+describe('serve()', () => {
   const running: Running[] = [];
 
   afterEach(async () => {
@@ -55,6 +73,26 @@ describe('serve()', () => {
     expect(response.headers.get('content-type')).toContain('application/json');
     expect(response.headers.get('x-request-id')).toBeTruthy();
     await expect(response.json()).resolves.toEqual({ ok: true });
+  });
+
+  it('настраивает таймауты сервера', async () => {
+    const app = createApp().get('/health', () => ({ ok: true }));
+    const instance = await startServer(app, {
+      keepAliveTimeout: 65_000,
+      headersTimeout: 66_000,
+      requestTimeout: 120_000,
+    });
+    running.push(instance);
+
+    expect(instance.handle.server.keepAliveTimeout).toBe(65_000);
+    expect(instance.handle.server.headersTimeout).toBe(66_000);
+    expect(instance.handle.server.requestTimeout).toBe(120_000);
+  });
+
+  it('headersTimeout обязан быть больше keepAliveTimeout', () => {
+    expect(() =>
+      serve(createApp(), { port: 0, keepAliveTimeout: 5_000, headersTimeout: 1_000 }),
+    ).toThrow(TypeError);
   });
 
   it('доносит тело POST до ctx.body', async () => {
@@ -98,7 +136,7 @@ describe('serve()', () => {
       .post('/echo', (ctx) => ctx.body)
       .get('/text', (ctx) => ctx.text('ok'));
 
-    const instance = await startServer(app, { fast: true });
+    const instance = await startServer(app);
     running.push(instance);
 
     const health = await fetch(`${instance.url}/health`);
@@ -128,15 +166,18 @@ describe('serve()', () => {
       .get('/json', () => ({ ok: true }))
       .get('/text', (ctx) => ctx.text('ok'));
 
-    for (const fast of [false, true]) {
-      const instance = await startServer(app, { fast });
+    for (const richRequest of [false, true]) {
+      const instance = await startServer(app, { richRequest });
       running.push(instance);
 
       for (const path of ['/json', '/text']) {
         const response = await fetch(`${instance.url}${path}`);
         await response.text();
 
-        expect(response.headers.get('content-length'), `${path} fast=${String(fast)}`).toBeTruthy();
+        expect(
+          response.headers.get('content-length'),
+          `${path} rich=${String(richRequest)}`,
+        ).toBeTruthy();
         expect(response.headers.get('transfer-encoding')).toBeNull();
       }
     }
@@ -145,8 +186,8 @@ describe('serve()', () => {
   it('HEAD отдаёт заголовки без тела', async () => {
     const app = createApp().get('/json', () => ({ ok: true, payload: 'x'.repeat(100) }));
 
-    for (const fast of [false, true]) {
-      const instance = await startServer(app, { fast });
+    for (const richRequest of [false, true]) {
+      const instance = await startServer(app, { richRequest });
       running.push(instance);
 
       const response = await fetch(`${instance.url}/json`, { method: 'HEAD' });
@@ -187,6 +228,39 @@ describe('serve()', () => {
     });
   });
 
+  it('Host не меняет маршрут и отдаётся отдельно как ctx.host', async () => {
+    const app = createApp()
+      .get('/public', () => ({ route: 'public' }))
+      .get('/secret/x', () => ({ route: 'secret' }))
+      .get('/host', (ctx) => ({ host: ctx.host, url: ctx.request.url }));
+
+    for (const richRequest of [false, true]) {
+      const instance = await startServer(app, { richRequest });
+      running.push(instance);
+      const port = instance.handle.port;
+      const label = `rich=${String(richRequest)}`;
+
+      const trick = await rawHttp(
+        port,
+        'GET /x HTTP/1.1\r\nHost: a/secret\r\nConnection: close\r\n\r\n',
+      );
+      expect(trick, label).toContain('404 Not Found');
+
+      const valid = await rawHttp(
+        port,
+        'GET /host HTTP/1.1\r\nHost: Example.COM:8080\r\nConnection: close\r\n\r\n',
+      );
+      expect(valid, label).toContain('"host":"example.com:8080"');
+      expect(valid, label).toContain('"url":"http://localhost/host"');
+
+      const invalid = await rawHttp(
+        port,
+        'GET /host HTTP/1.1\r\nHost: a/secret\r\nConnection: close\r\n\r\n',
+      );
+      expect(invalid, label).toContain('"host":null');
+    }
+  });
+
   it('стримит тело Response в обоих режимах', async () => {
     const encoder = new TextEncoder();
     const app = createApp().get('/stream', () => {
@@ -201,13 +275,13 @@ describe('serve()', () => {
       return new Response(stream, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
     });
 
-    for (const fast of [false, true]) {
-      const instance = await startServer(app, { fast });
+    for (const richRequest of [false, true]) {
+      const instance = await startServer(app, { richRequest });
       running.push(instance);
 
       const response = await fetch(`${instance.url}/stream`);
 
-      expect(response.headers.get('content-length'), `fast=${String(fast)}`).toBeNull();
+      expect(response.headers.get('content-length'), `rich=${String(richRequest)}`).toBeNull();
       await expect(response.text()).resolves.toBe('раз два');
     }
   });
@@ -362,34 +436,6 @@ describe('serve()', () => {
       expect(response.headers.get('content-length')).toBe(String(Buffer.byteLength(body)));
       await expect(response.text()).resolves.toBe(body);
     }
-  });
-
-  it('конфликт fast/richRequest даёт предупреждение и rich выигрывает', async () => {
-    const warnings: string[] = [];
-    const app = createApp({
-      logger: {
-        debug() {
-          /* no-op */
-        },
-        info() {
-          /* no-op */
-        },
-        warn(message) {
-          warnings.push(message);
-        },
-        error() {
-          /* no-op */
-        },
-      },
-    }).get('/flags', (ctx) => ({ clone: typeof (ctx.request as { clone?: unknown }).clone }));
-
-    const instance = await startServer(app, { fast: true, richRequest: true });
-    running.push(instance);
-
-    await expect((await fetch(`${instance.url}/flags`)).json()).resolves.toEqual({
-      clone: 'function',
-    });
-    expect(warnings).toContain('serve.flags.conflict');
   });
 
   it('413 при превышении maxBodyBytes, хендлер не вызывается', async () => {

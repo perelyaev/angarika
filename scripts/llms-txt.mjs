@@ -104,5 +104,19 @@ const lines = [
   '',
 ];
 
-writeFileSync(join(ROOT, 'llms.txt'), lines.join('\n'));
-console.log(`llms.txt: ${String(lines.length)} строк`);
+const text = lines.join('\n');
+const target = join(ROOT, 'llms.txt');
+
+if (process.argv.includes('--check')) {
+  const current = existsSync(target) ? readFileSync(target, 'utf8') : '';
+
+  if (current !== text) {
+    console.error('llms.txt устарел: выполните `pnpm llms` и закоммитьте результат');
+    process.exitCode = 1;
+  } else {
+    console.log('llms.txt: актуален');
+  }
+} else {
+  writeFileSync(target, text);
+  console.log(`llms.txt: ${String(lines.length)} строк`);
+}

@@ -1,5 +1,36 @@
 # Changelog
 
+## [3.0.0] - 2026-12-23
+
+### breaking
+
+- удалены `jwtAuth`, `listen`, `upgradeWebSockets`
+- из `@angarika/pwa` удалены `computeBackoff`, `classifyResponse`, `filterHeaders`, `parseRetryAfter`, `generateRequestId`
+- из `@angarika/pwa/cli` удалены сырые шаблоны `PWA_MODULE_TEMPLATE`, `PWA_CHECK_TEMPLATE`, `PWA_OFFLINE_HTML`
+- удалён legacy-флаг `fast` в `serve()`; используйте `richRequest: true`
+- `request.url` в Node-адаптере больше не содержит Host; хост — `ctx.host`
+
+Миграция: [docs/migration-3.0.md](docs/migration-3.0.md).
+
+### feat
+
+- **ui**: пакет `@angarika/ui` — компоненты, CSS-токены и `cn` без runtime-зависимостей
+- **node**: опции `keepAliveTimeout`, `headersTimeout`, `requestTimeout`
+- **core**: 405 + `Allow` для существующих путей с неподдерживаемым методом
+
+### fix
+
+- **node**: `request.url` собирается от константного origin; `Host` больше не меняет pathname, хост доступен как `ctx.host`
+- **core**: wildcard допустим только последним сегментом; имя `:param` валидируется на регистрации
+- **auth**: `leewaySeconds` проверяется до разбора токена и на старте `createJwtAuth`; `exp` сравнивается без переполнения
+- **client**: канонический ключ типов; `JSON.parse` в `ws.ts` ловится с закрытием 1007; path-параметры разбираются по сегментам
+
+### chore
+
+- **packages**: `engines.node` и `sideEffects` у публикуемых пакетов
+- **ci**: проверки `check:links`, `check:llms`, `check:generators` и Windows-матрица
+- **docs**: синхронизация README/ROADMAP/api-reference, ADR 0011
+
 ## [2.2.4] - 2026-12-22
 
 ### feat

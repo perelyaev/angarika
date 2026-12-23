@@ -16,14 +16,16 @@
 
 Публичные точки входа: [docs/api-reference.md](./docs/api-reference.md) ·
 гарантии адаптеров: [docs/adapter-matrix.md](./docs/adapter-matrix.md)
+Переход с 2.x: [docs/migration-3.0.md](./docs/migration-3.0.md)
 
 ![Контактная форма Angarika: валидация по схеме, письмо через SmtpMail](docs/assets/demo.png)
 
 ## Зачем Angarika
 
-- **Схемы первичны, runtime-зависимостей нет.** Опишите контракт роута один
-  раз — получите валидацию, OpenAPI, типизированный клиент и MCP-сервер из
-  одного IR.
+- **Схемы первичны, ядро без runtime-зависимостей.** Опишите контракт роута
+  один раз — получите валидацию, OpenAPI, типизированный клиент и MCP-сервер
+  из одного IR. Зависимости есть только у необязательных пакетов (render:
+  `marked`/`highlight.js`, CLI: `tsx`).
 - **Порты, а не фреймворки.** `StoragePort`, `QueuePort`, `BrokerPort`,
   `ValidatorPort` — замените память на SQLite или принесите свой адаптер, не
   трогая код приложения.
@@ -78,6 +80,7 @@ process.on('SIGTERM', () => {
 | `@angarika/hub`       | Комнаты, broadcast, history/replay поверх `StoragePort`                              |
 | `@angarika/client`    | Генератор типизированного клиента из IR                                              |
 | `@angarika/react`     | React-хуки: провайдер, `useQuery`, `useMutation`, `useSubscription` с AbortSignal    |
+| `@angarika/ui`        | React UI-кит: доступные компоненты, CSS-токены, без runtime-зависимостей             |
 | `@angarika/render`    | SSR страниц: `createPageHandler`, layouts, markdown, сборка через esbuild            |
 | `@angarika/pwa`       | Манифест, service worker и офлайн-очередь мутаций PWA                                |
 | `@angarika/testing`   | `MemoryTransport` + контракт-сьюты storage, rate-limit и очереди                     |
@@ -123,6 +126,9 @@ app.get('/users', {
 Скаляры при дублях сохраняют последнее значение (`?a=1&a=2` → `'2'`), как и
 раньше. `queryArrays` — единственный механизм array-query; будущий вывод из IR
 должен заполнять это поле, а не вводить второй формат.
+
+Известный путь с неподдерживаемым методом возвращает `405` и заголовок
+`Allow`; guards на 405 не выполняются. Неизвестный путь по-прежнему `404`.
 
 ## Один IR — много артефактов
 
@@ -241,7 +247,6 @@ JSON round-trip — явный контракт адаптера: `Date` ста�
 ```ts
 serve(app, { port: 3000 }); // fast (по умолчанию)
 serve(app, { port: 3000, richRequest: true }); // полный Request: clone, signal, потоки
-serve(app, { port: 3000, fast: false }); // legacy-алиас richRequest
 ```
 
 Таблица различий (headers API, `pathname`, `body`, `instanceof Request`) — в

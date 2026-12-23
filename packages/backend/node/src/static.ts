@@ -168,8 +168,7 @@ function fileResponse(context: Context, file: FoundFile, options: ServeStaticOpt
   const etag = `W/"${file.size.toString(16)}-${Math.floor(file.mtimeMs).toString(16)}"`;
   const cacheControl = options.cacheControl ?? 'no-cache';
 
-  const ifNoneMatch = context.request.headers.get('if-none-match');
-  if (ifNoneMatch?.includes(etag)) {
+  if (isNotModified(context.request.headers.get('if-none-match'), etag)) {
     return new Response(null, {
       status: 304,
       headers: { etag, 'cache-control': cacheControl },
@@ -217,6 +216,21 @@ function fileResponse(context: Context, file: FoundFile, options: ServeStaticOpt
   ) as ReadableStream<Uint8Array>;
 
   return new Response(stream, { status, headers });
+}
+
+/**
+ * If-None-Match: список ETag через запятую, weak-сравнение и `*`.
+ * Подстрочное совпадение (`includes`) дало бы ложный 304 на чужом теге.
+ */
+function isNotModified(header: string | null, etag: string): boolean {
+  if (header === null) return false;
+
+  const target = etag.replace(/^W\//u, '');
+
+  return header.split(',').some((part) => {
+    const token = part.trim();
+    return token === '*' || token.replace(/^W\//u, '') === target;
+  });
 }
 
 interface ByteRange {

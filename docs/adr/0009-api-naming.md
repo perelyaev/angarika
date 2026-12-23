@@ -6,7 +6,8 @@
 
 ## Контекст
 
-После консолидации 2.0 публичный API состоит из 17 пакетов и 22 подпутей.
+Публичный API линии 3.x — 18 пакетов и 25 подпутей (после добавления
+`@angarika/ui`).
 Имена уже стали в основном предсказуемыми (`createQueue`, `createStorage`,
 `createJwtAuth`, `createSmtpMail`), но без письменного правила снова
 появляются пары вроде `jwtAuth`/`createJwtAuth`, `SmtpMail`/`createSmtpMail`
@@ -56,10 +57,10 @@
 | Преобразование                     | `to<Thing>` / `<thing>Of`  | `toErrorResponse`, `toRawResponse`, `checksumOf`, `operationIdOf`                                                           |
 | Middleware/guard                   | lowerCamel по смыслу       | `cors`, `rateLimit`, `requireAuth`, `requireRole`, `websocket`                                                              |
 
-В документации и примерах используется каноническое имя. Старое имя остаётся
-только `@deprecated`-алиасом. Уже действующие примеры: `createJwtAuth`
-(канон) и `jwtAuth` (deprecated alias), `createSmtpMail` (канон) и класс
-`SmtpMail`, `serve` (канон) и `listen` (deprecated alias).
+В документации и примерах используется каноническое имя. В 2.x старое имя
+жило как `@deprecated`-алиас; в 3.0 алиасы удалены. Примеры перехода:
+`createJwtAuth` (канон) вместо `jwtAuth`, `serve` (канон) вместо `listen`,
+`websocket` (канон) вместо `upgradeWebSockets`.
 
 ## 3. Классы, ошибки и типы
 
@@ -101,6 +102,8 @@
   (`node/testing`, `websocket/testing`);
 - `./cli` — машинный рецепт для CLI (`pwa/cli`);
 - `./build-pages` — отдельная build-точка (`render/build-pages`);
+- `./ui.css` — только CSS-ассеты UI-кита (`ui/ui.css`); JS-код в этот
+  подпуть не кладётся;
 - `./package.json`.
 
 Новые подпути вводятся как `lower-kebab-case`, с явной ролью и обновлением
@@ -117,8 +120,9 @@
 - В `docs/migration-*.md` есть строка «было → стало».
 - `pnpm check:public-api` видит добавление, удаление именем и изменение
   сигнатур `.d.ts`; `pnpm check:naming` охраняет имена пакетов и подпутей.
-- Для 2.x `jwtAuth`, `listen`, deprecated PWA-helper'ы и сырые PWA-шаблоны
-  остаются; удаление запланировано на 3.0.
+- В 3.0 удалены: `jwtAuth`, `listen`, `upgradeWebSockets`, PWA-helper'ы
+  (`computeBackoff`, `classifyResponse`, `filterHeaders`, `parseRetryAfter`,
+  `generateRequestId`) и сырые PWA-шаблоны (`PWA_*_TEMPLATE`, `PWA_OFFLINE_HTML`).
 
 ## 7. Чек-лист нового публичного экспорта
 

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-deprecated -- тесты внутренних helper'ов очереди */
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import { REQUEST_ID_PATTERN as CORE_REQUEST_ID_PATTERN } from '@angarika/core';

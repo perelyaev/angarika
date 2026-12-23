@@ -1,0 +1,11 @@
+import * as React from 'react';
+import { cn } from './cn.js';
+
+export type TextareaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement>;
+
+export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea(
+  { className, ...props },
+  ref,
+) {
+  return <textarea ref={ref} className={cn('ui-textarea', className)} {...props} />;
+});

@@ -19,6 +19,11 @@ function allowed(origin: string, sources: CorsOptions['origins']): boolean {
 
 function apply(ctx: Context, options: CorsOptions): void {
   const origin = ctx.header('origin');
+
+  // Vary нужен и при отказе: ответ зависит от Origin, иначе общий кэш
+  // может отдать «разрешённый» вариант запросу с чужим Origin.
+  ctx.setResponseHeader('vary', 'Origin');
+
   if (origin === null || !allowed(origin, options.origins)) return;
 
   const any =
@@ -26,7 +31,6 @@ function apply(ctx: Context, options: CorsOptions): void {
       ? options.origins === '*'
       : Array.isArray(options.origins) && options.origins.includes('*');
 
-  ctx.setResponseHeader('vary', 'Origin');
   ctx.setResponseHeader(
     'access-control-allow-origin',
     any && options.credentials !== true ? '*' : origin,

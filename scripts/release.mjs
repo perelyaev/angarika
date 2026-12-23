@@ -70,6 +70,8 @@ const PUBLISH_ORDER = [
   '@angarika/pwa',
   // SSR-страницы: runtime зависит только от core, React — peer.
   '@angarika/render',
+  // UI-кит: только React peer, без зависимостей от других пакетов.
+  '@angarika/ui',
   'create-angarika',
   '@angarika/cli',
 ];
@@ -458,7 +460,10 @@ async function main() {
   const existingChangelog = existsSync(changelogPath) ? readFileSync(changelogPath, 'utf8') : '';
 
   if (!existingChangelog.includes(`## [${version}]`)) {
-    const previous = existingChangelog.replace(/^# Changelog\n\n/u, '');
+    const previous = existingChangelog
+      .replace(/^# Changelog\n\n/u, '')
+      .replace(/^## \[Unreleased\][\s\S]*?(?=\n## \[|$)/u, '')
+      .replace(/^\n+/u, '');
     writeFileSync(changelogPath, `${header}${changelog}${previous}`);
   } else {
     console.log(`changelog: запись для ${version} уже есть, не дублирую`);

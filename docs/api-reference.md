@@ -25,17 +25,17 @@ API (см. `pnpm check:packages`).
 | `@angarika/db`     | `.`, `./feature`      | `StoragePort`, `QueuePort`, memory-адаптеры, `MigrationRunner`; `./feature` — `createQueueWorkerFeature` |
 | `@angarika/sqlite` | `.`                   | `createQueue`, `createStorage`, `createMigrationStore`; SQLite-адаптеры на `node:sqlite`                 |
 | `@angarika/mail`   | `.`                   | `MailPort`, `MailMessage` и SMTP-отправка                                                                |
-| `@angarika/auth`   | `.`                   | JWT HS256 (`createJwtAuth`, `signJwt`, `verifyJwt`) и base64url-утилиты; `jwtAuth` — deprecated alias    |
+| `@angarika/auth`   | `.`                   | JWT HS256 (`createJwtAuth`, `signJwt`, `verifyJwt`) и base64url-утилиты                                  |
 
 ## Домены и рендеринг
 
-| Пакет              | Публичные точки входа | Назначение                                                             |
-| ------------------ | --------------------- | ---------------------------------------------------------------------- |
-| `@angarika/hub`    | `.`, `./feature`      | комнаты/broadcast; `createHubFeature` с `drainHistory()` в `stop()`    |
-| `@angarika/render` | `.`, `./build-pages`  | SSR page handler, layouts, markdown, сборка `app/`                     |
-| `@angarika/pwa`    | `.`, `./cli`          | манифест, service worker, cache-режимы; `./cli` — рецепт для `add pwa` |
-| `@angarika/react`  | `.`                   | React-провайдер и хуки с `AbortSignal`                                 |
-| `@angarika/vue`    | `.`                   | Vue-плагин и хуки с `AbortSignal`                                      |
+| Пакет              | Публичные точки входа    | Назначение                                                             |
+| ------------------ | ------------------------ | ---------------------------------------------------------------------- |
+| `@angarika/hub`    | `.`, `./feature`         | комнаты/broadcast; `createHubFeature` с `drainHistory()` в `stop()`    |
+| `@angarika/render` | `.`, `./build-pages`     | SSR page handler, layouts, markdown, сборка `app/`                     |
+| `@angarika/pwa`    | `.`, `./cli`             | манифест, service worker, cache-режимы; `./cli` — рецепт для `add pwa` |
+| `@angarika/react`  | `.`                      | React-провайдер и хуки с `AbortSignal`                                 |
+| `@angarika/ui`     | `.`, `./cli`, `./ui.css` | компоненты, CSS-токены, `cn`; `./cli` — рецепт `add ui`; React — peer  |
 
 ## Генераторы, тестирование, инструменты
 

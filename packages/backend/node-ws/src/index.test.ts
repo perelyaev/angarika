@@ -11,7 +11,7 @@ import {
   type SocketLike,
 } from '@angarika/core';
 import { serve, type ListenHandle } from '@angarika/node';
-import { websocket, upgradeWebSockets, type WebSocketOptions } from './index.js';
+import { websocket, type WebSocketOptions } from './index.js';
 
 describe('websocket()', () => {
   const handles: ListenHandle[] = [];
@@ -166,12 +166,6 @@ describe('websocket()', () => {
     });
 
     expect(client.protocol).toBe('chat');
-  });
-
-  it('upgradeWebSockets — deprecated alias websocket()', () => {
-    // Проверяем сам deprecated-алиас — здесь его использование намеренное.
-    // eslint-disable-next-line @typescript-eslint/no-deprecated
-    expect(upgradeWebSockets).toBe(websocket);
   });
 
   it('heartbeatMs: невалидное значение — ошибка конфигурации', () => {

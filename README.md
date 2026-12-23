@@ -16,13 +16,16 @@ Canonical ecosystem and framework plan (Russian): [ROADMAP.md](./ROADMAP.md)
 
 Public API entry points: [docs/api-reference.md](./docs/api-reference.md) ·
 adapter guarantees: [docs/adapter-matrix.md](./docs/adapter-matrix.md)
+Migration from 2.x: [docs/migration-3.0.md](./docs/migration-3.0.md)
 
 ![Angarika contact form: schema validation, email via SmtpMail](docs/assets/demo.png)
 
 ## Why Angarika
 
-- **Schema-first, no runtime dependencies.** Define a route contract once and
-  get validation, OpenAPI, a typed client, and an MCP server from the same IR.
+- **Schema-first, zero deps in the core.** Define a route contract once and get
+  validation, OpenAPI, a typed client, and an MCP server from the same IR. The
+  core and transports have no runtime dependencies; optional packages declare
+  theirs (render: `marked`/`highlight.js`, CLI: `tsx`).
 - **Ports, not frameworks.** `StoragePort`, `QueuePort`, `BrokerPort`,
   `ValidatorPort` — swap memory for SQLite, or bring your own adapter, without
   touching application code.
@@ -77,6 +80,7 @@ process.on('SIGTERM', () => {
 | `@angarika/hub`       | Rooms, broadcast, history/replay over `StoragePort`                                           |
 | `@angarika/client`    | Typed client generator from IR                                                                |
 | `@angarika/react`     | React hooks: provider, `useQuery`, `useMutation`, `useSubscription` with AbortSignal          |
+| `@angarika/ui`        | React UI kit: accessible components, CSS tokens, zero runtime dependencies                    |
 | `@angarika/render`    | SSR pages: `createPageHandler`, layouts, markdown, esbuild build                              |
 | `@angarika/pwa`       | PWA manifest, service worker and offline mutation queue                                       |
 | `@angarika/testing`   | `MemoryTransport` + contract suites for storage, rate-limit and queue                         |
@@ -122,6 +126,9 @@ app.get('/users', {
 Scalar duplicates keep the last value (`?a=1&a=2` → `'2'`), matching the old
 behavior. `queryArrays` is the single array-query mechanism; future inference
 from IR should fill this field rather than introduce a second format.
+
+A known path with an unsupported method returns `405` with an `Allow` header;
+guards are not executed for 405. Unknown paths keep returning `404`.
 
 ## One IR, many artifacts
 
@@ -247,7 +254,6 @@ request. In the HTTP benchmark, p50 was **2/2/3 ms** for fast versus
 ```ts
 serve(app, { port: 3000 }); // fast (default)
 serve(app, { port: 3000, richRequest: true }); // full Request: clone, signal, streams
-serve(app, { port: 3000, fast: false }); // legacy alias for richRequest
 ```
 
 The table of differences (headers API, `pathname`, `body`, `instanceof

@@ -71,6 +71,19 @@ describe('serveStatic', () => {
     expect(await second.text()).toBe('');
   });
 
+  it('304 по списку If-None-Match и weak-сравнению', async () => {
+    const first = await get('/assets/app.js');
+    const etag = first.headers.get('etag');
+    if (etag === null) throw new Error('нет ETag');
+
+    const strong = etag.replace(/^W\//u, '');
+    const listed = await get('/assets/app.js', {
+      headers: { 'if-none-match': `W/"other", ${strong}` },
+    });
+
+    expect(listed.status).toBe(304);
+  });
+
   it('HEAD отдаёт заголовки без тела', async () => {
     const response = await get('/assets/app.js', { method: 'HEAD' });
 

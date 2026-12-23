@@ -4,7 +4,7 @@ import { nodeCrypto, type CryptoPort as NodeCryptoPort } from '@angarika/node';
 import type { AuthPort, CryptoPort, Principal } from './port.js';
 
 describe('структурные порты auth и контракт ядра', () => {
-  it('jwtAuth и CryptoPort совместимы с core-типами без runtime-зависимости', () => {
+  it('AuthPort и CryptoPort совместимы с core-типами без runtime-зависимости', () => {
     expectTypeOf<AuthPort>().toEqualTypeOf<CoreAuthPort>();
     expectTypeOf<Principal>().toEqualTypeOf<CorePrincipal>();
     expectTypeOf<CryptoPort>().toEqualTypeOf<NodeCryptoPort>();

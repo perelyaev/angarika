@@ -134,26 +134,31 @@ function collectHttp(
 /**
  * JS-выражение пути без template literal: статика идёт через JSON.stringify,
  * поэтому кавычки/бэктик/`${}` в IR не становятся кодом.
+ *
+ * Сегменты разбираются по тем же правилам, что и в роутере: `:param` — только
+ * целый сегмент, `x:y` — статика. Иначе клиент кодировал бы часть статики как
+ * параметр и строил URL, которого сервер не знает.
  */
 function pathExpressionOf(path: string): string {
   const parts: string[] = [];
-  const pattern = /:([A-Za-z0-9_]+)|\*/gu;
+  // Параметр — только в начале сегмента: `x:y` остаётся статикой, как в роутере.
+  const pattern = /(^|\/):([A-Za-z0-9_]+)(?=\/|$)|\*/gu;
   let last = 0;
 
   for (const match of path.matchAll(pattern)) {
-    const index = match.index;
+    const index = match.index + (match[1]?.length ?? 0);
     const literal = path.slice(last, index);
 
     if (literal !== '') parts.push(JSON.stringify(literal));
 
-    if (match[1] !== undefined) {
-      parts.push(`encodeURIComponent(${match[1]})`);
+    if (match[2] !== undefined) {
+      parts.push(`encodeURIComponent(${match[2]})`);
     } else {
       // Остаток пути кодируется по сегментам: слэши остаются слэшами.
       parts.push("rest.split('/').map(encodeURIComponent).join('/')");
     }
 
-    last = index + match[0].length;
+    last = match.index + match[0].length;
   }
 
   const tail = path.slice(last);
@@ -359,7 +364,16 @@ function collectWebSocket(
       `): { send: (message: ${sendType}) => void; close: (code?: number, reason?: string) => void } {\n` +
       `  const socket = factory(url);\n` +
       `  socket.onMessage((data) => {\n` +
-      `    handlers.onMessage((typeof data === 'string' ? JSON.parse(data) : data) as ${handlerType});\n` +
+      `    let message: unknown;\n` +
+      `    try {\n` +
+      `      message = typeof data === 'string' ? JSON.parse(data) : data;\n` +
+      `    } catch {\n` +
+      `      // 1007: invalid frame payload data — невалидный JSON не должен\n` +
+      `      // уходить исключением в чужой onMessage.\n` +
+      `      handlers.onClose?.(1007, 'invalid payload');\n` +
+      `      return;\n` +
+      `    }\n` +
+      `    handlers.onMessage(message as ${handlerType});\n` +
       `  });\n` +
       `  socket.onClose((code, reason) => { handlers.onClose?.(code, reason); });\n` +
       `  return {\n` +
@@ -405,7 +419,9 @@ class TypeRegistry {
       throw new TypeError(`Клиент: схема ${fn}${suffix} не умеет JSON Schema`);
     }
 
-    const key = JSON.stringify(json);
+    // Ключ — канонический JSON: порядок ключей от toJsonSchema не должен
+    // плодить коллизии имён типов у схем с одинаковым смыслом.
+    const key = canonicalJson(json);
     const existing = this.#byJson.get(key);
     if (existing !== undefined) return existing;
 
@@ -522,16 +538,43 @@ function propertyKey(key: string): string {
 
 // --- helpers ---------------------------------------------------------------
 
+/** Сегменты пути без пустых: совпадает с `segments()` роутера. */
+function routeSegments(path: string): string[] {
+  return path.split('/').filter((segment) => segment.length > 0);
+}
+
+/** Имя сегмента-параметра или null: `x:y` — статика, как в роутере. */
+function pathParameterName(segment: string): string | null {
+  if (!segment.startsWith(':')) return null;
+
+  const name = segment.slice(1);
+  return /^[A-Za-z0-9_]+$/u.test(name) ? name : null;
+}
+
 function pathParametersOf(path: string): string[] {
   // Одинаковые имена в разных сегментах (/a/:id/:id) — один аргумент,
   // иначе сгенерированный метод содержит дубли параметров и не компилируется.
   return [
     ...new Set(
-      [...path.matchAll(/:([A-Za-z0-9_]+)/gu)]
-        .map((match) => match[1])
-        .filter((name): name is string => typeof name === 'string'),
+      routeSegments(path)
+        .map(pathParameterName)
+        .filter((name): name is string => name !== null),
     ),
   ];
+}
+
+/** Стабильный JSON: рекурсивно сортирует ключи объектов. */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+
+  if (isRecord(value)) {
+    const members = Object.keys(value)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`);
+    return `{${members.join(',')}}`;
+  }
+
+  return JSON.stringify(value);
 }
 
 function pascal(value: string): string {

@@ -1,9 +1,9 @@
 # Релиз и scaffold
 
-> Текущий снимок подготовлен к **2.0.0**: консолидация и переименование
-> публичных пакетов несовместимы с 1.22.1. Пакеты публикуются только вместе;
-> гайд для пользователей — [migration-2.0.md](migration-2.0.md). Шаблоны
-> `create-angarika` и веб-шаблоны CLI ссылаются на `^2.0.0`.
+> Текущий снимок подготовлен к **3.0.0**: удалены deprecated-алиасы и
+> legacy-флаг `fast`. Пакеты публикуются только вместе; гайд для
+> пользователей — [migration-3.0.md](migration-3.0.md). Шаблоны
+> `create-angarika` и веб-шаблоны CLI ссылаются на `^3.0.0`.
 
 ## Релиз монорепы
 
@@ -21,11 +21,13 @@ node scripts/release.mjs minor --publish   # реально: bump + changelog + 
 --tags`); группы `feat/fix/perf/docs/test/bench/...`, хеши и scope.
 - **Порядок публикации** — ядро → надстройщики:
   `core → db → testing → mail → sqlite → node → auth → openapi → mcp →
-hub → websocket → client → react → render →
+hub → websocket → client → react → render → ui →
 create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптер React едет сразу после
   генератора: он зависит от его контракта (`AbortSignal` в `init`).
   `@angarika/render` идёт после него: его runtime зависит только от `core`,
-  а React — peer-зависимость. `@angarika/sqlite` едет после `@angarika/db`:
+  а React — peer-зависимость. `@angarika/ui` идёт после `render`: у него
+  только React peer и нет зависимостей от других пакетов.
+  `@angarika/sqlite` едет после `@angarika/db`:
   он реализует его контракты. У `@angarika/db` нет runtime-зависимостей;
   `@angarika/core` — только необязательный peer для подпути `./feature`.
 - **По умолчанию dry-run**: без `--publish` ничего не пишется и не

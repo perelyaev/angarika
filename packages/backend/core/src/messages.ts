@@ -8,6 +8,7 @@
  */
 export interface Messages {
   not_found: string;
+  method_not_allowed: string;
   internal_error: string;
   validation_error: string;
   async_schema: string;
@@ -22,6 +23,7 @@ export interface Messages {
 
 export const defaultMessages: Messages = {
   not_found: 'Маршрут не найден',
+  method_not_allowed: 'Метод не поддерживается для этого маршрута',
   internal_error: 'Внутренняя ошибка',
   validation_error: 'Ошибка валидации',
   async_schema: 'Async-схемы не поддерживаются в декларативном режиме; используйте ctx.validate()',

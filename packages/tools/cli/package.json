@@ -1,6 +1,6 @@
 {
   "name": "@angarika/cli",
-  "version": "2.2.4",
+  "version": "3.0.0",
   "private": false,
   "description": "CLI Angarika: маршруты, генерация, doctor и запуск проекта",
   "license": "MIT",
@@ -35,6 +35,7 @@
   "dependencies": {
     "@angarika/core": "workspace:^",
     "@angarika/pwa": "workspace:^",
+    "@angarika/ui": "workspace:^",
     "create-angarika": "workspace:*",
     "tsx": "^4.23.15",
     "typescript": "5.9.3"
@@ -63,5 +64,6 @@
     "codegen",
     "doctor",
     "typescript"
-  ]
+  ],
+  "sideEffects": false
 }

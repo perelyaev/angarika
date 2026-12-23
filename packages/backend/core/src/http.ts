@@ -15,6 +15,12 @@ export interface RequestLike {
   readonly method: string;
   /** IP клиента, вычисленный транспортом с учётом trusted proxy. */
   readonly ip?: string;
+  /**
+   * Хост из запроса (Host/`:authority`). Транспорт валидирует значение и
+   * возвращает null, если заголовка нет или он не похож на хост. В `url`
+   * хост не подставляется: путь не должен зависеть от контролируемой строки.
+   */
+  readonly host?: string | null;
   /** Готовый путь без query. Транспорт может отдать его, чтобы ядро не парсило URL. */
   readonly pathname?: string;
   readonly headers: HeadersLike;

@@ -13,6 +13,7 @@ export const errorCodes = [
   'unauthorized',
   'forbidden',
   'not_found',
+  'method_not_allowed',
   'conflict',
   'validation_error',
   'too_many_requests',

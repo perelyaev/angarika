@@ -132,6 +132,7 @@ const AUTONOMOUS = new Map([
   ['@angarika/testing', []],
   ['@angarika/pwa', []],
   ['@angarika/react', []],
+  ['@angarika/ui', []],
   ['create-angarika', []],
 ]);
 const TOOLS = new Map([['@angarika/cli', []]]);

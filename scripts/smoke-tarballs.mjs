@@ -241,9 +241,8 @@ if (typeof hub.broadcast !== 'function') throw new Error('hub: broadcast missing
   smoke(
     'auth',
     `
-import { createJwtAuth, jwtAuth } from '@angarika/auth';
+import { createJwtAuth } from '@angarika/auth';
 if (typeof createJwtAuth !== 'function') throw new Error('auth: createJwtAuth missing');
-if (jwtAuth !== createJwtAuth) throw new Error('auth: jwtAuth alias broken');
 `,
     ['@angarika/auth'],
   );
@@ -271,7 +270,29 @@ if (!output.includes('angarika')) throw new Error('cli: help output missing');
 if (!output.includes('add pwa')) throw new Error('cli: add pwa command missing from help');
 `,
     ['@angarika/cli'],
-    ['@angarika/cli', '@angarika/core', '@angarika/pwa', 'create-angarika'],
+    ['@angarika/cli', '@angarika/core', '@angarika/pwa', '@angarika/ui', 'create-angarika'],
+  );
+
+  smoke(
+    'ui-recipe',
+    `
+import { uiFiles } from '@angarika/ui/cli';
+const files = uiFiles();
+const names = Object.keys(files);
+if (names.length !== 14) throw new Error('ui: ожидалось 14 файлов, получено ' + names.length);
+for (const name of names) {
+  if (!name.startsWith('web/src/components/ui/')) throw new Error('ui: чужой путь ' + name);
+}
+const css = files['web/src/components/ui/ui.css'];
+if (typeof css !== 'string' || !css.includes('--ui-primary')) {
+  throw new Error('ui: ui.css не попал в tarball');
+}
+const button = files['web/src/components/ui/button.tsx'];
+if (typeof button !== 'string' || !button.includes("import './ui.css';")) {
+  throw new Error('ui: копия компонента без импорта ui.css');
+}
+`,
+    ['@angarika/ui'],
   );
 
   // testing не импортируется без vitest: проверяем только упакованный

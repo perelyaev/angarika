@@ -302,6 +302,90 @@ describe('App', () => {
     );
   });
 
+  it('wildcard не последним сегментом — TypeError на регистрации', () => {
+    expect(() => createApp().get('/a/*/b', () => 'x')).toThrow(/только последним сегментом/u);
+  });
+
+  it('wildcard должен быть отдельным сегментом', () => {
+    expect(() => createApp().get('/a/*:id', () => 'x')).toThrow(/отдельным сегментом/u);
+    expect(() => createApp().get('/a/b*', () => 'x')).toThrow(/отдельным сегментом/u);
+  });
+
+  it('имя параметра ограничено буквами, цифрами и подчёркиванием', () => {
+    expect(() => createApp().get('/a/:bad-name', () => 'x')).toThrow(/Некорректное имя параметра/u);
+  });
+
+  it('двоеточие внутри статического сегмента — не параметр', async () => {
+    const app = createApp().get('/time/12:30', () => 'static');
+
+    await expect((await app.fetch(request('/time/12:30'))).json()).resolves.toBe('static');
+  });
+
+  it('405 + Allow для существующего пути с другим методом', async () => {
+    const app = createApp()
+      .get('/only-get', () => 'ok')
+      .post('/only-get', () => 'post');
+    const response = await app.fetch(request('/only-get', { method: 'PUT' }));
+
+    expect(response.status).toBe(405);
+    expect(response.headers.get('allow')).toBe('GET, HEAD, POST');
+    await expect(response.json()).resolves.toMatchObject({
+      ok: false,
+      code: 'method_not_allowed',
+    });
+  });
+
+  it('405 не выполняет guards — нет оракула авторизации', async () => {
+    let checks = 0;
+    const guard = {
+      name: 'counting',
+      check() {
+        checks += 1;
+        throw new HttpError(401, 'no');
+      },
+    };
+    const app = createApp({ auth: { verify: () => ({ id: 'user' }) } }).get('/secure', {
+      guards: [guard],
+      handler: () => 'ok',
+    });
+
+    const response = await app.fetch(request('/secure', { method: 'POST' }));
+
+    expect(response.status).toBe(405);
+    expect(checks).toBe(0);
+  });
+
+  it('405 для wildcard-пути', async () => {
+    const app = createApp().get('/files/*', () => 'ok');
+    const response = await app.fetch(request('/files/a/b', { method: 'POST' }));
+
+    expect(response.status).toBe(405);
+    expect(response.headers.get('allow')).toBe('GET, HEAD');
+  });
+
+  it('Allow объединяет static и :param, которые умеет матчить matcher', async () => {
+    const app = createApp()
+      .get('/u/:id', () => 'param')
+      .post('/u/me', () => 'static');
+    const response = await app.fetch(request('/u/me', { method: 'DELETE' }));
+
+    expect(response.status).toBe(405);
+    expect(response.headers.get('allow')).toBe('GET, HEAD, POST');
+  });
+
+  it('неизвестный путь с телом — 404, тело не парсится', async () => {
+    const app = createApp();
+    const response = await app.fetch(
+      request('/missing', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{"broken"',
+      }),
+    );
+
+    expect(response.status).toBe(404);
+  });
+
   it('коллизия operationId — TypeError на регистрации', () => {
     const app = createApp().get('/users/:id', () => 'a');
 

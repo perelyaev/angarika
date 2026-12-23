@@ -48,8 +48,25 @@ serve(app, { port: 3000, richRequest: true });
 | `request.body` / `request.signal`         | no               | yes                      |
 | `request instanceof Request`              | false            | true                     |
 
-The legacy `fast: false` works as `richRequest: true` (legacy alias). If both
-flags are passed, rich wins and `serve.flags.conflict` is written to the logger.
+Use `richRequest: true` for the full `Request`; there is no second flag.
+
+## Server timeouts
+
+Defaults match Node: `keepAliveTimeout` 5 s, `headersTimeout` 60 s,
+`requestTimeout` 300 s. Behind a proxy with a 60 s+ idle timeout raise
+`keepAliveTimeout` to 65 s, otherwise the proxy closes the connection first:
+
+```ts
+serve(app, {
+  port: 3000,
+  keepAliveTimeout: 65_000,
+  headersTimeout: 66_000,
+  requestTimeout: 120_000,
+});
+```
+
+`headersTimeout` must be greater than `keepAliveTimeout`; `requestTimeout: 0`
+disables the request limit.
 
 Docs: https://angarika.ru
 

@@ -161,6 +161,11 @@ export class Context {
     return this.request.ip ?? null;
   }
 
+  /** Хост запроса; транспорт санитизирует его и отдаёт отдельно от url. */
+  get host(): string | null {
+    return this.request.host ?? null;
+  }
+
   get query(): URLSearchParams {
     return this.url.searchParams;
   }

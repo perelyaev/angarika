@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { encodeBase64Url } from './encoding.js';
 import { nodeCrypto } from '@angarika/node';
-import { createJwtAuth, jwtAuth } from './auth.js';
+import { createJwtAuth } from './auth.js';
 import { signJwt, verifyJwt } from './jwt.js';
 
 const encoder = new TextEncoder();
@@ -240,6 +240,27 @@ describe('JWT HS256', () => {
     expect(() => verifyJwt(token, key, nodeCrypto, { now, leewaySeconds: -1 })).toThrow(RangeError);
   });
 
+  it('невалидный leeway отвергается до разбора токена', () => {
+    expect(() => verifyJwt('not-a-token', key, nodeCrypto, { leewaySeconds: -1 })).toThrow(
+      RangeError,
+    );
+  });
+
+  it('exp = MAX_SAFE_INTEGER с leeway не переполняет сравнение', () => {
+    const token = forge(
+      { alg: 'HS256', typ: 'JWT' },
+      { sub: 'user-1', exp: Number.MAX_SAFE_INTEGER },
+    );
+
+    expect(verifyJwt(token, key, nodeCrypto, { now, leewaySeconds: 10 })).toEqual({
+      id: 'user-1',
+    });
+  });
+
+  it('createJwtAuth отвергает невалидный leeway на старте', () => {
+    expect(() => createJwtAuth({ key, crypto: nodeCrypto, leewaySeconds: -1 })).toThrow(RangeError);
+  });
+
   it('createJwtAuth передаёт issuer/audience/leeway', () => {
     const token = signJwt({ id: 'user-4' }, key, nodeCrypto, {
       expiresInSeconds: 60,
@@ -266,12 +287,5 @@ describe('createJwtAuth: длина ключа', () => {
   it('отклоняет пустой и короткий ключ', () => {
     expect(() => createJwtAuth({ key: new Uint8Array(), crypto: nodeCrypto })).toThrow(RangeError);
     expect(() => createJwtAuth({ key: new Uint8Array(31), crypto: nodeCrypto })).toThrow(/32/);
-  });
-});
-
-describe('jwtAuth alias', () => {
-  it('указывает на createJwtAuth', () => {
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- проверяем совместимый алиас 2.x
-    expect(jwtAuth).toBe(createJwtAuth);
   });
 });

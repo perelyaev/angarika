@@ -13,3 +13,4 @@ bench/results.json
 docs/backend-source.md
 .commit-msg.tmp
 docs/full-source.md
+packages/frontend/ui/copy

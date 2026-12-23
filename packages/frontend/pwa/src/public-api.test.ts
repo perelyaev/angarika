@@ -11,15 +11,10 @@ describe('публичный API @angarika/pwa', () => {
         "REQUEST_ID_PATTERN",
         "buildManifest",
         "buildServiceWorker",
-        "classifyResponse",
-        "computeBackoff",
         "createMemoryOfflineStore",
         "createOfflineQueue",
-        "filterHeaders",
-        "generateRequestId",
         "openIndexedDbOfflineStore",
         "openOfflineQueue",
-        "parseRetryAfter",
       ]
     `);
   });

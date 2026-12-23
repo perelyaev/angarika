@@ -29,6 +29,10 @@ export default tseslint.config(
       'docs-site/scripts/**',
       // Бенчмарки документации — Node ESM вне tsconfig.
       'docs/bench/**',
+      // Копируемый UI-набор генерируется из src/ при сборке — не ручная правка.
+      'packages/frontend/ui/copy/**',
+      // Пакетный build-скрипт — Node ESM вне tsconfig, как scripts/**.
+      'packages/frontend/ui/scripts/**',
     ],
   },
   js.configs.recommended,

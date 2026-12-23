@@ -29,6 +29,17 @@ export interface RouteSchemas {
  */
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS' | 'WS';
 
+/** Порядок методов в заголовке Allow: как в справочниках, а не как в Map. */
+const METHOD_ORDER: readonly Method[] = [
+  'GET',
+  'HEAD',
+  'POST',
+  'PUT',
+  'PATCH',
+  'DELETE',
+  'OPTIONS',
+];
+
 /**
  * Одна запись на метод: handler, схемы и guards вместе.
  *
@@ -87,23 +98,47 @@ function segments(path: string): string[] {
 }
 
 /**
- * Один и тот же :param дважды в пути — ошибка регистрации, а не «клиент
- * разберётся». Иначе параметр молча перезаписывается, а сгенерированный
- * клиент получает один аргумент и неверный URL.
+ * Проверка формы пути на регистрации: параметры, wildcard и их позиции.
+ *
+ * - `:param` — только целый сегмент с именем из `[A-Za-z0-9_]`; `x:y` —
+ *   статический сегмент, и генератор клиента обязан понимать это так же;
+ * - `*` — только отдельный последний сегмент: иначе маршрут попадает в IR,
+ *   но не матчится никогда (сегменты после wildcard недостижимы);
+ * - одинаковые имена параметров запрещены: иначе значение молча
+ *   перезаписывается, а клиент получает неверный URL.
  */
-function assertUniquePathParams(path: string): void {
+function assertRoutePath(path: string): void {
+  const parts = segments(path);
   const seen = new Set<string>();
 
-  for (const match of path.matchAll(/:([A-Za-z0-9_]+)/gu)) {
-    const name = match[1];
-    if (name === undefined) continue;
+  parts.forEach((segment, index) => {
+    if (segment === '*') {
+      if (index !== parts.length - 1) {
+        throw new TypeError(`Wildcard '*' допустим только последним сегментом пути ${path}`);
+      }
+      return;
+    }
+
+    if (segment.includes('*')) {
+      throw new TypeError(`Wildcard '*' должен быть отдельным сегментом пути ${path}`);
+    }
+
+    if (!segment.startsWith(':')) return;
+
+    const name = segment.slice(1);
+
+    if (!/^[A-Za-z0-9_]+$/u.test(name)) {
+      throw new TypeError(
+        `Некорректное имя параметра «${name}» в пути ${path}: допустимы буквы, цифры и _`,
+      );
+    }
 
     if (seen.has(name)) {
       throw new TypeError(`Дубликат параметра :${name} в пути ${path}`);
     }
 
     seen.add(name);
-  }
+  });
 }
 
 /**
@@ -125,7 +160,7 @@ export class Router {
     messages?: WebSocketMessageSchemas,
     errors?: readonly ErrorCode[],
   ): void {
-    assertUniquePathParams(path);
+    assertRoutePath(path);
 
     // Wildcard-роуты не попадают в MCP/OpenAPI-имена как отдельные инструменты;
     // их operationId может совпасть с точным роутом (/files/* и /files).
@@ -195,6 +230,21 @@ export class Router {
   match(method: string, path: string): Match | null {
     const parts = segments(path);
     return this.walk(this.root, parts, 0, {}, method as Method);
+  }
+
+  /**
+   * Методы, зарегистрированные для пути (без WS), в порядке `Allow`.
+   *
+   * Нужен только на промахе по методу: 405 вместо 404, когда путь существует.
+   * Приоритет тот же, что у match: static → :param → *. Пустой массив — пути нет.
+   * Guards не учитываются: 405 не должен зависеть от авторизации.
+   */
+  allowedMethods(path: string): readonly Method[] {
+    const parts = segments(path);
+    const found = new Set<Method>();
+    this.collectMethods(this.root, parts, 0, found);
+
+    return METHOD_ORDER.filter((method) => found.has(method));
   }
 
   /** Есть ли WS-роуты: нужно транспорту для диагностики при старте. */
@@ -290,6 +340,37 @@ export class Router {
 
     return null;
   }
+
+  /**
+   * Собирает методы всех веток, которые могут обслужить путь: matcher умеет
+   * откатываться с static на :param, поэтому Allow — объединение, а не только
+   * первый совпавший узел.
+   */
+  private collectMethods(node: Node, parts: string[], index: number, out: Set<Method>): void {
+    if (index === parts.length) {
+      addNodeMethods(node, out);
+      if (node.wildcard !== undefined) addNodeMethods(node.wildcard, out);
+      return;
+    }
+
+    const segment = parts[index];
+    if (segment === undefined) return;
+
+    const staticNode = node.static.get(segment);
+    if (staticNode !== undefined) this.collectMethods(staticNode, parts, index + 1, out);
+
+    if (node.param !== undefined) this.collectMethods(node.param.node, parts, index + 1, out);
+
+    if (node.wildcard !== undefined) addNodeMethods(node.wildcard, out);
+  }
+}
+
+/** Методы узла без WS; HEAD подразумевается, если есть GET. */
+function addNodeMethods(node: Node, out: Set<Method>): void {
+  for (const method of node.routes.keys()) {
+    if (method !== 'WS') out.add(method);
+  }
+  if (node.routes.has('GET')) out.add('HEAD');
 }
 
 function toMatch(entry: RouteEntry, params: Params): Match {
