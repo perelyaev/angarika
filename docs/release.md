@@ -80,6 +80,9 @@ create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптер React еде
    публикует остальные с `--provenance` и ждёт подтверждения tarball в
    registry. Версия берётся из корневого `package.json`.
 
+Workflow также собирает **CycloneDX SBOM** (`pnpm sbom:generate`) и прикладывает его
+артефактом к запуску; локально файл `sbom.cdx.json` не коммитится.
+
 Локальный `release.mjs --publish` остаётся запасным путём; не запускайте его
 параллельно с workflow — `concurrency` в workflow сериализует только CI-запуски.
 

@@ -279,7 +279,7 @@ describe('add ui', () => {
     expect(result.code).toBe(0);
     expect(result.stderr).toBe('');
     expect(result.stdout).toContain('added ui →');
-    expect(result.stdout).toContain('14 файлов');
+    expect(result.stdout).toContain('18 файлов');
 
     const files = await readdir(join(directory, 'web', 'src', 'components', 'ui'));
     expect(files.sort()).toEqual(
@@ -290,6 +290,9 @@ describe('add ui', () => {
         'button.tsx',
         'card.tsx',
         'cn.ts',
+        'dialog.tsx',
+        'dropdown.tsx',
+        'form.tsx',
         'index.ts',
         'input.tsx',
         'label.tsx',
@@ -297,6 +300,7 @@ describe('add ui', () => {
         'skeleton.tsx',
         'spinner.tsx',
         'textarea.tsx',
+        'toast.tsx',
         'ui.css',
       ].sort(),
     );
@@ -364,7 +368,7 @@ describe('add ui', () => {
     expect(payload.command).toBe('add');
     expect(payload.target).toBe('ui');
     expect(payload.dryRun).toBe(true);
-    expect(payload.files).toHaveLength(14);
+    expect(payload.files).toHaveLength(18);
     expect(payload.files.every((file) => file.action === 'create')).toBe(true);
     expect(await pathExists(directory, join('web', 'src', 'components', 'ui', 'button.tsx'))).toBe(
       false,

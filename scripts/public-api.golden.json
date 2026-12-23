@@ -218,13 +218,34 @@
         "CardFooter",
         "CardHeader",
         "CardTitle",
+        "Dialog",
+        "DialogClose",
+        "DialogContent",
+        "DialogDescription",
+        "DialogFooter",
+        "DialogHeader",
+        "DialogTitle",
+        "DialogTrigger",
+        "DropdownMenu",
+        "DropdownMenuContent",
+        "DropdownMenuItem",
+        "DropdownMenuLabel",
+        "DropdownMenuSeparator",
+        "DropdownMenuTrigger",
+        "FormControl",
+        "FormDescription",
+        "FormField",
+        "FormLabel",
+        "FormMessage",
         "Input",
         "Label",
         "Separator",
         "Skeleton",
         "Spinner",
         "Textarea",
-        "cn"
+        "ToastProvider",
+        "cn",
+        "useToast"
       ],
       "./cli": [
         "UI_DIR",
@@ -552,12 +573,19 @@
         "CardDescriptionProps",
         "CardProps",
         "CardTitleProps",
+        "DialogProps",
+        "DropdownMenuProps",
+        "FormControlProps",
+        "FormFieldProps",
         "InputProps",
         "LabelProps",
         "SeparatorProps",
         "SkeletonProps",
         "SpinnerProps",
-        "TextareaProps"
+        "TextareaProps",
+        "ToastOptions",
+        "ToastProviderProps",
+        "ToastVariant"
       ]
     },
     "@angarika/cli": {
@@ -600,7 +628,7 @@
     "@angarika/pwa": "a38c11efad5ca1bfcd7acd4a0e53fe8e2778d3af656e8ddf5d99a259a536ef83",
     "@angarika/react": "b6ee2a101a643275b9d888bbadee3f2afa35c84f19e59c4659a160af0ae574a4",
     "@angarika/render": "e1e45ffde0a510761b0b8e7fffebda8ff3eb83ced7145d0eddeddb8801d972ac",
-    "@angarika/ui": "4ae08ebd6e85e0a96301400e1d463e3d7fcf3738ec4ff842f569fa2d6ca0ac9d",
+    "@angarika/ui": "b94df23ca8c39bb76a4da9bb24d64f8f85b0eb05f4afb1939f1c2e9e36b1ca8f",
     "@angarika/cli": "0a7ebcfdcc5cad8516fd6a84c190bea22ec287f7c486227f663c6e9abdfcec7c"
   }
 }

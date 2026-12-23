@@ -14,6 +14,8 @@ Repository: **https://github.com/perelyaev/angarika**
 
 Canonical ecosystem and framework plan (Russian): [ROADMAP.md](./ROADMAP.md)
 
+New here? [English quick start](./docs/quick-start.en.md).
+
 Public API entry points: [docs/api-reference.md](./docs/api-reference.md) ·
 adapter guarantees: [docs/adapter-matrix.md](./docs/adapter-matrix.md)
 Migration from 2.x: [docs/migration-3.0.md](./docs/migration-3.0.md)
@@ -342,6 +344,8 @@ pnpm test
 pnpm typecheck
 pnpm lint
 pnpm format
+pnpm mutation   # Stryker, auth (см. docs/mutation-testing.md)
+pnpm sbom:generate  # CycloneDX SBOM в sbom.cdx.json (не коммитится)
 ```
 
 ## Principles

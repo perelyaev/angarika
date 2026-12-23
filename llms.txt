@@ -7,6 +7,7 @@
 - [Adapter capability matrix](https://github.com/perelyaev/angarika/blob/main/docs/adapter-matrix.md): adapter-matrix
 - [ADR: CLI и цикл схемы (MVP)](https://github.com/perelyaev/angarika/blob/main/docs/adr-cli.md): adr-cli
 - [ADR: файловый роутинг, страницы и рендеринг](https://github.com/perelyaev/angarika/blob/main/docs/adr-routing.md): adr-routing
+- [Public API (generated)](https://github.com/perelyaev/angarika/blob/main/docs/api-reference.generated.en.md): api-reference.generated.en
 - [Публичные точки входа (сгенерировано)](https://github.com/perelyaev/angarika/blob/main/docs/api-reference.generated.md): api-reference.generated
 - [Angarika API reference](https://github.com/perelyaev/angarika/blob/main/docs/api-reference.md): api-reference
 - [Архитектурные решения](https://github.com/perelyaev/angarika/blob/main/docs/architecture-decisions.md): architecture-decisions
@@ -31,11 +32,13 @@
 - [Миграция на Angarika 2.0](https://github.com/perelyaev/angarika/blob/main/docs/migration-2.0.md): migration-2.0
 - [Переход с 2.x на 3.0](https://github.com/perelyaev/angarika/blob/main/docs/migration-3.0.md): migration-3.0
 - [Миграции и сиды](https://github.com/perelyaev/angarika/blob/main/docs/migrations.md): migrations
+- [Mutation testing](https://github.com/perelyaev/angarika/blob/main/docs/mutation-testing.md): mutation-testing
 - [Рендер страниц `page.tsx` и `page.md`](https://github.com/perelyaev/angarika/blob/main/docs/page-render.md): page-render
 - [Product v1.0: safety and operations decisions](https://github.com/perelyaev/angarika/blob/main/docs/product-v1.md): product-v1
 - [PWA](https://github.com/perelyaev/angarika/blob/main/docs/pwa.md): pwa
 - [SQLite QueuePort: durable-очередь](https://github.com/perelyaev/angarika/blob/main/docs/queue-sqlite.md): queue-sqlite
 - [Queue: фоновые задачи](https://github.com/perelyaev/angarika/blob/main/docs/queue.md): queue
+- [Quick start](https://github.com/perelyaev/angarika/blob/main/docs/quick-start.en.md): quick-start.en
 - [Релиз и scaffold](https://github.com/perelyaev/angarika/blob/main/docs/release.md): release
 - [request_id](https://github.com/perelyaev/angarika/blob/main/docs/request-id.md): request-id
 - [Angarika 1.8 — план и тикеты](https://github.com/perelyaev/angarika/blob/main/docs/roadmap-1.8.md): roadmap-1.8

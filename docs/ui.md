@@ -15,8 +15,8 @@ shadcn доказал модель «код в вашем репозитории
 - поведение — нативные `button`/`input`/`textarea`/`label` и React;
 - варианты — классы (`ui-button--outline`) через `cn()` вместо CVA;
 - тёмная тема — `.dark` или `[data-theme='dark']` на `<html>`;
-- никаких Radix: компоненты с собственной логикой (dialog, menu) появятся
-  отдельно и тоже без внешних зависимостей.
+- никаких Radix: dialog/dropdown/toast/form — собственная логика без внешних
+  зависимостей.
 
 ## Установка
 
@@ -47,17 +47,21 @@ cd web && npm install
 
 ## Компоненты
 
-| Компонент                | Экспорт                                                                           | Варианты / заметки                                                                                                 |
-| ------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Button                   | `Button`                                                                          | `variant`: primary, secondary, outline, ghost, destructive; `size`: sm, md, lg, icon; `type="button"` по умолчанию |
-| Input / Textarea / Label | `Input`, `Textarea`, `Label`                                                      | нативные атрибуты и `aria-*` передаются как есть                                                                   |
-| Card                     | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` | семантические секции                                                                                               |
-| Badge                    | `Badge`                                                                           | default, secondary, outline, success, warning                                                                      |
-| Alert                    | `Alert`, `AlertTitle`, `AlertDescription`                                         | `role="alert"`; info, success, warning, error                                                                      |
-| Separator                | `Separator`                                                                       | `orientation`: horizontal, vertical; `role="separator"`                                                            |
-| Skeleton                 | `Skeleton`                                                                        | шиммер, отключается при `prefers-reduced-motion`                                                                   |
-| Spinner                  | `Spinner`                                                                         | `role="status"`, `aria-label` (по умолчанию «Загрузка»)                                                            |
-| Утилита                  | `cn`                                                                              | склейка классов без зависимостей (замена `clsx`)                                                                   |
+| Компонент                | Экспорт                                                                                                                        | Варианты / заметки                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Button                   | `Button`                                                                                                                       | `variant`: primary, secondary, outline, ghost, destructive; `size`: sm, md, lg, icon; `type="button"` по умолчанию |
+| Input / Textarea / Label | `Input`, `Textarea`, `Label`                                                                                                   | нативные атрибуты и `aria-*` передаются как есть                                                                   |
+| Card                     | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`                                              | семантические секции                                                                                               |
+| Badge                    | `Badge`                                                                                                                        | default, secondary, outline, success, warning                                                                      |
+| Alert                    | `Alert`, `AlertTitle`, `AlertDescription`                                                                                      | `role="alert"`; info, success, warning, error                                                                      |
+| Separator                | `Separator`                                                                                                                    | `orientation`: horizontal, vertical; `role="separator"`                                                            |
+| Skeleton                 | `Skeleton`                                                                                                                     | шиммер, отключается при `prefers-reduced-motion`                                                                   |
+| Spinner                  | `Spinner`                                                                                                                      | `role="status"`, `aria-label` (по умолчанию «Загрузка»)                                                            |
+| Dialog                   | `Dialog`, `DialogTrigger`, `DialogContent`, `DialogHeader/Title/Description/Footer`, `DialogClose`                             | нативный `<dialog>`: top layer, focus containment, Esc; контролируемый `open`                                      |
+| DropdownMenu             | `DropdownMenu`, `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem`, `DropdownMenuLabel`, `DropdownMenuSeparator` | `role="menu"`, Arrow/Home/End/Esc, клик вне, возврат фокуса                                                        |
+| Toast                    | `ToastProvider`, `useToast`                                                                                                    | очередь, `role="status"`, auto-dismiss (по умолчанию 5 с), варианты default/success/destructive                    |
+| Form                     | `FormField`, `FormLabel`, `FormControl`, `FormDescription`, `FormMessage`                                                      | связывает `id`, `aria-invalid`, `aria-describedby`; ошибка — `role="alert"`                                        |
+| Утилита                  | `cn`                                                                                                                           | склейка классов без зависимостей (замена `clsx`)                                                                   |
 
 Импорт — из одного barrel-файла:
 
@@ -105,6 +109,5 @@ import {
 
 - Компоненты не зависят от ядра и сетевого клиента: это чистый UI-слой.
 - В `web/package.json` не добавляется ни одной зависимости.
-- Готовые паттерны (dialog, dropdown, toast, form) — следующий этап; сначала
-  базовый набор и токены, чтобы не тащить в проект неподдерживаемые
-  абстракции.
+- Dialog/dropdown/toast/form входят в набор, но остаются тонкими: без
+  порталов, анимаций и «умных» форм-библиотек; расширяйте их в проекте.

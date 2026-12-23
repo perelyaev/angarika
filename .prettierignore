@@ -1,6 +1,8 @@
 dist
 node_modules
 coverage
+.stryker-tmp
+sbom.cdx.json
 .angarika
 pnpm-lock.yaml
 # Сгенерированные артефакты демо: побайтовый гейт сравнивает их с выводом
@@ -12,5 +14,6 @@ site/static/playground
 # побайтовый гейт сравнивает их с выводом генератора.
 scripts/public-api.golden.json
 docs/api-reference.generated.md
+docs/api-reference.generated.en.md
 # Копируемый UI-набор генерируется из packages/frontend/ui/src.
 packages/frontend/ui/copy
