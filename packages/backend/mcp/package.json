@@ -28,7 +28,7 @@
     "@angarika/core": "^3.2.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "typescript": "5.9.3",
     "vitest": "3.2.4",
     "@angarika/core": "workspace:^"

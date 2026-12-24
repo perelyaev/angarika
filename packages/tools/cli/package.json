@@ -44,7 +44,7 @@
     "@angarika/db": "workspace:^",
     "@angarika/render": "workspace:^",
     "@angarika/sqlite": "workspace:^",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "vitest": "3.2.4"
   },
   "repository": {
