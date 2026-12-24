@@ -31,6 +31,8 @@ export interface BlocksPanelProps {
   readonly client: AdminClient;
   readonly panel: AdminBlocksPanelDescriptor;
   readonly onSessionExpired: () => void;
+  /** Роль без права записи: только просмотр. */
+  readonly readOnly?: boolean;
 }
 
 interface BlocksDraftState {
@@ -94,7 +96,12 @@ interface Notice {
 
 const HISTORY_LIMIT = 20;
 
-export function BlocksPanel({ client, panel, onSessionExpired }: BlocksPanelProps): JSX.Element {
+export function BlocksPanel({
+  client,
+  panel,
+  onSessionExpired,
+  readOnly = false,
+}: BlocksPanelProps): JSX.Element {
   const [state, setState] = useState<PanelState>({ kind: 'loading' });
   const [busy, setBusy] = useState<'save' | 'publish' | 'preview' | 'rollback' | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
@@ -192,7 +199,7 @@ export function BlocksPanel({ client, panel, onSessionExpired }: BlocksPanelProp
   const currentState = state;
   const sections = state.working.root.children ?? [];
   const formDirty = JSON.stringify(state.working) !== JSON.stringify(state.saved);
-  const working = busy !== null;
+  const working = busy !== null || readOnly;
   const addable = panel.catalog.filter((item) => item.type !== state.working.root.type);
   const addItem = addable.find((item) => item.type === addType);
 
@@ -456,6 +463,14 @@ export function BlocksPanel({ client, panel, onSessionExpired }: BlocksPanelProp
 
   return (
     <div className="console-stack">
+      {readOnly && (
+        <Alert variant="info">
+          <AlertTitle>Только чтение</AlertTitle>
+          <AlertDescription>
+            Ваша роль не позволяет менять секции. Редактор доступен владельцу и редактору.
+          </AlertDescription>
+        </Alert>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>{panel.title}</CardTitle>

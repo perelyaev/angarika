@@ -53,6 +53,8 @@ export function ConsoleShell({
   onLogout,
   onSessionExpired,
 }: ConsoleShellProps): JSX.Element {
+  // Роль без мутирующих команд (viewer) получает панели только на чтение.
+  const readOnly = !manifest.commands.some((command) => command.mutates);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [pendingDanger, setPendingDanger] = useState<DangerCommand | null>(null);
@@ -192,6 +194,7 @@ export function ConsoleShell({
               panel={selectedPanel}
               client={client}
               onSessionExpired={onSessionExpired}
+              readOnly={readOnly}
             />
           </>
         )}
@@ -242,9 +245,10 @@ interface PanelViewProps {
   readonly panel: AdminPanelDescriptor;
   readonly client: AdminClient;
   readonly onSessionExpired: () => void;
+  readonly readOnly: boolean;
 }
 
-function PanelView({ panel, client, onSessionExpired }: PanelViewProps): JSX.Element {
+function PanelView({ panel, client, onSessionExpired, readOnly }: PanelViewProps): JSX.Element {
   const kind: string = panel.kind;
   if (kind === 'settings') {
     return (
@@ -252,6 +256,7 @@ function PanelView({ panel, client, onSessionExpired }: PanelViewProps): JSX.Ele
         client={client}
         panel={panel as AdminSettingsPanelDescriptor}
         onSessionExpired={onSessionExpired}
+        readOnly={readOnly}
       />
     );
   }
@@ -273,6 +278,7 @@ function PanelView({ panel, client, onSessionExpired }: PanelViewProps): JSX.Ele
         client={client}
         panel={panel as AdminContentPanelDescriptor}
         onSessionExpired={onSessionExpired}
+        readOnly={readOnly}
       />
     );
   }
@@ -282,6 +288,7 @@ function PanelView({ panel, client, onSessionExpired }: PanelViewProps): JSX.Ele
         client={client}
         panel={panel as AdminBlocksPanelDescriptor}
         onSessionExpired={onSessionExpired}
+        readOnly={readOnly}
       />
     );
   }
@@ -300,6 +307,7 @@ function PanelView({ panel, client, onSessionExpired }: PanelViewProps): JSX.Ele
         client={client}
         panel={panel as AdminMediaPanelDescriptor}
         onSessionExpired={onSessionExpired}
+        readOnly={readOnly}
       />
     );
   }

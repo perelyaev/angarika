@@ -291,4 +291,21 @@ describe('BlocksPanel', () => {
     });
     expect(backend.requests.some((request) => request.id === 'media.list')).toBe(true);
   });
+
+  it('в режиме только чтения показывает предупреждение и блокирует сохранение', async () => {
+    const backend = createBackend();
+    render(
+      <BlocksPanel
+        client={backend.client}
+        panel={panel}
+        onSessionExpired={() => undefined}
+        readOnly
+      />,
+    );
+    expect(await screen.findByText('Только чтение')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Сохранить черновик' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
 });

@@ -475,6 +475,8 @@ export interface AdminCommandDefinition<Input = undefined, Output = unknown> {
   readonly capability?: string;
   /** По умолчанию команда считается мутирующей и требует CSRF/Origin. */
   readonly mutates?: boolean;
+  /** Писать в аудит и read-команду (например, выгрузку журнала). */
+  readonly auditRead?: boolean;
   readonly danger?: boolean;
   readonly input?: AdminSchema<Input>;
   run(input: Input, context: AdminCommandContext): Output | Promise<Output>;

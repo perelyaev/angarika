@@ -231,6 +231,7 @@ export function registerAuditAdmin(admin: Admin, options: AuditAdminOptions = {}
       description: 'Записи по фильтрам, по возрастанию id; до 5000 за один раз',
       capability: 'audit.read',
       mutates: false,
+      auditRead: true,
       input: AUDIT_EXPORT_INPUT_SCHEMA,
       run: (query) => ({
         items: admin.exportAudit({

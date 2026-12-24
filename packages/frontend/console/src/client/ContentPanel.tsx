@@ -25,6 +25,8 @@ export interface ContentPanelProps {
   readonly client: AdminClient;
   readonly panel: AdminContentPanelDescriptor;
   readonly onSessionExpired: () => void;
+  /** Роль без права записи: только просмотр. */
+  readonly readOnly?: boolean;
 }
 
 interface ContentDraftState {
@@ -88,7 +90,12 @@ interface Notice {
 
 const HISTORY_LIMIT = 20;
 
-export function ContentPanel({ client, panel, onSessionExpired }: ContentPanelProps): JSX.Element {
+export function ContentPanel({
+  client,
+  panel,
+  onSessionExpired,
+  readOnly = false,
+}: ContentPanelProps): JSX.Element {
   const [state, setState] = useState<PanelState>({ kind: 'loading' });
   const [busy, setBusy] = useState<'save' | 'publish' | 'preview' | 'rollback' | 'cancel' | null>(
     null,
@@ -166,7 +173,7 @@ export function ContentPanel({ client, panel, onSessionExpired }: ContentPanelPr
   }
 
   const formDirty = JSON.stringify(state.form) !== JSON.stringify(state.savedForm);
-  const working = busy !== null;
+  const working = busy !== null || readOnly;
 
   function updateField(key: string, value: string): void {
     setState((previous) =>
@@ -399,6 +406,14 @@ export function ContentPanel({ client, panel, onSessionExpired }: ContentPanelPr
 
   return (
     <div className="console-stack">
+      {readOnly && (
+        <Alert variant="info">
+          <AlertTitle>Только чтение</AlertTitle>
+          <AlertDescription>
+            Ваша роль не позволяет менять лендинг. Поля и кнопки сохранения отключены.
+          </AlertDescription>
+        </Alert>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>{panel.title}</CardTitle>

@@ -345,7 +345,7 @@ describe('аудит: пределы хранения и выгрузка', () =
         }),
       );
     }
-    expect(admin.listAudit().items.length).toBeGreaterThanOrEqual(4);
+    expect(admin.listAudit({ commandId: 'notes.touch' }).items.length).toBeGreaterThanOrEqual(4);
 
     const pruned = await app.fetch(
       request('/api/commands/audit.prune', {
@@ -356,7 +356,9 @@ describe('аудит: пределы хранения и выгрузка', () =
       }),
     );
     expect(pruned.status).toBe(200);
-    await expect(readJson(pruned)).resolves.toMatchObject({ ok: true, data: { removed: 2 } });
+    // В журнале 5 записей (вход + 4 заметки): maxRows=2 оставляет две новые.
+    await expect(readJson(pruned)).resolves.toMatchObject({ ok: true, data: { removed: 3 } });
+    // После prune сама команда тоже пишет запись: 2 оставшихся + prune.
     expect(admin.listAudit().items).toHaveLength(3);
 
     const manifest = await app.fetch(request('/api/manifest', { cookie: loggedIn.cookie }));
@@ -401,10 +403,10 @@ describe('аудит: пределы хранения и выгрузка', () =
         body: {},
       }),
     );
-    expect(admin.listAudit().items).toHaveLength(1);
+    expect(admin.listAudit({ commandId: 'notes.touch' }).items).toHaveLength(1);
 
     nowMs += 40 * 24 * 60 * 60 * 1000;
-    expect(admin.pruneAudit()).toBe(1);
+    expect(admin.pruneAudit()).toBe(2);
     expect(admin.listAudit().items).toHaveLength(0);
   });
 });
@@ -1028,7 +1030,7 @@ describe('команды, CSRF и аудит', () => {
     expect(okBody).toMatchObject({ ok: true, apiVersion: 1, data: { saved: 'hello' } });
     expect(calls).toBe(1);
 
-    const audit = admin.listAudit();
+    const audit = admin.listAudit({ commandId: 'notes.add' });
     expect(audit.items).toHaveLength(1);
     expect(audit.items[0]).toMatchObject({
       actorId: 'owner',
@@ -1076,7 +1078,7 @@ describe('команды, CSRF и аудит', () => {
     expectErrorCode(await readJson(noSession), 'unauthenticated');
     expect(calls).toBe(1);
 
-    const auditAfterRejects = admin.listAudit();
+    const auditAfterRejects = admin.listAudit({ commandId: 'notes.add' });
     expect(auditAfterRejects.items.map((item) => item.errorCode)).toEqual([
       'csrf_failed',
       undefined,
@@ -1111,7 +1113,7 @@ describe('команды, CSRF и аудит', () => {
     expect(body.error.issues).toEqual([{ path: ['text'], message: 'Ожидается текстовое поле' }]);
     expect(body.error.requestId).toBe(response.headers.get('x-request-id'));
     expect(calls).toBe(0);
-    expect(admin.listAudit().items[0]).toMatchObject({
+    expect(admin.listAudit({ commandId: 'notes.add' }).items[0]).toMatchObject({
       commandId: 'notes.add',
       result: 'error',
       errorCode: 'validation_error',
@@ -1164,7 +1166,7 @@ describe('команды, CSRF и аудит', () => {
     expect(forbidden.status).toBe(403);
     expectErrorCode(await readJson(forbidden), 'forbidden');
     expect(calls).toBe(0);
-    expect(admin.listAudit().items[0]).toMatchObject({
+    expect(admin.listAudit({ commandId: 'notes.add' }).items[0]).toMatchObject({
       result: 'error',
       errorCode: 'forbidden',
       actorId: 'owner',
@@ -1205,7 +1207,7 @@ describe('команды, CSRF и аудит', () => {
       data: { items: ['a'] },
     });
     expect(calls).toBe(1);
-    expect(admin.listAudit().items).toEqual([]);
+    expect(admin.listAudit({ commandId: 'notes.list' }).items).toEqual([]);
   });
 
   it('различает доменную ошибку, внутренний сбой и неизвестный маршрут', async () => {
@@ -1278,7 +1280,10 @@ describe('команды, CSRF и аудит', () => {
     expectErrorCode(await readJson(unknownApi), 'not_found');
 
     expect(
-      admin.listAudit().items.map((item) => [item.commandId, item.result, item.errorCode]),
+      admin
+        .listAudit()
+        .items.filter((item) => item.commandId.startsWith('notes.'))
+        .map((item) => [item.commandId, item.result, item.errorCode]),
     ).toEqual([
       ['notes.crash', 'error', 'internal_error'],
       ['notes.conflict', 'error', 'conflict'],
@@ -1390,7 +1395,16 @@ describe('AdminResource: журнал аудита', () => {
     }>(second);
     if (!secondBody.ok) throw new Error('ожидался success-envelope');
     expect(secondBody.data.items[0]).toMatchObject({ commandId: 'notes.add', result: 'ok' });
-    expect(secondBody.data.nextCursor).toBeUndefined();
+    expect(secondBody.data.nextCursor).toEqual(expect.any(String));
+
+    const third = await list({ limit: 1, cursor: secondBody.data.nextCursor });
+    const thirdBody = await readJson<{
+      items: readonly AdminAuditEvent[];
+      nextCursor?: string;
+    }>(third);
+    if (!thirdBody.ok) throw new Error('ожидался success-envelope');
+    expect(thirdBody.data.items[0]).toMatchObject({ commandId: 'session.login', result: 'ok' });
+    expect(thirdBody.data.nextCursor).toBeUndefined();
 
     const errors = await list({ filters: { result: 'error', commandId: 'notes.fail' } });
     const errorsBody = await readJson<{ items: readonly AdminAuditEvent[] }>(errors);
@@ -1512,7 +1526,7 @@ describe('интеграция settings', () => {
         updatedAt: null,
       },
     });
-    expect(admin.listAudit().items).toEqual([]);
+    expect(admin.listAudit({ commandId: 'settings.update' }).items).toEqual([]);
 
     const update = await command('settings.update', {
       expectedVersion: 0,
@@ -1535,7 +1549,7 @@ describe('интеграция settings', () => {
     expect(await settings.get('siteTitle')).toBe('Новый заголовок');
     expect(await settings.get('announcement')).toBe('');
 
-    let audit = admin.listAudit().items;
+    let audit = admin.listAudit({ commandId: 'settings.update' }).items;
     expect(audit[0]).toMatchObject({
       commandId: 'settings.update',
       result: 'ok',
@@ -1586,7 +1600,7 @@ describe('интеграция settings', () => {
     expectErrorCode(await readJson(noCsrf), 'csrf_failed');
     expect(await settings.get('siteTitle')).toBe('Новый заголовок');
 
-    audit = admin.listAudit().items;
+    audit = admin.listAudit({ commandId: 'settings.update' }).items;
     expect(audit.map((item) => [item.commandId, item.result, item.errorCode])).toEqual([
       ['settings.update', 'error', 'csrf_failed'],
       ['settings.update', 'error', 'validation_error'],
@@ -1661,7 +1675,7 @@ describe('SQLite-персистентность', () => {
     expect(await secondSettings.get('siteTitle')).toBe('После перезапуска');
     const manifest = await secondApp.fetch(request('/api/manifest', { cookie: loggedIn.cookie }));
     expect(manifest.status).toBe(200);
-    const audit = secondAdmin.listAudit();
+    const audit = secondAdmin.listAudit({ commandId: 'settings.update' });
     expect(audit.items[0]).toMatchObject({
       commandId: 'settings.update',
       result: 'ok',

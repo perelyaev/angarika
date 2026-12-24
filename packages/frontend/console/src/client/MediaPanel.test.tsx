@@ -147,4 +147,24 @@ describe('MediaPanel', () => {
     expect(await screen.findByText('Файл слишком большой')).toBeTruthy();
     expect(backend.calls.some((call) => call.id === 'media.upload')).toBe(false);
   });
+
+  it('в режиме только чтения не даёт загружать и удалять', async () => {
+    const backend = createBackend();
+    render(
+      <MediaPanel
+        client={backend.client}
+        panel={panel}
+        onSessionExpired={() => undefined}
+        readOnly
+      />,
+    );
+    expect(await screen.findByText('logo.png')).toBeTruthy();
+    expect(screen.getByText('Только чтение')).toBeTruthy();
+    const upload = document.querySelector<HTMLInputElement>('input[type="file"]');
+    expect(upload?.disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Удалить logo.png' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
 });

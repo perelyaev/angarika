@@ -462,6 +462,25 @@ export class Admin {
   }
 
   /**
+   * Проверяет, что панели ссылаются только на зарегистрированные команды.
+   * Вызывается хостом после всех регистраций: строка-ссылка не должна
+   * превращаться в молчаливо неработающую кнопку.
+   */
+  assertCommandWiring(): void {
+    this.#assertOpen();
+    for (const panel of this.#panels.values()) {
+      for (const commandId of panelCommandIds(panel)) {
+        if (commandId.trim() === '') continue;
+        if (!this.#commands.has(commandId)) {
+          throw new TypeError(
+            `Admin: панель ${panel.id} ссылается на незарегистрированную команду ${commandId}`,
+          );
+        }
+      }
+    }
+  }
+
+  /**
    * Регистрирует read-only ресурс и его панель-список.
    * Доменный run возвращает только публичные DTO; фильтры и лимиты валидирует схема.
    */
@@ -1517,10 +1536,19 @@ export class Admin {
       return this.#error(ctx, 'origin_failed', MESSAGES.origin_failed);
     }
     const nowMs = this.#now().getTime();
+    const auditNow = new Date(nowMs);
     const ip = ctx.ip ?? 'unknown';
     const ipKey = `login-ip:${ip}`;
     const blockedForMs = this.#rateBlockedFor(ipKey, nowMs);
     if (blockedForMs > 0) {
+      this.#auditBestEffort(
+        auditNow,
+        'anonymous',
+        'session.login',
+        ctx.requestId,
+        'error',
+        'rate_limited',
+      );
       const retryAfter = Math.max(1, Math.ceil(blockedForMs / 1000));
       return this.#error(ctx, 'rate_limited', MESSAGES.rate_limited, {
         headers: [['retry-after', String(retryAfter)]],
@@ -1539,6 +1567,14 @@ export class Admin {
       raw.password.length === 0 ||
       raw.password.length > 1024
     ) {
+      this.#auditBestEffort(
+        auditNow,
+        'anonymous',
+        'session.login',
+        ctx.requestId,
+        'error',
+        'invalid_input',
+      );
       return this.#error(ctx, 'invalid_input', 'Ожидается JSON с полем password');
     }
     const password = raw.password;
@@ -1550,6 +1586,14 @@ export class Admin {
     const pairKey = `login:${ip}:${username.slice(0, 64)}`;
     const pairBlockedForMs = this.#rateBlockedFor(pairKey, nowMs);
     if (pairBlockedForMs > 0) {
+      this.#auditBestEffort(
+        auditNow,
+        'anonymous',
+        'session.login',
+        ctx.requestId,
+        'error',
+        'rate_limited',
+      );
       const retryAfter = Math.max(1, Math.ceil(pairBlockedForMs / 1000));
       return this.#error(ctx, 'rate_limited', MESSAGES.rate_limited, {
         headers: [['retry-after', String(retryAfter)]],
@@ -1558,6 +1602,14 @@ export class Admin {
     if (!USERNAME_PATTERN.test(username)) {
       this.#recordRateFailure(pairKey, nowMs);
       this.#recordRateFailure(ipKey, nowMs);
+      this.#auditBestEffort(
+        auditNow,
+        'anonymous',
+        'session.login',
+        ctx.requestId,
+        'error',
+        'invalid_credentials',
+      );
       return this.#error(ctx, 'invalid_credentials', MESSAGES.invalid_credentials);
     }
     const user = this.#readUserByName(username);
@@ -1566,11 +1618,23 @@ export class Admin {
     if (!valid) {
       this.#recordRateFailure(pairKey, nowMs);
       this.#recordRateFailure(ipKey, nowMs);
+      this.#auditBestEffort(
+        auditNow,
+        'anonymous',
+        'session.login',
+        ctx.requestId,
+        'error',
+        'invalid_credentials',
+      );
       return this.#error(ctx, 'invalid_credentials', MESSAGES.invalid_credentials);
     }
     // Успех сбрасывает только пару «IP + логин»: общий лимит по IP остаётся,
     // иначе вход своим аккаунтом обнулял бы защиту перебора чужого.
     this.#rateEntries.delete(pairKey);
+    this.#auditBestEffort(auditNow, user.id, 'session.login', ctx.requestId, 'ok', undefined, {
+      username,
+      mfa: user.totp_enabled_at !== null,
+    });
 
     if (user.totp_enabled_at !== null) {
       const challenge = this.#createMfaChallenge(nowMs, user.id);
@@ -1593,10 +1657,19 @@ export class Admin {
       return this.#error(ctx, 'origin_failed', MESSAGES.origin_failed);
     }
     const nowMs = this.#now().getTime();
+    const auditNow = new Date(nowMs);
     const mfaIp = ctx.ip ?? 'unknown';
     const ipKey = `mfa-ip:${mfaIp}`;
     const blockedForMs = this.#rateBlockedFor(ipKey, nowMs);
     if (blockedForMs > 0) {
+      this.#auditBestEffort(
+        auditNow,
+        'anonymous',
+        'session.mfa',
+        ctx.requestId,
+        'error',
+        'rate_limited',
+      );
       const retryAfter = Math.max(1, Math.ceil(blockedForMs / 1000));
       return this.#error(ctx, 'rate_limited', MESSAGES.rate_limited, {
         headers: [['retry-after', String(retryAfter)]],
@@ -1627,15 +1700,39 @@ export class Admin {
       )
       .get(tokenHash) as MfaChallengeRow | undefined;
     if (challenge === undefined) {
+      this.#auditBestEffort(
+        auditNow,
+        'anonymous',
+        'session.mfa',
+        ctx.requestId,
+        'error',
+        'unauthenticated',
+      );
       return this.#error(ctx, 'unauthenticated', 'Код больше не действует — войдите заново');
     }
     if (Date.parse(challenge.expires_at) <= nowMs) {
+      this.#auditBestEffort(
+        auditNow,
+        challenge.actor_id,
+        'session.mfa',
+        ctx.requestId,
+        'error',
+        'session_expired',
+      );
       this.#db
         .prepare('DELETE FROM _angarika_admin_mfa_challenges WHERE token_hash = ?')
         .run(tokenHash);
       return this.#error(ctx, 'session_expired', 'Время на ввод кода истекло — войдите заново');
     }
     if (challenge.attempts >= MFA_MAX_ATTEMPTS) {
+      this.#auditBestEffort(
+        auditNow,
+        challenge.actor_id,
+        'session.mfa',
+        ctx.requestId,
+        'error',
+        'rate_limited',
+      );
       this.#db
         .prepare('DELETE FROM _angarika_admin_mfa_challenges WHERE token_hash = ?')
         .run(tokenHash);
@@ -1644,6 +1741,14 @@ export class Admin {
 
     const challengeUser = this.#readUser(challenge.actor_id);
     if (challengeUser?.disabled_at !== null) {
+      this.#auditBestEffort(
+        auditNow,
+        challenge.actor_id,
+        'session.mfa',
+        ctx.requestId,
+        'error',
+        'unauthenticated',
+      );
       this.#db
         .prepare('DELETE FROM _angarika_admin_mfa_challenges WHERE token_hash = ?')
         .run(tokenHash);
@@ -1653,6 +1758,14 @@ export class Admin {
     const attemptKey = `mfa:${mfaIp}:${challengeUser.id}`;
     const attemptBlockedForMs = this.#rateBlockedFor(attemptKey, nowMs);
     if (attemptBlockedForMs > 0) {
+      this.#auditBestEffort(
+        auditNow,
+        challengeUser.id,
+        'session.mfa',
+        ctx.requestId,
+        'error',
+        'rate_limited',
+      );
       const retryAfter = Math.max(1, Math.ceil(attemptBlockedForMs / 1000));
       return this.#error(ctx, 'rate_limited', MESSAGES.rate_limited, {
         headers: [['retry-after', String(retryAfter)]],
@@ -1672,12 +1785,31 @@ export class Admin {
         .run(tokenHash);
       this.#recordRateFailure(attemptKey, nowMs);
       this.#recordRateFailure(ipKey, nowMs);
+      this.#auditBestEffort(
+        auditNow,
+        challengeUser.id,
+        'session.mfa',
+        ctx.requestId,
+        'error',
+        'invalid_credentials',
+      );
       return this.#error(ctx, 'invalid_credentials', 'Неверный код подтверждения');
     }
 
     this.#db
       .prepare('DELETE FROM _angarika_admin_mfa_challenges WHERE token_hash = ?')
       .run(tokenHash);
+    this.#auditBestEffort(
+      auditNow,
+      challengeUser.id,
+      'session.mfa',
+      ctx.requestId,
+      'ok',
+      undefined,
+      {
+        username: challengeUser.username,
+      },
+    );
     const { session, headers } = this.#createSession(ctx, nowMs, challengeUser.id);
     return this.#success(ctx, session, headers);
   }
@@ -1694,6 +1826,7 @@ export class Admin {
     if (!this.#csrfMatches(ctx, lookup.csrfToken)) {
       return this.#error(ctx, 'csrf_failed', MESSAGES.csrf_failed);
     }
+    this.#auditBestEffort(this.#now(), lookup.actorId, 'session.logout', ctx.requestId, 'ok');
     this.#stmtSessionDelete.run(lookup.tokenHash);
     const anonymous: AdminSessionView = { authenticated: false };
     return this.#success(ctx, anonymous, [['set-cookie', this.#clearCookie()]]);
@@ -1743,11 +1876,12 @@ export class Admin {
       return this.#error(ctx, 'not_found', `Неизвестная команда ${commandId}`);
     }
     const mutates = command.mutates !== false;
+    const audited = mutates || command.auditRead === true;
     const actor = this.#actorFor(lookup.actorId);
     const now = this.#now();
 
     if (!this.#can(actor, command.capability)) {
-      if (mutates) this.#audit(now, actor.id, command.id, ctx.requestId, 'error', 'forbidden');
+      if (audited) this.#audit(now, actor.id, command.id, ctx.requestId, 'error', 'forbidden');
       return this.#error(ctx, 'forbidden', MESSAGES.forbidden);
     }
     if (mutates && !this.#csrfMatches(ctx, lookup.csrfToken)) {
@@ -1759,7 +1893,7 @@ export class Admin {
     try {
       raw = await ctx.parseBody();
     } catch {
-      if (mutates) this.#audit(now, actor.id, command.id, ctx.requestId, 'error', 'invalid_input');
+      if (audited) this.#audit(now, actor.id, command.id, ctx.requestId, 'error', 'invalid_input');
       return this.#error(ctx, 'invalid_input', MESSAGES.invalid_input);
     }
 
@@ -1769,11 +1903,11 @@ export class Admin {
       try {
         result = await command.input['~standard'].validate(raw);
       } catch (error) {
-        return this.#internalError(ctx, error, now, actor.id, command, mutates);
+        return this.#internalError(ctx, error, now, actor.id, command, audited);
       }
       if ('issues' in result) {
         const issues = toAdminIssues(result.issues);
-        if (mutates) {
+        if (audited) {
           this.#audit(now, actor.id, command.id, ctx.requestId, 'error', 'validation_error');
         }
         return this.#error(ctx, 'validation_error', MESSAGES.validation_error, { issues });
@@ -1788,7 +1922,7 @@ export class Admin {
         now,
         sessionId: lookup.sessionId,
       });
-      if (mutates) {
+      if (audited) {
         let details: AdminAuditDetails | undefined;
         if (command.auditDetails !== undefined) {
           try {
@@ -1807,14 +1941,14 @@ export class Admin {
       return this.#success(ctx, output);
     } catch (error) {
       if (error instanceof AdminCommandError) {
-        if (mutates) {
+        if (audited) {
           this.#audit(now, actor.id, command.id, ctx.requestId, 'error', error.code);
         }
         const options: { readonly issues?: readonly AdminIssue[] } =
           error.issues === undefined ? {} : { issues: error.issues };
         return this.#error(ctx, error.code, error.message, options);
       }
-      return this.#internalError(ctx, error, now, actor.id, command, mutates);
+      return this.#internalError(ctx, error, now, actor.id, command, audited);
     }
   }
 
@@ -2099,6 +2233,23 @@ export class Admin {
     }
   }
 
+  /** Аудит не должен ломать вход: ошибка записи уходит в onError. */
+  #auditBestEffort(
+    now: Date,
+    actorId: string,
+    commandId: string,
+    requestId: string,
+    result: 'ok' | 'error',
+    errorCode?: AdminErrorCode,
+    details?: AdminAuditDetails,
+  ): void {
+    try {
+      this.#audit(now, actorId, commandId, requestId, result, errorCode, details);
+    } catch (error) {
+      this.#reportError(error, requestId);
+    }
+  }
+
   #success(ctx: Context, data: unknown, extraHeaders: readonly ResponseHeader[] = []): Response {
     return ctx.json(
       { ok: true, apiVersion: ADMIN_API_VERSION, data },
@@ -2145,6 +2296,61 @@ function hashToken(token: string): string {
 
 function isAdminRole(value: string): value is AdminRole {
   return value === 'owner' || value === 'editor' || value === 'viewer';
+}
+
+/** Все id команд, на которые ссылается панель. */
+function panelCommandIds(panel: AdminPanelDescriptor): readonly string[] {
+  switch (panel.kind) {
+    case 'blocks':
+      return [
+        panel.commands.read,
+        panel.commands.saveDraft,
+        panel.commands.publish,
+        panel.commands.rollback,
+        panel.commands.history,
+        panel.commands.preview,
+        ...(panel.mediaCommand === undefined ? [] : [panel.mediaCommand]),
+      ];
+    case 'content':
+      return [
+        panel.commands.read,
+        panel.commands.saveDraft,
+        panel.commands.publish,
+        panel.commands.rollback,
+        panel.commands.history,
+        panel.commands.preview,
+      ];
+    case 'media':
+      return [panel.commands.list, panel.commands.upload, panel.commands.delete];
+    case 'security':
+      return [
+        panel.commands.changePassword,
+        panel.commands.sessions,
+        panel.commands.revokeSession,
+        panel.commands.logoutEverywhere,
+        ...(panel.commands.mfaStatus === undefined ? [] : [panel.commands.mfaStatus]),
+        ...(panel.commands.mfaStart === undefined ? [] : [panel.commands.mfaStart]),
+        ...(panel.commands.mfaConfirm === undefined ? [] : [panel.commands.mfaConfirm]),
+        ...(panel.commands.mfaDisable === undefined ? [] : [panel.commands.mfaDisable]),
+      ];
+    case 'settings':
+      return [panel.readCommand, panel.command];
+    case 'users':
+      return [
+        panel.commands.list,
+        panel.commands.create,
+        panel.commands.setRole,
+        panel.commands.setDisabled,
+        panel.commands.resetPassword,
+      ];
+    case 'resource':
+      return [
+        ...(panel.exportCommand === undefined ? [] : [panel.exportCommand]),
+        ...(panel.pruneCommand === undefined ? [] : [panel.pruneCommand]),
+      ];
+    case 'system':
+      return [];
+  }
 }
 
 function readUserVersion(db: DatabaseSync): number {

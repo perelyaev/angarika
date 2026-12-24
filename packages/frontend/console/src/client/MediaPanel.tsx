@@ -20,6 +20,8 @@ export interface MediaPanelProps {
   readonly client: AdminClient;
   readonly panel: AdminMediaPanelDescriptor;
   readonly onSessionExpired: () => void;
+  /** Роль без права записи: только просмотр и копирование ссылок. */
+  readonly readOnly?: boolean;
 }
 
 type ListState =
@@ -33,7 +35,12 @@ interface Notice {
   readonly message: string;
 }
 
-export function MediaPanel({ client, panel, onSessionExpired }: MediaPanelProps): JSX.Element {
+export function MediaPanel({
+  client,
+  panel,
+  onSessionExpired,
+  readOnly = false,
+}: MediaPanelProps): JSX.Element {
   const [state, setState] = useState<ListState>({ kind: 'loading' });
   const [busy, setBusy] = useState<'upload' | 'delete' | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -145,10 +152,18 @@ export function MediaPanel({ client, panel, onSessionExpired }: MediaPanelProps)
     }
   }
 
-  const working = busy !== null;
+  const working = busy !== null || readOnly;
 
   return (
     <div className="console-stack">
+      {readOnly && (
+        <Alert variant="info">
+          <AlertTitle>Только чтение</AlertTitle>
+          <AlertDescription>
+            Загрузка и удаление недоступны вашей роли; ссылки можно скопировать.
+          </AlertDescription>
+        </Alert>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Медиатека</CardTitle>

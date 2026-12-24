@@ -22,6 +22,8 @@ export interface SettingsPanelProps {
   readonly client: AdminClient;
   readonly panel: AdminSettingsPanelDescriptor;
   readonly onSessionExpired: () => void;
+  /** Роль без права записи: только просмотр. */
+  readonly readOnly?: boolean;
 }
 
 type FormState = Record<string, string | boolean>;
@@ -60,11 +62,13 @@ export function SettingsPanel({
   client,
   panel,
   onSessionExpired,
+  readOnly = false,
 }: SettingsPanelProps): JSX.Element {
   const [state, setState] = useState<PanelState>({ kind: 'loading' });
   const [busy, setBusy] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
   const [notice, setNotice] = useState<Notice | null>(null);
+  const working = busy || readOnly;
 
   const load = useCallback(async (): Promise<void> => {
     setState({ kind: 'loading' });
@@ -146,7 +150,7 @@ export function SettingsPanel({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (state.kind !== 'ready' || busy) return;
+    if (state.kind !== 'ready' || working) return;
     const parsed = parseForm(panel.fields, state.form);
     if (!parsed.ok) {
       setFieldErrors(parsed.errors);
@@ -210,56 +214,66 @@ export function SettingsPanel({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{panel.title}</CardTitle>
-        <CardDescription>
-          {panel.description ?? 'Значения применяются без пересборки и деплоя.'}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form className="console-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
-          <p className="console-meta">
-            Версия: {String(state.version)} · Обновлено: {formatDateTime(state.updatedAt)}
-          </p>
+    <div className="console-stack">
+      {readOnly && (
+        <Alert variant="info">
+          <AlertTitle>Только чтение</AlertTitle>
+          <AlertDescription>
+            Ваша роль не позволяет менять настройки; значения показаны для просмотра.
+          </AlertDescription>
+        </Alert>
+      )}
+      <Card>
+        <CardHeader>
+          <CardTitle>{panel.title}</CardTitle>
+          <CardDescription>
+            {panel.description ?? 'Значения применяются без пересборки и деплоя.'}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form className="console-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
+            <p className="console-meta">
+              Версия: {String(state.version)} · Обновлено: {formatDateTime(state.updatedAt)}
+            </p>
 
-          {notice !== null && (
-            <Alert variant={notice.variant}>
-              <AlertTitle>{notice.title}</AlertTitle>
-              <AlertDescription>{notice.message}</AlertDescription>
-              {notice.offerReload === true && (
-                <div className="console-alert-actions">
-                  <Button variant="outline" size="sm" onClick={() => void load()} disabled={busy}>
-                    Загрузить актуальные значения
-                  </Button>
-                </div>
-              )}
-            </Alert>
-          )}
+            {notice !== null && (
+              <Alert variant={notice.variant}>
+                <AlertTitle>{notice.title}</AlertTitle>
+                <AlertDescription>{notice.message}</AlertDescription>
+                {notice.offerReload === true && (
+                  <div className="console-alert-actions">
+                    <Button variant="outline" size="sm" onClick={() => void load()} disabled={busy}>
+                      Загрузить актуальные значения
+                    </Button>
+                  </div>
+                )}
+              </Alert>
+            )}
 
-          {panel.fields.map((field) => (
-            <SettingField
-              key={field.key}
-              panelId={panel.id}
-              field={field}
-              value={state.form[field.key] ?? ''}
-              error={fieldErrors[field.key]}
-              disabled={busy}
-              onChange={(value) => {
-                updateField(field.key, value);
-              }}
-            />
-          ))}
+            {panel.fields.map((field) => (
+              <SettingField
+                key={field.key}
+                panelId={panel.id}
+                field={field}
+                value={state.form[field.key] ?? ''}
+                error={fieldErrors[field.key]}
+                disabled={working}
+                onChange={(value) => {
+                  updateField(field.key, value);
+                }}
+              />
+            ))}
 
-          <div className="console-actions">
-            <Button type="submit" disabled={busy || !dirty}>
-              {busy ? 'Сохранение…' : 'Сохранить'}
-            </Button>
-            {dirty && !busy && <span className="console-meta">Есть несохранённые изменения</span>}
-          </div>
-        </form>
-      </CardContent>
-    </Card>
+            <div className="console-actions">
+              <Button type="submit" disabled={working || !dirty}>
+                {busy ? 'Сохранение…' : 'Сохранить'}
+              </Button>
+              {dirty && !busy && <span className="console-meta">Есть несохранённые изменения</span>}
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 
