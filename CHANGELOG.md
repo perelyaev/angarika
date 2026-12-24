@@ -1,5 +1,21 @@
 # Changelog
 
+## [3.3.0] - 2026-12-24
+
+### feat
+
+- **react/ui/render/blocks/console**: поддержка React 19 — dev/test переведены на
+  React 19.3.1 и `@types/react(-dom)` 19; peer-диапазон остаётся `>=18.2 <20`,
+  потребители на React 18 продолжают работать
+- **react**: `useLatestRef` возвращает `RefObject` вместо устаревшего
+  `MutableRefObject` (в React 19 `current` изменяем)
+
+### build
+
+- tsx 4.23.16
+- typescript-eslint 8.76.0 (четыре лишних assertion удалены)
+- @types/node 26.6.12
+
 ## [3.2.0] - 2026-12-24
 
 ### feat
