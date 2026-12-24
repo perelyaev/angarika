@@ -52,12 +52,17 @@ function runNpmCapture(args) {
 /** Порядок публикации: ядро → всё, что от него зависит; инструменты — рядом. */
 const PUBLISH_ORDER = [
   '@angarika/core',
+  // Настройки автономны; admin зависит от settings и использует core как peer.
+  '@angarika/settings',
   // Контракты данных и memory-адаптеры; core — только необязательный peer для ./feature.
   '@angarika/db',
   '@angarika/testing',
   '@angarika/mail',
   // SQLite-адаптеры зависят от контрактов @angarika/db.
   '@angarika/sqlite',
+  '@angarika/admin',
+  '@angarika/console',
+  '@angarika/blocks',
   '@angarika/node',
   '@angarika/auth',
   '@angarika/openapi',
@@ -452,6 +457,9 @@ async function main() {
     const peers = pkg.manifest.peerDependencies;
     if (peers?.['@angarika/core'] !== undefined) {
       peers['@angarika/core'] = `^${version}`;
+    }
+    if (peers?.['@angarika/settings'] !== undefined) {
+      peers['@angarika/settings'] = `^${version}`;
     }
     writeJson(pkg.path, pkg.manifest);
   }

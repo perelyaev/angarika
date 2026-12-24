@@ -125,6 +125,8 @@ const CORE_BOUND = new Map([
 const AUTONOMOUS = new Map([
   ['@angarika/core', []],
   ['@angarika/db', []],
+  ['@angarika/admin', ['@angarika/settings']],
+  ['@angarika/settings', []],
   ['@angarika/hub', ['@angarika/db']],
   ['@angarika/auth', []],
   ['@angarika/mail', []],
@@ -132,7 +134,9 @@ const AUTONOMOUS = new Map([
   ['@angarika/testing', []],
   ['@angarika/pwa', []],
   ['@angarika/react', []],
+  ['@angarika/blocks', []],
   ['@angarika/ui', []],
+  ['@angarika/console', ['@angarika/admin']],
   ['create-angarika', []],
 ]);
 const TOOLS = new Map([['@angarika/cli', []]]);
@@ -140,6 +144,13 @@ const TOOLS = new Map([['@angarika/cli', []]]);
 function isOptionalCoreFile(packageName, relativePath) {
   if (packageName === '@angarika/hub') {
     return relativePath === 'feature.js' || relativePath === 'feature.d.ts';
+  }
+  if (packageName === '@angarika/admin') {
+    return (
+      relativePath === 'feature.js' ||
+      relativePath === 'feature.d.ts' ||
+      relativePath.startsWith('feature/')
+    );
   }
   return (
     packageName === '@angarika/db' &&

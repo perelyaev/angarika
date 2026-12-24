@@ -59,6 +59,24 @@ describe('service worker', () => {
     expect(sw).toContain('"/account"');
   });
 
+  it('network-first отдаёт свежую сеть и кэширует её для офлайна', async () => {
+    const harness = createSwHarness(
+      buildServiceWorker({
+        version: 'network-first',
+        routes: [{ prefix: '/', mode: 'network-first' }],
+        shell: [],
+      }),
+    );
+    await harness.install();
+    harness.setOnline();
+    const fresh = await harness.fetchEvent('/');
+    expect(await fresh.text()).toBe('online');
+
+    harness.setOffline();
+    const offline = await harness.fetchEvent('/');
+    expect(await offline.text()).toBe('online');
+  });
+
   it('не кэширует не-GET и network-only пути', () => {
     const sw = buildServiceWorker({ version: '2', routes: [] });
     expect(sw).toContain("request.method !== 'GET'");

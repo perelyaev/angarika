@@ -27,15 +27,24 @@ API (см. `pnpm check:packages`).
 | `@angarika/mail`   | `.`                   | `MailPort`, `MailMessage` и SMTP-отправка                                                                |
 | `@angarika/auth`   | `.`                   | JWT HS256 (`createJwtAuth`, `signJwt`, `verifyJwt`) и base64url-утилиты                                  |
 
+## Администрирование
+
+| Пакет                | Публичные точки входа | Назначение                                                                                                                                                      |
+| -------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@angarika/settings` | `.`                   | `defineSettings`, `createSettings`, `createSqliteSettingsStore`, `createMemorySettingsStore`; типизированные runtime-настройки                                  |
+| `@angarika/admin`    | `.`, `./feature`      | `.` — браузерный контракт, `defineAdminCommand`, `AdminCommandError`; `./feature` — `createAdmin`, `createAdminFeature`, сессии, аудит, `registerSecurityAdmin` |
+| `@angarika/console`  | `.`                   | `CONSOLE_ASSETS_DIR`, `CONSOLE_ASSET_FILES`, `VERSION`; готовый статический React SPA консоли                                                                   |
+
 ## Домены и рендеринг
 
-| Пакет              | Публичные точки входа    | Назначение                                                             |
-| ------------------ | ------------------------ | ---------------------------------------------------------------------- |
-| `@angarika/hub`    | `.`, `./feature`         | комнаты/broadcast; `createHubFeature` с `drainHistory()` в `stop()`    |
-| `@angarika/render` | `.`, `./build-pages`     | SSR page handler, layouts, markdown, сборка `app/`                     |
-| `@angarika/pwa`    | `.`, `./cli`             | манифест, service worker, cache-режимы; `./cli` — рецепт для `add pwa` |
-| `@angarika/react`  | `.`                      | React-провайдер и хуки с `AbortSignal`                                 |
-| `@angarika/ui`     | `.`, `./cli`, `./ui.css` | компоненты, CSS-токены, `cn`; `./cli` — рецепт `add ui`; React — peer  |
+| Пакет              | Публичные точки входа      | Назначение                                                                                                                                               |
+| ------------------ | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@angarika/hub`    | `.`, `./feature`           | комнаты/broadcast; `createHubFeature` с `drainHistory()` в `stop()`                                                                                      |
+| `@angarika/blocks` | `.`, `./react`, `./client` | `PageDocument`, `BlockRegistry`, `defineBlock`, `validatePageDocument`; `./react` — `createReactBlockKit`, `defineIsland`; `./client` — `hydrateIslands` |
+| `@angarika/render` | `.`, `./build-pages`       | SSR page handler, layouts, markdown, сборка `app/`                                                                                                       |
+| `@angarika/pwa`    | `.`, `./cli`               | манифест, service worker, cache-режимы; `./cli` — рецепт для `add pwa`                                                                                   |
+| `@angarika/react`  | `.`                        | React-провайдер и хуки с `AbortSignal`                                                                                                                   |
+| `@angarika/ui`     | `.`, `./cli`, `./ui.css`   | компоненты, CSS-токены, `cn`; `./cli` — рецепт `add ui`; React — peer                                                                                    |
 
 ## Генераторы, тестирование, инструменты
 

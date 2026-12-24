@@ -295,6 +295,236 @@ if (typeof button !== 'string' || !button.includes("import './ui.css';")) {
     ['@angarika/ui'],
   );
 
+  smoke(
+    'settings-alone',
+    `
+import { existsSync } from 'node:fs';
+import {
+  SettingsConflictError,
+  createMemorySettingsStore,
+  createSettings,
+  defineSettings,
+} from '@angarika/settings';
+if (existsSync('node_modules/@angarika/core')) throw new Error('settings installed core');
+const stringSchema = {
+  '~standard': {
+    version: 1,
+    vendor: 'smoke',
+    validate(value) {
+      return typeof value === 'string'
+        ? { value }
+        : { issues: [{ message: 'Ожидается строка' }] };
+    },
+  },
+};
+const settings = createSettings({
+  definition: defineSettings({
+    title: { schema: stringSchema, default: 'Angarika', label: 'Заголовок' },
+  }),
+  store: createMemorySettingsStore(),
+});
+if ((await settings.read()).version !== 0) throw new Error('settings: версия по умолчанию не 0');
+const updated = await settings.update({ title: 'Новый' }, { expectedVersion: 0 });
+if (updated.version !== 1 || (await settings.get('title')) !== 'Новый') {
+  throw new Error('settings: обновление не сохранилось');
+}
+let conflict = false;
+try {
+  await settings.update({ title: 'Устаревшая' }, { expectedVersion: 0 });
+} catch (error) {
+  conflict = error instanceof SettingsConflictError;
+}
+if (!conflict) throw new Error('settings: нет конфликта версий');
+`,
+    ['@angarika/settings'],
+  );
+
+  smoke(
+    'admin-contract-without-core',
+    `
+import { existsSync } from 'node:fs';
+import {
+  ADMIN_API_VERSION,
+  AdminCommandError,
+  defineAdminCommand,
+  describeAdminCommand,
+} from '@angarika/admin';
+if (existsSync('node_modules/@angarika/core')) throw new Error('admin root installed core');
+if (ADMIN_API_VERSION !== 1) throw new Error('admin: неверная версия API');
+const command = defineAdminCommand({
+  id: 'smoke.ping',
+  title: 'Проверка',
+  mutates: false,
+  run: () => ({ pong: true }),
+});
+if (describeAdminCommand(command).mutates !== false) throw new Error('admin: описание команды');
+if (!(new AdminCommandError('conflict', 'занято') instanceof Error)) {
+  throw new Error('admin: AdminCommandError не Error');
+}
+`,
+    ['@angarika/admin'],
+    ['@angarika/admin', '@angarika/settings'],
+  );
+
+  smoke(
+    'admin-feature-with-core',
+    `
+import { createApp } from '@angarika/core';
+import {
+  createAdmin,
+  createAdminFeature,
+  hashAdminPassword,
+  registerSettingsAdmin,
+} from '@angarika/admin/feature';
+import {
+  createMemorySettingsStore,
+  createSettings,
+  defineSettings,
+} from '@angarika/settings';
+const stringSchema = {
+  '~standard': {
+    version: 1,
+    vendor: 'smoke',
+    validate(value) {
+      return typeof value === 'string' ? { value } : { issues: [{ message: 'Ожидается строка' }] };
+    },
+  },
+};
+const settings = createSettings({
+  definition: defineSettings({ title: { schema: stringSchema, default: 'Angarika' } }),
+  store: createMemorySettingsStore(),
+});
+const admin = createAdmin({
+  passwordHash: await hashAdminPassword('tarball-smoke-password'),
+  allowedOrigins: ['https://admin.example'],
+  databasePath: ':memory:',
+});
+registerSettingsAdmin(admin, settings);
+const app = createApp().mount(createAdminFeature(), { admin });
+await app.start();
+const response = await app.fetch(new Request('https://admin.example/api/session'));
+const body = await response.json();
+if (response.status !== 200 || body.ok !== true || body.data.authenticated !== false) {
+  throw new Error('admin/feature: анонимная сессия не отвечает ожидаемым конвертом');
+}
+const manifest = await app.fetch(new Request('https://admin.example/api/manifest'));
+if (manifest.status !== 401) throw new Error('admin/feature: манифест доступен без входа');
+await app.stop();
+admin.close();
+`,
+    ['@angarika/admin', '@angarika/core', '@angarika/settings'],
+    ['@angarika/admin', '@angarika/core', '@angarika/settings'],
+  );
+
+  smoke(
+    'console-with-admin',
+    `
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { createApp } from '@angarika/core';
+import { serveStatic } from '@angarika/node';
+import { CONSOLE_ASSETS_DIR, CONSOLE_ASSET_FILES } from '@angarika/console';
+import { createAdmin, createAdminFeature, hashAdminPassword } from '@angarika/admin/feature';
+for (const file of CONSOLE_ASSET_FILES) {
+  if (!existsSync(join(CONSOLE_ASSETS_DIR, file))) throw new Error('console: нет ' + file);
+}
+const admin = createAdmin({
+  passwordHash: await hashAdminPassword('tarball-console-password'),
+  allowedOrigins: ['https://admin.example'],
+  databasePath: ':memory:',
+});
+const app = createApp().mount(createAdminFeature(), { admin });
+app.get('/*', serveStatic({ root: CONSOLE_ASSETS_DIR, spa: true }));
+await app.start();
+const root = await app.fetch(new Request('https://admin.example/'));
+const html = await root.text();
+if (root.status !== 200 || !html.includes('id="root"') || !html.includes('./app.js')) {
+  throw new Error('console: index.html не отдан');
+}
+const js = await app.fetch(new Request('https://admin.example/app.js'));
+if (js.status !== 200 || !(js.headers.get('content-type') ?? '').includes('javascript')) {
+  throw new Error('console: app.js не отдан');
+}
+const css = await app.fetch(new Request('https://admin.example/app.css'));
+if (css.status !== 200 || !(css.headers.get('content-type') ?? '').includes('text/css')) {
+  throw new Error('console: app.css не отдан');
+}
+const api = await app.fetch(new Request('https://admin.example/api/manifest'));
+const apiText = await api.text();
+if (api.status !== 401 || !(api.headers.get('content-type') ?? '').includes('application/json')) {
+  throw new Error('console: /api/manifest перехвачен SPA-fallback');
+}
+if (apiText.includes('id="root"')) throw new Error('console: API ответил HTML');
+const session = await app.fetch(new Request('https://admin.example/api/session'));
+const sessionBody = await session.json();
+if (session.status !== 200 || sessionBody.ok !== true || sessionBody.data.authenticated !== false) {
+  throw new Error('console: Admin API не отвечает рядом со статикой');
+}
+await app.stop();
+admin.close();
+`,
+    ['@angarika/console', '@angarika/admin', '@angarika/core', '@angarika/node'],
+  );
+
+  smoke(
+    'blocks-contract',
+    `
+import { existsSync } from 'node:fs';
+import {
+  createBlockRegistry,
+  defineBlock,
+  validatePageDocument,
+} from '@angarika/blocks';
+if (existsSync('node_modules/react')) throw new Error('blocks root installed react');
+if (existsSync('node_modules/@angarika/core')) throw new Error('blocks installed core');
+const block = defineBlock({
+  type: 'section.test',
+  title: 'Test',
+  schema: {
+    '~standard': {
+      version: 1,
+      vendor: 'smoke',
+      validate(value) {
+        return typeof value === 'object' &&
+          value !== null &&
+          typeof value.text === 'string'
+          ? { value: { text: value.text.trim() } }
+          : { issues: [{ path: ['text'], message: 'Ожидается текст' }] };
+      },
+    },
+  },
+  fields: [{ name: 'text', label: 'Текст', kind: 'text', required: true }],
+});
+const registry = createBlockRegistry([block]);
+const result = await validatePageDocument(
+  {
+    contractVersion: 1,
+    revision: 0,
+    root: { id: 'root', type: 'section.test', props: { text: '  ok  ' } },
+  },
+  registry,
+);
+if (!result.ok) throw new Error('blocks: документ не прошёл проверку');
+if (result.value.root.props.text !== 'ok') throw new Error('blocks: props не нормализованы');
+const invalid = await validatePageDocument(
+  { contractVersion: 1, revision: 0, root: { id: 'root', type: 'section.unknown', props: {} } },
+  registry,
+);
+if (invalid.ok) throw new Error('blocks: неизвестный блок прошёл проверку');
+
+// Клиентский рантайм не тянет React: остров гидратируется картой функций DOM.
+const client = await import('@angarika/blocks/client');
+if (typeof client.defineIslandHydrator !== 'function') {
+  throw new Error('blocks/client: нет defineIslandHydrator');
+}
+if (typeof client.createIslandRuntime !== 'function') {
+  throw new Error('blocks/client: нет createIslandRuntime');
+}
+if (existsSync('node_modules/react-dom')) throw new Error('blocks client installed react-dom');
+`,
+    ['@angarika/blocks'],
+  );
+
   // testing не импортируется без vitest: проверяем только упакованный
   // манифест, что он свободен от @angarika/core.
   const testingDirectory = install('testing-manifest', ['@angarika/testing']);

@@ -80,6 +80,7 @@ process.on('SIGTERM', () => {
 | `@angarika/openapi`   | OpenAPI 3.1 generator from IR                                                                 |
 | `@angarika/mcp`       | MCP tools from IR: JSON-RPC over stdio                                                        |
 | `@angarika/hub`       | Rooms, broadcast, history/replay over `StoragePort`                                           |
+| `@angarika/blocks`    | PageDocument block contract, registry, validation and React adapter in `./react`              |
 | `@angarika/client`    | Typed client generator from IR                                                                |
 | `@angarika/react`     | React hooks: provider, `useQuery`, `useMutation`, `useSubscription` with AbortSignal          |
 | `@angarika/ui`        | React UI kit: accessible components, CSS tokens, zero runtime dependencies                    |
@@ -89,10 +90,13 @@ process.on('SIGTERM', () => {
 | `@angarika/mail`      | `MailPort` and SMTP submission client                                                         |
 | `@angarika/db`        | `StoragePort`, `QueuePort`, memory adapters, migrations; `./feature` for queue-worker binding |
 | `@angarika/sqlite`    | SQLite adapters on `node:sqlite`: queue, KV storage, migrations                               |
+| `@angarika/settings`  | Typed non-secret runtime settings: Standard Schema, versions, SQLite/memory stores            |
+| `@angarika/admin`     | Admin API contract and server feature: owner sessions, CSRF, commands, manifest, audit        |
+| `@angarika/console`   | Prebuilt static React SPA for the local Admin API console                                     |
 | `create-angarika`     | Project scaffolder (`npm create angarika`)                                                    |
 | `@angarika/cli`       | `angarika` CLI: IR, `make:*`, `generate:*`, `add render` / `add pwa`, doctor, dev/build/start |
 
-The release pipeline has **18** packages: 17 under `@angarika/*` plus
+The release pipeline has **22** packages: 21 under `@angarika/*` plus
 `create-angarika`, which is unscoped.
 
 ## Routes and validation

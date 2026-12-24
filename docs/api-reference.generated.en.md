@@ -4,11 +4,26 @@ Generated from `scripts/public-api.golden.json`: runtime exports are read
 from built dist entries, type-only names from `.d.ts`. Do not edit by
 hand; regenerate with `node scripts/api-reference.mjs --update`.
 
+## @angarika/admin
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `ADMIN_API_VERSION`, `ADMIN_CSRF_HEADER`, `ADMIN_SESSION_COOKIE`, `AdminCommandError`, `VERSION`, `assertAdminSchema`, `defineAdminCommand`, `defineAdminResource`, `describeAdminCommand`, `isAdminErrorCode`, `validateResourceFields`, `validateResourceFilters` | `AdminActor`, `AdminAnonymousSession`, `AdminAuditDetail`, `AdminAuditDetails`, `AdminAuditEvent`, `AdminAuditPage`, `AdminAuthenticatedSession`, `AdminBadgeTone`, `AdminBlockCatalogItem`, `AdminBlockField`, `AdminBlockFieldOption`, `AdminBlocksPanelDescriptor`, `AdminCommandContext`, `AdminCommandDefinition`, `AdminCommandErrorCode`, `AdminCommandInfo`, `AdminContentField`, `AdminContentPanelCommands`, `AdminContentPanelDescriptor`, `AdminErrorBody`, `AdminErrorCode`, `AdminErrorResponse`, `AdminIssue`, `AdminManifest`, `AdminNavigationItem`, `AdminPanelDescriptor`, `AdminPasswordPolicy`, `AdminResourceDefinition`, `AdminResourceField`, `AdminResourceFieldType`, `AdminResourceFilter`, `AdminResourceFilterOption`, `AdminResourceListDefinition`, `AdminResourceListQuery`, `AdminResourcePage`, `AdminResourcePanelDescriptor`, `AdminResourceRecord`, `AdminResponse`, `AdminSchema`, `AdminSchemaIssue`, `AdminSecurityPanelCommands`, `AdminSecurityPanelDescriptor`, `AdminSessionSummary`, `AdminSessionView`, `AdminSettingField`, `AdminSettingsPanelDescriptor`, `AdminSuccessResponse`, `AdminSystemInfo`, `AdminSystemPanelDescriptor` |
+| `./feature` | `Admin`, `createAdmin`, `createAdminFeature`, `hashAdminPassword`, `isAdminPasswordHash`, `registerAuditAdmin`, `registerSecurityAdmin`, `registerSettingsAdmin`, `verifyAdminPassword` | `AdminAppInfo`, `AdminAuditRetentionOptions`, `AdminFeatureDeps`, `AdminLoginRateLimitOptions`, `AdminOptions`, `AdminResourcePanelOptions`, `AdminSessionsView`, `AuditAdminOptions`, `SecurityAdminOptions`, `SettingsAdminOptions`, `SettingsUpdateInput` |
+
 ## @angarika/auth
 
 | Subpath | Runtime | Types |
 | --- | --- | --- |
 | `.` | `createJwtAuth`, `decodeBase64Url`, `encodeBase64Url`, `signJwt`, `verifyJwt` | `JwtAuthOptions`, `JwtSignOptions`, `JwtVerifyOptions` |
+
+## @angarika/blocks
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `BLOCKS_CONTRACT_VERSION`, `BlockRegistry`, `DEFAULT_BLOCK_LIMITS`, `assertBlockSchema`, `createBlockRegistry`, `defineBlock`, `pageDocumentSchema`, `validateBlockFields`, `validatePageDocument` | `BlockDefinition`, `BlockFieldDescriptor`, `BlockFieldKind`, `BlockFieldOption`, `BlockIssue`, `BlockLimits`, `BlockNode`, `BlockSchema`, `BlockSchemaIssue`, `BlockSchemaResult`, `BlockValidationOptions`, `BlockValidationResult`, `PageDocument` |
+| `./client` | `ISLAND_CLEANUP_ERROR_EVENT`, `ISLAND_ERROR_EVENT`, `createIslandRuntime`, `defineIslandHydrator`, `hydrateIslands` | `IslandApi`, `IslandCleanup`, `IslandHandler`, `IslandHydrator`, `IslandRuntime`, `IslandRuntimeOptions` |
+| `./react` | `DEFAULT_ISLAND_PROPS_BYTES`, `createReactBlockKit`, `defineIsland` | `IslandComponent`, `IslandDefinition`, `ReactBlockKit` |
 
 ## @angarika/cli
 
@@ -21,6 +36,12 @@ hand; regenerate with `node scripts/api-reference.mjs --update`.
 | Subpath | Runtime | Types |
 | --- | --- | --- |
 | `.` | `generateClient`, `writeClient` | `ClientOptions` |
+
+## @angarika/console
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `CONSOLE_ASSETS_DIR`, `CONSOLE_ASSET_FILES`, `VERSION` | — |
 
 ## @angarika/core
 
@@ -86,6 +107,12 @@ hand; regenerate with `node scripts/api-reference.mjs --update`.
 | --- | --- | --- |
 | `.` | `PageBuildError`, `createPageHandler`, `normalizeSearchText` | `CreatePageHandlerOptions`, `LoadedPageModule`, `MarkdownPageModule`, `PageCacheMode`, `PageDataContext`, `PageDebugInfo`, `PageHandler`, `PageHandlerContext`, `PageHandlerInput`, `PageHandlerResult`, `PageLayoutModule`, `PageLayoutProps`, `PageModule`, `PageRender`, `PageRoute`, `PageValidation` |
 | `./build-pages` | `PAGE_MANIFEST_FILE`, `buildPages`, `renderMarkdown`, `watchPages` | `BuildPagesApi`, `BuildPagesOptions`, `LoadEsbuild`, `PageBuildEntry`, `PageBuildKind`, `PageBuildManifest`, `WatchPagesOptions` |
+
+## @angarika/settings
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `MemorySettingsStore`, `SettingsConflictError`, `SettingsValidationError`, `SqliteSettingsStore`, `VERSION`, `createMemorySettingsStore`, `createSettings`, `createSqliteSettingsStore`, `defineSettings`, `describeSettings` | `SettingDefinition`, `Settings`, `SettingsDefinitionMap`, `SettingsFieldInfo`, `SettingsInputKind`, `SettingsIssue`, `SettingsOptions`, `SettingsPatch`, `SettingsSchema`, `SettingsSchemaFailure`, `SettingsSchemaIssue`, `SettingsSchemaResult`, `SettingsSchemaSuccess`, `SettingsSnapshot`, `SettingsStore`, `SettingsStoreRecord`, `SettingsStoreUpdate`, `SettingsStoreWriteResult`, `SettingsUpdateOptions`, `SettingsUpdateResult`, `SettingsValues`, `SqliteSettingsStoreOptions` |
 
 ## @angarika/sqlite
 

@@ -102,6 +102,10 @@
   (`node/testing`, `websocket/testing`);
 - `./cli` — машинный рецепт для CLI (`pwa/cli`);
 - `./build-pages` — отдельная build-точка (`render/build-pages`);
+- `./react` — React-адаптер контракта (`@angarika/blocks/react`); ядро
+  контракта остаётся без React;
+- `./client` — браузерный рантайм без React (`@angarika/blocks/client`):
+  гидратация островов по `data-island`; серверная часть в `./react`;
 - `./ui.css` — только CSS-ассеты UI-кита (`ui/ui.css`); JS-код в этот
   подпуть не кладётся;
 - `./package.json`.
