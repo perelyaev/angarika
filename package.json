@@ -12,7 +12,7 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "mutation": "stryker run",
-    "mutation:core": "stryker run --config stryker.core.config.mjs",
+    "mutation:core": "stryker run stryker.core.config.mjs",
     "sbom:generate": "pnpm sbom --sbom-format cyclonedx --prod --split --out \"sbom/%s.cdx.json\"",
     "typecheck": "pnpm -r build && pnpm -r typecheck",
     "check:packages": "node scripts/check-package-exports.mjs",

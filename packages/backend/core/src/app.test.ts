@@ -441,6 +441,14 @@ describe('App', () => {
     expect(response.headers.get('location')).toBe('http://localhost/login');
   });
 
+  it('ctx.redirect не принимает protocol-relative URL', async () => {
+    const app = createApp().get('/go', (ctx) => ctx.redirect('//evil.example/login'));
+
+    const response = await app.fetch(request('/go'));
+
+    expect(response.status).toBe(500);
+  });
+
   it('декодирует именованные параметры, битое кодирование — 400', async () => {
     const app = createApp()
       .get('/u/:name', (ctx) => ({ name: ctx.params.name }))

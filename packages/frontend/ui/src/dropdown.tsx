@@ -8,6 +8,7 @@ interface DropdownContextValue {
   contentRef: React.MutableRefObject<HTMLDivElement | null>;
   menuId: string;
   triggerId: string;
+  registerTriggerId: (id: string) => void;
   close: (focusTrigger: boolean) => void;
 }
 
@@ -33,6 +34,10 @@ export function DropdownMenu({ children }: DropdownMenuProps): React.ReactElemen
   ) as React.MutableRefObject<HTMLDivElement | null>;
   const menuId = React.useId();
   const triggerId = React.useId();
+  const [actualTriggerId, setActualTriggerId] = React.useState(triggerId);
+  const registerTriggerId = React.useCallback((id: string) => {
+    setActualTriggerId(id);
+  }, []);
 
   const close = React.useCallback(
     (focusTrigger: boolean) => {
@@ -43,8 +48,17 @@ export function DropdownMenu({ children }: DropdownMenuProps): React.ReactElemen
   );
 
   const value = React.useMemo(
-    () => ({ open, setOpen, triggerRef, contentRef, menuId, triggerId, close }),
-    [open, menuId, triggerId, close],
+    () => ({
+      open,
+      setOpen,
+      triggerRef,
+      contentRef,
+      menuId,
+      triggerId: actualTriggerId,
+      registerTriggerId,
+      close,
+    }),
+    [open, menuId, actualTriggerId, registerTriggerId, close],
   );
 
   return <DropdownContext.Provider value={value}>{children}</DropdownContext.Provider>;
@@ -53,17 +67,18 @@ export function DropdownMenu({ children }: DropdownMenuProps): React.ReactElemen
 export const DropdownMenuTrigger = React.forwardRef<
   HTMLButtonElement,
   React.ButtonHTMLAttributes<HTMLButtonElement>
->(function DropdownMenuTrigger({ onClick, type = 'button', ...props }, ref) {
-  const { open, setOpen, triggerRef, menuId, triggerId } = useDropdownContext();
+>(function DropdownMenuTrigger({ onClick, type = 'button', id: idProp, ...props }, ref) {
+  const { open, setOpen, triggerRef, menuId, triggerId, registerTriggerId } = useDropdownContext();
 
   return (
     <button
       ref={(node) => {
         triggerRef.current = node;
+        if (node !== null) registerTriggerId(node.id);
         if (typeof ref === 'function') ref(node);
         else if (ref !== null) ref.current = node;
       }}
-      id={triggerId}
+      id={idProp ?? triggerId}
       type={type}
       aria-haspopup="menu"
       aria-expanded={open}

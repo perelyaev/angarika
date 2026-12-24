@@ -45,6 +45,12 @@ import '@angarika/ui/ui.css';
 `web/src/components/ui` — модель shadcn: код принадлежит проекту и
 обновления не приходят сами. Подробности — `docs/ui.md`.
 
+## SSR
+
+`aria-labelledby`/`aria-describedby` для Dialog и Form появляются после
+монтирования: в server HTML их нет до гидратации. Для no-JS/SSR-аудита
+передавайте `aria-*` явно.
+
 ## Лицензия
 
 MIT.

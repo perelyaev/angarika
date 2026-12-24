@@ -75,7 +75,9 @@ interface ToastItemProps {
 
 function ToastItem({ item, defaultDuration, onDismiss }: ToastItemProps): React.ReactElement {
   const timeout = item.duration ?? defaultDuration;
-  const [paused, setPaused] = React.useState(false);
+  const [hovered, setHovered] = React.useState(false);
+  const [focused, setFocused] = React.useState(false);
+  const paused = hovered || focused;
   const remaining = React.useRef(timeout);
 
   React.useEffect(() => {
@@ -104,16 +106,16 @@ function ToastItem({ item, defaultDuration, onDismiss }: ToastItemProps): React.
       aria-atomic="true"
       className={cn('ui-toast', item.variant !== undefined && `ui-toast--${item.variant}`)}
       onMouseEnter={() => {
-        setPaused(true);
+        setHovered(true);
       }}
       onMouseLeave={() => {
-        setPaused(false);
+        setHovered(false);
       }}
       onFocus={() => {
-        setPaused(true);
+        setFocused(true);
       }}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
       }}
     >
       <div className="ui-toast__body">

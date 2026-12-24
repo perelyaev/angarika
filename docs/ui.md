@@ -59,7 +59,7 @@ cd web && npm install
 | Spinner                  | `Spinner`                                                                                                                      | `role="status"`, `aria-label` (по умолчанию «Загрузка»)                                                            |
 | Dialog                   | `Dialog`, `DialogTrigger`, `DialogContent`, `DialogHeader/Title/Description/Footer`, `DialogClose`                             | нативный `<dialog>`: top layer, focus containment, Esc; контролируемый `open`                                      |
 | DropdownMenu             | `DropdownMenu`, `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem`, `DropdownMenuLabel`, `DropdownMenuSeparator` | `role="menu"`, Arrow/Home/End/Esc, клик вне, возврат фокуса                                                        |
-| Toast                    | `ToastProvider`, `useToast`                                                                                                    | очередь, `role="status"`, auto-dismiss (по умолчанию 5 с), варианты default/success/destructive                    |
+| Toast                    | `ToastProvider`, `useToast`                                                                                                    | очередь, `role="status"` (`alert` для destructive), auto-dismiss с паузой на hover/focus                           |
 | Form                     | `FormField`, `FormLabel`, `FormControl`, `FormDescription`, `FormMessage`                                                      | связывает `id`, `aria-invalid`, `aria-describedby`; ошибка — `role="alert"`                                        |
 | Утилита                  | `cn`                                                                                                                           | склейка классов без зависимостей (замена `clsx`)                                                                   |
 
@@ -104,6 +104,14 @@ import {
 - `prefers-reduced-motion` отключает шиммер и замедляет спиннер;
 - контраст держится на токенах: при замене цветов проверьте пары
   `foreground/background` и `primary-foreground/primary`.
+
+### SSR
+
+Связи `aria-labelledby`/`aria-describedby` для Dialog и Form проставляются
+после монтирования (Title/Description/FormMessage регистрируются в контексте),
+поэтому в SSR-разметке их может не быть до гидратации. Если страница работает
+без JS или a11y-аудит идёт по server HTML, передайте `aria-*` явно через props
+компонентов.
 
 ## Границы
 

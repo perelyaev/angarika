@@ -31,8 +31,9 @@ create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптер React еде
   `@angarika/sqlite` едет после `@angarika/db`:
   он реализует его контракты. У `@angarika/db` нет runtime-зависимостей;
   `@angarika/core` — только необязательный peer для подпути `./feature`.
-- **По умолчанию dry-run**: без `--publish` ничего не пишется и не
-  публикуется.
+- **По умолчанию dry-run**: без `--publish`/`--prepare` ничего не пишется.
+  `--prepare` делает bump/build/golden/changelog/commit, `--publish` —
+  то же и сразу публикует; вместе они запрещены.
 - **Bump, сборка и коммит — до публикации; тег — после**. Перед коммитом
   пересобираются `dist`, чтобы `VERSION` в публикуемых пакетах не отставал от
   манифестов. Там же обновляются `public-api.golden.json` и

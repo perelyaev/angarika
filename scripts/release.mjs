@@ -4,10 +4,11 @@
  * публикация «ядро → надстройщики».
  *
  * По умолчанию — dry-run: печатает план и ничего не пишет.
- * `--publish` — реально публикует (нужен npm-логин).
+ * `--prepare` — bump + build + golden + changelog + commit, без публикации.
+ * `--publish` — то же и сразу публикует (нужен npm-логин).
  *
  * Использование:
- *   node scripts/release.mjs patch|minor|major|x.y.z [--publish] [--skip-tests]
+ *   node scripts/release.mjs patch|minor|major|x.y.z [--publish|--prepare] [--skip-tests]
  */
 
 import { execFileSync } from 'node:child_process';
@@ -405,6 +406,12 @@ async function main() {
   const packages = workspacePackages();
   const version = bumpVersion(rootManifest.version, options.mode);
 
+  if (options.publish && options.prepare) {
+    throw new Error(
+      '--prepare и --publish взаимоисключающие: подготовьте коммит, затем публикуйте из CI',
+    );
+  }
+
   if ((options.publish || options.prepare) && exec('git', ['status', '--porcelain']) !== '') {
     throw new Error('рабочее дерево грязное: закоммитьте изменения перед публикацией');
   }
@@ -419,7 +426,7 @@ async function main() {
   console.log(changelog);
 
   if (!options.publish && !options.prepare) {
-    console.log('dry-run: ничего не записано (для публикации — --publish)');
+    console.log('dry-run: ничего не записано (--prepare — коммит, --publish — публикация)');
     return;
   }
 

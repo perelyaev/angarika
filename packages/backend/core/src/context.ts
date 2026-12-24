@@ -229,6 +229,12 @@ export class Context {
   }
 
   redirect(url: string, status: RedirectStatus = 302): Response {
+    // Protocol-relative URL — это внешний origin: не резолвим его от доверенного
+    // request.url, чтобы пользовательский ввод не превращался в open redirect.
+    if (url.startsWith('//')) {
+      throw new TypeError('ctx.redirect: protocol-relative URL запрещён');
+    }
+
     // Относительный путь резолвим от request.url: с publicOrigin это даёт
     // абсолютный адрес нужного хоста, а не ошибку Fetch API.
     return Response.redirect(new URL(url, this.request.url).href, status);

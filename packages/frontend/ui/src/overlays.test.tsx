@@ -113,6 +113,54 @@ describe('Dialog', () => {
     expect(dialog.getAttribute('aria-labelledby')).toBeNull();
     expect(dialog.getAttribute('aria-describedby')).toBeNull();
   });
+
+  it('controlled-refusal: повторный запрос не теряется', () => {
+    const onOpenChange = vi.fn();
+    render(
+      <Dialog open={false} onOpenChange={onOpenChange}>
+        <DialogTrigger>Open</DialogTrigger>
+        <DialogContent>
+          <DialogTitle>Title</DialogTitle>
+        </DialogContent>
+      </Dialog>,
+    );
+
+    fireEvent.click(screen.getByText('Open'));
+    fireEvent.click(screen.getByText('Open'));
+
+    expect(onOpenChange.mock.calls).toEqual([[true], [true]]);
+  });
+
+  it('showModal видит aria-связи уже на открытии', async () => {
+    const captured: (string | null)[] = [];
+    const showModal = vi
+      .spyOn(HTMLDialogElement.prototype, 'showModal')
+      .mockImplementation(function (this: HTMLDialogElement) {
+        captured.push(this.getAttribute('aria-labelledby'), this.getAttribute('aria-describedby'));
+        this.setAttribute('open', '');
+      });
+
+    try {
+      render(
+        <Dialog open>
+          <DialogContent>
+            <DialogTitle>Title</DialogTitle>
+            <DialogDescription>Description</DialogDescription>
+          </DialogContent>
+        </Dialog>,
+      );
+
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      expect(captured).toHaveLength(2);
+      expect(captured[0]).toBe(screen.getByText('Title').id);
+      expect(captured[1]).toBe(screen.getByText('Description').id);
+    } finally {
+      showModal.mockRestore();
+    }
+  });
 });
 
 function DropdownHarness({ onSelect }: { onSelect: () => void }): React.ReactElement {
@@ -150,6 +198,22 @@ describe('DropdownMenu', () => {
 
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it('пользовательский id trigger не ломает aria-labelledby меню', () => {
+    render(
+      <DropdownMenu>
+        <DropdownMenuTrigger id="my-trigger">Menu</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem>Edit</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    );
+
+    fireEvent.click(screen.getByText('Menu'));
+    const menu = screen.getByRole('menu');
+    expect(menu.getAttribute('aria-labelledby')).toBe('my-trigger');
+    expect(document.getElementById('my-trigger')).toBe(screen.getByText('Menu'));
   });
 });
 
@@ -222,6 +286,39 @@ describe('Toast', () => {
 
       act(() => {
         vi.advanceTimersByTime(1);
+      });
+      expect(screen.queryByText('Saved')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('mouseleave не снимает паузу, пока фокус внутри тоста', () => {
+    vi.useFakeTimers();
+
+    try {
+      render(
+        <ToastProvider>
+          <ToastHarness />
+        </ToastProvider>,
+      );
+
+      fireEvent.click(screen.getByText('Show'));
+      const toast = screen.getByRole('status');
+      const close = screen.getByLabelText('Dismiss notification');
+
+      fireEvent.mouseEnter(toast);
+      fireEvent.focus(close);
+      fireEvent.mouseLeave(toast);
+
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+      expect(screen.getByText('Saved')).toBeTruthy();
+
+      fireEvent.blur(close);
+      act(() => {
+        vi.advanceTimersByTime(5_000);
       });
       expect(screen.queryByText('Saved')).toBeNull();
     } finally {
