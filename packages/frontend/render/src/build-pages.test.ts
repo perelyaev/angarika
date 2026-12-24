@@ -176,8 +176,9 @@ describe('buildPages', () => {
 
     expect(response.status).toBe(200);
     // Markdown внутри layout: обёртка с обеих сторон, содержимое — из page.md.
+    // React 19 сам добавляет <head> при рендере документа.
     expect(html).toMatch(
-      /^<!doctype html>\n<html lang="ru"><body data-layout="root" data-pathname="\/docs">/u,
+      /^<!doctype html>\n<html lang="ru">(?:<head>[\s\S]*?<\/head>)?<body data-layout="root" data-pathname="\/docs">/u,
     );
     expect(html).toContain('<section id="docs"><div><h1 id="документация">Документация</h1>');
     expect(html).toContain('<a href="./install.md">ссылкой</a>');

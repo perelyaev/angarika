@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type JSX } from 'react';
+import { useState, type SubmitEvent, type JSX } from 'react';
 import {
   Alert,
   AlertDescription,
@@ -27,7 +27,7 @@ export function MfaScreen({ expiresAt, onSubmit, onCancel }: MfaScreenProps): JS
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (busy || code.trim().length === 0) return;
     setBusy(true);

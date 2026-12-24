@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent, type JSX } from 'react';
+import { useCallback, useEffect, useState, type SubmitEvent, type JSX } from 'react';
 import type {
   AdminMfaStatus,
   AdminSecurityPanelDescriptor,
@@ -121,7 +121,7 @@ export function SecurityPanel({
     setNotice({ variant: 'error', title: 'Не удалось выполнить', message: errorMessage(error) });
   }
 
-  async function handleChangePassword(event: FormEvent<HTMLFormElement>): Promise<void> {
+  async function handleChangePassword(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (busy !== null) return;
     setFieldErrors({});

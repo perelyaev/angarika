@@ -4,8 +4,8 @@ import { cn } from './cn.js';
 interface DropdownContextValue {
   open: boolean;
   setOpen: (open: boolean) => void;
-  triggerRef: React.MutableRefObject<HTMLButtonElement | null>;
-  contentRef: React.MutableRefObject<HTMLDivElement | null>;
+  triggerRef: React.RefObject<HTMLButtonElement | null>;
+  contentRef: React.RefObject<HTMLDivElement | null>;
   menuId: string;
   triggerId: string;
   registerTriggerId: (id: string) => void;
@@ -26,12 +26,9 @@ export interface DropdownMenuProps {
 
 export function DropdownMenu({ children }: DropdownMenuProps): React.ReactElement {
   const [open, setOpen] = React.useState(false);
-  const triggerRef = React.useRef<HTMLButtonElement>(
-    null,
-  ) as React.MutableRefObject<HTMLButtonElement | null>;
-  const contentRef = React.useRef<HTMLDivElement>(
-    null,
-  ) as React.MutableRefObject<HTMLDivElement | null>;
+  // React 19: RefObject.current изменяем, MutableRefObject устарел.
+  const triggerRef = React.useRef<HTMLButtonElement | null>(null);
+  const contentRef = React.useRef<HTMLDivElement | null>(null);
   const menuId = React.useId();
   const triggerId = React.useId();
   const [actualTriggerId, setActualTriggerId] = React.useState(triggerId);

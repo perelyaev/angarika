@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent, type JSX } from 'react';
+import { useCallback, useEffect, useState, type SubmitEvent, type JSX } from 'react';
 import type { AdminIssue, AdminSettingsPanelDescriptor, AdminSettingField } from '@angarika/admin';
 import {
   Alert,
@@ -148,7 +148,7 @@ export function SettingsPanel({
     setNotice(null);
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (state.kind !== 'ready' || working) return;
     const parsed = parseForm(panel.fields, state.form);

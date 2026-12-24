@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent, type JSX } from 'react';
+import { useCallback, useEffect, useState, type SubmitEvent, type JSX } from 'react';
 import type { AdminContentField, AdminContentPanelDescriptor, AdminIssue } from '@angarika/admin';
 import {
   Alert,
@@ -255,7 +255,7 @@ export function ContentPanel({
     }
   }
 
-  async function handleSave(event: FormEvent<HTMLFormElement>): Promise<void> {
+  async function handleSave(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (busy !== null || state.kind !== 'ready') return;
     const snapshot = state;

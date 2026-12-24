@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent, type JSX } from 'react';
+import { useCallback, useEffect, useState, type SubmitEvent, type JSX } from 'react';
 import type {
   AdminBadgeTone,
   AdminResourceField,
@@ -90,7 +90,7 @@ export function ResourcePanel({
     setDraftFilters((previous) => ({ ...previous, [name]: value }));
   }
 
-  function handleApply(event: FormEvent<HTMLFormElement>): void {
+  function handleApply(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
     setAppliedFilters(cleanFilters(draftFilters));
     setCursorStack([undefined]);
