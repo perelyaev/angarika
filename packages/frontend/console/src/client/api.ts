@@ -66,7 +66,10 @@ export function isSessionError(error: unknown): boolean {
 export interface AdminClientOptions {
   /** Инъекция fetch для тестов; по умолчанию глобальный fetch. */
   readonly fetch?: typeof fetch;
-  /** Origin Admin API; по умолчанию пусто — текущий origin консоли. */
+  /**
+   * Префикс Admin API; по умолчанию вычисляется из URL бандла: консоль,
+   * отданная по `/admin/`, ходит в `/admin/api`, по `/` — в `/api`.
+   */
   readonly baseUrl?: string;
 }
 
@@ -91,7 +94,7 @@ export class AdminClient {
       options.fetch ??
       ((input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
         globalThis.fetch(input, init));
-    this.#baseUrl = (options.baseUrl ?? '').replace(/\/+$/u, '');
+    this.#baseUrl = (options.baseUrl ?? defaultBaseUrl()).replace(/\/+$/u, '');
   }
 
   get csrfToken(): string | undefined {
@@ -264,6 +267,22 @@ export function createAdminClient(options: AdminClientOptions = {}): AdminClient
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * База API относительно расположения бандла: `/admin/app.js` → `/admin`,
+ * `/app.js` → `/`. В Node и тестах `import.meta.url` файловый — пусто
+ * (запросы идут на текущий origin).
+ */
+function defaultBaseUrl(): string {
+  try {
+    const url = new URL(import.meta.url);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+    const directory = url.pathname.slice(0, url.pathname.lastIndexOf('/') + 1);
+    return directory.replace(/\/+$/u, '');
+  } catch {
+    return '';
+  }
 }
 
 function parseIssues(value: unknown): readonly AdminIssue[] | undefined {
