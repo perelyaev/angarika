@@ -20,6 +20,8 @@ const sw = buildServiceWorker({
 
 - `force-cache` → stale-while-revalidate;
 - `no-store` → network-only, офлайн → offline-страница;
+- `network-first` → свежий сетевой ответ (кэшируется для офлайна); при ошибке
+  сети — последний успешный ответ или offline-страница;
 - `/api`, auth и мутации — network-only; офлайн-очередь — отдельный opt-in.
   `force-cache` — только для публичных страниц: `Set-Cookie` в браузере не
   виден, персонализированный ответ должен сам отдавать `no-store`/`private`.

@@ -19,6 +19,8 @@ const ALLOWED_SUBPATHS = new Set([
   './testing',
   './cli',
   './build-pages',
+  './react',
+  './client',
   './ui.css',
   './package.json',
 ]);

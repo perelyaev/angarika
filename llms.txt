@@ -5,6 +5,7 @@
 ## Documentation
 
 - [Adapter capability matrix](https://github.com/perelyaev/angarika/blob/main/docs/adapter-matrix.md): adapter-matrix
+- [Admin API и серверная основа `@angarika/admin`](https://github.com/perelyaev/angarika/blob/main/docs/admin.md): admin
 - [ADR: CLI и цикл схемы (MVP)](https://github.com/perelyaev/angarika/blob/main/docs/adr-cli.md): adr-cli
 - [ADR: файловый роутинг, страницы и рендеринг](https://github.com/perelyaev/angarika/blob/main/docs/adr-routing.md): adr-routing
 - [Публичные точки входа (сгенерировано)](https://github.com/perelyaev/angarika/blob/main/docs/api-reference.generated.md): api-reference.generated
@@ -20,7 +21,9 @@
 - [Бенч 0.10.2: кэш statement и разбор query](https://github.com/perelyaev/angarika/blob/main/docs/bench-storage.md): bench-storage
 - [Бенч валидации](https://github.com/perelyaev/angarika/blob/main/docs/bench-validation.md): bench-validation
 - [WS-базовая линия парсера фреймов (11a)](https://github.com/perelyaev/angarika/blob/main/docs/bench-ws.md): bench-ws
+- [Блоки страниц: `@angarika/blocks`](https://github.com/perelyaev/angarika/blob/main/docs/blocks.md): blocks
 - [CLI Angarika](https://github.com/perelyaev/angarika/blob/main/docs/cli.md): cli
+- [Локальная консоль: `@angarika/console`](https://github.com/perelyaev/angarika/blob/main/docs/console.md): console
 - [Frontend-адаптер React](https://github.com/perelyaev/angarika/blob/main/docs/frontend.md): frontend
 - [Пилотный фаззинг недоверенного входа](https://github.com/perelyaev/angarika/blob/main/docs/fuzzing.md): fuzzing
 - [Hub: комнаты и broadcast](https://github.com/perelyaev/angarika/blob/main/docs/hub.md): hub
@@ -40,6 +43,7 @@
 - [request_id](https://github.com/perelyaev/angarika/blob/main/docs/request-id.md): request-id
 - [Angarika 1.8 — план и тикеты](https://github.com/perelyaev/angarika/blob/main/docs/roadmap-1.8.md): roadmap-1.8
 - [Конвенции страниц и маршрутов (`app/`)](https://github.com/perelyaev/angarika/blob/main/docs/route-conventions.md): route-conventions
+- [Runtime-настройки: `@angarika/settings`](https://github.com/perelyaev/angarika/blob/main/docs/settings.md): settings
 - [Статика: serveStatic](https://github.com/perelyaev/angarika/blob/main/docs/static.md): static
 - [SQLite StoragePort](https://github.com/perelyaev/angarika/blob/main/docs/storage-sqlite.md): storage-sqlite
 - [Storage: key-value порт](https://github.com/perelyaev/angarika/blob/main/docs/storage.md): storage
@@ -48,9 +52,12 @@
 
 ## Packages
 
+- [@angarika/admin](https://www.npmjs.com/package/@angarika/admin): Admin API Angarika: браузерный контракт, серверная feature, сессии, команды, манифест и аудит
 - [@angarika/auth](https://www.npmjs.com/package/@angarika/auth): JWT HS256 и AuthPort для Angarika
+- [@angarika/blocks](https://www.npmjs.com/package/@angarika/blocks): Контракт композиции страниц Angarika: PageDocument, реестр блоков, схемы props и валидатор; React-адаптер в ./react
 - [@angarika/cli](https://www.npmjs.com/package/@angarika/cli): CLI Angarika: маршруты, генерация, doctor и запуск проекта
 - [@angarika/client](https://www.npmjs.com/package/@angarika/client): Генератор клиента из IR: client.ts, types.ts, errors.ts, ws.ts
+- [@angarika/console](https://www.npmjs.com/package/@angarika/console): Готовый статический React SPA локальной консоли Angarika для Admin API
 - [@angarika/core](https://www.npmjs.com/package/@angarika/core): Ядро Angarika: Fetch API, роутер, middleware, контекст, CORS, rate-limit и метрики. Без зависимостей от Node
 - [@angarika/db](https://www.npmjs.com/package/@angarika/db): Контракты данных Angarika: StoragePort, QueuePort, миграции и memory-адаптеры
 - [@angarika/hub](https://www.npmjs.com/package/@angarika/hub): Комнаты и broadcast для Angarika: BrokerPort + LocalBroker
@@ -61,6 +68,7 @@
 - [@angarika/pwa](https://www.npmjs.com/package/@angarika/pwa): PWA для Angarika: манифест и service worker из cache-режимов страниц
 - [@angarika/react](https://www.npmjs.com/package/@angarika/react): React-адаптеры Angarika: провайдер клиента, useQuery и useMutation с AbortSignal
 - [@angarika/render](https://www.npmjs.com/package/@angarika/render): SSR-рендер страниц Angarika: createPageHandler, layouts, markdown и сборка app/ через esbuild/marked
+- [@angarika/settings](https://www.npmjs.com/package/@angarika/settings): Типизированные runtime-настройки Angarika: Standard Schema, версии и адаптеры хранения
 - [@angarika/sqlite](https://www.npmjs.com/package/@angarika/sqlite): SQLite-адаптеры Angarika: очередь, KV-хранилище и драйвер миграций на node:sqlite
 - [@angarika/testing](https://www.npmjs.com/package/@angarika/testing): Тестовые контракт-сьюты Angarika: транспорт, storage, rate-limit и очередь
 - [@angarika/ui](https://www.npmjs.com/package/@angarika/ui): React UI-кит Angarika: доступные компоненты и CSS-токены без runtime-зависимостей

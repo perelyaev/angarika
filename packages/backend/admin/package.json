@@ -1,0 +1,71 @@
+{
+  "name": "@angarika/admin",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Admin API Angarika: браузерный контракт, серверная feature, сессии, команды, манифест и аудит",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./feature": {
+      "types": "./dist/feature.d.ts",
+      "import": "./dist/feature.js",
+      "default": "./dist/feature.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@angarika/core": "^3.0.0",
+    "@angarika/settings": "^0.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@angarika/core": {
+      "optional": true
+    },
+    "@angarika/settings": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@angarika/core": "workspace:^",
+    "@angarika/settings": "workspace:^",
+    "@types/node": "^26.6.11",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/perelyaev/angarika.git",
+    "directory": "packages/backend/admin"
+  },
+  "homepage": "https://angarika.ru",
+  "bugs": {
+    "url": "https://github.com/perelyaev/angarika/issues"
+  },
+  "keywords": [
+    "angarika",
+    "admin",
+    "admin-api",
+    "audit",
+    "settings"
+  ],
+  "sideEffects": false
+}

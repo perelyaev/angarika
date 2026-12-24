@@ -1,5 +1,32 @@
 {
   "runtime": {
+    "@angarika/admin": {
+      ".": [
+        "ADMIN_API_VERSION",
+        "ADMIN_CSRF_HEADER",
+        "ADMIN_SESSION_COOKIE",
+        "AdminCommandError",
+        "VERSION",
+        "assertAdminSchema",
+        "defineAdminCommand",
+        "defineAdminResource",
+        "describeAdminCommand",
+        "isAdminErrorCode",
+        "validateResourceFields",
+        "validateResourceFilters"
+      ],
+      "./feature": [
+        "Admin",
+        "createAdmin",
+        "createAdminFeature",
+        "hashAdminPassword",
+        "isAdminPasswordHash",
+        "registerAuditAdmin",
+        "registerSecurityAdmin",
+        "registerSettingsAdmin",
+        "verifyAdminPassword"
+      ]
+    },
     "@angarika/auth": {
       ".": [
         "createJwtAuth",
@@ -132,6 +159,20 @@
         "generateOpenApi"
       ]
     },
+    "@angarika/settings": {
+      ".": [
+        "MemorySettingsStore",
+        "SettingsConflictError",
+        "SettingsValidationError",
+        "SqliteSettingsStore",
+        "VERSION",
+        "createMemorySettingsStore",
+        "createSettings",
+        "createSqliteSettingsStore",
+        "defineSettings",
+        "describeSettings"
+      ]
+    },
     "@angarika/sqlite": {
       ".": [
         "CannotRequeueError",
@@ -160,6 +201,38 @@
         "describeQueuePortContract",
         "describeRateLimitContract",
         "describeStorageContract"
+      ]
+    },
+    "@angarika/blocks": {
+      ".": [
+        "BLOCKS_CONTRACT_VERSION",
+        "BlockRegistry",
+        "DEFAULT_BLOCK_LIMITS",
+        "assertBlockSchema",
+        "createBlockRegistry",
+        "defineBlock",
+        "pageDocumentSchema",
+        "validateBlockFields",
+        "validatePageDocument"
+      ],
+      "./react": [
+        "DEFAULT_ISLAND_PROPS_BYTES",
+        "createReactBlockKit",
+        "defineIsland"
+      ],
+      "./client": [
+        "ISLAND_CLEANUP_ERROR_EVENT",
+        "ISLAND_ERROR_EVENT",
+        "createIslandRuntime",
+        "defineIslandHydrator",
+        "hydrateIslands"
+      ]
+    },
+    "@angarika/console": {
+      ".": [
+        "CONSOLE_ASSETS_DIR",
+        "CONSOLE_ASSET_FILES",
+        "VERSION"
       ]
     },
     "@angarika/pwa": {
@@ -249,6 +322,72 @@
     }
   },
   "types": {
+    "@angarika/admin": {
+      ".": [
+        "AdminActor",
+        "AdminAnonymousSession",
+        "AdminAuditDetail",
+        "AdminAuditDetails",
+        "AdminAuditEvent",
+        "AdminAuditPage",
+        "AdminAuthenticatedSession",
+        "AdminBadgeTone",
+        "AdminBlockCatalogItem",
+        "AdminBlockField",
+        "AdminBlockFieldOption",
+        "AdminBlocksPanelDescriptor",
+        "AdminCommandContext",
+        "AdminCommandDefinition",
+        "AdminCommandErrorCode",
+        "AdminCommandInfo",
+        "AdminContentField",
+        "AdminContentPanelCommands",
+        "AdminContentPanelDescriptor",
+        "AdminErrorBody",
+        "AdminErrorCode",
+        "AdminErrorResponse",
+        "AdminIssue",
+        "AdminManifest",
+        "AdminNavigationItem",
+        "AdminPanelDescriptor",
+        "AdminPasswordPolicy",
+        "AdminResourceDefinition",
+        "AdminResourceField",
+        "AdminResourceFieldType",
+        "AdminResourceFilter",
+        "AdminResourceFilterOption",
+        "AdminResourceListDefinition",
+        "AdminResourceListQuery",
+        "AdminResourcePage",
+        "AdminResourcePanelDescriptor",
+        "AdminResourceRecord",
+        "AdminResponse",
+        "AdminSchema",
+        "AdminSchemaIssue",
+        "AdminSecurityPanelCommands",
+        "AdminSecurityPanelDescriptor",
+        "AdminSessionSummary",
+        "AdminSessionView",
+        "AdminSettingField",
+        "AdminSettingsPanelDescriptor",
+        "AdminSuccessResponse",
+        "AdminSystemInfo",
+        "AdminSystemPanelDescriptor"
+      ],
+      "./feature": [
+        "AdminAppInfo",
+        "AdminAuditRetentionOptions",
+        "AdminFeatureDeps",
+        "AdminLoginRateLimitOptions",
+        "AdminOptions",
+        "AdminResourcePanelOptions",
+        "AdminSessionsView",
+        "AuditAdminOptions",
+        "SecurityAdminOptions",
+        "SettingsAdminOptions",
+        "SettingsUpdateInput"
+      ]
+    },
     "@angarika/auth": {
       ".": [
         "JwtAuthOptions",
@@ -432,6 +571,32 @@
         "OpenApiServer"
       ]
     },
+    "@angarika/settings": {
+      ".": [
+        "SettingDefinition",
+        "Settings",
+        "SettingsDefinitionMap",
+        "SettingsFieldInfo",
+        "SettingsInputKind",
+        "SettingsIssue",
+        "SettingsOptions",
+        "SettingsPatch",
+        "SettingsSchema",
+        "SettingsSchemaFailure",
+        "SettingsSchemaIssue",
+        "SettingsSchemaResult",
+        "SettingsSchemaSuccess",
+        "SettingsSnapshot",
+        "SettingsStore",
+        "SettingsStoreRecord",
+        "SettingsStoreUpdate",
+        "SettingsStoreWriteResult",
+        "SettingsUpdateOptions",
+        "SettingsUpdateResult",
+        "SettingsValues",
+        "SqliteSettingsStoreOptions"
+      ]
+    },
     "@angarika/sqlite": {
       ".": [
         "DeadLetter",
@@ -472,6 +637,36 @@
         "RateLimitContractOptions",
         "StorageContractOptions",
         "UpgradeResult"
+      ]
+    },
+    "@angarika/blocks": {
+      ".": [
+        "BlockDefinition",
+        "BlockFieldDescriptor",
+        "BlockFieldKind",
+        "BlockFieldOption",
+        "BlockIssue",
+        "BlockLimits",
+        "BlockNode",
+        "BlockSchema",
+        "BlockSchemaIssue",
+        "BlockSchemaResult",
+        "BlockValidationOptions",
+        "BlockValidationResult",
+        "PageDocument"
+      ],
+      "./react": [
+        "IslandComponent",
+        "IslandDefinition",
+        "ReactBlockKit"
+      ],
+      "./client": [
+        "IslandApi",
+        "IslandCleanup",
+        "IslandHandler",
+        "IslandHydrator",
+        "IslandRuntime",
+        "IslandRuntimeOptions"
       ]
     },
     "@angarika/pwa": {
@@ -585,6 +780,7 @@
     }
   },
   "declarations": {
+    "@angarika/admin": "d4723db4f9d71dd0dc1216eaa2db0e1f7feb5c1f84334680f67d4132e4b12d0c",
     "@angarika/auth": "3d98117361af50f75022c87978e409859ccb518f5f85e35fb2494eb74af0b3f6",
     "@angarika/client": "fb9fc3a2817b425fb333495cf6d3739b08af8f51d8905aae652fe342268b5423",
     "@angarika/core": "7e7bbfc4433f98d2536148817e71c6d01a3aca3bf9b19b77a842df594954beef",
@@ -595,9 +791,12 @@
     "@angarika/node": "5cb9ac3e8fcba351caa60cfa6ade56a3c7f5442bd6e5abf0a045b95a3f58555e",
     "@angarika/websocket": "d147cd489396d8c9071f2d07bb6a632b9b8619680af563872bc2ef11078f3bc5",
     "@angarika/openapi": "04c81affffc40f07719848acbcf4d10301200e6e2494ad10897df6cb06ee52d5",
+    "@angarika/settings": "89897dd45332db7539d341513a77c8643790293abf356ca88390fa24b186a826",
     "@angarika/sqlite": "37d4806972cbc7ee19b7a65b6dfc0bf7ed80ce2fedf55d00324c51b0c9fc2eb4",
     "@angarika/testing": "4d044c836caa635906897bca6465973dea9a952206d9afec7cb4921b4900f092",
-    "@angarika/pwa": "a38c11efad5ca1bfcd7acd4a0e53fe8e2778d3af656e8ddf5d99a259a536ef83",
+    "@angarika/blocks": "6c15a901f41c219cd52d8e8243d09fdc5512869865198141ea27d03507bab262",
+    "@angarika/console": "ce647b47eb48ad8d16e0d90909f25a237b888f5ccd5fa7a14de9a9d52f861d9e",
+    "@angarika/pwa": "d733efbfb24fbe6db86e245e2d1e06460a142aa45272528ff85186e6511a039f",
     "@angarika/react": "b6ee2a101a643275b9d888bbadee3f2afa35c84f19e59c4659a160af0ae574a4",
     "@angarika/render": "e1e45ffde0a510761b0b8e7fffebda8ff3eb83ced7145d0eddeddb8801d972ac",
     "@angarika/ui": "4ae08ebd6e85e0a96301400e1d463e3d7fcf3738ec4ff842f569fa2d6ca0ac9d",

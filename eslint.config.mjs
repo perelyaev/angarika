@@ -33,6 +33,7 @@ export default tseslint.config(
       'packages/frontend/ui/copy/**',
       // Пакетный build-скрипт — Node ESM вне tsconfig, как scripts/**.
       'packages/frontend/ui/scripts/**',
+      'packages/frontend/console/scripts/**',
     ],
   },
   js.configs.recommended,

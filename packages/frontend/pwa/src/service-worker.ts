@@ -1,4 +1,4 @@
-export type CacheMode = 'force-cache' | 'no-store';
+export type CacheMode = 'force-cache' | 'no-store' | 'network-first';
 
 export interface CacheRoute {
   readonly prefix: string;
@@ -21,7 +21,7 @@ const DEFAULT_MAX_CACHE_ENTRIES = 100;
 
 /**
  * Генерирует service worker: force-cache → stale-while-revalidate,
- * no-store → network-only с fallback на offline-страницу (только navigate).
+ * no-store → network-only, network-first → свежая сеть с кэшем для офлайна.
  */
 export function buildServiceWorker(options: ServiceWorkerOptions): string {
   if (options.version.trim() === '') throw new TypeError('sw: version обязателен');
@@ -104,6 +104,29 @@ async function networkOrOffline(request) {
   }
 }
 
+async function networkFirst(event, request) {
+  try {
+    const response = await fetch(request);
+    if (isCacheable(response)) {
+      event.waitUntil((async () => {
+        try {
+          const cache = await caches.open(CACHE);
+          await cache.put(request, response.clone());
+          await trimCache(cache);
+        } catch {
+          // Кэширование — best effort: свежий ответ важнее кэша.
+        }
+      })());
+    }
+    return response;
+  } catch {
+    const cache = await caches.open(CACHE);
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    return offlineFallback(request);
+  }
+}
+
 async function staleWhileRevalidate(event, request) {
   const cache = await caches.open(CACHE);
   const cached = await cache.match(request);
@@ -138,7 +161,9 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     route.mode === 'force-cache'
       ? staleWhileRevalidate(event, request)
-      : networkOrOffline(request),
+      : route.mode === 'network-first'
+        ? networkFirst(event, request)
+        : networkOrOffline(request),
   );
 });
 `;

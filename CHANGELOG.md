@@ -1,5 +1,24 @@
 # Changelog
 
+## [Unreleased]
+
+### feat
+
+- **settings**: новый пакет `@angarika/settings` — типизированные runtime-настройки на Standard Schema, CAS-версии, SQLite и memory адаптеры
+- **admin**: новый пакет `@angarika/admin` — браузерный контракт и серверная Admin API-фича: вход владельца, сессии, CSRF/Origin, capability-команды, манифест, аудит и интеграция настроек
+- **console**: новый пакет `@angarika/console` — статический React SPA локальной консоли: вход, навигация по манифесту, настройки и «О системе»
+- **admin**: `defineAdminResource`, `registerAuditAdmin`, `POST /api/resources/:id/list` и встроенный read-only журнал аудита с capability, фильтрами и cursor-пагинацией
+- **console**: универсальная resource-панель с таблицей, badge-колонками, фильтрами и серверной пагинацией
+- **admin/console**: контракт content-панели и UI для типизированного контента: черновик, предпросмотр, публикация, история ревизий и откат
+- **blocks**: новый пакет `@angarika/blocks` — `PageDocument`, реестр блоков, Standard Schema props, валидатор с лимитами и React-адаптер `./react`; лендинг собирается из блоков
+- **console**: панель `blocks` — простой редактор секций без drag-and-drop: каталог, поля, добавление, порядок, удаление, черновик, предпросмотр, публикация и откат
+- **blocks**: острова — `defineIsland` в `./react` (SSR + JSON-props) и `./client` с гидратацией без React: `hydrateIslands`, `createIslandRuntime`, изоляция ошибок и очистка
+- **admin**: пароль владельца хранится в SQLite и меняется из консоли (`registerSecurityAdmin`): список сессий, отзыв одной сессии, выход на всех устройствах; схема БД версионируется и мигрирует аддитивно
+- **admin**: пределы хранения аудита (`auditRetention`, `pruneAudit`) и выгрузка (`audit.export`); `audit.prune` помечен `danger`
+- **console**: панель «Безопасность», подтверждение `danger`-команд из манифеста, экспорт и очистка ресурсов
+- **console**: сравнение ревизий контента и секций с опубликованной версией (полевой и секционный diff)
+- **admin/console**: отложенная публикация контента (`publishAt`) с ленивым включением на публичном сайте и командой отмены `cancelSchedule`
+
 ## [3.0.1] - 2026-12-23
 
 ### fix

@@ -1,0 +1,287 @@
+# Admin API и серверная основа `@angarika/admin`
+
+Пакет делит границу на две точки входа:
+
+- `@angarika/admin` — браузерно-безопасный контракт: типы провода, ошибки,
+  `defineAdminCommand`, `AdminCommandError`, константы `ADMIN_API_VERSION`,
+  `ADMIN_SESSION_COOKIE`, `ADMIN_CSRF_HEADER`. Не импортирует `node:*`, ядро
+  или React.
+- `@angarika/admin/feature` — серверный runtime и привязка к `@angarika/core`:
+  `createAdmin`, `Admin`, `createAdminFeature`, `hashAdminPassword`,
+  `verifyAdminPassword`, `registerSettingsAdmin`. Использует `node:sqlite`,
+  поэтому нужен Node.js 24+.
+
+Имя пакета — одно слово по [ADR 0009](adr/0009-api-naming.md); границу
+«контракт/сервер» задают точки входа, а не отдельные имена пакетов.
+
+## Быстрый старт
+
+```ts
+import { createApp } from '@angarika/core';
+import { createAdmin, createAdminFeature, registerSettingsAdmin } from '@angarika/admin/feature';
+import { createSettings, createSqliteSettingsStore, defineSettings } from '@angarika/settings';
+import { z } from 'zod';
+
+const settings = createSettings({
+  definition: defineSettings({
+    siteTitle: { schema: z.string().min(1).max(80), default: 'Angarika', label: 'Название' },
+  }),
+  store: createSqliteSettingsStore({ path: '/var/lib/angarika/settings.sqlite' }),
+});
+
+const admin = createAdmin({
+  passwordHash: process.env.ADMIN_PASSWORD_HASH!, // hashAdminPassword(...) один раз офлайн
+  allowedOrigins: ['https://admin.angarika.ru'],
+  databasePath: '/var/lib/angarika/admin.sqlite',
+  app: { name: 'angarika.ru', version: '3.1.0', buildTime: '2026-12-23T10:00:00.000Z' },
+});
+registerSettingsAdmin(admin, settings, { title: 'Настройки сайта' });
+
+const app = createApp().mount(createAdminFeature(), { admin });
+// on shutdown: admin.close()
+```
+
+Пароля по умолчанию нет; `createAdmin` принимает только scrypt-хеш от
+`hashAdminPassword` (или `isAdminPasswordHash` для проверки). Хеш и параметры
+scrypt — часть конфигурации, не исходники UI. TTL сессии по умолчанию 12 часов,
+лимит входа — 10 неудачных попыток на IP за 15 минут, cookie —
+`HttpOnly; Secure; SameSite=Strict`.
+
+`passwordHash` нужен только для первого запуска: он записывается в таблицу
+`_angarika_admin_credentials`, а дальше пароль меняется из панели
+«Безопасность» и env-переменная больше не требуется. Повторный запуск без
+`passwordHash` использует хеш из SQLite.
+
+## Провод
+
+Все `/api/*` отвечают JSON, включая неизвестные маршруты и неверный метод;
+SPA-fallback не должен перехватывать их. Успех:
+`{ ok: true, apiVersion: 1, data }`. Ошибка:
+`{ ok: false, apiVersion: 1, error: { code, message, issues?, requestId } }`.
+`requestId` равен `x-request-id`; ответы имеют `Cache-Control: no-store`.
+Стектрейсы и внутренние тексты исключений клиенту не отдаются.
+
+| Маршрут                        | Поведение                                                                   |
+| ------------------------------ | --------------------------------------------------------------------------- |
+| `GET /api/session`             | Анонимная сессия или `{ authenticated: true, actor, csrfToken, expiresAt }` |
+| `POST /api/session`            | Вход по паролю; проверяет `Origin`, выдаёт cookie и CSRF                    |
+| `DELETE /api/session`          | Выход; требует `Origin` и CSRF, удаляет серверную запись                    |
+| `GET /api/manifest`            | Навигация, панели и команды, доступные актору                               |
+| `POST /api/commands/:id`       | Выполнение объявленной команды; для мутации нужны `Origin` и CSRF           |
+| `POST /api/resources/:id/list` | Read-only страница `AdminResource`: `{ cursor?, limit?, filters? }`         |
+| `GET /api/system`              | Версия admin/app, health, buildTime, startedAt, uptime                      |
+| прочие `/api/*`                | JSON `not_found`/`method_not_allowed`, а не HTML                            |
+
+Коды ошибок: `invalid_credentials`, `unauthenticated`, `session_expired`,
+`forbidden`, `csrf_failed`, `origin_failed`, `validation_error`,
+`invalid_input`, `conflict`, `command_failed`, `not_found`,
+`method_not_allowed`, `rate_limited`, `internal_error`.
+
+## Команды и capabilities
+
+`defineAdminCommand({ id, title, description?, capability?, mutates?, danger?,
+input?, run, auditDetails? })`:
+
+- `id` — сегменты через точку (`settings.update`), дубли отклоняются;
+- `input` — Standard Schema V1 входа; `run(input, { actor, requestId, now })`
+  получает проверенное значение;
+- `mutates` по умолчанию `true`: требуется активная сессия, разрешённый
+  `Origin`, заголовок `x-csrf-token` и capability. `mutates: false` — read
+  команда без CSRF и без записи в аудит;
+- capability проверяется на сервере при каждом вызове; манифест лишь скрывает
+  недоступные команды и панели. Владелец по умолчанию получает все
+  объявленные capability; `options.capabilities` задаёт явный список, `*`
+  означает все;
+- `run` бросает `AdminCommandError(code, message, { issues? })` для
+  ожидаемых ошибок (`validation_error`, `invalid_input`, `conflict`,
+  `forbidden`, `not_found`, `command_failed`). Иные исключения — `500
+internal_error`, их текст не попадает в ответ;
+- `auditDetails(output)` возвращает только метаданные (ключи, версию,
+  результат). Ввод, значения настроек, пароли и токены туда не пишутся.
+
+`AdminCommandError` и `defineAdminCommand` импортируются из корня
+`@angarika/admin`, runtime-регистрация — через `admin.registerCommand`.
+
+## Манифест и настройки
+
+`GET /api/manifest` возвращает `{ apiVersion, actor, navigation, panels,
+commands }`. Навигация и панели сортируются по `order`; встроенная панель
+`system` требует `system.read`. Описание панели — данные, не исполняемый код:
+для настроек это `kind: 'settings'` с подписями и типами полей, `command:
+'settings.update'` и `readCommand: 'settings.read'`.
+
+`registerSettingsAdmin(admin, settings, { prefix?, title?, description?,
+readCapability?, writeCapability?, order? })`:
+
+- регистрирует read-команду `<prefix>.read` (по умолчанию `settings.read`),
+  мутирующую `<prefix>.update` и панель с тем же id;
+- маппит `SettingsValidationError` в `validation_error` с путями
+  `['values', ...path]`, `SettingsConflictError` — в `409 conflict`;
+- пишет в аудит только `changedKeys` и `version`, не значения;
+- подписи, типы полей и `default` берутся из `settings.describe()`.
+
+Публичный сайт читает те же настройки через `@angarika/settings` и ничего не
+знает о сессиях, командах и манифесте.
+
+## Готовая консоль
+
+`@angarika/console` — статический React SPA для этого API: форма входа,
+навигация по манифесту, настройки с `expectedVersion` и экран «О системе».
+Пакет не импортирует `@angarika/admin/feature` в браузере: SPA общается с
+сервером только по HTTP-контракту.
+
+```ts
+import { serveStatic } from '@angarika/node';
+import { CONSOLE_ASSETS_DIR } from '@angarika/console';
+
+app.get('/*', serveStatic({ root: CONSOLE_ASSETS_DIR, spa: true }));
+```
+
+Статику консоли нужно монтировать на отдельном origin после Admin API-фичи;
+подробности и ограничения — в [console.md](console.md).
+
+## AdminResource и журнал аудита
+
+`defineAdminResource({ id, title, description?, readCapability, fields, filters?,
+list: { input, run } })` — декларативный read-only список. `fields` задают
+колонки и их представление (`text`, `code`, `datetime`, `badge`, `boolean`,
+`number`, `json`); у `badge` можно указать `valueLabels` и `tones`
+(`success`/`warning`/`danger`). `filters` — только разрешённые
+`text`/`select`-фильтры с options. `list.input` — Standard Schema запроса
+`{ cursor?, limit?, filters? }`, `list.run(query, ctx)` возвращает публичные
+DTO `{ items, nextCursor? }`.
+
+`admin.registerResource(resource, { id?, title?, description?, order? })`
+регистрирует ресурс и панель `kind: 'resource'` в манифесте. Серверный
+обработчик `POST /api/resources/:id/list` проверяет сессию, `Origin`,
+`readCapability` и вход схемой; CSRF для чтения не нужен. Ошибка схемы —
+`validation_error` с `issues`, неизвестная capability — `403 forbidden`,
+неизвестный ресурс — `404 not_found`.
+
+Встроенный журнал:
+
+```ts
+import { registerAuditAdmin } from '@angarika/admin/feature';
+registerAuditAdmin(admin);
+```
+
+Ресурс `audit` требует `audit.read`, отдаёт `at`, `actorId`, `commandId`,
+`result` (badge с подписями «успех»/«ошибка»), `errorCode`, `requestId`,
+`details` и фильтры `result` (select) и `commandId` (точное совпадение).
+Страницы идут по `nextCursor`; новые записи первыми. `admin.listAudit({ limit,
+before, result?, commandId? })` остаётся низкоуровневым доступом для тестов и
+будущих экранов. Консоль рисует такой ресурс универсальной таблицей с
+серверной пагинацией и фильтрами — без доменных типов в UI.
+
+## Контентный слой
+
+Контракт также содержит панель `kind: 'content'`: `model`, `fields`
+(`text`/`textarea` с `maxLength` и `required`), `commands` (`read`,
+`saveDraft`, `publish`, `rollback`, `history`, `preview`) и необязательный
+`previewUrl`. Это не универсальная CMS: модель и схема полей объявляются кодом,
+UI только рисует форму. Черновик можно сохранять неполным; публикация проверяет
+обязательные поля, создаёт неизменяемую ревизию и атомарно переключает
+указатель опубликованного. Откат — публикация старой ревизии как новой, а не
+переписывание истории. Предпросмотр использует короткоживущий токен и тот же
+публичный рендерер с `noindex` и `no-store`. Реализация для лендинга
+`angarika.ru` — в `docs-site/app/lib/site-content*.ts`; контракт не знает её
+доменных полей.
+
+Публикация умеет откладываться: приложение принимает `publishAt` и создаёт
+ревизию сразу, а публичный указатель переключает лениво — при первом чтении
+после срока, без таймеров и фонового процесса. Это выдерживает рестарт:
+расписание хранится в SQLite. В контракте панели есть необязательная команда
+`cancelSchedule`: если она объявлена, консоль показывает «Отменить расписание».
+Отмена оставляет ревизию в истории, но не публикует её.
+
+## Сессии, CSRF и аудит
+
+- Сессия — случайный 256-битный токен в cookie `angarika_admin_session`;
+  в SQLite хранится только SHA-256 токена, CSRF-токен и срок. Выход удаляет
+  запись сразу, поэтому старая cookie перестаёт работать без ожидания TTL.
+- Вход проверяет `Origin` по точному списку `allowedOrigins` (без пути) и
+  ограничивается по IP в памяти процесса. При превышении — `429 rate_limited`
+  с `Retry-After`; успешный вход очищает счётчик.
+- Все небезопасные методы (`POST`/`DELETE` и будущие `PUT`/`PATCH`) требуют
+  разрешённый `Origin`; мутации дополнительно сверяют `x-csrf-token` на
+  стороне сервера.
+- SQLite-таблицы `_angarika_admin_sessions` и `_angarika_admin_audit` живут в
+  `databasePath` (по умолчанию `:memory:`). Аудит пишется для каждой
+  мутирующей команды: успех и отказ по capability, CSRF, валидации, конфликту
+  или internal error. Поля: `at`, `actorId`, `commandId`, `requestId`,
+  `result`, `errorCode?`, `details?`. `admin.listAudit({ limit?, before? })`
+  отдаёт новые записи первыми (limit 1–100, по умолчанию 50), поддерживает
+  фильтры `result`/`commandId`; журнал доступен как `AdminResource` `audit`.
+- `createAdminFeature()` владеет только lifecycle/маршрутами; `admin.close()`
+  вызывает хост. Health фичи — `ok`/`unavailable` по lifecycle и состоянию БД.
+
+Схема БД версионируется через `PRAGMA user_version` и обновляется аддитивно:
+версия 2 добавляет сессиям `id`, `ip`, `user_agent` и переносит хеш пароля в
+SQLite, при этом ранее выданные сессии остаются рабочими.
+
+## Пароль и управление сессиями
+
+`registerSecurityAdmin(admin, { title?, description?, order? })` из
+`@angarika/admin/feature` добавляет панель `security` и четыре команды:
+
+| Команда                     | Тип             | Поведение                                                                                                               |
+| --------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `security.sessions`         | read            | активные сессии: `id`, срок, IP, User-Agent, признак текущей                                                            |
+| `security.changePassword`   | мутация         | проверяет текущий пароль, требует длину `passwordPolicy.minLength`, пишет новый scrypt-хеш и завершает остальные сессии |
+| `security.revokeSession`    | мутация         | удаляет одну сессию по публичному `id`                                                                                  |
+| `security.logoutEverywhere` | мутация, danger | завершает все сессии, включая текущую                                                                                   |
+
+Публичный `id` сессии — случайные 128 бит, а cookie-токен живёт только в
+браузере: в SQLite хранится его SHA-256. Пароли, хеши и токены в аудит не
+попадают — `auditDetails` пишет лишь число завершённых сессий.
+
+`passwordPolicy: { minLength }` (по умолчанию 12) проверяется и в UI, и на
+сервере; ответ — `validation_error` с путём `['newPassword']`.
+
+## Хранение журнала аудита
+
+`auditRetention: { maxAgeDays, maxRows }` в `createAdmin` ограничивает журнал:
+очистка выполняется на старте и раз в 50 записей, поэтому файл не растёт
+бесконечно. Вручную — `admin.pruneAudit({ olderThanDays?, maxRows? })`.
+
+`registerAuditAdmin(admin)` добавляет к read-only ресурсу `audit` две команды:
+
+- `audit.export` — выгрузка по фильтрам (`since`, `until`, `commandId`,
+  `result`, `limit` до 5000), по возрастанию `id`; консоль скачивает JSON;
+- `audit.prune` — очистка (`olderThanDays`, `maxRows`), `danger: true`,
+  поэтому консоль спрашивает подтверждение перед вызовом.
+
+## Резервная копия и восстановление
+
+`admin.sqlite` и `settings.sqlite` — состояние, а не кэш: в них сессии, аудит,
+хеш пароля, настройки сайта, черновики и ревизии контента.
+
+```bash
+# Online-копия через SQLite backup API (WAL не мешает)
+sqlite3 /var/lib/angarika/admin.sqlite ".backup '/backup/admin-$(date +%F).sqlite'"
+sqlite3 /var/lib/angarika/settings.sqlite ".backup '/backup/settings-$(date +%F).sqlite'"
+
+# Восстановление: остановить сервис, заменить файлы, поднять снова
+systemctl stop angarika-admin
+install -o angarika -g angarika -m 600 /backup/admin-2026-12-24.sqlite /var/lib/angarika/admin.sqlite
+systemctl start angarika-admin
+curl -fsS http://127.0.0.1:3003/api/system   # health после восстановления
+```
+
+Проверка восстановления — не только `curl`, но и вход в консоль и одна
+публикация в черновике: это подтверждает, что хеш пароля и таблицы контента
+читаются. Пароль/секреты — только через окружение или secret provider; пароль
+в исходниках и `.env` с открытым значением — антипаттерн.
+
+## Границы этапа
+
+Сейчас есть контракт, серверная feature, сессии, команды, манифест, аудит с
+пределами хранения и выгрузкой, смена пароля и управление сессиями, готовый
+срез настроек, SPA-бандл `@angarika/console`, декларативные read-only
+`AdminResource` и типизированный контентный слой. Роли, несколько
+пользователей, SSO, 2FA, Portal, загрузка стороннего JS, универсальный CRUD,
+автоматический бэкап и редактирование документации в БД не входят. См.
+[console.md](console.md),
+[settings.md](settings.md),
+[admin-and-portal.md](design/admin-and-portal.md) и
+[adoption-ladder.md](design/adoption-ladder.md).
