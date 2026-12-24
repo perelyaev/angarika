@@ -11,6 +11,7 @@
 node scripts/release.mjs patch        # dry-run: план + changelog
 node scripts/release.mjs minor
 node scripts/release.mjs 0.2.0
+node scripts/release.mjs minor --prepare   # bump + build + golden + changelog + commit, без публикации
 node scripts/release.mjs minor --publish   # реально: bump + changelog + npm publish
 ```
 
@@ -30,11 +31,14 @@ create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптер React еде
   `@angarika/sqlite` едет после `@angarika/db`:
   он реализует его контракты. У `@angarika/db` нет runtime-зависимостей;
   `@angarika/core` — только необязательный peer для подпути `./feature`.
-- **По умолчанию dry-run**: без `--publish` ничего не пишется и не
-  публикуется.
+- **По умолчанию dry-run**: без `--publish`/`--prepare` ничего не пишется.
+  `--prepare` делает bump/build/golden/changelog/commit, `--publish` —
+  то же и сразу публикует; вместе они запрещены.
 - **Bump, сборка и коммит — до публикации; тег — после**. Перед коммитом
   пересобираются `dist`, чтобы `VERSION` в публикуемых пакетах не отставал от
-  манифестов.
+  манифестов. Там же обновляются `public-api.golden.json` и
+  `api-reference.generated.md`: `VERSION` входит в `.d.ts`, и без этого CI
+  падал бы уже после тега.
 - `--skip-tests` — осознанный выход (тесты уже прогнаны вручную); **в CI не
   использовать**: это последнее место, где тесты можно случайно обойти.
 - **2FA**: серия пакетов из `PUBLISH_ORDER` может не влезть в TTL одного OTP. Передайте
@@ -44,7 +48,7 @@ create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптер React еде
 - **Пост-проверка публикации**: после каждого `pnpm publish` скрипт поллит
   registry до появления версии и сверяет `dist.integrity` с SHA-512
   скачанного tarball (`waitForPublished`). Только после подтверждения всех
-  пакетов ставится тег. Таймаут — `RELEASE_VERIFY_TIMEOUT_MS` (300 000 мс),
+  пакетов ставится тег. Таймаут — `RELEASE_VERIFY_TIMEOUT_MS` (600 000 мс),
   интервал — `RELEASE_VERIFY_INTERVAL_MS` (2 000 мс).
 - **Сетевые сбои**: проверки `isPublished`/tarball идут с backoff (5 попыток).
   Если прогон всё же упал — просто повторите ту же команду; уже
@@ -61,6 +65,32 @@ create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптер React еде
    репликации либо пропустит версию, либо опубликует остаток.
 5. Тег создавайте только после того, как все пакеты из `PUBLISH_ORDER` показывают нужную
    версию; иначе тег будет указывать на неполный релиз.
+
+### Публикация из CI (provenance)
+
+Для supply-chain предпочтителен релиз из GitHub Actions, а не с локальной
+машины: npm тогда прикладывает provenance-attestation к каждому tarball.
+
+0. Подготовьте релизный коммит: `node scripts/release.mjs 3.1.0 --prepare`
+   (версии, `VERSION`, golden, CHANGELOG) и запушьте его с тегом `v3.1.0`.
+1. В настройках пакета на npmjs.com добавьте **Trusted Publisher**:
+   GitHub, репозиторий `perelyaev/angarika`, workflow `publish.yml`.
+   Либо заведите секрет `NPM_TOKEN` (granular, publish на `@angarika/*` и
+   `create-angarika`) — workflow использует его как fallback.
+2. Создайте GitHub Release для этого тега (или запустите workflow `Publish`
+   вручную на теге).
+   Он ставит зависимости, прогоняет `pnpm verify` и вызывает
+   `scripts/publish-ci.mjs`.
+3. Скрипт идёт по `PUBLISH_ORDER`, пропускает уже опубликованные версии,
+   публикует остальные с `--provenance` и ждёт подтверждения tarball в
+   registry. Версия берётся из корневого `package.json`.
+
+Workflow также собирает **CycloneDX SBOM** (`pnpm sbom:generate`) по каждому
+workspace-пакету (`sbom/*.cdx.json`, включая зависимости на `@angarika/*`) и
+прикладывает каталог артефактом к запуску; локально `sbom/` не коммитится.
+
+Локальный `release.mjs --publish` остаётся запасным путём; не запускайте его
+параллельно с workflow — `concurrency` в workflow сериализует только CI-запуски.
 
 ### Токен npm: где взять
 

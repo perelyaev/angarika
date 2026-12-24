@@ -229,7 +229,17 @@ export class Context {
   }
 
   redirect(url: string, status: RedirectStatus = 302): Response {
-    return Response.redirect(url, status);
+    const base = new URL(this.request.url);
+    const target = new URL(url, base);
+    // Относительный/protocol-relative ввод не должен уводить на чужой origin:
+    // парсер сам снимает пробелы и трактует `\` как `/`, поэтому проверяем
+    // итоговый origin, а не префикс строки. Явный абсолютный URL разрешён.
+    const absolute = /^[a-z][a-z0-9+.-]*:/iu.test(url);
+    if (!absolute && target.origin !== base.origin) {
+      throw new TypeError('ctx.redirect: относительный redirect не может менять origin');
+    }
+
+    return Response.redirect(target.href, status);
   }
 }
 

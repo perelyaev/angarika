@@ -23,23 +23,34 @@ import '@angarika/ui/ui.css';
 
 ## Компоненты
 
-| Компонент                | Экспорт                                                                           |
-| ------------------------ | --------------------------------------------------------------------------------- |
-| Button                   | `Button`, `ButtonVariant`, `ButtonSize`                                           |
-| Input / Textarea / Label | `Input`, `Textarea`, `Label`                                                      |
-| Card                     | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` |
-| Badge                    | `Badge`, `BadgeVariant`                                                           |
-| Alert                    | `Alert`, `AlertTitle`, `AlertDescription`                                         |
-| Separator                | `Separator`                                                                       |
-| Skeleton                 | `Skeleton`                                                                        |
-| Spinner                  | `Spinner`                                                                         |
-| Утилита                  | `cn`                                                                              |
+| Компонент                | Экспорт                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Button                   | `Button`, `ButtonVariant`, `ButtonSize`                                                                                        |
+| Input / Textarea / Label | `Input`, `Textarea`, `Label`                                                                                                   |
+| Card                     | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`                                              |
+| Badge                    | `Badge`, `BadgeVariant`                                                                                                        |
+| Alert                    | `Alert`, `AlertTitle`, `AlertDescription`                                                                                      |
+| Separator                | `Separator`                                                                                                                    |
+| Skeleton                 | `Skeleton`                                                                                                                     |
+| Spinner                  | `Spinner`                                                                                                                      |
+| Dialog                   | `Dialog`, `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogClose`  |
+| DropdownMenu             | `DropdownMenu`, `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem`, `DropdownMenuLabel`, `DropdownMenuSeparator` |
+| Toast                    | `ToastProvider`, `useToast`, `ToastOptions`                                                                                    |
+| Form                     | `FormField`, `FormLabel`, `FormControl`, `FormDescription`, `FormMessage`                                                      |
+| Утилита                  | `cn`                                                                                                                           |
 
 ## Копирование в проект
 
 Тот же набор можно скопировать командой `angarika add ui` в
 `web/src/components/ui` — модель shadcn: код принадлежит проекту и
 обновления не приходят сами. Подробности — `docs/ui.md`.
+
+## SSR
+
+Автоматические `aria-labelledby`/`aria-describedby` появляются после
+монтирования: в server HTML их нет до гидратации. Dialog уважает явные
+`aria-*` props, FormControl объединяет свой/дочерний `aria-describedby` с
+id описания/ошибки — для no-JS/SSR задавайте их явно.
 
 ## Лицензия
 

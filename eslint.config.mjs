@@ -10,6 +10,7 @@ export default tseslint.config(
       '**/coverage/**',
       '**/.angarika/**',
       '**/.tmp-tests/**',
+      '**/.stryker-tmp/**',
       'pnpm-lock.yaml',
       '**/*.config.*',
       '**/vitest.config.ts',

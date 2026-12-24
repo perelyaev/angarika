@@ -21,6 +21,7 @@ async function startServer(
     keepAliveTimeout?: number;
     headersTimeout?: number;
     requestTimeout?: number;
+    publicOrigin?: string;
     health?: { readyCheck?: () => boolean | Promise<boolean> };
   } = {},
 ): Promise<Running> {
@@ -309,6 +310,38 @@ describe('serve()', () => {
         `GET / HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: ${value}\r\nConnection: close\r\n\r\n`,
       );
       expect(invalid, value).toContain('"ip":"127.0.0.1"');
+    }
+  });
+
+  it('publicOrigin задаёт origin для абсолютных ссылок; путь отклоняется', async () => {
+    const app = createApp().get('/me', (ctx) => ({
+      url: ctx.request.url,
+      absolute: new URL('/login', ctx.request.url).href,
+    }));
+
+    for (const richRequest of [false, true]) {
+      const instance = await startServer(app, {
+        richRequest,
+        publicOrigin: 'https://api.example.com',
+      });
+      running.push(instance);
+
+      const response = await fetch(`${instance.url}/me`);
+      await expect(response.json()).resolves.toEqual({
+        url: 'https://api.example.com/me',
+        absolute: 'https://api.example.com/login',
+      });
+    }
+
+    expect(() => serve(app, { publicOrigin: 'ftp://api.example.com' })).toThrow(TypeError);
+    expect(() => serve(app, { publicOrigin: 'https://api.example.com/base' })).toThrow(TypeError);
+    for (const invalid of [
+      'https://api.example.com/?a=1',
+      'https://user:pass@api.example.com',
+      'https://api.example.com/#hash',
+      '/relative',
+    ]) {
+      expect(() => serve(app, { publicOrigin: invalid }), invalid).toThrow(TypeError);
     }
   });
 

@@ -14,6 +14,8 @@ Repository: **https://github.com/perelyaev/angarika**
 
 Canonical ecosystem and framework plan (Russian): [ROADMAP.md](./ROADMAP.md)
 
+New here? [English quick start](./docs/quick-start.en.md).
+
 Public API entry points: [docs/api-reference.md](./docs/api-reference.md) ·
 adapter guarantees: [docs/adapter-matrix.md](./docs/adapter-matrix.md)
 Migration from 2.x: [docs/migration-3.0.md](./docs/migration-3.0.md)
@@ -199,7 +201,8 @@ function Users() {
 `angarika add render` scaffolds a separate `web/` package (Vite + React dev
 proxy to the backend) without touching the backend `package.json`.
 `angarika add ui` copies a shadcn-style component set (Button, Input, Card,
-Alert, Badge, Skeleton, Spinner and tokens) into `web/` — no extra
+Alert, Badge, Skeleton, Spinner, Dialog, Dropdown, Toast, Form and tokens)
+into `web/` — no extra
 dependencies, plain CSS variables.
 Details and SSR notes: [`docs/frontend.md`](docs/frontend.md).
 
@@ -273,6 +276,13 @@ never shapes the path; it is exposed as untrusted `ctx.host`, and an invalid
 Host is a 400. HSTS and CSP are not set by default — add them at the edge or in
 middleware when the app is browser-facing.
 
+For redirects and absolute links set `publicOrigin`:
+
+```ts
+serve(app, { publicOrigin: 'https://api.example.com' });
+// ctx.request.url → https://api.example.com/users/42
+```
+
 ## Static files and Range
 
 ```ts
@@ -339,6 +349,8 @@ pnpm test
 pnpm typecheck
 pnpm lint
 pnpm format
+pnpm mutation   # Stryker, auth (см. docs/mutation-testing.md)
+pnpm sbom:generate  # CycloneDX SBOM по пакетам в sbom/ (не коммитится)
 ```
 
 ## Principles

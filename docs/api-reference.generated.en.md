@@ -1,0 +1,145 @@
+# Public API (generated)
+
+Generated from `scripts/public-api.golden.json`: runtime exports are read
+from built dist entries, type-only names from `.d.ts`. Do not edit by
+hand; regenerate with `node scripts/api-reference.mjs --update`.
+
+## @angarika/admin
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `ADMIN_API_VERSION`, `ADMIN_CSRF_HEADER`, `ADMIN_SESSION_COOKIE`, `AdminCommandError`, `VERSION`, `assertAdminSchema`, `defineAdminCommand`, `defineAdminResource`, `describeAdminCommand`, `isAdminErrorCode`, `validateResourceFields`, `validateResourceFilters` | `AdminActor`, `AdminAnonymousSession`, `AdminAuditDetail`, `AdminAuditDetails`, `AdminAuditEvent`, `AdminAuditPage`, `AdminAuthenticatedSession`, `AdminBadgeTone`, `AdminBlockCatalogItem`, `AdminBlockField`, `AdminBlockFieldOption`, `AdminBlocksPanelDescriptor`, `AdminCommandContext`, `AdminCommandDefinition`, `AdminCommandErrorCode`, `AdminCommandInfo`, `AdminContentField`, `AdminContentPanelCommands`, `AdminContentPanelDescriptor`, `AdminErrorBody`, `AdminErrorCode`, `AdminErrorResponse`, `AdminIssue`, `AdminManifest`, `AdminNavigationItem`, `AdminPanelDescriptor`, `AdminPasswordPolicy`, `AdminResourceDefinition`, `AdminResourceField`, `AdminResourceFieldType`, `AdminResourceFilter`, `AdminResourceFilterOption`, `AdminResourceListDefinition`, `AdminResourceListQuery`, `AdminResourcePage`, `AdminResourcePanelDescriptor`, `AdminResourceRecord`, `AdminResponse`, `AdminSchema`, `AdminSchemaIssue`, `AdminSecurityPanelCommands`, `AdminSecurityPanelDescriptor`, `AdminSessionSummary`, `AdminSessionView`, `AdminSettingField`, `AdminSettingsPanelDescriptor`, `AdminSuccessResponse`, `AdminSystemInfo`, `AdminSystemPanelDescriptor` |
+| `./feature` | `Admin`, `createAdmin`, `createAdminFeature`, `hashAdminPassword`, `isAdminPasswordHash`, `registerAuditAdmin`, `registerSecurityAdmin`, `registerSettingsAdmin`, `verifyAdminPassword` | `AdminAppInfo`, `AdminAuditRetentionOptions`, `AdminFeatureDeps`, `AdminLoginRateLimitOptions`, `AdminOptions`, `AdminResourcePanelOptions`, `AdminSessionsView`, `AuditAdminOptions`, `SecurityAdminOptions`, `SettingsAdminOptions`, `SettingsUpdateInput` |
+
+## @angarika/auth
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `createJwtAuth`, `decodeBase64Url`, `encodeBase64Url`, `signJwt`, `verifyJwt` | `JwtAuthOptions`, `JwtSignOptions`, `JwtVerifyOptions` |
+
+## @angarika/blocks
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `BLOCKS_CONTRACT_VERSION`, `BlockRegistry`, `DEFAULT_BLOCK_LIMITS`, `assertBlockSchema`, `createBlockRegistry`, `defineBlock`, `pageDocumentSchema`, `validateBlockFields`, `validatePageDocument` | `BlockDefinition`, `BlockFieldDescriptor`, `BlockFieldKind`, `BlockFieldOption`, `BlockIssue`, `BlockLimits`, `BlockNode`, `BlockSchema`, `BlockSchemaIssue`, `BlockSchemaResult`, `BlockValidationOptions`, `BlockValidationResult`, `PageDocument` |
+| `./client` | `ISLAND_CLEANUP_ERROR_EVENT`, `ISLAND_ERROR_EVENT`, `createIslandRuntime`, `defineIslandHydrator`, `hydrateIslands` | `IslandApi`, `IslandCleanup`, `IslandHandler`, `IslandHydrator`, `IslandRuntime`, `IslandRuntimeOptions` |
+| `./react` | `DEFAULT_ISLAND_PROPS_BYTES`, `createReactBlockKit`, `defineIsland` | `IslandComponent`, `IslandDefinition`, `ReactBlockKit` |
+
+## @angarika/cli
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `CliError`, `CommandRegistry`, `ConfigNotFoundError`, `ExitCode`, `UsageError`, `contractVersion`, `defineCommand`, `defineConfig`, `runCli` | `AngarikaConfig`, `AngarikaDatabaseConfig`, `AngarikaDoctorConfig`, `AngarikaGeneratorsConfig`, `AngarikaQueueConfig`, `AppLike`, `ArgSpec`, `Command`, `CommandContext`, `ExitCodeValue`, `GuardInfoIR`, `LoadedApp`, `LoadedConfig`, `OpenApiInfoConfig`, `OptionSpec`, `ParsedOptions`, `RouteIR`, `RunCliOptions`, `ToJsonSchema` |
+
+## @angarika/client
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `generateClient`, `writeClient` | `ClientOptions` |
+
+## @angarika/console
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `CONSOLE_ASSETS_DIR`, `CONSOLE_ASSET_FILES`, `VERSION` | — |
+
+## @angarika/core
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `App`, `AsyncSchemaError`, `Context`, `HttpError`, `MemoryRateLimit`, `Metrics`, `REQUEST_ID_PATTERN`, `Router`, `SEND_BACKPRESSURED`, `SEND_CLOSED`, `SEND_OK`, `SchemaIssuesError`, `VERSION`, `cors`, `createApp`, `createMemoryRateLimit`, `createRequestId`, `defaultMessages`, `defineFeature`, `errorCodes`, `installCors`, `isLogLevel`, `isValidCloseCode`, `logLevelWeight`, `nullLogger`, `operationIdOf`, `rateLimit`, `requireAuth`, `requireRole`, `runMiddleware`, `schemaIssuesError`, `toErrorResponse`, `toRawErrorResponse` | `AuthPort`, `CloseCode`, `CorsOptions`, `ErrorCode`, `FeatureDefinition`, `FeatureHealth`, `FeatureHealthStatus`, `FeatureHttpRoute`, `FeatureInstance`, `FeatureMigration`, `FeatureRoute`, `FeatureWebSocketRoute`, `Guard`, `GuardInfo`, `Handler`, `Handshake`, `HeadersLike`, `JsonSchema`, `LogFields`, `LogLevel`, `LoggerPort`, `Match`, `MemoryRateLimitOptions`, `Messages`, `MessagesOverride`, `Middleware`, `Next`, `Params`, `Principal`, `RateLimitMiddlewareOptions`, `RateLimitOptions`, `RateLimitPort`, `RateLimitResult`, `RawBody`, `RawResponse`, `RedirectStatus`, `RequestLike`, `RequestMetricsPort`, `RouteInfo`, `RouteMethod`, `RouteOptions`, `RouteSchemas`, `SchemaIssues`, `SendStatus`, `SocketHandler`, `SocketLike`, `StandardSchemaV1`, `TypedRouteContext`, `UpgradeAccept`, `UpgradeDecision`, `UpgradeReject`, `ValidatorPort`, `WebSocketMessageSchemas`, `WebSocketPort` |
+
+## @angarika/db
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `ChecksumMismatchError`, `DuplicateMigrationError`, `MemoryQueue`, `MemoryStorage`, `MigrationError`, `MigrationExecutionError`, `MigrationFileError`, `MigrationNameError`, `MigrationOrderError`, `MigrationRunner`, `MissingDownMigrationError`, `QueueAckError`, `SeedExecutionError`, `checksumOf`, `createMemoryQueue`, `createMemoryStorage`, `discoverMigrations`, `discoverSeeds`, `normalizeSql` | `AtLeastOnceQueuePort`, `DeadLetter`, `DeadLetterListOptions`, `DeadLetterPage`, `DeadLetterQueuePort`, `MemoryQueueOptions`, `MemoryStorageOptions`, `MigrateOptions`, `MigrateResult`, `Migration`, `MigrationDriver`, `MigrationRecord`, `MigrationRunnerOptions`, `MigrationState`, `MigrationStatus`, `MigrationStatusValue`, `MigrationStep`, `MigrationStore`, `QueueConsumeOptions`, `QueueConsumer`, `QueueEnqueueOptions`, `QueueErrorHandler`, `QueueHandler`, `QueuePort`, `QueueProducerPort`, `QueueStats`, `QueueTask`, `RollbackOptions`, `RollbackResult`, `Seed`, `SeedOptions`, `SeedResult`, `StoragePort`, `StorageSetOptions` |
+| `./feature` | `createQueueWorkerFeature` | `QueueWorkerFeatureDeps` |
+
+## @angarika/hub
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `createHub`, `createLocalBroker` | `BrokerPort`, `Hub`, `HubHistoryRecord`, `HubOptions`, `HubStoragePort` |
+| `./feature` | `createHubFeature` | `HubFeatureDeps`, `HubFeatureWebSocketOptions` |
+
+## @angarika/mail
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `SmtpError`, `SmtpMail`, `createSmtpMail` | `MailMessage`, `MailPort`, `SmtpMailOptions` |
+
+## @angarika/mcp
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `MCP_PROTOCOL_VERSION`, `RpcError`, `createMcpServer`, `generateTools`, `serveStdio` | `JsonSchema`, `McpOptions`, `McpServer`, `McpServerOptions`, `ToolDefinition` |
+
+## @angarika/node
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `nodeCrypto`, `resolvePath`, `serve`, `serveStatic`, `startMetricsServer`, `stderrLogger` | `CryptoPort`, `HealthOptions`, `ListenHandle`, `ListenOptions`, `ListenStats`, `MetricsServer`, `ResolveResult`, `ServeStaticOptions`, `ShutdownOptions`, `ShutdownResult`, `SocketState`, `StderrLoggerOptions`, `UpgradeContext`, `UpgradeListener` |
+| `./testing` | `createHttpContractApp`, `describeHttpTransportContract` | `HttpTransportFactory`, `HttpTransportHarness` |
+
+## @angarika/openapi
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `generateOpenApi` | `JsonSchema`, `OpenApiDocument`, `OpenApiInfo`, `OpenApiOptions`, `OpenApiServer` |
+
+## @angarika/pwa
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `DEFAULT_BLOCKED_HEADERS`, `DEFAULT_NETWORK_ONLY`, `REQUEST_ID_PATTERN`, `buildManifest`, `buildServiceWorker`, `createMemoryOfflineStore`, `createOfflineQueue`, `openIndexedDbOfflineStore`, `openOfflineQueue` | `CacheMode`, `CacheRoute`, `LockManagerLike`, `NewMutation`, `OfflineListOptions`, `OfflineMethod`, `OfflineMutationInput`, `OfflineMutationRecord`, `OfflineQueue`, `OfflineQueueOptions`, `OfflineQueueRuntimeOptions`, `OfflineStatus`, `OfflineStore`, `OpenOfflineQueueOptions`, `PwaIcon`, `PwaManifestConfig`, `ReplayResult`, `ServiceWorkerOptions` |
+| `./cli` | `PWA_APP_REGISTRATION`, `PWA_CHECK_SCRIPT`, `PWA_DEPENDENCY_RANGE`, `PWA_ROUTES`, `PWA_TSX_RANGE`, `pwaFiles` | — |
+
+## @angarika/react
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `AngarikaProvider`, `useAngarika`, `useMutation`, `useQuery`, `useSubscription` | `AngarikaProviderProps`, `MutationMutator`, `QueryFetcher`, `SubscriptionConnection`, `SubscriptionConnector`, `SubscriptionHandlers`, `UseMutationResult`, `UseQueryOptions`, `UseQueryResult`, `UseSubscriptionOptions`, `UseSubscriptionResult` |
+
+## @angarika/render
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `PageBuildError`, `createPageHandler`, `normalizeSearchText` | `CreatePageHandlerOptions`, `LoadedPageModule`, `MarkdownPageModule`, `PageCacheMode`, `PageDataContext`, `PageDebugInfo`, `PageHandler`, `PageHandlerContext`, `PageHandlerInput`, `PageHandlerResult`, `PageLayoutModule`, `PageLayoutProps`, `PageModule`, `PageRender`, `PageRoute`, `PageValidation` |
+| `./build-pages` | `PAGE_MANIFEST_FILE`, `buildPages`, `renderMarkdown`, `watchPages` | `BuildPagesApi`, `BuildPagesOptions`, `LoadEsbuild`, `PageBuildEntry`, `PageBuildKind`, `PageBuildManifest`, `WatchPagesOptions` |
+
+## @angarika/settings
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `MemorySettingsStore`, `SettingsConflictError`, `SettingsValidationError`, `SqliteSettingsStore`, `VERSION`, `createMemorySettingsStore`, `createSettings`, `createSqliteSettingsStore`, `defineSettings`, `describeSettings` | `SettingDefinition`, `Settings`, `SettingsDefinitionMap`, `SettingsFieldInfo`, `SettingsInputKind`, `SettingsIssue`, `SettingsOptions`, `SettingsPatch`, `SettingsSchema`, `SettingsSchemaFailure`, `SettingsSchemaIssue`, `SettingsSchemaResult`, `SettingsSchemaSuccess`, `SettingsSnapshot`, `SettingsStore`, `SettingsStoreRecord`, `SettingsStoreUpdate`, `SettingsStoreWriteResult`, `SettingsUpdateOptions`, `SettingsUpdateResult`, `SettingsValues`, `SqliteSettingsStoreOptions` |
+
+## @angarika/sqlite
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `CannotRequeueError`, `DlqNotFoundError`, `MIGRATIONS_TABLE`, `SqliteMigrationStore`, `SqliteQueue`, `SqliteStorage`, `createMigrationStore`, `createQueue`, `createStorage` | `DeadLetter`, `DeadLetterListOptions`, `DeadLetterPage`, `SqliteMigrationStoreOptions`, `SqliteQueueOptions`, `SqliteQueueStats`, `SqliteStorageOptions` |
+
+## @angarika/testing
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `MemoryMail`, `MemoryMigrationStore`, `MemorySocket`, `MemoryTransport`, `createMemoryMail`, `createMemoryMigrationStore`, `describeAtLeastOnceQueueContract`, `describeDeadLetterQueueContract`, `describeMailContract`, `describeMigrationStoreContract`, `describeQueuePortContract`, `describeRateLimitContract`, `describeStorageContract` | `AtLeastOnceQueueHarness`, `AtLeastOnceQueueInstance`, `ClockLike`, `CreateOptions`, `DeadLetterEntryLike`, `DeadLetterPageLike`, `DeadLetterQueueHarness`, `DeadLetterQueueInstance`, `MailContractFactory`, `MailContractHarness`, `MailMessageLike`, `MailPortLike`, `MemoryMailOptions`, `MigrationDriverLike`, `MigrationRecordLike`, `MigrationStoreContractOptions`, `MigrationStoreLike`, `QueueConsumerLike`, `QueueHarness`, `QueueInstance`, `QueuePortFactory`, `QueuePortLike`, `QueueStatsLike`, `QueueTaskLike`, `RateLimitContractOptions`, `StorageContractOptions`, `UpgradeResult` |
+
+## @angarika/ui
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `Alert`, `AlertDescription`, `AlertTitle`, `Badge`, `Button`, `Card`, `CardContent`, `CardDescription`, `CardFooter`, `CardHeader`, `CardTitle`, `Dialog`, `DialogClose`, `DialogContent`, `DialogDescription`, `DialogFooter`, `DialogHeader`, `DialogTitle`, `DialogTrigger`, `DropdownMenu`, `DropdownMenuContent`, `DropdownMenuItem`, `DropdownMenuLabel`, `DropdownMenuSeparator`, `DropdownMenuTrigger`, `FormControl`, `FormDescription`, `FormField`, `FormLabel`, `FormMessage`, `Input`, `Label`, `Separator`, `Skeleton`, `Spinner`, `Textarea`, `ToastProvider`, `cn`, `useToast` | `AlertProps`, `AlertVariant`, `BadgeProps`, `BadgeVariant`, `ButtonProps`, `ButtonSize`, `ButtonVariant`, `CardDescriptionProps`, `CardProps`, `CardTitleProps`, `DialogProps`, `DropdownMenuProps`, `FormControlProps`, `FormFieldProps`, `InputProps`, `LabelProps`, `SeparatorProps`, `SkeletonProps`, `SpinnerProps`, `TextareaProps`, `ToastOptions`, `ToastProviderProps`, `ToastVariant` |
+| `./cli` | `UI_DIR`, `uiFiles` | — |
+
+## @angarika/websocket
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `WsSocket`, `websocket` | `WebSocketOptions`, `WebSocketRuntimeOptions`, `WsSocketOptions` |
+| `./testing` | `createWebSocketContractApp`, `describeWebSocketTransportContract` | `WsConnectionLike`, `WsTransportFactory`, `WsTransportHarness` |
+
+## create-angarika
+
+bin-only package: no public library API.

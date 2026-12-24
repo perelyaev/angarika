@@ -9,7 +9,8 @@ runtime-зависимостей (только React).
 - `ui.css` — токены `--ui-*` и классы компонентов;
 - `index.ts` — barrel-экспорт;
 - компоненты — `button`, `input`, `textarea`, `label`, `card`, `badge`,
-  `alert`, `separator`, `skeleton`, `spinner`;
+  `alert`, `separator`, `skeleton`, `spinner`, `dialog`, `dropdown`, `toast`,
+  `form`;
 - `cn.ts` — склейка классов.
 
 ## Использование

@@ -1,0 +1,70 @@
+name: Publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm verify
+
+  publish:
+    needs: verify
+    # Pre-release не публикуем в latest; dispatch — только с тега v*.
+    if: >-
+      (github.event_name == 'release' && github.event.release.prerelease == false) ||
+      (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      # id-token доступен в этом job: install-скрипты зависимостей не запускаем.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      # verify собирал dist в другом job; здесь он нужен заново для publish.
+      - run: pnpm build
+
+      - name: Generate SBOM
+        run: pnpm sbom:generate
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: sbom/
+
+      # NPM_TOKEN нужен только без Trusted Publisher; OIDC-права дают
+      # provenance и позволяют публиковать без долгоживущего токена.
+      - name: Publish with provenance
+        run: node scripts/publish-ci.mjs
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

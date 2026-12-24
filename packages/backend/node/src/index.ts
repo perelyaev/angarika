@@ -99,6 +99,12 @@ export interface ListenOptions {
   trustedProxies?: readonly string[];
   /** Базовые security-заголовки; по умолчанию включены. */
   securityHeaders?: boolean;
+  /**
+   * Публичный origin приложения для абсолютных ссылок и редиректов
+   * (`https://api.example.com`). Путь/query/креды запрещены. По умолчанию
+   * `http://localhost`: Host клиента в URL не попадает и остаётся недоверенным.
+   */
+  publicOrigin?: string;
   /** Лимит заголовков запроса; по умолчанию 16 КиБ (Node). */
   maxHeaderBytes?: number;
   /**
@@ -255,6 +261,7 @@ async function handleRequest(
   ip: string,
   securityHeaders: boolean,
   health: HealthOptions | undefined,
+  origin: string,
 ): Promise<void> {
   const method = incoming.method ?? 'GET';
 
@@ -264,7 +271,7 @@ async function handleRequest(
     return;
   }
 
-  const target = canonicalTarget(incoming.url ?? '/');
+  const target = canonicalTarget(incoming.url ?? '/', origin);
   if (target === null) {
     writeBadRequest(outgoing, incoming);
     return;
@@ -432,6 +439,7 @@ async function handleRequestFast(
   ip: string,
   securityHeaders: boolean,
   health: HealthOptions | undefined,
+  origin: string,
 ): Promise<void> {
   const method = incoming.method ?? 'GET';
 
@@ -441,7 +449,7 @@ async function handleRequestFast(
     return;
   }
 
-  const target = canonicalTarget(incoming.url ?? '/');
+  const target = canonicalTarget(incoming.url ?? '/', origin);
   if (target === null) {
     writeBadRequest(outgoing, incoming);
     return;
@@ -629,14 +637,14 @@ interface RequestTarget {
  * закодированные `.`/`..` и повторные слэши обрабатывает URL-парсер, а не
  * самодельный split. Некорректный target — 400.
  */
-function canonicalTarget(rawUrl: string): RequestTarget | null {
+function canonicalTarget(rawUrl: string, origin: string): RequestTarget | null {
   if (rawUrl === '' || rawUrl === '*') return null;
 
   const absolute = /^[a-z][a-z0-9+.-]*:\/\//iu.test(rawUrl);
   let url: URL;
 
   try {
-    url = new URL(absolute ? rawUrl : `${REQUEST_ORIGIN}${rawUrl}`);
+    url = new URL(absolute ? rawUrl : `${origin}${rawUrl}`);
   } catch {
     return null;
   }
@@ -645,9 +653,40 @@ function canonicalTarget(rawUrl: string): RequestTarget | null {
   if (url.username !== '' || url.password !== '') return null;
 
   return {
-    url: `${REQUEST_ORIGIN}${url.pathname}${url.search}`,
+    url: `${origin}${url.pathname}${url.search}`,
     pathname: url.pathname,
   };
+}
+
+/** Публичный origin — конфиг, а не Host: только схема http(s) и authority. */
+function parsePublicOrigin(value: string): string {
+  let url: URL;
+
+  try {
+    url = new URL(value);
+  } catch {
+    throw new TypeError(
+      `serve: publicOrigin должен быть абсолютным http(s) URL, получено «${value}»`,
+    );
+  }
+
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new TypeError(`serve: publicOrigin поддерживает только http(s), получено «${value}»`);
+  }
+
+  if (
+    url.username !== '' ||
+    url.password !== '' ||
+    url.pathname !== '/' ||
+    url.search !== '' ||
+    url.hash !== ''
+  ) {
+    throw new TypeError(
+      `serve: publicOrigin — только origin без пути, query и кредов, получено «${value}»`,
+    );
+  }
+
+  return url.origin;
 }
 
 /** 400 до чтения тела: невалидный Host/target не должен доходить до app. */
@@ -790,6 +829,8 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
   const maxHeaderBytes = options.maxHeaderBytes ?? 16 * 1024;
   const securityHeaders = options.securityHeaders !== false;
+  const publicOrigin =
+    options.publicOrigin === undefined ? REQUEST_ORIGIN : parsePublicOrigin(options.publicOrigin);
   const trustedProxies = new Set(
     (options.trustedProxies ?? []).map((value) => {
       const ip = normalizeIp(value);
@@ -845,7 +886,18 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
     // createServer не умеет ждать промисы: ошибка внутри обработчика стала бы
     // unhandled rejection и уронила процесс. Ловим её здесь, а не в ядре —
     // само ядро ошибки хендлеров уже превратило в ответ.
-    run(app, incoming, outgoing, isShuttingDown, onState, maxBodyBytes, ip, securityHeaders, health)
+    run(
+      app,
+      incoming,
+      outgoing,
+      isShuttingDown,
+      onState,
+      maxBodyBytes,
+      ip,
+      securityHeaders,
+      health,
+      publicOrigin,
+    )
       .catch(() => {
         if (outgoing.headersSent) {
           outgoing.destroy();
@@ -893,7 +945,7 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
     }
 
     const hostResult = parseHostHeader(incoming.headers.host);
-    const target = canonicalTarget(incoming.url ?? '/');
+    const target = canonicalTarget(incoming.url ?? '/', publicOrigin);
 
     if (!hostResult.ok || target === null) {
       const body = JSON.stringify({

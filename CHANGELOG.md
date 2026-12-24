@@ -4,6 +4,7 @@
 
 ### feat
 
+- **node**: `publicOrigin` option for absolute links and redirects; Host stays untrusted
 - **settings**: новый пакет `@angarika/settings` — типизированные runtime-настройки на Standard Schema, CAS-версии, SQLite и memory адаптеры
 - **admin**: новый пакет `@angarika/admin` — браузерный контракт и серверная Admin API-фича: вход владельца, сессии, CSRF/Origin, capability-команды, манифест, аудит и интеграция настроек
 - **console**: новый пакет `@angarika/console` — статический React SPA локальной консоли: вход, навигация по манифесту, настройки и «О системе»

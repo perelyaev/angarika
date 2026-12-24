@@ -4,10 +4,11 @@
  * публикация «ядро → надстройщики».
  *
  * По умолчанию — dry-run: печатает план и ничего не пишет.
- * `--publish` — реально публикует (нужен npm-логин).
+ * `--prepare` — bump + build + golden + changelog + commit, без публикации.
+ * `--publish` — то же и сразу публикует (нужен npm-логин).
  *
  * Использование:
- *   node scripts/release.mjs patch|minor|major|x.y.z [--publish] [--skip-tests]
+ *   node scripts/release.mjs patch|minor|major|x.y.z [--publish|--prepare] [--skip-tests]
  */
 
 import { execFileSync } from 'node:child_process';
@@ -104,6 +105,7 @@ function parseArgs(argv) {
   return {
     mode,
     publish: argv.includes('--publish'),
+    prepare: argv.includes('--prepare'),
     skipTests: argv.includes('--skip-tests'),
   };
 }
@@ -121,7 +123,7 @@ function envMs(name, fallback) {
 }
 
 /** Пост-проверка публикации: registry/CDN может отставать на минуты. */
-const VERIFY_TIMEOUT_MS = envMs('RELEASE_VERIFY_TIMEOUT_MS', 300_000);
+const VERIFY_TIMEOUT_MS = envMs('RELEASE_VERIFY_TIMEOUT_MS', 600_000);
 const VERIFY_INTERVAL_MS = envMs('RELEASE_VERIFY_INTERVAL_MS', 2_000);
 
 function exec(command, args) {
@@ -409,7 +411,13 @@ async function main() {
   const packages = workspacePackages();
   const version = bumpVersion(rootManifest.version, options.mode);
 
-  if (options.publish && exec('git', ['status', '--porcelain']) !== '') {
+  if (options.publish && options.prepare) {
+    throw new Error(
+      '--prepare и --publish взаимоисключающие: подготовьте коммит, затем публикуйте из CI',
+    );
+  }
+
+  if ((options.publish || options.prepare) && exec('git', ['status', '--porcelain']) !== '') {
     throw new Error('рабочее дерево грязное: закоммитьте изменения перед публикацией');
   }
 
@@ -422,8 +430,8 @@ async function main() {
   console.log('\nchangelog preview:\n');
   console.log(changelog);
 
-  if (!options.publish) {
-    console.log('dry-run: ничего не записано (для публикации — --publish)');
+  if (!options.publish && !options.prepare) {
+    console.log('dry-run: ничего не записано (--prepare — коммит, --publish — публикация)');
     return;
   }
 
@@ -463,6 +471,15 @@ async function main() {
   console.log('build...');
   runPnpm(['-r', 'build']);
 
+  // VERSION попадает в .d.ts ядра, поэтому golden и api-reference надо
+  // пересобрать до релизного коммита: иначе CI падает уже после тега.
+  for (const script of ['check-public-api.mjs', 'api-reference.mjs']) {
+    const path = join(ROOT, 'scripts', script);
+    if (existsSync(path)) {
+      execFileSync(process.execPath, [path, '--update'], { cwd: ROOT, stdio: 'inherit' });
+    }
+  }
+
   const changelogPath = join(ROOT, 'CHANGELOG.md');
   const header = '# Changelog\n\n';
   const existingChangelog = existsSync(changelogPath) ? readFileSync(changelogPath, 'utf8') : '';
@@ -488,6 +505,11 @@ async function main() {
     });
   } else {
     console.log('git: изменений нет, коммит не нужен');
+  }
+
+  if (options.prepare) {
+    console.log(`подготовлено: ${version} (bump + build + golden + changelog + коммит)`);
+    return;
   }
 
   for (const name of PUBLISH_ORDER) {
@@ -537,7 +559,7 @@ async function main() {
   console.log(`готово: ${version}`);
 }
 
-export { isPublished, verifyTarball, waitForPublished };
+export { isPublished, PUBLISH_ORDER, verifyTarball, waitForPublished };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   main().catch((error) => {

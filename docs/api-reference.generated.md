@@ -130,7 +130,7 @@
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `Alert`, `AlertDescription`, `AlertTitle`, `Badge`, `Button`, `Card`, `CardContent`, `CardDescription`, `CardFooter`, `CardHeader`, `CardTitle`, `Input`, `Label`, `Separator`, `Skeleton`, `Spinner`, `Textarea`, `cn` | `AlertProps`, `AlertVariant`, `BadgeProps`, `BadgeVariant`, `ButtonProps`, `ButtonSize`, `ButtonVariant`, `CardDescriptionProps`, `CardProps`, `CardTitleProps`, `InputProps`, `LabelProps`, `SeparatorProps`, `SkeletonProps`, `SpinnerProps`, `TextareaProps` |
+| `.` | `Alert`, `AlertDescription`, `AlertTitle`, `Badge`, `Button`, `Card`, `CardContent`, `CardDescription`, `CardFooter`, `CardHeader`, `CardTitle`, `Dialog`, `DialogClose`, `DialogContent`, `DialogDescription`, `DialogFooter`, `DialogHeader`, `DialogTitle`, `DialogTrigger`, `DropdownMenu`, `DropdownMenuContent`, `DropdownMenuItem`, `DropdownMenuLabel`, `DropdownMenuSeparator`, `DropdownMenuTrigger`, `FormControl`, `FormDescription`, `FormField`, `FormLabel`, `FormMessage`, `Input`, `Label`, `Separator`, `Skeleton`, `Spinner`, `Textarea`, `ToastProvider`, `cn`, `useToast` | `AlertProps`, `AlertVariant`, `BadgeProps`, `BadgeVariant`, `ButtonProps`, `ButtonSize`, `ButtonVariant`, `CardDescriptionProps`, `CardProps`, `CardTitleProps`, `DialogProps`, `DropdownMenuProps`, `FormControlProps`, `FormFieldProps`, `InputProps`, `LabelProps`, `SeparatorProps`, `SkeletonProps`, `SpinnerProps`, `TextareaProps`, `ToastOptions`, `ToastProviderProps`, `ToastVariant` |
 | `./cli` | `UI_DIR`, `uiFiles` | — |
 
 ## @angarika/websocket

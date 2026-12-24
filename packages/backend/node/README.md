@@ -64,6 +64,18 @@ wildcard handler never receives `../../etc/passwd` as `ctx.params['*']`.
 Named path parameters are decoded once (malformed encoding is a `400`); the
 wildcard stays raw.
 
+`publicOrigin` sets the origin used in `request.url`, so redirects and
+absolute links do not depend on an untrusted Host:
+
+```ts
+serve(app, { publicOrigin: 'https://api.example.com' });
+// ctx.request.url → https://api.example.com/users/42
+```
+
+Only scheme, host, and port are allowed; a path, query, credentials, or a
+non-http(s) scheme throws at startup. Without the option the origin stays
+`http://localhost`.
+
 ## Server timeouts
 
 Defaults match Node: `keepAliveTimeout` 5 s, `headersTimeout` 60 s,
