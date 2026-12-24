@@ -248,6 +248,8 @@ export interface AdminContentPanelDescriptor {
   readonly commands: AdminContentPanelCommands;
   /** Страница предпросмотра на публичном сайте (без token). */
   readonly previewUrl?: string;
+  /** Команда цельного предпросмотра страницы (все слои сразу). */
+  readonly pagePreviewCommand?: string;
 }
 
 export interface AdminBlockFieldOption {
@@ -285,6 +287,8 @@ export interface AdminBlocksPanelDescriptor {
   readonly catalog: readonly AdminBlockCatalogItem[];
   readonly commands: AdminContentPanelCommands;
   readonly previewUrl?: string;
+  /** Команда цельного предпросмотра страницы (все слои сразу). */
+  readonly pagePreviewCommand?: string;
   /** Read-команда медиатеки: включает выбор изображения вместо ручного URL. */
   readonly mediaCommand?: string;
 }

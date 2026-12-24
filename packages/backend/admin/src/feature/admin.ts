@@ -587,6 +587,12 @@ export class Admin {
     if (panel.kind === 'blocks' && panel.mediaCommand?.trim() === '') {
       throw new TypeError(`Admin: blocks-панель ${panel.id}: пустая mediaCommand`);
     }
+    if (panel.kind === 'blocks' && panel.pagePreviewCommand?.trim() === '') {
+      throw new TypeError(`Admin: blocks-панель ${panel.id}: пустая pagePreviewCommand`);
+    }
+    if (panel.kind === 'content' && panel.pagePreviewCommand?.trim() === '') {
+      throw new TypeError(`Admin: content-панель ${panel.id}: пустая pagePreviewCommand`);
+    }
     if (panel.kind === 'users') {
       if (panel.roles.length === 0) {
         throw new TypeError(`Admin: users-панель ${panel.id}: пустой список ролей`);
@@ -2310,6 +2316,7 @@ function panelCommandIds(panel: AdminPanelDescriptor): readonly string[] {
         panel.commands.history,
         panel.commands.preview,
         ...(panel.mediaCommand === undefined ? [] : [panel.mediaCommand]),
+        ...(panel.pagePreviewCommand === undefined ? [] : [panel.pagePreviewCommand]),
       ];
     case 'content':
       return [
@@ -2319,6 +2326,7 @@ function panelCommandIds(panel: AdminPanelDescriptor): readonly string[] {
         panel.commands.rollback,
         panel.commands.history,
         panel.commands.preview,
+        ...(panel.pagePreviewCommand === undefined ? [] : [panel.pagePreviewCommand]),
       ];
     case 'media':
       return [panel.commands.list, panel.commands.upload, panel.commands.delete];

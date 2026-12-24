@@ -59,6 +59,7 @@ const panel: AdminBlocksPanelDescriptor = {
   catalog,
   previewUrl: 'https://angarika.ru/preview',
   mediaCommand: 'media.list',
+  pagePreviewCommand: 'site.preview',
   commands: {
     read: 'blocks.read',
     saveDraft: 'blocks.saveDraft',
@@ -176,6 +177,12 @@ function createBackend(): FakeBackend {
     if (id === 'blocks.history') return ok(clone(state.revisions));
     if (id === 'blocks.preview') {
       return ok({ token: 'preview-token', expiresAt: '2026-12-24T00:15:00.000Z' });
+    }
+    if (id === 'site.preview') {
+      return ok({
+        url: 'https://angarika.ru/preview?token=content-token&blocks=blocks-token',
+        expiresAt: '2026-12-24T00:15:00.000Z',
+      });
     }
     if (id === 'blocks.saveDraft') {
       if (body.expectedVersion !== state.version) {
@@ -307,5 +314,22 @@ describe('BlocksPanel', () => {
       'disabled',
       true,
     );
+  });
+
+  it('открывает цельный предпросмотр страницы отдельной командой', async () => {
+    const backend = createBackend();
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
+    render(
+      <BlocksPanel client={backend.client} panel={panel} onSessionExpired={() => undefined} />,
+    );
+    await screen.findByDisplayValue('Старый заголовок');
+    fireEvent.click(screen.getByRole('button', { name: 'Страница целиком' }));
+    await waitFor(() => {
+      expect(openSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(openSpy.mock.calls[0]?.[0]).toBe(
+      'https://angarika.ru/preview?token=content-token&blocks=blocks-token',
+    );
+    expect(backend.requests.some((request) => request.id === 'site.preview')).toBe(true);
   });
 });

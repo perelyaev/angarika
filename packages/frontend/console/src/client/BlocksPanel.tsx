@@ -103,7 +103,9 @@ export function BlocksPanel({
   readOnly = false,
 }: BlocksPanelProps): JSX.Element {
   const [state, setState] = useState<PanelState>({ kind: 'loading' });
-  const [busy, setBusy] = useState<'save' | 'publish' | 'preview' | 'rollback' | null>(null);
+  const [busy, setBusy] = useState<'save' | 'publish' | 'preview' | 'page' | 'rollback' | null>(
+    null,
+  );
   const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
   const [notice, setNotice] = useState<Notice | null>(null);
   const [comment, setComment] = useState('');
@@ -433,6 +435,26 @@ export function BlocksPanel({
     }
   }
 
+  async function handlePagePreview(): Promise<void> {
+    const commandId = panel.pagePreviewCommand;
+    if (busy !== null || commandId === undefined) return;
+    setBusy('page');
+    setNotice(null);
+    try {
+      const preview = await client.runCommand<{ url: string; expiresAt: string }>(commandId, {});
+      window.open(preview.url, '_blank', 'noopener,noreferrer');
+      setNotice({
+        variant: 'success',
+        title: 'Предпросмотр страницы открыт',
+        message: `Текст и секции вместе; ссылка действует до ${formatDateTime(preview.expiresAt)}.`,
+      });
+    } catch (error) {
+      handleError(error);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function handleRollback(): Promise<void> {
     if (busy !== null || state.kind !== 'ready' || rollbackCandidate === null) return;
     const snapshot = state;
@@ -687,6 +709,16 @@ export function BlocksPanel({
               >
                 {busy === 'preview' ? 'Подготовка…' : 'Предпросмотр'}
               </Button>
+              {panel.pagePreviewCommand !== undefined && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void handlePagePreview()}
+                  disabled={working}
+                >
+                  {busy === 'page' ? 'Подготовка…' : 'Страница целиком'}
+                </Button>
+              )}
             </div>
           </form>
         </CardContent>
