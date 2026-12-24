@@ -436,6 +436,13 @@ async function main() {
   }
 
   if (!options.skipTests) {
+    // CLI-тесты add ui читают packages/frontend/ui/copy, который генерируется
+    // сборкой; в чистом клоне до build его нет. Готовим копию до тестов.
+    const uiPrepare = join(ROOT, 'packages', 'frontend', 'ui', 'scripts', 'prepare-copy.mjs');
+    if (existsSync(uiPrepare)) {
+      execFileSync(process.execPath, [uiPrepare], { cwd: ROOT, stdio: 'inherit' });
+    }
+
     console.log('tests...');
     runPnpm(['-r', 'test']);
   }
