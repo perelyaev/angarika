@@ -1,8 +1,45 @@
 version: 2
 
+# Монорепа pnpm: корень + все workspace-пакеты (packages/*/*, apps/*, bench).
+# Dependabot не раскрывает glob'ы в directories, поэтому пути перечислены явно.
 updates:
   - package-ecosystem: npm
-    directory: /
+    directories:
+      - /
+      - /packages/backend/*
+      - /packages/frontend/*
+      - /packages/tools/*
+      - /apps/*
+      - /bench
     schedule:
       interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      # Dev-инструменты едут одним PR: они не влияют на публикуемый API.
+      dev-dependencies:
+        dependency-type: development
+      # Прод-зависимости — отдельным PR, чтобы ревью было осмысленным.
+      production-dependencies:
+        dependency-type: production
+    ignore:
+      # Мажор React ломает типы и SSR-вывод (FormEvent, MutableRefObject,
+      # <head> в document render) — обновляем вручную.
+      - dependency-name: react
+        update-types: ['version-update:semver-major']
+      - dependency-name: react-dom
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/react'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/react-dom'
+        update-types: ['version-update:semver-major']
+
+  # Actions в workflow тоже обновляются: пины по SHA не мешают Dependabot
+  # предлагать новые версии.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
     open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ['*']
