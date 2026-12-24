@@ -30,7 +30,8 @@ jobs:
       - run: pnpm verify
 
   publish:
-    timeout-minutes: 60
+    # 22 пакета + репликация registry: локальный прогон 3.1.0 занимал ~70 минут.
+    timeout-minutes: 180
     needs: verify
     # Pre-release не публикуем в latest; dispatch — только с тега v*.
     if: >-
