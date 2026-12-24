@@ -14,7 +14,10 @@ import {
   type AdminCommandDefinition,
   type AdminErrorCode,
   type AdminIssue,
+  type AdminMfaChallenge,
+  type AdminMfaStatus,
   type AdminManifest,
+  type AdminRole,
   type AdminNavigationItem,
   type AdminPanelDescriptor,
   type AdminResourceDefinition,
@@ -23,6 +26,7 @@ import {
   type AdminSessionSummary,
   type AdminSessionView,
   type AdminSystemInfo,
+  type AdminUserSummary,
 } from '../index.js';
 import {
   AdminCommandError,
@@ -34,6 +38,13 @@ import {
   validateResourceFilters,
 } from '../index.js';
 import { hashAdminPassword, isAdminPasswordHash, verifyAdminPassword } from './password.js';
+import {
+  buildOtpauthUrl,
+  generateRecoveryCodes,
+  generateTotpSecret,
+  hashRecoveryCode,
+  verifyTotp,
+} from './totp.js';
 
 export interface AdminLoginRateLimitOptions {
   /** Неудачных попыток на IP в окне; по умолчанию 10. */
@@ -77,6 +88,8 @@ export interface AdminOptions {
   readonly passwordHash?: string;
   /** Идентификатор единственного владельца в аудите; по умолчанию `owner`. */
   readonly ownerId?: string;
+  /** Логин владельца при первом запуске; по умолчанию `owner`. */
+  readonly ownerUsername?: string;
   /** Файл SQLite для сессий и аудита; по умолчанию `:memory:`. */
   readonly databasePath?: string;
   /** Полные origin'ы админ-консоли, например `https://admin.angarika.ru`. */
@@ -130,6 +143,29 @@ interface SessionSummaryRow {
   readonly user_agent: string | null;
 }
 
+interface CredentialRow {
+  readonly password_hash: string;
+  readonly totp_secret: string | null;
+  readonly totp_enabled_at: string | null;
+}
+
+interface UserRow extends CredentialRow {
+  readonly id: string;
+  readonly username: string;
+  readonly role: string;
+  readonly disabled_at: string | null;
+  readonly created_at: string;
+  readonly created_by: string;
+}
+
+interface MfaChallengeRow {
+  readonly token_hash: string;
+  readonly actor_id: string;
+  readonly created_at: string;
+  readonly expires_at: string;
+  readonly attempts: number;
+}
+
 type SessionLookup =
   | { readonly kind: 'none' }
   | { readonly kind: 'invalid' }
@@ -158,7 +194,32 @@ const DEFAULT_PASSWORD_MIN_LENGTH = 12;
 const MAX_PASSWORD_LENGTH = 1024;
 /** Как часто проверять пределы журнала при записи, не на каждом событии. */
 const AUDIT_PRUNE_EVERY = 50;
-const ADMIN_SCHEMA_VERSION = 2;
+const ADMIN_SCHEMA_VERSION = 4;
+const DEFAULT_OWNER_USERNAME = 'owner';
+const ROLE_CAPABILITIES: Readonly<Record<string, readonly string[]>> = {
+  editor: [
+    'content.read',
+    'content.write',
+    'blocks.read',
+    'blocks.write',
+    'media.read',
+    'media.write',
+    'settings.read',
+    'audit.read',
+    'system.read',
+  ],
+  viewer: [
+    'content.read',
+    'blocks.read',
+    'media.read',
+    'settings.read',
+    'audit.read',
+    'system.read',
+  ],
+};
+const USERNAME_PATTERN = /^[a-z][a-z0-9._-]{2,31}$/u;
+const MFA_CHALLENGE_TTL_MS = 5 * 60 * 1000;
+const MFA_MAX_ATTEMPTS = 5;
 const API_HEADERS: readonly (readonly [string, string])[] = [
   ['cache-control', 'no-store'],
   ['x-content-type-options', 'nosniff'],
@@ -213,7 +274,7 @@ export class Admin {
   readonly #now: () => Date;
   readonly #onError: ((error: unknown, requestId: string) => void) | undefined;
   readonly #ownerId: string;
-  #passwordHash: string;
+  readonly #ownerUsername: string;
   readonly #allowedOrigins: ReadonlySet<string>;
   readonly #secureCookies: boolean;
   readonly #sessionTtlMs: number;
@@ -267,6 +328,12 @@ export class Admin {
 
     const ownerId = options.ownerId ?? DEFAULT_OWNER_ID;
     if (ownerId.trim() === '') throw new TypeError('createAdmin: ownerId не может быть пустым');
+    const ownerUsername = options.ownerUsername ?? DEFAULT_OWNER_USERNAME;
+    if (!USERNAME_PATTERN.test(ownerUsername)) {
+      throw new TypeError(
+        'createAdmin: ownerUsername должен быть lower-case логином 3..32 символов',
+      );
+    }
     const sessionTtlMs = options.sessionTtlMs ?? DEFAULT_SESSION_TTL_MS;
     if (!Number.isSafeInteger(sessionTtlMs) || sessionTtlMs <= 0) {
       throw new RangeError('createAdmin: sessionTtlMs должен быть положительным целым');
@@ -313,6 +380,7 @@ export class Admin {
     }
 
     this.#ownerId = ownerId;
+    this.#ownerUsername = ownerUsername;
     this.#allowedOrigins = allowedOrigins;
     this.#secureCookies = options.secureCookies !== false;
     this.#sessionTtlMs = sessionTtlMs;
@@ -336,7 +404,7 @@ export class Admin {
       this.#db.exec('PRAGMA journal_mode = WAL');
       this.#db.exec(`PRAGMA busy_timeout = ${String(busyTimeoutMs)}`);
       this.#migrateSchema();
-      this.#passwordHash = this.#bootstrapCredentials(options.passwordHash);
+      this.#bootstrapOwner(options.passwordHash);
       if (this.#auditRetention !== undefined) this.pruneAudit();
     } catch (error) {
       this.#db.close();
@@ -491,6 +559,52 @@ export class Admin {
         }
       }
     }
+    if (panel.kind === 'blocks' && panel.mediaCommand?.trim() === '') {
+      throw new TypeError(`Admin: blocks-панель ${panel.id}: пустая mediaCommand`);
+    }
+    if (panel.kind === 'users') {
+      if (panel.roles.length === 0) {
+        throw new TypeError(`Admin: users-панель ${panel.id}: пустой список ролей`);
+      }
+      for (const role of panel.roles) {
+        if (!isAdminRole(role.value) || role.label.trim() === '') {
+          throw new TypeError(`Admin: users-панель ${panel.id}: некорректная роль`);
+        }
+      }
+      const commands: readonly string[] = [
+        panel.commands.list,
+        panel.commands.create,
+        panel.commands.setRole,
+        panel.commands.setDisabled,
+        panel.commands.resetPassword,
+      ];
+      for (const commandId of commands) {
+        if (commandId.trim() === '') {
+          throw new TypeError(`Admin: users-панель ${panel.id}: пустая команда`);
+        }
+      }
+      if (!Number.isSafeInteger(panel.policy.minLength) || panel.policy.minLength < 8) {
+        throw new TypeError(`Admin: users-панель ${panel.id}: некорректный policy.minLength`);
+      }
+    }
+    if (panel.kind === 'media') {
+      if (panel.accept.length === 0) {
+        throw new TypeError(`Admin: у media-панели ${panel.id} пустой accept`);
+      }
+      for (const type of panel.accept) {
+        if (!/^image\/[a-z0-9.+-]+$/u.test(type)) {
+          throw new TypeError(`Admin: media-панель ${panel.id}: некорректный тип ${type}`);
+        }
+      }
+      if (!Number.isSafeInteger(panel.maxBytes) || panel.maxBytes <= 0) {
+        throw new TypeError(`Admin: media-панель ${panel.id}: maxBytes должен быть положительным`);
+      }
+      for (const commandId of [panel.commands.list, panel.commands.upload, panel.commands.delete]) {
+        if (commandId.trim() === '') {
+          throw new TypeError(`Admin: media-панель ${panel.id}: пустая команда`);
+        }
+      }
+    }
     if (panel.kind === 'content') {
       if (panel.model.trim() === '') {
         throw new TypeError(`Admin: у content-панели ${panel.id} пустой model`);
@@ -600,18 +714,21 @@ export class Admin {
     this.#db.close();
   }
 
-  /** Активные сессии владельца, новые первыми; `current` — сессия запроса. */
-  listSessions(currentSessionId?: string): readonly AdminSessionSummary[] {
+  /** Активные сессии пользователя, новые первыми; `current` — сессия запроса. */
+  listSessions(
+    actorId: string | undefined,
+    currentSessionId?: string,
+  ): readonly AdminSessionSummary[] {
     this.#assertOpen();
     this.#stmtSessionDeleteExpired.run(this.#now().toISOString());
     const rows = this.#db
       .prepare(
         `SELECT id, created_at, expires_at, ip, user_agent
            FROM _angarika_admin_sessions
-          WHERE id IS NOT NULL
+          WHERE id IS NOT NULL AND (? IS NULL OR actor_id = ?)
           ORDER BY created_at DESC`,
       )
-      .all() as unknown as readonly SessionSummaryRow[];
+      .all(actorId ?? null, actorId ?? null) as unknown as readonly SessionSummaryRow[];
     return rows.flatMap((row) => {
       if (row.id === null) return [];
       return [
@@ -627,14 +744,22 @@ export class Admin {
     });
   }
 
-  /** Отзывает одну сессию по публичному id, не раскрывая cookie-токен. */
-  revokeSession(sessionId: string): { readonly removed: number } {
+  /**
+   * Отзывает одну сессию по публичному id. `actorId` ограничивает отзыв
+   * своими сессиями; владелец может отозвать любую (`actorId = undefined`).
+   */
+  revokeSession(sessionId: string, actorId?: string): { readonly removed: number } {
     this.#assertOpen();
     if (typeof sessionId !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/u.test(sessionId)) {
       throw new AdminCommandError('invalid_input', 'Некорректный id сессии');
     }
     const removed = Number(
-      this.#db.prepare('DELETE FROM _angarika_admin_sessions WHERE id = ?').run(sessionId).changes,
+      actorId === undefined
+        ? this.#db.prepare('DELETE FROM _angarika_admin_sessions WHERE id = ?').run(sessionId)
+            .changes
+        : this.#db
+            .prepare('DELETE FROM _angarika_admin_sessions WHERE id = ? AND actor_id = ?')
+            .run(sessionId, actorId).changes,
     );
     if (removed === 0) {
       throw new AdminCommandError('not_found', 'Сессия не найдена или уже завершена');
@@ -642,11 +767,14 @@ export class Admin {
     return { removed };
   }
 
-  /** Завершает все сессии, включая текущую: после ответа cookie недействительна. */
-  revokeAllSessions(): { readonly removed: number } {
+  /** Завершает все сессии пользователя, включая текущую. */
+  revokeAllSessions(actorId: string): { readonly removed: number } {
     this.#assertOpen();
     return {
-      removed: Number(this.#db.prepare('DELETE FROM _angarika_admin_sessions').run().changes),
+      removed: Number(
+        this.#db.prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ?').run(actorId)
+          .changes,
+      ),
     };
   }
 
@@ -656,10 +784,11 @@ export class Admin {
    */
   async changePassword(
     input: { readonly currentPassword: string; readonly newPassword: string },
-    options: { readonly sessionId?: string | undefined } = {},
+    options: { readonly sessionId?: string | undefined; readonly actorId: string },
   ): Promise<{ readonly sessionsRevoked: number; readonly updatedAt: string }> {
     this.#assertOpen();
-    const currentValid = await verifyAdminPassword(input.currentPassword, this.#passwordHash);
+    const user = this.#requireUser(options.actorId);
+    const currentValid = await verifyAdminPassword(input.currentPassword, user.password_hash);
     if (!currentValid) {
       throw new AdminCommandError('invalid_input', 'Текущий пароль неверен');
     }
@@ -673,23 +802,16 @@ export class Admin {
     const nextHash = await hashAdminPassword(input.newPassword);
     const updatedAt = this.#now().toISOString();
     this.#db
-      .prepare(
-        `INSERT INTO _angarika_admin_credentials (id, password_hash, updated_at, updated_by)
-         VALUES (1, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET
-           password_hash = excluded.password_hash,
-           updated_at = excluded.updated_at,
-           updated_by = excluded.updated_by`,
-      )
-      .run(nextHash, updatedAt, this.#ownerId);
-    this.#passwordHash = nextHash;
+      .prepare('UPDATE _angarika_admin_users SET password_hash = ? WHERE id = ?')
+      .run(nextHash, user.id);
 
     const removed = Number(
       options.sessionId === undefined
-        ? this.#db.prepare('DELETE FROM _angarika_admin_sessions').run().changes
+        ? this.#db.prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ?').run(user.id)
+            .changes
         : this.#db
-            .prepare('DELETE FROM _angarika_admin_sessions WHERE id <> ?')
-            .run(options.sessionId).changes,
+            .prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ? AND id <> ?')
+            .run(user.id, options.sessionId).changes,
     );
     return { sessionsRevoked: removed, updatedAt };
   }
@@ -697,6 +819,270 @@ export class Admin {
   /** Минимальная длина пароля, объявленная в манифесте панели безопасности. */
   get passwordMinLength(): number {
     return this.#passwordMinLength;
+  }
+
+  /** Все пользователи консоли: владелец, редакторы и наблюдатели. */
+  listUsers(): readonly AdminUserSummary[] {
+    this.#assertOpen();
+    const rows = this.#db
+      .prepare(
+        `SELECT id, username, password_hash, role, totp_secret, totp_enabled_at,
+                disabled_at, created_at, created_by
+           FROM _angarika_admin_users
+          ORDER BY created_at ASC, username ASC`,
+      )
+      .all() as unknown as readonly UserRow[];
+    return rows.map((row) => this.#userSummary(row));
+  }
+
+  /** Создаёт пользователя с ролью; пароль сразу хешируется. */
+  async createUser(
+    input: { readonly username: string; readonly password: string; readonly role: string },
+    actorId: string,
+  ): Promise<AdminUserSummary> {
+    this.#assertOpen();
+    const username = input.username.trim().toLowerCase();
+    if (!USERNAME_PATTERN.test(username)) {
+      throw new AdminCommandError('validation_error', 'Проверьте логин', {
+        issues: [
+          {
+            path: ['username'],
+            message: 'Логин: 3..32 символа, lower-case латиница, цифры, точка, _, -',
+          },
+        ],
+      });
+    }
+    const role = input.role;
+    if (!isAdminRole(role)) {
+      throw new AdminCommandError('validation_error', 'Неизвестная роль', {
+        issues: [{ path: ['role'], message: 'Допустимо: owner, editor, viewer' }],
+      });
+    }
+    if (this.#readUserByName(username) !== undefined) {
+      throw new AdminCommandError('conflict', `Логин ${username} уже занят`);
+    }
+    const problem = this.#checkNewPassword(input.password, '');
+    if (problem !== null) {
+      throw new AdminCommandError('validation_error', 'Пароль не подходит', {
+        issues: [{ path: ['password'], message: problem }],
+      });
+    }
+    const passwordHash = await hashAdminPassword(input.password);
+    const id = randomBytes(12).toString('base64url');
+    this.#db
+      .prepare(
+        `INSERT INTO _angarika_admin_users
+          (id, username, password_hash, role, totp_secret, totp_enabled_at, disabled_at, created_at, created_by)
+         VALUES (?, ?, ?, ?, NULL, NULL, NULL, ?, ?)`,
+      )
+      .run(id, username, passwordHash, role, this.#now().toISOString(), actorId);
+    return this.#userSummary(this.#requireUser(id));
+  }
+
+  /** Меняет роль; последнего владельца разжаловать нельзя. */
+  setUserRole(
+    input: { readonly id: string; readonly role: string },
+    actorId: string,
+  ): AdminUserSummary {
+    this.#assertOpen();
+    const user = this.#requireUser(input.id);
+    if (!isAdminRole(input.role)) {
+      throw new AdminCommandError('validation_error', 'Неизвестная роль', {
+        issues: [{ path: ['role'], message: 'Допустимо: owner, editor, viewer' }],
+      });
+    }
+    if (user.role === 'owner' && input.role !== 'owner' && this.#ownerCount() <= 1) {
+      throw new AdminCommandError('conflict', 'Нельзя снять роль с последнего владельца');
+    }
+    if (user.id === actorId && input.role !== 'owner' && this.#ownerCount() <= 1) {
+      throw new AdminCommandError('conflict', 'Нельзя понизить себя: вы последний владелец');
+    }
+    this.#db
+      .prepare('UPDATE _angarika_admin_users SET role = ? WHERE id = ?')
+      .run(input.role, user.id);
+    return this.#userSummary(this.#requireUser(user.id));
+  }
+
+  /** Включает и выключает пользователя; выключение сразу гасит его сессии. */
+  setUserDisabled(
+    input: { readonly id: string; readonly disabled: boolean },
+    actorId: string,
+  ): AdminUserSummary {
+    this.#assertOpen();
+    const user = this.#requireUser(input.id);
+    if (user.id === actorId && input.disabled) {
+      throw new AdminCommandError('conflict', 'Нельзя отключить себя');
+    }
+    if (user.role === 'owner' && input.disabled && this.#ownerCount() <= 1) {
+      throw new AdminCommandError('conflict', 'Нельзя отключить последнего владельца');
+    }
+    this.#db
+      .prepare('UPDATE _angarika_admin_users SET disabled_at = ? WHERE id = ?')
+      .run(input.disabled ? this.#now().toISOString() : null, user.id);
+    if (input.disabled) {
+      this.#db.prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ?').run(user.id);
+    }
+    return this.#userSummary(this.#requireUser(user.id));
+  }
+
+  /** Сбрасывает пароль другого пользователя и завершает его сессии. */
+  async resetUserPassword(
+    input: { readonly id: string; readonly password: string },
+    actorId: string,
+  ): Promise<{ readonly revoked: number }> {
+    this.#assertOpen();
+    const user = this.#requireUser(input.id);
+    if (user.id === actorId) {
+      throw new AdminCommandError(
+        'conflict',
+        'Свой пароль меняйте в разделе «Безопасность»: нужен текущий',
+      );
+    }
+    const problem = this.#checkNewPassword(input.password, '');
+    if (problem !== null) {
+      throw new AdminCommandError('validation_error', 'Пароль не подходит', {
+        issues: [{ path: ['password'], message: problem }],
+      });
+    }
+    const passwordHash = await hashAdminPassword(input.password);
+    this.#db
+      .prepare('UPDATE _angarika_admin_users SET password_hash = ? WHERE id = ?')
+      .run(passwordHash, user.id);
+    const revoked = Number(
+      this.#db.prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ?').run(user.id)
+        .changes,
+    );
+    return { revoked };
+  }
+
+  #userSummary(row: UserRow): AdminUserSummary {
+    return {
+      id: row.id,
+      username: row.username,
+      role: isAdminRole(row.role) ? row.role : 'viewer',
+      disabled: row.disabled_at !== null,
+      createdAt: row.created_at,
+      createdBy: row.created_by,
+      mfaEnabled: row.totp_enabled_at !== null,
+    };
+  }
+
+  #ownerCount(): number {
+    const row = this.#db
+      .prepare(
+        "SELECT COUNT(*) AS count FROM _angarika_admin_users WHERE role = 'owner' AND disabled_at IS NULL",
+      )
+      .get() as { readonly count: number };
+    return row.count;
+  }
+
+  /** Состояние второго фактора: включён, ожидает подтверждения или выключен. */
+  mfaStatus(actorId: string): AdminMfaStatus {
+    this.#assertOpen();
+    const user = this.#requireUser(actorId);
+    const row = this.#db
+      .prepare(
+        'SELECT COUNT(*) AS count FROM _angarika_admin_recovery_codes WHERE used_at IS NULL AND user_id = ?',
+      )
+      .get(user.id) as { readonly count: number };
+    return {
+      enabled: user.totp_enabled_at !== null,
+      enabledAt: user.totp_enabled_at,
+      recoveryCodesLeft: row.count,
+      pending: user.totp_secret !== null && user.totp_enabled_at === null,
+    };
+  }
+
+  /** Создаёт секрет и возвращает otpauth-ссылку; включение — после confirm. */
+  startMfaEnrollment(actorId: string): { readonly secret: string; readonly otpauthUrl: string } {
+    this.#assertOpen();
+    const user = this.#requireUser(actorId);
+    if (user.totp_enabled_at !== null) {
+      throw new AdminCommandError('conflict', 'Двухфакторный вход уже включён');
+    }
+    const secret = generateTotpSecret();
+    this.#db
+      .prepare(
+        'UPDATE _angarika_admin_users SET totp_secret = ?, totp_enabled_at = NULL WHERE id = ?',
+      )
+      .run(secret, user.id);
+    return {
+      secret,
+      otpauthUrl: buildOtpauthUrl({
+        secret,
+        issuer: this.#appName,
+        account: user.username,
+      }),
+    };
+  }
+
+  /** Подтверждает секрет кодом из приложения и выдаёт резервные коды. */
+  confirmMfaEnrollment(
+    input: { readonly code: string },
+    now: Date,
+    actorId: string,
+  ): { readonly recoveryCodes: readonly string[]; readonly enabledAt: string } {
+    this.#assertOpen();
+    const user = this.#requireUser(actorId);
+    if (user.totp_secret === null) {
+      throw new AdminCommandError('conflict', 'Сначала начните подключение 2FA');
+    }
+    if (user.totp_enabled_at !== null) {
+      throw new AdminCommandError('conflict', 'Двухфакторный вход уже включён');
+    }
+    if (!verifyTotp(user.totp_secret, input.code, now.getTime())) {
+      throw new AdminCommandError('validation_error', 'Код не подошёл', {
+        issues: [{ path: ['code'], message: 'Проверьте код в приложении' }],
+      });
+    }
+    const recoveryCodes = generateRecoveryCodes(10);
+    const enabledAt = now.toISOString();
+    this.#transaction(() => {
+      this.#db
+        .prepare('UPDATE _angarika_admin_users SET totp_enabled_at = ? WHERE id = ?')
+        .run(enabledAt, user.id);
+      this.#db.prepare('DELETE FROM _angarika_admin_recovery_codes WHERE user_id = ?').run(user.id);
+      const insert = this.#db.prepare(
+        'INSERT INTO _angarika_admin_recovery_codes (code_hash, created_at, used_at, user_id) VALUES (?, ?, NULL, ?)',
+      );
+      for (const code of recoveryCodes) insert.run(hashRecoveryCode(code), enabledAt, user.id);
+    });
+    return { recoveryCodes, enabledAt };
+  }
+
+  /** Выключает 2FA: нужен и пароль, и действующий код (TOTP или резервный). */
+  async disableMfa(
+    input: { readonly password: string; readonly code: string },
+    now: Date,
+    actorId: string,
+  ): Promise<{ readonly disabled: true }> {
+    this.#assertOpen();
+    const user = this.#requireUser(actorId);
+    if (user.totp_enabled_at === null) {
+      throw new AdminCommandError('conflict', 'Двухфакторный вход не включён');
+    }
+    const passwordValid = await verifyAdminPassword(input.password, user.password_hash);
+    if (!passwordValid) {
+      throw new AdminCommandError('invalid_input', 'Текущий пароль неверен');
+    }
+    const totpValid =
+      user.totp_secret !== null && verifyTotp(user.totp_secret, input.code, now.getTime());
+    const recoveryValid =
+      !totpValid && this.#consumeRecoveryCode(input.code, now.toISOString(), user.id);
+    if (!totpValid && !recoveryValid) {
+      throw new AdminCommandError('validation_error', 'Код не подошёл', {
+        issues: [{ path: ['code'], message: 'Проверьте код или резервный код' }],
+      });
+    }
+    this.#transaction(() => {
+      this.#db
+        .prepare(
+          'UPDATE _angarika_admin_users SET totp_secret = NULL, totp_enabled_at = NULL WHERE id = ?',
+        )
+        .run(user.id);
+      this.#db.prepare('DELETE FROM _angarika_admin_recovery_codes WHERE user_id = ?').run(user.id);
+    });
+    return { disabled: true };
   }
 
   /**
@@ -792,6 +1178,119 @@ export class Admin {
     return null;
   }
 
+  #readUser(id: string): UserRow | undefined {
+    return this.#db
+      .prepare(
+        `SELECT id, username, password_hash, role, totp_secret, totp_enabled_at,
+                disabled_at, created_at, created_by
+           FROM _angarika_admin_users WHERE id = ?`,
+      )
+      .get(id) as UserRow | undefined;
+  }
+
+  #readUserByName(username: string): UserRow | undefined {
+    return this.#db
+      .prepare(
+        `SELECT id, username, password_hash, role, totp_secret, totp_enabled_at,
+                disabled_at, created_at, created_by
+           FROM _angarika_admin_users WHERE username = ?`,
+      )
+      .get(username) as UserRow | undefined;
+  }
+
+  #requireUser(actorId: string): UserRow {
+    const user = this.#readUser(actorId);
+    if (user === undefined) throw new AdminCommandError('not_found', 'Пользователь не найден');
+    return user;
+  }
+
+  #consumeRecoveryCode(code: string, at: string, userId: string): boolean {
+    const hash = hashRecoveryCode(code);
+    const row = this.#db
+      .prepare(
+        `SELECT code_hash FROM _angarika_admin_recovery_codes
+          WHERE code_hash = ? AND user_id = ? AND used_at IS NULL`,
+      )
+      .get(hash, userId) as { readonly code_hash: string } | undefined;
+    if (row === undefined) return false;
+    this.#db
+      .prepare('UPDATE _angarika_admin_recovery_codes SET used_at = ? WHERE code_hash = ?')
+      .run(at, hash);
+    return true;
+  }
+
+  #createSession(
+    ctx: Context,
+    nowMs: number,
+    actorId: string,
+  ): { readonly session: AdminAuthenticatedSession; readonly headers: readonly ResponseHeader[] } {
+    const now = new Date(nowMs);
+    const prior = this.#lookupSession(ctx);
+    if (prior.kind === 'valid') this.#stmtSessionDelete.run(prior.tokenHash);
+    this.#stmtSessionDeleteExpired.run(now.toISOString());
+
+    const token = randomBytes(32).toString('base64url');
+    const csrfToken = randomBytes(32).toString('base64url');
+    const sessionId = randomBytes(16).toString('base64url');
+    const expiresAt = new Date(nowMs + this.#sessionTtlMs).toISOString();
+    const userAgent = ctx.header('user-agent');
+    this.#stmtSessionInsert.run(
+      hashToken(token),
+      sessionId,
+      actorId,
+      csrfToken,
+      now.toISOString(),
+      expiresAt,
+      ctx.ip ?? null,
+      userAgent === null ? null : userAgent.slice(0, 200),
+    );
+    return {
+      session: {
+        authenticated: true,
+        actor: this.#actorFor(actorId),
+        csrfToken,
+        expiresAt,
+      },
+      headers: [['set-cookie', this.#sessionCookie(token)]],
+    };
+  }
+
+  #createMfaChallenge(
+    nowMs: number,
+    actorId: string,
+  ): { readonly token: string; readonly expiresAt: string } {
+    const token = randomBytes(32).toString('base64url');
+    const createdAt = new Date(nowMs).toISOString();
+    const expiresAt = new Date(nowMs + MFA_CHALLENGE_TTL_MS).toISOString();
+    this.#db
+      .prepare('DELETE FROM _angarika_admin_mfa_challenges WHERE expires_at <= ?')
+      .run(createdAt);
+    this.#db
+      .prepare(
+        `INSERT INTO _angarika_admin_mfa_challenges
+          (token_hash, actor_id, created_at, expires_at, attempts)
+         VALUES (?, ?, ?, ?, 0)`,
+      )
+      .run(hashToken(token), actorId, createdAt, expiresAt);
+    return { token, expiresAt };
+  }
+
+  #transaction<T>(work: () => T): T {
+    this.#db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = work();
+      this.#db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      try {
+        this.#db.exec('ROLLBACK');
+      } catch {
+        // Исходная ошибка важнее повторного ROLLBACK.
+      }
+      throw error;
+    }
+  }
+
   #migrateSchema(): void {
     this.#db.exec(`
       CREATE TABLE IF NOT EXISTS _angarika_admin_sessions (
@@ -822,41 +1321,100 @@ export class Admin {
         updated_by TEXT NOT NULL
       );
     `);
-    if (readUserVersion(this.#db) >= ADMIN_SCHEMA_VERSION) return;
-    // v2: сессии получают публичный id и подсказку устройства, а хеш пароля
-    // переезжает из env в SQLite. Миграция аддитивная: старые сессии остаются.
-    ensureColumn(this.#db, '_angarika_admin_sessions', 'id', 'TEXT');
-    ensureColumn(this.#db, '_angarika_admin_sessions', 'ip', 'TEXT');
-    ensureColumn(this.#db, '_angarika_admin_sessions', 'user_agent', 'TEXT');
-    this.#db.exec(
-      `UPDATE _angarika_admin_sessions
-          SET id = lower(hex(randomblob(16)))
-        WHERE id IS NULL`,
-    );
-    this.#db.exec(
-      `CREATE UNIQUE INDEX IF NOT EXISTS _angarika_admin_sessions_id
-         ON _angarika_admin_sessions(id)`,
-    );
-    this.#db.exec(`PRAGMA user_version = ${String(ADMIN_SCHEMA_VERSION)}`);
+    const version = readUserVersion(this.#db);
+    if (version < 2) {
+      // v2: сессии получают публичный id и подсказку устройства, а хеш пароля
+      // переезжает из env в SQLite. Миграция аддитивная: старые сессии остаются.
+      ensureColumn(this.#db, '_angarika_admin_sessions', 'id', 'TEXT');
+      ensureColumn(this.#db, '_angarika_admin_sessions', 'ip', 'TEXT');
+      ensureColumn(this.#db, '_angarika_admin_sessions', 'user_agent', 'TEXT');
+      this.#db.exec(
+        `UPDATE _angarika_admin_sessions
+            SET id = lower(hex(randomblob(16)))
+          WHERE id IS NULL`,
+      );
+      this.#db.exec(
+        `CREATE UNIQUE INDEX IF NOT EXISTS _angarika_admin_sessions_id
+           ON _angarika_admin_sessions(id)`,
+      );
+      this.#db.exec('PRAGMA user_version = 2');
+    }
+    if (version < 3) {
+      // v3: второй фактор входа. Секрет TOTP живёт рядом с хешем пароля;
+      // резервные коды хранятся только как SHA-256 и гасятся при использовании.
+      ensureColumn(this.#db, '_angarika_admin_credentials', 'totp_secret', 'TEXT');
+      ensureColumn(this.#db, '_angarika_admin_credentials', 'totp_enabled_at', 'TEXT');
+      this.#db.exec(`
+        CREATE TABLE IF NOT EXISTS _angarika_admin_mfa_challenges (
+          token_hash TEXT PRIMARY KEY,
+          actor_id TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          expires_at TEXT NOT NULL,
+          attempts INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS _angarika_admin_mfa_challenges_expires
+          ON _angarika_admin_mfa_challenges(expires_at);
+        CREATE TABLE IF NOT EXISTS _angarika_admin_recovery_codes (
+          code_hash TEXT PRIMARY KEY,
+          created_at TEXT NOT NULL,
+          used_at TEXT
+        );
+        PRAGMA user_version = ${String(ADMIN_SCHEMA_VERSION)};
+      `);
+    }
+    if (version < 4) {
+      // v4: несколько пользователей с ролями. Владелец переносится из
+      // единственной строки credentials, пароль и 2FA остаются прежними.
+      this.#db.exec(`
+        CREATE TABLE IF NOT EXISTS _angarika_admin_users (
+          id TEXT PRIMARY KEY,
+          username TEXT NOT NULL UNIQUE,
+          password_hash TEXT NOT NULL,
+          role TEXT NOT NULL CHECK(role IN ('owner', 'editor', 'viewer')),
+          totp_secret TEXT,
+          totp_enabled_at TEXT,
+          disabled_at TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS _angarika_admin_users_role
+          ON _angarika_admin_users(role);
+      `);
+      ensureColumn(this.#db, '_angarika_admin_recovery_codes', 'user_id', 'TEXT');
+      this.#db.exec(
+        `UPDATE _angarika_admin_recovery_codes
+            SET user_id = '${this.#ownerId.replaceAll("'", "''")}'
+          WHERE user_id IS NULL`,
+      );
+      this.#db
+        .prepare(
+          `INSERT OR IGNORE INTO _angarika_admin_users
+          (id, username, password_hash, role, totp_secret, totp_enabled_at, disabled_at, created_at, created_by)
+         SELECT ?, ?, password_hash, 'owner', totp_secret, totp_enabled_at, NULL, updated_at, updated_by
+           FROM _angarika_admin_credentials WHERE id = 1`,
+        )
+        .run(this.#ownerId, this.#ownerUsername);
+      this.#db.exec(`PRAGMA user_version = ${String(ADMIN_SCHEMA_VERSION)}`);
+    }
   }
 
-  #bootstrapCredentials(passwordHash: string | undefined): string {
-    const row = this.#db
-      .prepare('SELECT password_hash FROM _angarika_admin_credentials WHERE id = 1')
-      .get() as { readonly password_hash: string } | undefined;
-    if (row !== undefined) return row.password_hash;
+  #bootstrapOwner(passwordHash: string | undefined): void {
+    const count = this.#db.prepare('SELECT COUNT(*) AS count FROM _angarika_admin_users').get() as {
+      readonly count: number;
+    };
+    if (count.count > 0) return;
     if (passwordHash === undefined) {
       throw new Error(
-        'createAdmin: в базе нет учётных данных — передайте passwordHash для первого запуска',
+        'createAdmin: в базе нет пользователей — передайте passwordHash для первого запуска',
       );
     }
     this.#db
       .prepare(
-        `INSERT INTO _angarika_admin_credentials (id, password_hash, updated_at, updated_by)
-         VALUES (1, ?, ?, ?)`,
+        `INSERT INTO _angarika_admin_users
+          (id, username, password_hash, role, totp_secret, totp_enabled_at, disabled_at, created_at, created_by)
+         VALUES (?, ?, ?, 'owner', NULL, NULL, NULL, ?, ?)`,
       )
-      .run(passwordHash, this.#startedAt, this.#ownerId);
-    return passwordHash;
+      .run(this.#ownerId, this.#ownerUsername, passwordHash, this.#startedAt, this.#ownerId);
   }
 
   /** @internal HTTP-обработчик GET /api/session. */
@@ -911,41 +1469,121 @@ export class Admin {
       return this.#error(ctx, 'invalid_input', 'Ожидается JSON с полем password');
     }
     const password = raw.password;
-    const valid = await verifyAdminPassword(password, this.#passwordHash);
+    const usernameRaw = raw.username;
+    const username =
+      typeof usernameRaw === 'string' && usernameRaw.trim() !== ''
+        ? usernameRaw.trim().toLowerCase()
+        : this.#ownerUsername;
+    if (!USERNAME_PATTERN.test(username)) {
+      this.#recordRateFailure(rateKey, nowMs);
+      return this.#error(ctx, 'invalid_credentials', MESSAGES.invalid_credentials);
+    }
+    const user = this.#readUserByName(username);
+    const valid =
+      user?.disabled_at === null && (await verifyAdminPassword(password, user.password_hash));
     if (!valid) {
       this.#recordRateFailure(rateKey, nowMs);
       return this.#error(ctx, 'invalid_credentials', MESSAGES.invalid_credentials);
     }
     this.#rateEntries.delete(rateKey);
 
-    const now = new Date(nowMs);
-    const prior = this.#lookupSession(ctx);
-    if (prior.kind === 'valid') this.#stmtSessionDelete.run(prior.tokenHash);
-    this.#stmtSessionDeleteExpired.run(now.toISOString());
+    if (user.totp_enabled_at !== null) {
+      const challenge = this.#createMfaChallenge(nowMs, user.id);
+      const view: AdminMfaChallenge = {
+        authenticated: false,
+        mfaRequired: true,
+        challengeToken: challenge.token,
+        expiresAt: challenge.expiresAt,
+      };
+      return this.#success(ctx, view);
+    }
 
-    const token = randomBytes(32).toString('base64url');
-    const csrfToken = randomBytes(32).toString('base64url');
-    const tokenHash = hashToken(token);
-    const sessionId = randomBytes(16).toString('base64url');
-    const expiresAt = new Date(nowMs + this.#sessionTtlMs).toISOString();
-    const userAgent = ctx.header('user-agent');
-    this.#stmtSessionInsert.run(
-      tokenHash,
-      sessionId,
-      this.#ownerId,
-      csrfToken,
-      now.toISOString(),
-      expiresAt,
-      ctx.ip ?? null,
-      userAgent === null ? null : userAgent.slice(0, 200),
-    );
-    const session: AdminAuthenticatedSession = {
-      authenticated: true,
-      actor: this.#actorFor(this.#ownerId),
-      csrfToken,
-      expiresAt,
-    };
-    return this.#success(ctx, session, [['set-cookie', this.#sessionCookie(token)]]);
+    const { session, headers } = this.#createSession(ctx, nowMs, user.id);
+    return this.#success(ctx, session, headers);
+  }
+
+  /** @internal HTTP-обработчик POST /api/session/mfa: второй шаг входа. */
+  async handleMfa(ctx: Context): Promise<Response> {
+    if (!this.#isAllowedOrigin(ctx)) {
+      return this.#error(ctx, 'origin_failed', MESSAGES.origin_failed);
+    }
+    const nowMs = this.#now().getTime();
+    const rateKey = `mfa:${ctx.ip ?? 'unknown'}`;
+    const blockedForMs = this.#rateBlockedFor(rateKey, nowMs);
+    if (blockedForMs > 0) {
+      const retryAfter = Math.max(1, Math.ceil(blockedForMs / 1000));
+      return this.#error(ctx, 'rate_limited', MESSAGES.rate_limited, {
+        headers: [['retry-after', String(retryAfter)]],
+      });
+    }
+
+    let raw: unknown;
+    try {
+      raw = await ctx.parseBody();
+    } catch {
+      return this.#error(ctx, 'invalid_input', MESSAGES.invalid_input);
+    }
+    if (
+      !isPlainRecord(raw) ||
+      typeof raw.challengeToken !== 'string' ||
+      !/^[A-Za-z0-9_-]{20,200}$/u.test(raw.challengeToken) ||
+      typeof raw.code !== 'string' ||
+      raw.code.length === 0 ||
+      raw.code.length > 64
+    ) {
+      return this.#error(ctx, 'invalid_input', 'Ожидается JSON с полями challengeToken и code');
+    }
+
+    const tokenHash = hashToken(raw.challengeToken);
+    const challenge = this.#db
+      .prepare(
+        'SELECT token_hash, actor_id, created_at, expires_at, attempts FROM _angarika_admin_mfa_challenges WHERE token_hash = ?',
+      )
+      .get(tokenHash) as MfaChallengeRow | undefined;
+    if (challenge === undefined) {
+      return this.#error(ctx, 'unauthenticated', 'Код больше не действует — войдите заново');
+    }
+    if (Date.parse(challenge.expires_at) <= nowMs) {
+      this.#db
+        .prepare('DELETE FROM _angarika_admin_mfa_challenges WHERE token_hash = ?')
+        .run(tokenHash);
+      return this.#error(ctx, 'session_expired', 'Время на ввод кода истекло — войдите заново');
+    }
+    if (challenge.attempts >= MFA_MAX_ATTEMPTS) {
+      this.#db
+        .prepare('DELETE FROM _angarika_admin_mfa_challenges WHERE token_hash = ?')
+        .run(tokenHash);
+      return this.#error(ctx, 'rate_limited', MESSAGES.rate_limited);
+    }
+
+    const challengeUser = this.#readUser(challenge.actor_id);
+    if (challengeUser?.disabled_at !== null) {
+      this.#db
+        .prepare('DELETE FROM _angarika_admin_mfa_challenges WHERE token_hash = ?')
+        .run(tokenHash);
+      return this.#error(ctx, 'unauthenticated', 'Пользователь недоступен');
+    }
+    const secret = challengeUser.totp_secret;
+    const totpValid = secret !== null && verifyTotp(secret, raw.code, nowMs);
+    const recoveryValid =
+      !totpValid &&
+      this.#consumeRecoveryCode(raw.code, new Date(nowMs).toISOString(), challengeUser.id);
+    if (!totpValid && !recoveryValid) {
+      this.#db
+        .prepare(
+          'UPDATE _angarika_admin_mfa_challenges SET attempts = attempts + 1 WHERE token_hash = ?',
+        )
+        .run(tokenHash);
+      this.#recordRateFailure(rateKey, nowMs);
+      return this.#error(ctx, 'invalid_credentials', 'Неверный код подтверждения');
+    }
+
+    this.#rateEntries.delete(rateKey);
+    this.#db
+      .prepare('DELETE FROM _angarika_admin_mfa_challenges WHERE token_hash = ?')
+      .run(tokenHash);
+    const { session, headers } = this.#createSession(ctx, nowMs, challengeUser.id);
+    return this.#success(ctx, session, headers);
   }
 
   /** @internal HTTP-обработчик DELETE /api/session. */
@@ -1147,6 +1785,7 @@ export class Admin {
     const path = ctx.path;
     const known =
       path === '/api/session' ||
+      path === '/api/session/mfa' ||
       path === '/api/manifest' ||
       path === '/api/system' ||
       path.startsWith('/api/commands/') ||
@@ -1196,11 +1835,14 @@ export class Admin {
   }
 
   #actorFor(actorId: string): AdminActor {
-    return { id: actorId, capabilities: this.#actorCapabilities() };
+    const user = this.#readUser(actorId);
+    if (user?.disabled_at !== null) {
+      return { id: actorId, capabilities: [] };
+    }
+    return { id: actorId, capabilities: this.#actorCapabilities(user.role) };
   }
 
-  #actorCapabilities(): readonly string[] {
-    if (this.#fixedCapabilities !== undefined) return [...this.#fixedCapabilities];
+  #declaredCapabilities(): readonly string[] {
     const capabilities = new Set<string>();
     for (const panel of this.#panels.values()) {
       if (panel.capability !== undefined) capabilities.add(panel.capability);
@@ -1212,6 +1854,15 @@ export class Admin {
       capabilities.add(resource.readCapability);
     }
     return [...capabilities];
+  }
+
+  #actorCapabilities(role: string): readonly string[] {
+    if (this.#fixedCapabilities !== undefined) return [...this.#fixedCapabilities];
+    const declared = this.#declaredCapabilities();
+    if (role === 'owner') return declared;
+    const allowed = ROLE_CAPABILITIES[role];
+    if (allowed === undefined) return [];
+    return declared.filter((capability) => allowed.includes(capability));
   }
 
   #can(actor: AdminActor, capability: string | undefined): boolean {
@@ -1259,6 +1910,12 @@ export class Admin {
     if (!Number.isFinite(expiresMs) || expiresMs <= this.#now().getTime()) {
       this.#stmtSessionDelete.run(tokenHash);
       return { kind: 'expired' };
+    }
+    const user = this.#readUser(row.actor_id);
+    if (user?.disabled_at !== null) {
+      // Отключённый пользователь теряет доступ немедленно.
+      this.#stmtSessionDelete.run(tokenHash);
+      return { kind: 'invalid' };
     }
     return {
       kind: 'valid',
@@ -1385,6 +2042,10 @@ export function createAdmin(options: AdminOptions): Admin {
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
+}
+
+function isAdminRole(value: string): value is AdminRole {
+  return value === 'owner' || value === 'editor' || value === 'viewer';
 }
 
 function readUserVersion(db: DatabaseSync): number {

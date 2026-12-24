@@ -4,6 +4,8 @@ import type {
   AdminBlocksPanelDescriptor,
   AdminContentPanelDescriptor,
   AdminManifest,
+  AdminMediaPanelDescriptor,
+  AdminUsersPanelDescriptor,
   AdminPanelDescriptor,
   AdminResourcePanelDescriptor,
   AdminSecurityPanelDescriptor,
@@ -28,6 +30,8 @@ import { errorMessage } from './format.js';
 import { BlocksPanel } from './BlocksPanel.js';
 import { ContentPanel } from './ContentPanel.js';
 import { ResourcePanel } from './ResourcePanel.js';
+import { MediaPanel } from './MediaPanel.js';
+import { UsersPanel } from './UsersPanel.js';
 import { SecurityPanel } from './SecurityPanel.js';
 import { SettingsPanel } from './SettingsPanel.js';
 import { SystemPanel } from './SystemPanel.js';
@@ -286,6 +290,24 @@ function PanelView({ panel, client, onSessionExpired }: PanelViewProps): JSX.Ele
       <SecurityPanel
         client={client}
         panel={panel as AdminSecurityPanelDescriptor}
+        onSessionExpired={onSessionExpired}
+      />
+    );
+  }
+  if (kind === 'media') {
+    return (
+      <MediaPanel
+        client={client}
+        panel={panel as AdminMediaPanelDescriptor}
+        onSessionExpired={onSessionExpired}
+      />
+    );
+  }
+  if (kind === 'users') {
+    return (
+      <UsersPanel
+        client={client}
+        panel={panel as AdminUsersPanelDescriptor}
         onSessionExpired={onSessionExpired}
       />
     );

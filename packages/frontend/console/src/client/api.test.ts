@@ -232,4 +232,27 @@ describe('AdminClient', () => {
     const wrongShape = createClient(() => jsonResponse({ hello: 'world' })).client;
     await expect(wrongShape.session()).rejects.toMatchObject({ code: 'invalid_response' });
   });
+
+  it('разделяет пароль и второй шаг: челлендж не выдаёт CSRF, completeMfa выдаёт', async () => {
+    const challenge = {
+      authenticated: false,
+      mfaRequired: true,
+      challengeToken: 'challenge-token-1',
+      expiresAt: '2026-12-24T00:05:00.000Z',
+    };
+    const { client, requests } = createClient((request) =>
+      request.url.endsWith('/api/session/mfa') ? success(session) : success(challenge),
+    );
+
+    const first = await client.login('пароль');
+    expect(first).toMatchObject({ mfaRequired: true, challengeToken: 'challenge-token-1' });
+    expect(client.csrfToken).toBeUndefined();
+    expect(requests[0]?.body).toEqual({ password: 'пароль' });
+
+    const completed = await client.completeMfa('challenge-token-1', '123456');
+    expect(completed).toEqual(session);
+    expect(client.csrfToken).toBe('csrf-token-1');
+    expect(requests[1]?.url).toBe('https://admin.example/api/session/mfa');
+    expect(requests[1]?.body).toEqual({ challengeToken: 'challenge-token-1', code: '123456' });
+  });
 });

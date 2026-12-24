@@ -16,10 +16,11 @@ import {
 import { errorMessage } from './format.js';
 
 export interface LoginScreenProps {
-  readonly onLogin: (password: string) => Promise<void>;
+  readonly onLogin: (password: string, username: string) => Promise<void>;
 }
 
 export function LoginScreen({ onLogin }: LoginScreenProps) {
+  const [username, setUsername] = useState('owner');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +31,7 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
     setBusy(true);
     setError(null);
     try {
-      await onLogin(password);
+      await onLogin(password, username);
       setPassword('');
     } catch (caught) {
       setError(errorMessage(caught));
@@ -58,13 +59,25 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
         <CardContent>
           <form className="console-login-form" onSubmit={(event) => void handleSubmit(event)}>
             <div className="console-field">
-              <Label htmlFor="console-password">Пароль владельца</Label>
+              <Label htmlFor="console-username">Логин</Label>
+              <Input
+                id="console-username"
+                name="username"
+                autoComplete="username"
+                value={username}
+                onChange={(event) => {
+                  setUsername(event.target.value);
+                }}
+                disabled={busy}
+              />
+            </div>
+            <div className="console-field">
+              <Label htmlFor="console-password">Пароль</Label>
               <Input
                 id="console-password"
                 name="password"
                 type="password"
                 autoComplete="current-password"
-                autoFocus
                 value={password}
                 onChange={(event) => {
                   setPassword(event.target.value);

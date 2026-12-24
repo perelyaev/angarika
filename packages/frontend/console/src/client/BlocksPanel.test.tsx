@@ -37,6 +37,16 @@ const catalog: readonly AdminBlockCatalogItem[] = [
     ],
     defaultProps: { title: 'Новая заметка', description: 'Текст заметки' },
   },
+  {
+    type: 'ui.image',
+    title: 'Изображение',
+    fields: [
+      { name: 'src', label: 'Ссылка из медиатеки', kind: 'media', required: true },
+      { name: 'alt', label: 'Описание', kind: 'text', required: true },
+      { name: 'caption', label: 'Подпись', kind: 'text' },
+    ],
+    defaultProps: { src: '', alt: '', caption: '' },
+  },
 ];
 
 const panel: AdminBlocksPanelDescriptor = {
@@ -48,6 +58,7 @@ const panel: AdminBlocksPanelDescriptor = {
   model: 'home',
   catalog,
   previewUrl: 'https://angarika.ru/preview',
+  mediaCommand: 'media.list',
   commands: {
     read: 'blocks.read',
     saveDraft: 'blocks.saveDraft',
@@ -151,6 +162,17 @@ function createBackend(): FakeBackend {
     const id = decodeURIComponent(url.pathname.replace('/api/commands/', ''));
     requests.push({ id, body });
     if (id === 'blocks.read') return ok(snapshot());
+    if (id === 'media.list') {
+      return ok({
+        items: [
+          {
+            id: 'img-0000000000000001',
+            url: '/media/img-0000000000000001',
+            filename: 'hero.png',
+          },
+        ],
+      });
+    }
     if (id === 'blocks.history') return ok(clone(state.revisions));
     if (id === 'blocks.preview') {
       return ok({ token: 'preview-token', expiresAt: '2026-12-24T00:15:00.000Z' });
@@ -242,5 +264,31 @@ describe('BlocksPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Сравнить' }));
     expect(await screen.findByText('Изменения секций при откате к ревизии #1')).toBeTruthy();
     expect(screen.getByText('Отличий нет')).toBeTruthy();
+  });
+
+  it('выбирает изображение из медиатеки вместо ручного URL', async () => {
+    const backend = createBackend();
+    render(
+      <BlocksPanel client={backend.client} panel={panel} onSessionExpired={() => undefined} />,
+    );
+
+    await screen.findByDisplayValue('Старый заголовок');
+    fireEvent.change(screen.getByLabelText('Добавить секцию'), {
+      target: { value: 'ui.image' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить в конец' }));
+
+    const picker = await screen.findByLabelText(/Ссылка из медиатеки/u);
+    expect(await screen.findByRole('option', { name: 'hero.png' })).toBeTruthy();
+    fireEvent.change(picker, { target: { value: '/media/img-0000000000000001' } });
+    expect(document.querySelector('.console-media-preview')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить черновик' }));
+    await waitFor(() => {
+      expect(backend.state.document.root.children?.[1]?.props.src).toBe(
+        '/media/img-0000000000000001',
+      );
+    });
+    expect(backend.requests.some((request) => request.id === 'media.list')).toBe(true);
   });
 });

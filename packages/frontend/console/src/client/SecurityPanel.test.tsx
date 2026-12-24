@@ -16,6 +16,10 @@ const panel: AdminSecurityPanelDescriptor = {
     changePassword: 'security.changePassword',
     revokeSession: 'security.revokeSession',
     logoutEverywhere: 'security.logoutEverywhere',
+    mfaStatus: 'security.mfaStatus',
+    mfaStart: 'security.mfaStart',
+    mfaConfirm: 'security.mfaConfirm',
+    mfaDisable: 'security.mfaDisable',
   },
   policy: { minLength: 12 },
 };
@@ -25,6 +29,7 @@ interface FakeBackend {
   readonly calls: string[];
   sessions: AdminSessionSummary[];
   readonly password: { current: string };
+  mfa: { enabled: boolean; enabledAt: string | null; pending: boolean };
 }
 
 function createBackend(): FakeBackend {
@@ -48,6 +53,7 @@ function createBackend(): FakeBackend {
     },
   ];
   const state = { current: 'правильный текущий пароль' };
+  const mfa = { enabled: false, enabledAt: null as string | null, pending: false };
   const ok = (data: unknown): Response =>
     new Response(JSON.stringify({ ok: true, apiVersion: 1, data }), {
       status: 200,
@@ -76,6 +82,44 @@ function createBackend(): FakeBackend {
       typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : {};
     calls.push(id);
     if (id === 'security.sessions') return ok({ items: sessions });
+    if (id === 'security.mfaStatus') {
+      return ok({
+        enabled: mfa.enabled,
+        enabledAt: mfa.enabledAt,
+        recoveryCodesLeft: mfa.enabled ? 10 : 0,
+        pending: mfa.pending,
+      });
+    }
+    if (id === 'security.mfaStart') {
+      mfa.pending = true;
+      return ok({
+        secret: 'JBSWY3DPEHPK3PXP',
+        otpauthUrl: 'otpauth://totp/Angarika:owner?secret=JBSWY3DPEHPK3PXP',
+      });
+    }
+    if (id === 'security.mfaConfirm') {
+      if (body.code !== '123456') {
+        return fail(400, 'validation_error', 'Код не подошёл', [
+          { path: ['code'], message: 'Проверьте код в приложении' },
+        ]);
+      }
+      mfa.enabled = true;
+      mfa.pending = false;
+      mfa.enabledAt = '2026-12-24T09:00:00.000Z';
+      return ok({
+        recoveryCodes: ['AAAAA-BBBBB', 'CCCCC-DDDDD'],
+        enabledAt: '2026-12-24T09:00:00.000Z',
+      });
+    }
+    if (id === 'security.mfaDisable') {
+      if (body.password !== state.current || body.code !== '123456') {
+        return fail(400, 'invalid_input', 'Текущий пароль неверен');
+      }
+      mfa.enabled = false;
+      mfa.pending = false;
+      mfa.enabledAt = null;
+      return ok({ disabled: true });
+    }
     if (id === 'security.changePassword') {
       if (body.currentPassword !== state.current) {
         return fail(400, 'invalid_input', 'Текущий пароль неверен');
@@ -108,6 +152,7 @@ function createBackend(): FakeBackend {
     calls,
     sessions,
     password: state,
+    mfa,
   };
 }
 
@@ -192,5 +237,46 @@ describe('SecurityPanel', () => {
         'security.logoutEverywhere',
       ]),
     );
+  });
+
+  it('включает 2FA с подтверждением кода, показывает резервные коды и выключает по паролю', async () => {
+    const backend = createBackend();
+    render(
+      <SecurityPanel client={backend.client} panel={panel} onSessionExpired={() => undefined} />,
+    );
+
+    expect(await screen.findByText('Выключен')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Включить 2FA' }));
+    expect(await screen.findByText('JBSWY3DPEHPK3PXP')).toBeTruthy();
+    expect(screen.getByText(/otpauth:\/\/totp/u)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Код из приложения'), {
+      target: { value: '000000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить и включить' }));
+    expect(await screen.findByText('Код не подошёл')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Код из приложения'), {
+      target: { value: '123456' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить и включить' }));
+    expect(await screen.findByText('Сохраните резервные коды')).toBeTruthy();
+    expect(screen.getByText(/AAAAA-BBBBB/u)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранил' }));
+    expect(await screen.findByText('Включён')).toBeTruthy();
+    expect(backend.mfa.enabled).toBe(true);
+
+    fireEvent.change(screen.getByLabelText('Пароль для подтверждения'), {
+      target: { value: 'правильный текущий пароль' },
+    });
+    fireEvent.change(screen.getByLabelText('Код из приложения или резервный'), {
+      target: { value: '123456' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Выключить 2FA' }));
+    expect(await screen.findByText('Двухфакторный вход выключен')).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByText('Выключен')).toBeTruthy();
+    });
+    expect(backend.mfa.enabled).toBe(false);
   });
 });

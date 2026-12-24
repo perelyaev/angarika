@@ -238,7 +238,7 @@ function clientFor(backend: FakeBackend): AdminClient {
 }
 
 async function loginThroughUi(): Promise<void> {
-  const password = await screen.findByLabelText('Пароль владельца');
+  const password = await screen.findByLabelText(/^Пароль$/u);
   fireEvent.change(password, { target: { value: 'secret-password' } });
   fireEvent.click(screen.getByRole('button', { name: 'Войти' }));
   await screen.findByLabelText('Название сайта');
@@ -257,7 +257,7 @@ describe('Console App', () => {
     const backend = createBackend();
     render(<App client={clientFor(backend)} />);
 
-    const password = await screen.findByLabelText('Пароль владельца');
+    const password = await screen.findByLabelText(/^Пароль$/u);
     fireEvent.change(password, { target: { value: 'wrong' } });
     fireEvent.click(screen.getByRole('button', { name: 'Войти' }));
     expect(await screen.findByText('Неверный пароль')).toBeTruthy();

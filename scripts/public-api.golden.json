@@ -17,13 +17,17 @@
       ],
       "./feature": [
         "Admin",
+        "buildOtpauthUrl",
         "createAdmin",
         "createAdminFeature",
+        "generateTotpSecret",
         "hashAdminPassword",
         "isAdminPasswordHash",
         "registerAuditAdmin",
         "registerSecurityAdmin",
         "registerSettingsAdmin",
+        "registerUsersAdmin",
+        "totpCode",
         "verifyAdminPassword"
       ]
     },
@@ -368,7 +372,13 @@
         "AdminErrorCode",
         "AdminErrorResponse",
         "AdminIssue",
+        "AdminLoginResult",
         "AdminManifest",
+        "AdminMediaItem",
+        "AdminMediaPanelCommands",
+        "AdminMediaPanelDescriptor",
+        "AdminMfaChallenge",
+        "AdminMfaStatus",
         "AdminNavigationItem",
         "AdminPanelDescriptor",
         "AdminPasswordPolicy",
@@ -383,6 +393,7 @@
         "AdminResourcePanelDescriptor",
         "AdminResourceRecord",
         "AdminResponse",
+        "AdminRole",
         "AdminSchema",
         "AdminSchemaIssue",
         "AdminSecurityPanelCommands",
@@ -393,7 +404,10 @@
         "AdminSettingsPanelDescriptor",
         "AdminSuccessResponse",
         "AdminSystemInfo",
-        "AdminSystemPanelDescriptor"
+        "AdminSystemPanelDescriptor",
+        "AdminUserSummary",
+        "AdminUsersPanelCommands",
+        "AdminUsersPanelDescriptor"
       ],
       "./feature": [
         "AdminAppInfo",
@@ -406,7 +420,8 @@
         "AuditAdminOptions",
         "SecurityAdminOptions",
         "SettingsAdminOptions",
-        "SettingsUpdateInput"
+        "SettingsUpdateInput",
+        "UsersAdminOptions"
       ]
     },
     "@angarika/auth": {
@@ -808,7 +823,7 @@
     }
   },
   "declarations": {
-    "@angarika/admin": "d4723db4f9d71dd0dc1216eaa2db0e1f7feb5c1f84334680f67d4132e4b12d0c",
+    "@angarika/admin": "8f40f6222e7dff351829363408bf66dac3caa37d6461ee261169746d1abd2ce5",
     "@angarika/auth": "3d98117361af50f75022c87978e409859ccb518f5f85e35fb2494eb74af0b3f6",
     "@angarika/client": "fb9fc3a2817b425fb333495cf6d3739b08af8f51d8905aae652fe342268b5423",
     "@angarika/core": "31a18e66610d2d25d28090cdecf2a90207106345a9f42564fcd08f6c01e9e88c",
@@ -822,7 +837,7 @@
     "@angarika/settings": "89897dd45332db7539d341513a77c8643790293abf356ca88390fa24b186a826",
     "@angarika/sqlite": "37d4806972cbc7ee19b7a65b6dfc0bf7ed80ce2fedf55d00324c51b0c9fc2eb4",
     "@angarika/testing": "4d044c836caa635906897bca6465973dea9a952206d9afec7cb4921b4900f092",
-    "@angarika/blocks": "6c15a901f41c219cd52d8e8243d09fdc5512869865198141ea27d03507bab262",
+    "@angarika/blocks": "0736793f9c5428f295854380bdf79e7190a875523a5468f88e6802b7afec59f9",
     "@angarika/console": "ce647b47eb48ad8d16e0d90909f25a237b888f5ccd5fa7a14de9a9d52f861d9e",
     "@angarika/pwa": "d733efbfb24fbe6db86e245e2d1e06460a142aa45272528ff85186e6511a039f",
     "@angarika/react": "b6ee2a101a643275b9d888bbadee3f2afa35c84f19e59c4659a160af0ae574a4",

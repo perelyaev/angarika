@@ -6,6 +6,7 @@ import {
   type AdminErrorCode,
   type AdminCommandInfo,
   type AdminIssue,
+  type AdminLoginResult,
   type AdminManifest,
   type AdminResourceListQuery,
   type AdminResourcePage,
@@ -103,10 +104,28 @@ export class AdminClient {
     return session;
   }
 
-  async login(password: string): Promise<AdminAuthenticatedSession> {
-    const session = await this.#request<AdminAuthenticatedSession>('/api/session', {
+  async login(password: string, username?: string): Promise<AdminLoginResult> {
+    const credentials =
+      username === undefined || username.trim() === ''
+        ? { password }
+        : { username: username.trim(), password };
+    const result = await this.#request<AdminLoginResult>('/api/session', {
       method: 'POST',
-      body: { password },
+      body: credentials,
+    });
+    if ('mfaRequired' in result) {
+      this.#csrfToken = undefined;
+      return result;
+    }
+    this.#csrfToken = result.csrfToken;
+    return result;
+  }
+
+  /** Второй шаг входа: код из приложения или резервный код. */
+  async completeMfa(challengeToken: string, code: string): Promise<AdminAuthenticatedSession> {
+    const session = await this.#request<AdminAuthenticatedSession>('/api/session/mfa', {
+      method: 'POST',
+      body: { challengeToken, code },
     });
     this.#csrfToken = session.csrfToken;
     return session;

@@ -21,6 +21,7 @@ import {
   type AdminCommandDefinition,
   type AdminErrorCode,
   type AdminManifest,
+  type AdminMfaChallenge,
   type AdminResponse,
   type AdminSuccessResponse,
   type AdminSystemInfo,
@@ -32,6 +33,8 @@ import {
   registerAuditAdmin,
   registerSecurityAdmin,
   registerSettingsAdmin,
+  registerUsersAdmin,
+  totpCode,
   type AdminOptions,
 } from './feature.js';
 
@@ -60,14 +63,14 @@ describe('учётные данные владельца', () => {
 
     const migrated = new DatabaseSync(databasePath);
     const credentialRow = migrated
-      .prepare('SELECT password_hash FROM _angarika_admin_credentials WHERE id = 1')
+      .prepare("SELECT password_hash FROM _angarika_admin_users WHERE username = 'owner'")
       .get() as { readonly password_hash?: string } | undefined;
     const version = migrated.prepare('PRAGMA user_version').get() as {
       readonly user_version?: number;
     };
     migrated.close();
     expect(credentialRow?.password_hash).toBe(passwordHash);
-    expect(version.user_version).toBe(2);
+    expect(version.user_version).toBe(4);
 
     // Перезапуск без env-хеша: пароль берётся из базы.
     const second = createAdmin({ allowedOrigins: [ORIGIN], databasePath });
@@ -83,7 +86,7 @@ describe('учётные данные владельца', () => {
 
   it('без env-хеша и без записи в базе падает с actionable-сообщением', () => {
     expect(() => createAdmin({ allowedOrigins: [ORIGIN], databasePath: ':memory:' })).toThrow(
-      /нет учётных данных/u,
+      /нет пользователей/u,
     );
   });
 });
@@ -234,7 +237,7 @@ describe('смена пароля и управление сессиями', () 
       401,
     );
     expect((await app.fetch(request('/api/manifest', { cookie: other.cookie }))).status).toBe(401);
-    expect(admin.listSessions()).toHaveLength(0);
+    expect(admin.listSessions(undefined)).toHaveLength(0);
   });
 
   it('сессии не отзываются чужой cookie и требуют CSRF', async () => {
@@ -440,17 +443,17 @@ describe('миграция схемы', () => {
     cleanup.push(() => {
       admin.close();
     });
-    expect(admin.listSessions()).toEqual([
+    expect(admin.listSessions(undefined)).toEqual([
       expect.objectContaining({ createdAt: '2026-01-01T00:00:00.000Z', current: false }),
     ]);
-    expect(admin.listSessions()[0]?.id).toMatch(/^[0-9a-f]{32}$/u);
+    expect(admin.listSessions(undefined)[0]?.id).toMatch(/^[0-9a-f]{32}$/u);
 
     const checked = new DatabaseSync(databasePath);
     const version = checked.prepare('PRAGMA user_version').get() as {
       readonly user_version?: number;
     };
     checked.close();
-    expect(version.user_version).toBe(2);
+    expect(version.user_version).toBe(4);
   });
 });
 
@@ -1580,6 +1583,431 @@ describe('SQLite-персистентность', () => {
       commandId: 'settings.update',
       result: 'ok',
       details: { version: 1, changedKeys: ['siteTitle'] },
+    });
+  });
+});
+
+describe('двухфакторный вход', () => {
+  function withSecurity(): Promise<{
+    readonly admin: ReturnType<typeof createAdmin>;
+    readonly app: App;
+  }> {
+    return setup({}, (admin) => {
+      registerSecurityAdmin(admin);
+    });
+  }
+
+  async function command(
+    app: App,
+    loggedIn: LoggedIn,
+    id: string,
+    body: unknown,
+  ): Promise<Response> {
+    return app.fetch(
+      request(`/api/commands/${id}`, {
+        method: 'POST',
+        origin: ORIGIN,
+        cookie: loggedIn.cookie,
+        csrf: loggedIn.csrf,
+        body,
+      }),
+    );
+  }
+
+  async function enableMfa(
+    app: App,
+    loggedIn: LoggedIn,
+  ): Promise<{ secret: string; recoveryCodes: readonly string[] }> {
+    const started = await command(app, loggedIn, 'security.mfaStart', {});
+    const startedBody = await readJson<{ secret: string; otpauthUrl: string }>(started);
+    if (!startedBody.ok) throw new Error('2FA не запустилась');
+    expect(startedBody.data.otpauthUrl).toContain('otpauth://totp/');
+    const secret = startedBody.data.secret;
+
+    const wrongCode = totpCode(secret, Date.now()) === '000000' ? '000001' : '000000';
+    const wrong = await command(app, loggedIn, 'security.mfaConfirm', { code: wrongCode });
+    expect(wrong.status).toBe(400);
+    expectErrorCode(await readJson(wrong), 'validation_error');
+
+    const confirmed = await command(app, loggedIn, 'security.mfaConfirm', {
+      code: totpCode(secret, Date.now()),
+    });
+    const confirmedBody = await readJson<{
+      recoveryCodes: readonly string[];
+      enabledAt: string;
+    }>(confirmed);
+    if (!confirmedBody.ok) throw new Error('2FA не подтвердилась');
+    expect(confirmedBody.data.recoveryCodes).toHaveLength(10);
+    expect(confirmedBody.data.enabledAt).not.toBe('');
+    return { secret, recoveryCodes: confirmedBody.data.recoveryCodes };
+  }
+
+  async function challengeFor(app: App): Promise<string> {
+    const response = await app.fetch(
+      request('/api/session', {
+        method: 'POST',
+        origin: ORIGIN,
+        body: { password: TEST_PASSWORD },
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('set-cookie')).toBeNull();
+    const body = await readJson<AdminMfaChallenge>(response);
+    if (!body.ok) throw new Error('нет MFA-челленджа');
+    expect(body.data).toMatchObject({ authenticated: false, mfaRequired: true });
+    return body.data.challengeToken;
+  }
+
+  async function submitCode(app: App, challengeToken: string, code: string): Promise<Response> {
+    return app.fetch(
+      request('/api/session/mfa', {
+        method: 'POST',
+        origin: ORIGIN,
+        body: { challengeToken, code },
+      }),
+    );
+  }
+
+  it('включает 2FA, пускает по коду, резервному коду и выключается паролем с кодом', async () => {
+    const { admin, app } = await withSecurity();
+    const loggedIn = await login(app);
+    const { secret, recoveryCodes } = await enableMfa(app, loggedIn);
+
+    const status = await command(app, loggedIn, 'security.mfaStatus', {});
+    await expect(readJson(status)).resolves.toMatchObject({
+      ok: true,
+      data: { enabled: true, pending: false, recoveryCodesLeft: 10 },
+    });
+    expect(admin.mfaStatus('owner')).toMatchObject({ enabled: true, pending: false });
+
+    const challenge = await challengeFor(app);
+    const bad = await submitCode(app, challenge, '000000');
+    expect(bad.status).toBe(401);
+    expectErrorCode(await readJson(bad), 'invalid_credentials');
+
+    const good = await submitCode(app, challenge, totpCode(secret, Date.now()));
+    expect(good.status).toBe(200);
+    expect(good.headers.get('set-cookie')).toContain('angarika_admin_session=');
+    const goodBody = await readJson<AdminAuthenticatedSession>(good);
+    if (!goodBody.ok) throw new Error('второй шаг не пустил');
+    expect(goodBody.data.authenticated).toBe(true);
+    const csrf = goodBody.data.csrfToken;
+    const cookie = (good.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+
+    const recoveryChallenge = await challengeFor(app);
+    const recovery = await submitCode(app, recoveryChallenge, recoveryCodes[0] ?? '');
+    expect(recovery.status).toBe(200);
+    const reused = await submitCode(app, await challengeFor(app), recoveryCodes[0] ?? '');
+    expect(reused.status).toBe(401);
+
+    const disabled = await app.fetch(
+      request('/api/commands/security.mfaDisable', {
+        method: 'POST',
+        origin: ORIGIN,
+        cookie,
+        csrf,
+        body: { password: TEST_PASSWORD, code: totpCode(secret, Date.now()) },
+      }),
+    );
+    expect(disabled.status).toBe(200);
+    await expect(readJson(disabled)).resolves.toMatchObject({
+      ok: true,
+      data: { disabled: true },
+    });
+    await expect(login(app)).resolves.toMatchObject({ session: { authenticated: true } });
+    expect(admin.mfaStatus('owner')).toMatchObject({ enabled: false, pending: false });
+  });
+
+  it('ограничивает попытки ввода кода и гасит челлендж', async () => {
+    const { app } = await withSecurity();
+    const loggedIn = await login(app);
+    const { secret } = await enableMfa(app, loggedIn);
+
+    const challenge = await challengeFor(app);
+    const derived = totpCode(secret, Date.now());
+    const wrong = derived === '000000' ? '000001' : '000000';
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const response = await submitCode(app, challenge, wrong);
+      expect(response.status).toBe(401);
+    }
+    const blocked = await submitCode(app, challenge, derived);
+    expect(blocked.status).toBe(429);
+    expectErrorCode(await readJson(blocked), 'rate_limited');
+
+    const after = await submitCode(app, challenge, derived);
+    expect(after.status).toBe(401);
+  });
+
+  it('требует CSRF для управления 2FA и не включает её без подтверждения', async () => {
+    const { app } = await withSecurity();
+    const loggedIn = await login(app);
+
+    const withoutCsrf = await app.fetch(
+      request('/api/commands/security.mfaStart', {
+        method: 'POST',
+        origin: ORIGIN,
+        cookie: loggedIn.cookie,
+        body: {},
+      }),
+    );
+    expect(withoutCsrf.status).toBe(403);
+    expectErrorCode(await readJson(withoutCsrf), 'csrf_failed');
+
+    const started = await command(app, loggedIn, 'security.mfaStart', {});
+    const startedBody = await readJson<{ secret: string }>(started);
+    if (!startedBody.ok) throw new Error('2FA не запустилась');
+    // Секрет создан, но вход всё ещё по паролю.
+    await expect(login(app)).resolves.toMatchObject({ session: { authenticated: true } });
+
+    const disabled = await command(app, loggedIn, 'security.mfaDisable', {
+      password: TEST_PASSWORD,
+      code: '000000',
+    });
+    expect(disabled.status).toBe(409);
+  });
+});
+
+describe('пользователи и роли', () => {
+  async function loginAs(app: App, username: string, password: string): Promise<LoggedIn> {
+    const response = await app.fetch(
+      request('/api/session', {
+        method: 'POST',
+        origin: ORIGIN,
+        body: { username, password },
+      }),
+    );
+    expect(response.status).toBe(200);
+    const body = await readJson<AdminAuthenticatedSession>(response);
+    if (!body.ok) throw new Error(`login failed: ${body.error.code}`);
+    return {
+      cookie: (response.headers.get('set-cookie') ?? '').split(';')[0] ?? '',
+      csrf: body.data.csrfToken,
+      session: body.data,
+      setCookie: response.headers.get('set-cookie') ?? '',
+      body,
+    };
+  }
+
+  async function withUsers(): Promise<{
+    readonly admin: ReturnType<typeof createAdmin>;
+    readonly app: App;
+  }> {
+    return setup({}, (admin) => {
+      registerUsersAdmin(admin);
+      admin.registerCommand(
+        defineAdminCommand({
+          id: 'notes.read',
+          title: 'Прочитать заметки',
+          capability: 'content.read',
+          mutates: false,
+          run: () => ({ items: [] }),
+        }),
+      );
+      admin.registerCommand(
+        defineAdminCommand({
+          id: 'notes.write',
+          title: 'Записать заметку',
+          capability: 'content.write',
+          mutates: true,
+          run: () => ({ saved: true }),
+        }),
+      );
+    });
+  }
+
+  async function createUser(
+    app: App,
+    owner: LoggedIn,
+    username: string,
+    role: 'owner' | 'editor' | 'viewer',
+    password: string,
+  ): Promise<{ id: string; username: string; role: string }> {
+    const response = await app.fetch(
+      request('/api/commands/users.create', {
+        origin: ORIGIN,
+        cookie: owner.cookie,
+        csrf: owner.csrf,
+        body: { username, role, password },
+      }),
+    );
+    const body = await readJson<{ id: string; username: string; role: string }>(response);
+    if (!body.ok) throw new Error(`createUser failed: ${body.error.code}`);
+    return body.data;
+  }
+
+  it('владелец создаёт редактора и наблюдателя, роли ограничивают доступ', async () => {
+    const { admin, app } = await withUsers();
+    const owner = await login(app);
+    const editorPassword = 'editor long password';
+    const editor = await createUser(app, owner, 'editor', 'editor', editorPassword);
+    expect(editor).toMatchObject({ username: 'editor', role: 'editor' });
+
+    const editorSession = await loginAs(app, 'editor', editorPassword);
+    expect(editorSession.session.actor.id).toBe(editor.id);
+    expect(editorSession.session.actor.capabilities).toEqual(
+      expect.arrayContaining(['content.read', 'content.write']),
+    );
+    expect(editorSession.session.actor.capabilities).not.toEqual(
+      expect.arrayContaining(['users.write', 'security.write']),
+    );
+
+    const editorManifest = await app.fetch(
+      request('/api/manifest', { cookie: editorSession.cookie }),
+    );
+    const manifest = await readJson<AdminManifest>(editorManifest);
+    if (!manifest.ok) throw new Error('нет манифеста редактора');
+    expect(manifest.data.panels.map((panel) => panel.id)).not.toContain('users');
+    expect(manifest.data.commands.map((command) => command.id)).toContain('notes.write');
+    expect(manifest.data.commands.map((command) => command.id)).not.toContain('users.create');
+
+    const canWrite = await app.fetch(
+      request('/api/commands/notes.write', {
+        origin: ORIGIN,
+        cookie: editorSession.cookie,
+        csrf: editorSession.csrf,
+        body: {},
+      }),
+    );
+    expect(canWrite.status).toBe(200);
+
+    const cannotCreateUser = await app.fetch(
+      request('/api/commands/users.create', {
+        origin: ORIGIN,
+        cookie: editorSession.cookie,
+        csrf: editorSession.csrf,
+        body: { username: 'hacker', role: 'owner', password: 'hacker long password' },
+      }),
+    );
+    expect(cannotCreateUser.status).toBe(403);
+    expectErrorCode(await readJson(cannotCreateUser), 'forbidden');
+
+    const audit = admin.listAudit({ commandId: 'notes.write' });
+    expect(audit.items[0]?.actorId).toBe(editor.id);
+  });
+
+  it('смена роли и отключение действуют на следующем запросе, отключённый теряет сессию', async () => {
+    const { app } = await withUsers();
+    const owner = await login(app);
+    const workerPassword = 'worker long password';
+    const worker = await createUser(app, owner, 'worker', 'editor', workerPassword);
+    const workerSession = await loginAs(app, 'worker', workerPassword);
+
+    const demoted = await app.fetch(
+      request('/api/commands/users.setRole', {
+        origin: ORIGIN,
+        cookie: owner.cookie,
+        csrf: owner.csrf,
+        body: { id: worker.id, role: 'viewer' },
+      }),
+    );
+    expect(demoted.status).toBe(200);
+
+    const writeAfterDemotion = await app.fetch(
+      request('/api/commands/notes.write', {
+        origin: ORIGIN,
+        cookie: workerSession.cookie,
+        csrf: workerSession.csrf,
+        body: {},
+      }),
+    );
+    expect(writeAfterDemotion.status).toBe(403);
+    expectErrorCode(await readJson(writeAfterDemotion), 'forbidden');
+
+    const readStillWorks = await app.fetch(
+      request('/api/commands/notes.read', {
+        origin: ORIGIN,
+        cookie: workerSession.cookie,
+        csrf: workerSession.csrf,
+        body: {},
+      }),
+    );
+    expect(readStillWorks.status).toBe(200);
+
+    const disabled = await app.fetch(
+      request('/api/commands/users.setDisabled', {
+        origin: ORIGIN,
+        cookie: owner.cookie,
+        csrf: owner.csrf,
+        body: { id: worker.id, disabled: true },
+      }),
+    );
+    expect(disabled.status).toBe(200);
+    const afterDisable = await app.fetch(
+      request('/api/manifest', { cookie: workerSession.cookie }),
+    );
+    expect(afterDisable.status).toBe(401);
+
+    const loginDisabled = await app.fetch(
+      request('/api/session', {
+        method: 'POST',
+        origin: ORIGIN,
+        body: { username: 'worker', password: workerPassword },
+      }),
+    );
+    expect(loginDisabled.status).toBe(401);
+    expectErrorCode(await readJson(loginDisabled), 'invalid_credentials');
+  });
+
+  it('защищает последнего владельца и запрещает менять свою роль', async () => {
+    const { admin, app } = await withUsers();
+    const owner = await login(app);
+    const users = admin.listUsers();
+    const ownerUser = users.find((user) => user.role === 'owner');
+    if (ownerUser === undefined) throw new Error('нет владельца');
+
+    const demoteSelf = await app.fetch(
+      request('/api/commands/users.setRole', {
+        origin: ORIGIN,
+        cookie: owner.cookie,
+        csrf: owner.csrf,
+        body: { id: ownerUser.id, role: 'editor' },
+      }),
+    );
+    expect(demoteSelf.status).toBe(409);
+
+    const disableSelf = await app.fetch(
+      request('/api/commands/users.setDisabled', {
+        origin: ORIGIN,
+        cookie: owner.cookie,
+        csrf: owner.csrf,
+        body: { id: ownerUser.id, disabled: true },
+      }),
+    );
+    expect(disableSelf.status).toBe(409);
+
+    const wrongLogin = await app.fetch(
+      request('/api/session', {
+        method: 'POST',
+        origin: ORIGIN,
+        body: { username: 'ghost', password: TEST_PASSWORD },
+      }),
+    );
+    expect(wrongLogin.status).toBe(401);
+    expectErrorCode(await readJson(wrongLogin), 'invalid_credentials');
+  });
+
+  it('сброс пароля другого пользователя завершает его сессии', async () => {
+    const { app } = await withUsers();
+    const owner = await login(app);
+    const workerPassword = 'worker long password';
+    const worker = await createUser(app, owner, 'worker2', 'editor', workerPassword);
+    const workerSession = await loginAs(app, 'worker2', workerPassword);
+
+    const reset = await app.fetch(
+      request('/api/commands/users.resetPassword', {
+        origin: ORIGIN,
+        cookie: owner.cookie,
+        csrf: owner.csrf,
+        body: { id: worker.id, password: 'reset long password' },
+      }),
+    );
+    expect(reset.status).toBe(200);
+    await expect(readJson(reset)).resolves.toMatchObject({ ok: true, data: { revoked: 1 } });
+    expect(
+      (await app.fetch(request('/api/manifest', { cookie: workerSession.cookie }))).status,
+    ).toBe(401);
+    await expect(loginAs(app, 'worker2', 'reset long password')).resolves.toMatchObject({
+      session: { authenticated: true },
     });
   });
 });

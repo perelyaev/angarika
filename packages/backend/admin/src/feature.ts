@@ -12,11 +12,13 @@ export {
 } from './feature/admin.js';
 export { registerAuditAdmin, type AuditAdminOptions } from './feature/audit-admin.js';
 export { hashAdminPassword, isAdminPasswordHash, verifyAdminPassword } from './feature/password.js';
+export { buildOtpauthUrl, generateTotpSecret, totpCode } from './feature/totp.js';
 export {
   registerSecurityAdmin,
   type AdminSessionsView,
   type SecurityAdminOptions,
 } from './feature/security-admin.js';
+export { registerUsersAdmin, type UsersAdminOptions } from './feature/users-admin.js';
 export {
   registerSettingsAdmin,
   type SettingsAdminOptions,
@@ -60,6 +62,13 @@ export function createAdminFeature(): FeatureDefinition<AdminFeatureDeps> {
           rawBody: true,
           description: 'Выход и отзыв серверной сессии',
           handler: (ctx) => admin.handleLogout(ctx),
+        },
+        {
+          method: 'POST',
+          path: '/api/session/mfa',
+          rawBody: true,
+          description: 'Второй шаг входа: код TOTP или резервный код',
+          handler: (ctx) => admin.handleMfa(ctx),
         },
         {
           method: 'GET',

@@ -217,6 +217,33 @@ registerSecurityAdmin(admin); // панель «Безопасность» и ч
   cookie-токен; в базе по-прежнему только SHA-256 токена;
 - в аудит попадает только число завершённых сессий.
 
+## Медиатека
+
+Панель `kind: 'media'` и команды `media.list` / `media.upload` / `media.delete`
+описывают изображения приложения. Контракт не знает, где лежат файлы: хост
+принимает base64, сам проверяет сигнатуру (PNG/JPEG/WebP/GIF), хранит файл и
+отдаёт публичный URL. SVG и HTML отклоняются — иначе на своём origin появится
+XSS. Пример реализации — `docs-site/app/lib/site-media*.ts`.
+
+## Пользователи и роли
+
+`registerUsersAdmin` добавляет панель `users` и команды `users.list`,
+`users.create`, `users.setRole`, `users.setDisabled`, `users.resetPassword`.
+Роли: `owner` (все возможности), `editor` (контент/секции/медиа), `viewer`
+(чтение). Возможности пересчитываются из роли на каждом запросе, поэтому смена
+роли применяется без перелогина. Отключение сразу гасит сессии; последнего
+владельца нельзя разжаловать или отключить. Схема БД — v4, вход принимает
+`{ username, password }` (`owner` по умолчанию).
+
+## Двухфакторный вход
+
+`registerSecurityAdmin` включает и второй фактор: `security.mfaStatus`,
+`security.mfaStart`, `security.mfaConfirm`, `security.mfaDisable`. Секрет —
+TOTP по RFC 6238 (SHA-1, 30 секунд, 6 цифр) без внешних зависимостей; вход
+становится двухшаговым: `POST /api/session` возвращает челлендж,
+`POST /api/session/mfa` с кодом выдаёт сессию. Резервные коды одноразовые и
+хранятся только как SHA-256. Схема БД доезжает до v3 аддитивно.
+
 ## Хранение аудита
 
 `createAdmin({ auditRetention: { maxAgeDays, maxRows } })` ограничивает журнал:

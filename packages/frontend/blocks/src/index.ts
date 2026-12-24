@@ -16,7 +16,7 @@ export interface BlockSchema<T> {
   };
 }
 
-export type BlockFieldKind = 'text' | 'textarea' | 'number' | 'boolean' | 'select';
+export type BlockFieldKind = 'text' | 'textarea' | 'number' | 'boolean' | 'select' | 'media';
 
 export interface BlockFieldOption {
   readonly value: string;
@@ -89,7 +89,7 @@ export type BlockValidationResult =
 
 const TYPE_PATTERN = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/u;
 const NODE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
-const FIELD_KINDS = new Set(['text', 'textarea', 'number', 'boolean', 'select']);
+const FIELD_KINDS = new Set(['text', 'textarea', 'number', 'boolean', 'select', 'media']);
 
 /** Объявляет тип блока: метаданные, Standard Schema props и подсказки редактору. */
 export function defineBlock<Props = Record<string, unknown>>(

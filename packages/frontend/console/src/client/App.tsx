@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type JSX } from 'react';
 import type {
   AdminAuthenticatedSession,
   AdminManifest,
+  AdminMfaChallenge,
   AdminPanelDescriptor,
 } from '@angarika/admin';
 import {
@@ -20,6 +21,7 @@ import { AdminClient, isSessionError } from './api.js';
 import { ConsoleErrorBoundary } from './ErrorBoundary.js';
 import { ConsoleShell } from './ConsoleShell.js';
 import { LoginScreen } from './LoginScreen.js';
+import { MfaScreen } from './MfaScreen.js';
 import { errorMessage } from './format.js';
 
 export interface AppProps {
@@ -30,6 +32,7 @@ export interface AppProps {
 type AppState =
   | { readonly kind: 'loading' }
   | { readonly kind: 'anonymous' }
+  | { readonly kind: 'mfa'; readonly challenge: AdminMfaChallenge }
   | { readonly kind: 'error'; readonly message: string }
   | {
       readonly kind: 'ready';
@@ -73,12 +76,26 @@ export function App({ client: providedClient }: AppProps = {}): JSX.Element {
   }, [client, reloadToken]);
 
   const handleLogin = useCallback(
-    async (password: string): Promise<void> => {
-      const session = await client.login(password);
+    async (password: string, username: string): Promise<void> => {
+      const result = await client.login(password, username);
+      if ('mfaRequired' in result) {
+        setState({ kind: 'mfa', challenge: result });
+        return;
+      }
+      const manifest = await client.manifest();
+      setState({ kind: 'ready', session: result, manifest });
+    },
+    [client],
+  );
+
+  const handleMfa = useCallback(
+    async (code: string): Promise<void> => {
+      if (state.kind !== 'mfa') return;
+      const session = await client.completeMfa(state.challenge.challengeToken, code);
       const manifest = await client.manifest();
       setState({ kind: 'ready', session, manifest });
     },
-    [client],
+    [client, state],
   );
 
   const handleLogout = useCallback(async (): Promise<void> => {
@@ -117,6 +134,18 @@ export function App({ client: providedClient }: AppProps = {}): JSX.Element {
 
   if (state.kind === 'anonymous') {
     return <LoginScreen onLogin={handleLogin} />;
+  }
+
+  if (state.kind === 'mfa') {
+    return (
+      <MfaScreen
+        expiresAt={state.challenge.expiresAt}
+        onSubmit={handleMfa}
+        onCancel={() => {
+          setState({ kind: 'anonymous' });
+        }}
+      />
+    );
   }
 
   if (state.kind === 'error') {

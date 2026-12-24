@@ -83,6 +83,57 @@ export interface AdminAuthenticatedSession {
 
 export type AdminSessionView = AdminAnonymousSession | AdminAuthenticatedSession;
 
+/** Первый шаг входа при включённой 2FA: пароль верен, нужен код. */
+export interface AdminMfaChallenge {
+  readonly authenticated: false;
+  readonly mfaRequired: true;
+  readonly challengeToken: string;
+  readonly expiresAt: string;
+}
+
+export type AdminLoginResult = AdminAuthenticatedSession | AdminMfaChallenge;
+
+export interface AdminMfaStatus {
+  readonly enabled: boolean;
+  readonly enabledAt: string | null;
+  readonly recoveryCodesLeft: number;
+  /** Секрет создан, но код ещё не подтверждён. */
+  readonly pending: boolean;
+}
+
+export type AdminRole = 'owner' | 'editor' | 'viewer';
+
+export interface AdminUserSummary {
+  readonly id: string;
+  readonly username: string;
+  readonly role: AdminRole;
+  readonly disabled: boolean;
+  readonly createdAt: string;
+  readonly createdBy: string;
+  readonly mfaEnabled: boolean;
+}
+
+export interface AdminUsersPanelCommands {
+  readonly list: string;
+  readonly create: string;
+  readonly setRole: string;
+  readonly setDisabled: string;
+  readonly resetPassword: string;
+}
+
+/** Панель владельца: пользователи и роли (owner / editor / viewer). */
+export interface AdminUsersPanelDescriptor {
+  readonly kind: 'users';
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly capability?: string;
+  readonly order?: number;
+  readonly commands: AdminUsersPanelCommands;
+  readonly roles: readonly { readonly value: AdminRole; readonly label: string }[];
+  readonly policy: AdminPasswordPolicy;
+}
+
 export interface AdminSettingField {
   readonly key: string;
   readonly label: string;
@@ -132,6 +183,10 @@ export interface AdminSecurityPanelCommands {
   readonly changePassword: string;
   readonly revokeSession: string;
   readonly logoutEverywhere: string;
+  readonly mfaStatus?: string;
+  readonly mfaStart?: string;
+  readonly mfaConfirm?: string;
+  readonly mfaDisable?: string;
 }
 
 /** Панель безопасности: смена пароля и управление сессиями владельца. */
@@ -144,6 +199,37 @@ export interface AdminSecurityPanelDescriptor {
   readonly order?: number;
   readonly commands: AdminSecurityPanelCommands;
   readonly policy: AdminPasswordPolicy;
+}
+
+/** Запись медиатеки: файл уже сохранён, `url` — публичная ссылка. */
+export interface AdminMediaItem {
+  readonly id: string;
+  readonly filename: string;
+  readonly contentType: string;
+  readonly bytes: number;
+  readonly createdAt: string;
+  readonly createdBy: string;
+  readonly url: string;
+}
+
+export interface AdminMediaPanelCommands {
+  readonly list: string;
+  readonly upload: string;
+  readonly delete: string;
+}
+
+/** Панель медиатеки: загрузка изображений и готовые публичные URL. */
+export interface AdminMediaPanelDescriptor {
+  readonly kind: 'media';
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly capability?: string;
+  readonly order?: number;
+  readonly commands: AdminMediaPanelCommands;
+  /** Разрешённые content-type; проверяются и по сигнатуре файла. */
+  readonly accept: readonly string[];
+  readonly maxBytes: number;
 }
 
 /**
@@ -172,7 +258,7 @@ export interface AdminBlockFieldOption {
 export interface AdminBlockField {
   readonly name: string;
   readonly label: string;
-  readonly kind: 'text' | 'textarea' | 'number' | 'boolean' | 'select';
+  readonly kind: 'text' | 'textarea' | 'number' | 'boolean' | 'select' | 'media';
   readonly description?: string;
   readonly required?: boolean;
   readonly maxLength?: number;
@@ -199,6 +285,8 @@ export interface AdminBlocksPanelDescriptor {
   readonly catalog: readonly AdminBlockCatalogItem[];
   readonly commands: AdminContentPanelCommands;
   readonly previewUrl?: string;
+  /** Read-команда медиатеки: включает выбор изображения вместо ручного URL. */
+  readonly mediaCommand?: string;
 }
 
 export type AdminResourceFieldType =
@@ -307,9 +395,11 @@ export interface AdminSystemPanelDescriptor {
 export type AdminPanelDescriptor =
   | AdminBlocksPanelDescriptor
   | AdminContentPanelDescriptor
+  | AdminMediaPanelDescriptor
   | AdminSecurityPanelDescriptor
   | AdminSettingsPanelDescriptor
   | AdminSystemPanelDescriptor
+  | AdminUsersPanelDescriptor
   | AdminResourcePanelDescriptor;
 
 export interface AdminNavigationItem {

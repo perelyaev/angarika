@@ -68,6 +68,12 @@ interface PreviewResult {
   readonly expiresAt: string;
 }
 
+interface MediaOption {
+  readonly id: string;
+  readonly url: string;
+  readonly filename: string;
+}
+
 type PanelState =
   | { readonly kind: 'loading' }
   | { readonly kind: 'error'; readonly message: string }
@@ -97,6 +103,7 @@ export function BlocksPanel({ client, panel, onSessionExpired }: BlocksPanelProp
   const [addType, setAddType] = useState('');
   const [rollbackCandidate, setRollbackCandidate] = useState<number | null>(null);
   const [compareRevisionId, setCompareRevisionId] = useState<number | null>(null);
+  const [mediaOptions, setMediaOptions] = useState<readonly MediaOption[]>([]);
 
   const load = useCallback(async (): Promise<void> => {
     setState({ kind: 'loading' });
@@ -131,6 +138,25 @@ export function BlocksPanel({ client, panel, onSessionExpired }: BlocksPanelProp
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    const command = panel.mediaCommand;
+    if (command === undefined) return;
+    const lifecycle = { cancelled: false };
+    void (async () => {
+      try {
+        const result = await client.runCommand<{ items: readonly MediaOption[] }>(command, {
+          limit: 200,
+        });
+        if (!lifecycle.cancelled) setMediaOptions(result.items);
+      } catch {
+        // Без списка медиа поле-картинка останется пустым, панель работает дальше.
+      }
+    })();
+    return () => {
+      lifecycle.cancelled = true;
+    };
+  }, [client, panel.mediaCommand]);
 
   if (state.kind === 'loading') {
     return (
@@ -551,6 +577,7 @@ export function BlocksPanel({ client, panel, onSessionExpired }: BlocksPanelProp
                               value={node.props[field.name]}
                               error={fieldErrors[`${node.id}.${field.name}`]}
                               disabled={working}
+                              mediaItems={mediaOptions}
                               onChange={(value) => {
                                 handleFieldChange(node.id, field, value);
                               }}
@@ -779,6 +806,7 @@ interface BlockFieldProps {
   readonly value: unknown;
   readonly error: string | undefined;
   readonly disabled: boolean;
+  readonly mediaItems: readonly MediaOption[];
   readonly onChange: (value: string | boolean) => void;
 }
 
@@ -789,6 +817,7 @@ function BlockField({
   value,
   error,
   disabled,
+  mediaItems,
   onChange,
 }: BlockFieldProps): JSX.Element {
   const id = `console-block-${panelId}-${nodeId}-${field.name}`;
@@ -838,6 +867,37 @@ function BlockField({
             </option>
           ))}
         </select>
+      ) : field.kind === 'media' ? (
+        <>
+          <select
+            id={id}
+            className="console-select"
+            value={textValue}
+            disabled={disabled}
+            aria-describedby={describedBy}
+            onChange={(event) => {
+              onChange(event.target.value);
+            }}
+          >
+            <option value="">
+              {mediaItems.length === 0 ? 'Нет изображений' : 'Выберите изображение'}
+            </option>
+            {textValue !== '' && !mediaItems.some((item) => item.url === textValue) && (
+              <option value={textValue}>Текущее значение: {textValue}</option>
+            )}
+            {mediaItems.map((item) => (
+              <option key={item.id} value={item.url}>
+                {item.filename}
+              </option>
+            ))}
+          </select>
+          {textValue !== '' && (
+            <img className="console-media-preview" src={textValue} alt="" loading="lazy" />
+          )}
+          {mediaItems.length === 0 && (
+            <p className="console-help">Сначала загрузите изображение в разделе «Медиа».</p>
+          )}
+        </>
       ) : field.kind === 'textarea' ? (
         <Textarea
           id={id}

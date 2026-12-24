@@ -66,6 +66,8 @@ const result = await validatePageDocument(document, blocks);
   через `limits`, например `{ maxNodes: 50 }`.
 
 `fields` и `defaultProps` — метаданные для редактора секций (`@angarika/console`).
+Тип поля `media` означает «выбери изображение из медиатеки», если панель
+объявляет `mediaCommand`; схема блока всё равно проверяет `src`.
 Валидация всё равно идёт через `schema`, а не через подсказки UI.
 
 ## React-адаптер
