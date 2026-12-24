@@ -24,9 +24,10 @@ pnpm mutation:core   # core — дольше, запускайте осозна�
 | `jwt.ts`      |         79.08% |   155 |       0 |     40 |            1 |      1 |
 | **Всего**     |     **80.19%** |   258 |       1 |     62 |            2 |      1 |
 
-Stryker считает timeout обнаруженным мутантом: score = (killed + timeout) /
-(killed + timeout + survived). Поэтому 258 убитых и 1 timeout дают 80.19%,
-а не 80.12% по одним убитым.
+Stryker считает timeout обнаруженным мутантом, а no-coverage — нет:
+`score = (killed + timeout) / (killed + timeout + survived + noCoverage)`.
+Поэтому 258 убитых и 1 timeout дают 259/323 = 80.19%, а не 80.12% по одним
+убитым.
 
 Выжившие мутанты — это в основном защитные ветки, которые текущие тесты не
 различают: замена `{ ok: false }` на `{}` в разборе ролей, `fatal: true` у

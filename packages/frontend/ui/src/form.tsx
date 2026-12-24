@@ -125,21 +125,26 @@ export function FormMessage({
   );
 }
 
-export interface FormControlProps {
+export interface FormControlProps extends React.AriaAttributes {
   children: React.ReactElement<Record<string, unknown>>;
 }
 
 export const FormControl = React.forwardRef<HTMLElement, FormControlProps>(function FormControl(
-  { children },
+  { children, ...props },
   ref,
 ) {
   const { id, errorId, descriptionId, invalid, hasDescription, hasError } = useFormFieldContext();
-  const describedBy =
-    [hasDescription ? descriptionId : null, hasError ? errorId : null]
-      .filter((value): value is string => value !== null)
-      .join(' ') || undefined;
+  const childDescribedBy = children.props['aria-describedby'];
+  const merged = [
+    ...(typeof childDescribedBy === 'string' ? [childDescribedBy] : []),
+    ...(typeof props['aria-describedby'] === 'string' ? [props['aria-describedby']] : []),
+    ...(hasDescription ? [descriptionId] : []),
+    ...(hasError ? [errorId] : []),
+  ];
+  const describedBy = [...new Set(merged.filter((value) => value !== ''))].join(' ') || undefined;
 
   return React.cloneElement(children, {
+    ...props,
     id,
     ref,
     'aria-invalid': invalid || undefined,

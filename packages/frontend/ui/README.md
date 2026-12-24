@@ -47,9 +47,10 @@ import '@angarika/ui/ui.css';
 
 ## SSR
 
-`aria-labelledby`/`aria-describedby` для Dialog и Form появляются после
-монтирования: в server HTML их нет до гидратации. Для no-JS/SSR-аудита
-передавайте `aria-*` явно.
+Автоматические `aria-labelledby`/`aria-describedby` появляются после
+монтирования: в server HTML их нет до гидратации. Dialog уважает явные
+`aria-*` props, FormControl объединяет свой/дочерний `aria-describedby` с
+id описания/ошибки — для no-JS/SSR задавайте их явно.
 
 ## Лицензия
 

@@ -58,4 +58,22 @@ describe('Form', () => {
 
     expect(screen.getByLabelText('Email').getAttribute('aria-describedby')).toBeNull();
   });
+
+  it('сохраняет внешний aria-describedby ребёнка и FormControl', () => {
+    render(
+      <>
+        <p id="external-help">Help</p>
+        <FormField>
+          <FormLabel>Email</FormLabel>
+          <FormControl aria-describedby="own-help">
+            <Input aria-describedby="external-help" />
+          </FormControl>
+        </FormField>
+      </>,
+    );
+
+    const describedBy = screen.getByLabelText('Email').getAttribute('aria-describedby');
+    expect(describedBy).toContain('external-help');
+    expect(describedBy).toContain('own-help');
+  });
 });

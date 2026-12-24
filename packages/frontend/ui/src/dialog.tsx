@@ -80,7 +80,19 @@ export const DialogTrigger = React.forwardRef<
 export const DialogContent = React.forwardRef<
   HTMLDialogElement,
   React.DialogHTMLAttributes<HTMLDialogElement>
->(function DialogContent({ className, children, onCancel, onClose, onClick, ...props }, ref) {
+>(function DialogContent(
+  {
+    className,
+    children,
+    onCancel,
+    onClose,
+    onClick,
+    'aria-labelledby': ariaLabelledBy,
+    'aria-describedby': ariaDescribedBy,
+    ...props
+  },
+  ref,
+) {
   const { open, setOpen } = useDialogContext();
   const innerRef = React.useRef<HTMLDialogElement | null>(null);
   const closingRef = React.useRef(false);
@@ -104,12 +116,16 @@ export const DialogContent = React.forwardRef<
       // с доступным именем, а не с висячими id.
       const title = dialog.querySelector<HTMLElement>('.ui-dialog__title');
       const description = dialog.querySelector<HTMLElement>('.ui-dialog__description');
-      if (title?.id !== undefined && title.id !== '')
-        dialog.setAttribute('aria-labelledby', title.id);
-      else dialog.removeAttribute('aria-labelledby');
-      if (description?.id !== undefined && description.id !== '')
-        dialog.setAttribute('aria-describedby', description.id);
-      else dialog.removeAttribute('aria-describedby');
+      if (ariaLabelledBy === undefined) {
+        if (title?.id !== undefined && title.id !== '')
+          dialog.setAttribute('aria-labelledby', title.id);
+        else dialog.removeAttribute('aria-labelledby');
+      }
+      if (ariaDescribedBy === undefined) {
+        if (description?.id !== undefined && description.id !== '')
+          dialog.setAttribute('aria-describedby', description.id);
+        else dialog.removeAttribute('aria-describedby');
+      }
 
       if (typeof dialog.showModal === 'function') dialog.showModal();
       else dialog.setAttribute('open', '');
@@ -119,12 +135,14 @@ export const DialogContent = React.forwardRef<
       else dialog.removeAttribute('open');
     }
     return undefined;
-  }, [open]);
+  }, [open, ariaLabelledBy, ariaDescribedBy]);
 
   return (
     <dialog
       ref={setDialogRef}
       className={cn('ui-dialog', className)}
+      aria-labelledby={ariaLabelledBy}
+      aria-describedby={ariaDescribedBy}
       onCancel={(event) => {
         event.preventDefault();
         setOpen(false);

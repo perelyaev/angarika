@@ -161,6 +161,22 @@ describe('Dialog', () => {
       showModal.mockRestore();
     }
   });
+
+  it('явные aria-props не перетираются автоматическими', () => {
+    const { container } = render(
+      <Dialog open>
+        <DialogContent aria-labelledby="ext-label" aria-describedby="ext-description">
+          <h2 id="ext-label">External</h2>
+          <DialogDescription>Auto</DialogDescription>
+        </DialogContent>
+      </Dialog>,
+    );
+
+    const dialog = container.querySelector('dialog');
+    if (dialog === null) throw new Error('нет <dialog>');
+    expect(dialog.getAttribute('aria-labelledby')).toBe('ext-label');
+    expect(dialog.getAttribute('aria-describedby')).toBe('ext-description');
+  });
 });
 
 function DropdownHarness({ onSelect }: { onSelect: () => void }): React.ReactElement {

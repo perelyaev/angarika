@@ -107,11 +107,12 @@ import {
 
 ### SSR
 
-Связи `aria-labelledby`/`aria-describedby` для Dialog и Form проставляются
-после монтирования (Title/Description/FormMessage регистрируются в контексте),
-поэтому в SSR-разметке их может не быть до гидратации. Если страница работает
-без JS или a11y-аудит идёт по server HTML, передайте `aria-*` явно через props
-компонентов.
+Dialog выводит `aria-labelledby`/`aria-describedby` из DOM Title/Description
+перед `showModal()` и не перетирает явные `aria-*` props. Form объединяет
+`aria-describedby` ребёнка и FormControl с id описания/ошибки. Автоматические
+связи появляются после монтирования, поэтому в server HTML до гидратации их
+может не быть. Для no-JS/SSR-аудита задайте `aria-*` явно: Dialog принимает
+их пропами, FormControl и контрол — через `aria-describedby`.
 
 ## Границы
 
