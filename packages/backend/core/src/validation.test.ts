@@ -156,8 +156,8 @@ describe('валидация роутов', () => {
     const app = createApp().get('/proto', {
       query: passthrough,
       handler: (ctx) => ({
-        keys: Object.keys(ctx.input.query as object).sort(),
-        plain: Object.getPrototypeOf(ctx.input.query as object) === Object.prototype,
+        keys: Object.keys(ctx.input.query).sort(),
+        plain: Object.getPrototypeOf(ctx.input.query) === Object.prototype,
       }),
     });
 

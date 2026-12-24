@@ -560,7 +560,7 @@ describe('SmtpMail: CRLF-инъекции', () => {
     const server = await fakeSmtp();
     servers.push(server);
     const mail = mailFor(server);
-    await expect(mail.send(message as Parameters<typeof mail.send>[0])).rejects.toThrow(TypeError);
+    await expect(mail.send(message)).rejects.toThrow(TypeError);
   });
 
   it('отклоняет CRLF в from', async () => {

@@ -348,12 +348,7 @@ async function handleRequest(
     // pipeline, а не ручной цикл: при обрыве клиента он уничтожает источник,
     // и тело Response отменяется — для статики это возврат file descriptor.
     // Ручной for await оставлял поток неотменённым (регрессия fast-пути).
-    await pipeline(
-      Readable.fromWeb(
-        response.body as unknown as import('node:stream/web').ReadableStream<Uint8Array>,
-      ),
-      outgoing,
-    );
+    await pipeline(Readable.fromWeb(response.body), outgoing);
   } catch {
     outgoing.destroy();
   }
