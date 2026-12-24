@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.2.0] - 2026-12-24
+
+### feat
+
+- **console**: whole-page preview across content and blocks (3e9d8ba)
+- **admin**: password minimum 10 by default (e6faca7)
+- **console**: derive Admin API base from bundle URL (537e974)
+- **admin**: viewer read-only panels, command wiring check and session audit (3d2f9d8)
+- **admin**: two-factor auth, media library, media picker and multi-user roles (e8f17a3)
+
+### fix
+
+- harden redirect schemes, aria-invalid and CI supply chain (2d9b18e)
+- **admin**: address review findings in auth, migrations and roles (17f1ef1)
+
 ## [3.1.0] - 2026-12-24
 
 ### feat

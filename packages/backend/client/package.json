@@ -1,6 +1,6 @@
 {
   "name": "@angarika/client",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "private": false,
   "description": "Генератор клиента из IR: client.ts, types.ts, errors.ts, ws.ts",
   "license": "MIT",
@@ -25,7 +25,7 @@
   },
   "dependencies": {},
   "peerDependencies": {
-    "@angarika/core": "^3.1.0"
+    "@angarika/core": "^3.2.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
