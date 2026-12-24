@@ -3,6 +3,15 @@
 Подготовка выполнена: версии подняты, CHANGELOG зафиксирован, тесты зелёные,
 коммит `chore(release): v3.2.0` в `main`. Осталось выпустить пакеты и тег.
 
+## Статус: выпущено
+
+- Опубликовано через GitHub Actions (`Publish`, run 51592123761) с provenance:
+  22/22 пакета, `latest = 3.2.0`.
+- Тег `v3.2.0` → `98c76ad`; GitHub Release создан.
+- `llms.txt` перегенерирован коммитом `98c76ad` (первый запуск Publish падал на `--check`).
+- Smoke: `@angarika/core@3.2.0` + `@angarika/admin@3.2.0` устанавливаются, `create-angarika@latest` скаффолдит проект.
+- `NPM_TOKEN` хранится в GitHub Secrets; старый токен отозван.
+
 ## Что уже сделано
 
 - `node scripts/release.mjs 3.2.0 --prepare` — bump всех 22 пакетов и корня,
