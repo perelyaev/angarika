@@ -335,6 +335,14 @@ describe('serve()', () => {
 
     expect(() => serve(app, { publicOrigin: 'ftp://api.example.com' })).toThrow(TypeError);
     expect(() => serve(app, { publicOrigin: 'https://api.example.com/base' })).toThrow(TypeError);
+    for (const invalid of [
+      'https://api.example.com/?a=1',
+      'https://user:pass@api.example.com',
+      'https://api.example.com/#hash',
+      '/relative',
+    ]) {
+      expect(() => serve(app, { publicOrigin: invalid }), invalid).toThrow(TypeError);
+    }
   });
 
   it('стримит тело Response в обоих режимах', async () => {

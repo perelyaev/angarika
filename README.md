@@ -197,7 +197,8 @@ function Users() {
 `angarika add render` scaffolds a separate `web/` package (Vite + React dev
 proxy to the backend) without touching the backend `package.json`.
 `angarika add ui` copies a shadcn-style component set (Button, Input, Card,
-Alert, Badge, Skeleton, Spinner and tokens) into `web/` — no extra
+Alert, Badge, Skeleton, Spinner, Dialog, Dropdown, Toast, Form and tokens)
+into `web/` — no extra
 dependencies, plain CSS variables.
 Details and SSR notes: [`docs/frontend.md`](docs/frontend.md).
 
@@ -345,7 +346,7 @@ pnpm typecheck
 pnpm lint
 pnpm format
 pnpm mutation   # Stryker, auth (см. docs/mutation-testing.md)
-pnpm sbom:generate  # CycloneDX SBOM в sbom.cdx.json (не коммитится)
+pnpm sbom:generate  # CycloneDX SBOM по пакетам в sbom/ (не коммитится)
 ```
 
 ## Principles

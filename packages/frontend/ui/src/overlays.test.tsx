@@ -35,11 +35,21 @@ beforeAll(() => {
   });
 });
 
-function DialogHarness(): React.ReactElement {
+function DialogHarness({
+  onOpenChange,
+}: {
+  onOpenChange?: (open: boolean) => void;
+}): React.ReactElement {
   const [open, setOpen] = React.useState(false);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        onOpenChange?.(next);
+        setOpen(next);
+      }}
+    >
       <DialogTrigger>Open</DialogTrigger>
       <DialogContent>
         <DialogTitle>Title</DialogTitle>
@@ -78,6 +88,31 @@ describe('Dialog', () => {
     expect(event.defaultPrevented).toBe(true);
     expect(dialog.open).toBe(false);
   });
+
+  it('onOpenChange не дублируется при закрытии через close()', () => {
+    const onOpenChange = vi.fn();
+    render(<DialogHarness onOpenChange={onOpenChange} />);
+
+    fireEvent.click(screen.getByText('Open'));
+    fireEvent.click(screen.getByText('Close'));
+
+    expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('не выставляет aria-* на отсутствующие title/description', () => {
+    const { container } = render(
+      <Dialog open>
+        <DialogContent>
+          <button type="button">OK</button>
+        </DialogContent>
+      </Dialog>,
+    );
+
+    const dialog = container.querySelector('dialog');
+    if (dialog === null) throw new Error('нет <dialog>');
+    expect(dialog.getAttribute('aria-labelledby')).toBeNull();
+    expect(dialog.getAttribute('aria-describedby')).toBeNull();
+  });
 });
 
 function DropdownHarness({ onSelect }: { onSelect: () => void }): React.ReactElement {
@@ -103,6 +138,7 @@ describe('DropdownMenu', () => {
     fireEvent.click(screen.getByText('Edit'));
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByText('Menu'));
   });
 
   it('Esc закрывает и возвращает фокус на trigger', () => {
@@ -150,6 +186,43 @@ describe('Toast', () => {
         vi.advanceTimersByTime(5_000);
       });
 
+      expect(screen.queryByText('Saved')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('пауза на hover и focus продлевает жизнь тоста', () => {
+    vi.useFakeTimers();
+
+    try {
+      render(
+        <ToastProvider>
+          <ToastHarness />
+        </ToastProvider>,
+      );
+
+      fireEvent.click(screen.getByText('Show'));
+      act(() => {
+        vi.advanceTimersByTime(3_000);
+      });
+
+      const toast = screen.getByRole('status');
+      fireEvent.mouseEnter(toast);
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+      expect(screen.getByText('Saved')).toBeTruthy();
+
+      fireEvent.mouseLeave(toast);
+      act(() => {
+        vi.advanceTimersByTime(1_999);
+      });
+      expect(screen.getByText('Saved')).toBeTruthy();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
       expect(screen.queryByText('Saved')).toBeNull();
     } finally {
       vi.useRealTimers();

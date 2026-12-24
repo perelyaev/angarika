@@ -16,7 +16,7 @@ npm run dev
 Manual install:
 
 ```bash
-npm i @angarika/core @angarika/node
+npm i @angarika/core @angarika/node zod @angarika/sqlite @angarika/websocket
 ```
 
 ## Minimal app
@@ -81,8 +81,10 @@ serve(app, { publicOrigin: 'https://api.example.com' });
 call sites:
 
 ```ts
+import { mkdirSync } from 'node:fs';
 import { createStorage } from '@angarika/sqlite';
 
+mkdirSync('data', { recursive: true }); // SQLite не создаёт каталог сам
 const storage = createStorage({ path: 'data/app.db' });
 await storage.set('session', { userId: 'u1' }, { ttlMs: 60_000 });
 ```

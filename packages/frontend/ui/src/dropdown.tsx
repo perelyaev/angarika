@@ -7,6 +7,8 @@ interface DropdownContextValue {
   triggerRef: React.MutableRefObject<HTMLButtonElement | null>;
   contentRef: React.MutableRefObject<HTMLDivElement | null>;
   menuId: string;
+  triggerId: string;
+  close: (focusTrigger: boolean) => void;
 }
 
 const DropdownContext = React.createContext<DropdownContextValue | null>(null);
@@ -30,10 +32,19 @@ export function DropdownMenu({ children }: DropdownMenuProps): React.ReactElemen
     null,
   ) as React.MutableRefObject<HTMLDivElement | null>;
   const menuId = React.useId();
+  const triggerId = React.useId();
+
+  const close = React.useCallback(
+    (focusTrigger: boolean) => {
+      setOpen(false);
+      if (focusTrigger) triggerRef.current?.focus();
+    },
+    [setOpen],
+  );
 
   const value = React.useMemo(
-    () => ({ open, setOpen, triggerRef, contentRef, menuId }),
-    [open, menuId],
+    () => ({ open, setOpen, triggerRef, contentRef, menuId, triggerId, close }),
+    [open, menuId, triggerId, close],
   );
 
   return <DropdownContext.Provider value={value}>{children}</DropdownContext.Provider>;
@@ -43,7 +54,7 @@ export const DropdownMenuTrigger = React.forwardRef<
   HTMLButtonElement,
   React.ButtonHTMLAttributes<HTMLButtonElement>
 >(function DropdownMenuTrigger({ onClick, type = 'button', ...props }, ref) {
-  const { open, setOpen, triggerRef, menuId } = useDropdownContext();
+  const { open, setOpen, triggerRef, menuId, triggerId } = useDropdownContext();
 
   return (
     <button
@@ -52,6 +63,7 @@ export const DropdownMenuTrigger = React.forwardRef<
         if (typeof ref === 'function') ref(node);
         else if (ref !== null) ref.current = node;
       }}
+      id={triggerId}
       type={type}
       aria-haspopup="menu"
       aria-expanded={open}
@@ -69,7 +81,7 @@ export const DropdownMenuContent = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
 >(function DropdownMenuContent({ className, children, onKeyDown, ...props }, ref) {
-  const { open, setOpen, triggerRef, contentRef, menuId } = useDropdownContext();
+  const { open, triggerRef, contentRef, menuId, triggerId, close } = useDropdownContext();
 
   const setContentRef = React.useCallback(
     (node: HTMLDivElement | null) => {
@@ -80,21 +92,13 @@ export const DropdownMenuContent = React.forwardRef<
     [ref],
   );
 
-  const close = React.useCallback(
-    (focusTrigger: boolean) => {
-      setOpen(false);
-      if (focusTrigger) triggerRef.current?.focus();
-    },
-    [setOpen, triggerRef],
-  );
-
   React.useEffect(() => {
     if (!open) return;
 
     const items = (): HTMLElement[] =>
       Array.from(
         contentRef.current?.querySelectorAll<HTMLElement>(
-          '[role="menuitem"]:not([aria-disabled="true"])',
+          '[role="menuitem"]:not([aria-disabled="true"]):not(:disabled)',
         ) ?? [],
       ).filter((item) => item.tabIndex !== -1 || item.hasAttribute('data-focusable'));
 
@@ -123,6 +127,7 @@ export const DropdownMenuContent = React.forwardRef<
     <div
       ref={setContentRef}
       id={menuId}
+      aria-labelledby={triggerId}
       role="menu"
       tabIndex={-1}
       className={cn('ui-dropdown__content', className)}
@@ -132,7 +137,7 @@ export const DropdownMenuContent = React.forwardRef<
 
         const elements = Array.from(
           contentRef.current?.querySelectorAll<HTMLElement>(
-            '[role="menuitem"]:not([aria-disabled="true"])',
+            '[role="menuitem"]:not([aria-disabled="true"]):not(:disabled)',
           ) ?? [],
         );
         const index = elements.indexOf(document.activeElement as HTMLElement);
@@ -159,7 +164,10 @@ export const DropdownMenuContent = React.forwardRef<
             elements[elements.length - 1]?.focus();
             break;
           case 'Tab':
-            close(false);
+            // Даём браузеру увести фокус на следующий tabbable, затем закрываем.
+            setTimeout(() => {
+              close(false);
+            }, 0);
             break;
           default:
             break;
@@ -176,7 +184,7 @@ export const DropdownMenuItem = React.forwardRef<
   HTMLButtonElement,
   React.ButtonHTMLAttributes<HTMLButtonElement> & { inset?: boolean }
 >(function DropdownMenuItem({ className, inset = false, onClick, type = 'button', ...props }, ref) {
-  const { setOpen } = useDropdownContext();
+  const { close } = useDropdownContext();
 
   return (
     <button
@@ -188,7 +196,7 @@ export const DropdownMenuItem = React.forwardRef<
       className={cn('ui-dropdown__item', inset && 'ui-dropdown__item--inset', className)}
       onClick={(event) => {
         onClick?.(event);
-        if (!event.defaultPrevented) setOpen(false);
+        if (!event.defaultPrevented) close(true);
       }}
       {...props}
     />

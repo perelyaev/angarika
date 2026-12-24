@@ -41,82 +41,97 @@ export function ToastProvider({
   duration = 5_000,
 }: ToastProviderProps): React.ReactElement {
   const [toasts, setToasts] = React.useState<ToastRecord[]>([]);
-  const timers = React.useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   const dismiss = React.useCallback((id: string) => {
-    const timer = timers.current.get(id);
-    if (timer !== undefined) {
-      clearTimeout(timer);
-      timers.current.delete(id);
-    }
     setToasts((current) => current.filter((item) => item.id !== id));
   }, []);
 
-  const toast = React.useCallback(
-    (options: ToastOptions): string => {
-      toastSequence += 1;
-      const id = `ui-toast-${String(toastSequence)}`;
-      setToasts((current) => [...current, { ...options, id }]);
-
-      const timeout = options.duration ?? duration;
-      if (timeout > 0) {
-        timers.current.set(
-          id,
-          setTimeout(() => {
-            dismiss(id);
-          }, timeout),
-        );
-      }
-
-      return id;
-    },
-    [duration, dismiss],
-  );
-
-  React.useEffect(
-    () => () => {
-      for (const timer of timers.current.values()) clearTimeout(timer);
-      timers.current.clear();
-    },
-    [],
-  );
+  const toast = React.useCallback((options: ToastOptions): string => {
+    toastSequence += 1;
+    const id = `ui-toast-${String(toastSequence)}`;
+    setToasts((current) => [...current, { ...options, id }]);
+    return id;
+  }, []);
 
   const value = React.useMemo(() => ({ toasts, toast, dismiss }), [toasts, toast, dismiss]);
 
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div
-        className="ui-toast-viewport"
-        role="region"
-        aria-label="Notifications"
-        aria-live="polite"
-      >
+      <div className="ui-toast-viewport" role="region" aria-label="Notifications">
         {toasts.map((item) => (
-          <div
-            key={item.id}
-            role="status"
-            className={cn('ui-toast', item.variant !== undefined && `ui-toast--${item.variant}`)}
-          >
-            <div className="ui-toast__body">
-              {item.title !== undefined && <p className="ui-toast__title">{item.title}</p>}
-              {item.description !== undefined && (
-                <p className="ui-toast__description">{item.description}</p>
-              )}
-            </div>
-            <button
-              type="button"
-              className="ui-toast__close"
-              aria-label="Dismiss notification"
-              onClick={() => {
-                dismiss(item.id);
-              }}
-            >
-              ×
-            </button>
-          </div>
+          <ToastItem key={item.id} item={item} defaultDuration={duration} onDismiss={dismiss} />
         ))}
       </div>
     </ToastContext.Provider>
+  );
+}
+
+interface ToastItemProps {
+  item: ToastRecord;
+  defaultDuration: number;
+  onDismiss: (id: string) => void;
+}
+
+function ToastItem({ item, defaultDuration, onDismiss }: ToastItemProps): React.ReactElement {
+  const timeout = item.duration ?? defaultDuration;
+  const [paused, setPaused] = React.useState(false);
+  const remaining = React.useRef(timeout);
+
+  React.useEffect(() => {
+    remaining.current = timeout;
+  }, [timeout]);
+
+  React.useEffect(() => {
+    if (paused || timeout <= 0) return undefined;
+
+    const startedAt = Date.now();
+    const timer = setTimeout(() => {
+      onDismiss(item.id);
+    }, remaining.current);
+
+    return () => {
+      clearTimeout(timer);
+      remaining.current = Math.max(0, remaining.current - (Date.now() - startedAt));
+    };
+  }, [paused, timeout, onDismiss, item.id]);
+
+  const role = item.variant === 'destructive' ? 'alert' : 'status';
+
+  return (
+    <div
+      role={role}
+      aria-atomic="true"
+      className={cn('ui-toast', item.variant !== undefined && `ui-toast--${item.variant}`)}
+      onMouseEnter={() => {
+        setPaused(true);
+      }}
+      onMouseLeave={() => {
+        setPaused(false);
+      }}
+      onFocus={() => {
+        setPaused(true);
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);
+      }}
+    >
+      <div className="ui-toast__body">
+        {item.title !== undefined && <p className="ui-toast__title">{item.title}</p>}
+        {item.description !== undefined && (
+          <p className="ui-toast__description">{item.description}</p>
+        )}
+      </div>
+      <button
+        type="button"
+        className="ui-toast__close"
+        aria-label="Dismiss notification"
+        onClick={() => {
+          onDismiss(item.id);
+        }}
+      >
+        ×
+      </button>
+    </div>
   );
 }

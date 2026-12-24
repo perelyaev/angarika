@@ -3,6 +3,7 @@ node_modules
 coverage
 .stryker-tmp
 sbom.cdx.json
+sbom
 .angarika
 pnpm-lock.yaml
 # Сгенерированные артефакты демо: побайтовый гейт сравнивает их с выводом

@@ -432,6 +432,15 @@ describe('App', () => {
     expect(same).toBe(true);
   });
 
+  it('ctx.redirect резолвит относительный путь от request.url', async () => {
+    const app = createApp().get('/go', (ctx) => ctx.redirect('/login'));
+
+    const response = await app.fetch(request('/go'));
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('http://localhost/login');
+  });
+
   it('декодирует именованные параметры, битое кодирование — 400', async () => {
     const app = createApp()
       .get('/u/:name', (ctx) => ({ name: ctx.params.name }))

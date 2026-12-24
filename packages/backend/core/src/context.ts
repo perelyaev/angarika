@@ -229,7 +229,9 @@ export class Context {
   }
 
   redirect(url: string, status: RedirectStatus = 302): Response {
-    return Response.redirect(url, status);
+    // Относительный путь резолвим от request.url: с publicOrigin это даёт
+    // абсолютный адрес нужного хоста, а не ошибку Fetch API.
+    return Response.redirect(new URL(url, this.request.url).href, status);
   }
 }
 

@@ -99,6 +99,7 @@ function parseArgs(argv) {
   return {
     mode,
     publish: argv.includes('--publish'),
+    prepare: argv.includes('--prepare'),
     skipTests: argv.includes('--skip-tests'),
   };
 }
@@ -404,7 +405,7 @@ async function main() {
   const packages = workspacePackages();
   const version = bumpVersion(rootManifest.version, options.mode);
 
-  if (options.publish && exec('git', ['status', '--porcelain']) !== '') {
+  if ((options.publish || options.prepare) && exec('git', ['status', '--porcelain']) !== '') {
     throw new Error('рабочее дерево грязное: закоммитьте изменения перед публикацией');
   }
 
@@ -417,7 +418,7 @@ async function main() {
   console.log('\nchangelog preview:\n');
   console.log(changelog);
 
-  if (!options.publish) {
+  if (!options.publish && !options.prepare) {
     console.log('dry-run: ничего не записано (для публикации — --publish)');
     return;
   }
@@ -489,6 +490,11 @@ async function main() {
     });
   } else {
     console.log('git: изменений нет, коммит не нужен');
+  }
+
+  if (options.prepare) {
+    console.log(`подготовлено: ${version} (bump + build + golden + changelog + коммит)`);
+    return;
   }
 
   for (const name of PUBLISH_ORDER) {

@@ -11,6 +11,7 @@
 node scripts/release.mjs patch        # dry-run: план + changelog
 node scripts/release.mjs minor
 node scripts/release.mjs 0.2.0
+node scripts/release.mjs minor --prepare   # bump + build + golden + changelog + commit, без публикации
 node scripts/release.mjs minor --publish   # реально: bump + changelog + npm publish
 ```
 
@@ -69,19 +70,23 @@ create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптер React еде
 Для supply-chain предпочтителен релиз из GitHub Actions, а не с локальной
 машины: npm тогда прикладывает provenance-attestation к каждому tarball.
 
+0. Подготовьте релизный коммит: `node scripts/release.mjs 3.1.0 --prepare`
+   (версии, `VERSION`, golden, CHANGELOG) и запушьте его с тегом `v3.1.0`.
 1. В настройках пакета на npmjs.com добавьте **Trusted Publisher**:
    GitHub, репозиторий `perelyaev/angarika`, workflow `publish.yml`.
    Либо заведите секрет `NPM_TOKEN` (granular, publish на `@angarika/*` и
    `create-angarika`) — workflow использует его как fallback.
-2. Создайте GitHub Release (или запустите workflow `Publish` вручную).
+2. Создайте GitHub Release для этого тега (или запустите workflow `Publish`
+   вручную на теге).
    Он ставит зависимости, прогоняет `pnpm verify` и вызывает
    `scripts/publish-ci.mjs`.
 3. Скрипт идёт по `PUBLISH_ORDER`, пропускает уже опубликованные версии,
    публикует остальные с `--provenance` и ждёт подтверждения tarball в
    registry. Версия берётся из корневого `package.json`.
 
-Workflow также собирает **CycloneDX SBOM** (`pnpm sbom:generate`) и прикладывает его
-артефактом к запуску; локально файл `sbom.cdx.json` не коммитится.
+Workflow также собирает **CycloneDX SBOM** (`pnpm sbom:generate`) по каждому
+workspace-пакету (`sbom/*.cdx.json`, включая зависимости на `@angarika/*`) и
+прикладывает каталог артефактом к запуску; локально `sbom/` не коммитится.
 
 Локальный `release.mjs --publish` остаётся запасным путём; не запускайте его
 параллельно с workflow — `concurrency` в workflow сериализует только CI-запуски.

@@ -6,6 +6,9 @@ interface FormFieldContextValue {
   errorId: string;
   descriptionId: string;
   invalid: boolean;
+  hasDescription: boolean;
+  hasError: boolean;
+  register: (kind: 'description' | 'error', present: boolean) => void;
 }
 
 const FormFieldContext = React.createContext<FormFieldContextValue | null>(null);
@@ -30,14 +33,21 @@ export function FormField({
 }: FormFieldProps): React.ReactElement {
   const generated = React.useId();
   const id = idProp ?? `field-${generated}`;
+  const [linked, setLinked] = React.useState({ description: false, error: false });
+  const register = React.useCallback((kind: 'description' | 'error', present: boolean) => {
+    setLinked((current) => (current[kind] === present ? current : { ...current, [kind]: present }));
+  }, []);
   const value = React.useMemo(
     () => ({
       id,
       errorId: `${id}-error`,
       descriptionId: `${id}-description`,
       invalid,
+      hasDescription: linked.description,
+      hasError: linked.error,
+      register,
     }),
-    [id, invalid],
+    [id, invalid, linked, register],
   );
 
   return (
@@ -73,7 +83,14 @@ export function FormDescription({
   className,
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>): React.ReactElement {
-  const { descriptionId } = useFormFieldContext();
+  const { descriptionId, register } = useFormFieldContext();
+  React.useEffect(() => {
+    register('description', true);
+    return () => {
+      register('description', false);
+    };
+  }, [register]);
+
   return <p id={descriptionId} className={cn('ui-form__description', className)} {...props} />;
 }
 
@@ -82,8 +99,18 @@ export function FormMessage({
   children,
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>): React.ReactElement | null {
-  const { errorId, invalid } = useFormFieldContext();
-  if (!invalid && (children === undefined || children === null || children === false)) return null;
+  const { errorId, invalid, register } = useFormFieldContext();
+  const visible = invalid || (children !== undefined && children !== null && children !== false);
+
+  React.useEffect(() => {
+    if (!visible) return undefined;
+    register('error', true);
+    return () => {
+      register('error', false);
+    };
+  }, [visible, register]);
+
+  if (!visible) return null;
 
   return (
     <p
@@ -106,12 +133,16 @@ export const FormControl = React.forwardRef<HTMLElement, FormControlProps>(funct
   { children },
   ref,
 ) {
-  const { id, errorId, descriptionId, invalid } = useFormFieldContext();
+  const { id, errorId, descriptionId, invalid, hasDescription, hasError } = useFormFieldContext();
+  const describedBy =
+    [hasDescription ? descriptionId : null, hasError ? errorId : null]
+      .filter((value): value is string => value !== null)
+      .join(' ') || undefined;
 
   return React.cloneElement(children, {
     id,
     ref,
     'aria-invalid': invalid || undefined,
-    'aria-describedby': invalid ? errorId : descriptionId,
+    'aria-describedby': describedBy,
   });
 });

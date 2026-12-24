@@ -21,7 +21,9 @@ describe('Form', () => {
     const input = screen.getByLabelText('Email');
     expect(input.id).toContain('field-');
     expect(input.getAttribute('aria-invalid')).toBe('true');
-    expect(input.getAttribute('aria-describedby')).toBe(`${input.id}-error`);
+    expect(input.getAttribute('aria-describedby')).toBe(
+      `${input.id}-description ${input.id}-error`,
+    );
     expect(screen.getByRole('alert').textContent).toBe('Обязательное поле');
   });
 
@@ -41,5 +43,19 @@ describe('Form', () => {
     expect(input.getAttribute('aria-invalid')).toBeNull();
     expect(input.getAttribute('aria-describedby')).toBe(`${input.id}-description`);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('без description и message не выставляет висячий aria-describedby', () => {
+    render(
+      <FormField>
+        <FormLabel>Email</FormLabel>
+        <FormControl>
+          <Input />
+        </FormControl>
+        <FormMessage />
+      </FormField>,
+    );
+
+    expect(screen.getByLabelText('Email').getAttribute('aria-describedby')).toBeNull();
   });
 });

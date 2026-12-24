@@ -6,6 +6,10 @@ interface DialogContextValue {
   setOpen: (open: boolean) => void;
   titleId: string;
   descriptionId: string;
+  hasTitle: boolean;
+  hasDescription: boolean;
+  registerTitle: (present: boolean) => void;
+  registerDescription: (present: boolean) => void;
 }
 
 const DialogContext = React.createContext<DialogContextValue | null>(null);
@@ -31,21 +35,52 @@ export function Dialog({
 }: DialogProps): React.ReactElement {
   const [uncontrolled, setUncontrolled] = React.useState(defaultOpen);
   const open = controlled ?? uncontrolled;
+  const openRef = React.useRef(open);
+  openRef.current = open;
   const generatedId = React.useId();
   const titleId = `${generatedId}-title`;
   const descriptionId = `${generatedId}-description`;
+  const [hasTitle, setHasTitle] = React.useState(false);
+  const [hasDescription, setHasDescription] = React.useState(false);
 
   const setOpen = React.useCallback(
     (next: boolean) => {
+      if (next === openRef.current) return;
+      openRef.current = next;
       if (controlled === undefined) setUncontrolled(next);
       onOpenChange?.(next);
     },
     [controlled, onOpenChange],
   );
 
+  const registerTitle = React.useCallback((present: boolean) => {
+    setHasTitle(present);
+  }, []);
+  const registerDescription = React.useCallback((present: boolean) => {
+    setHasDescription(present);
+  }, []);
+
   const value = React.useMemo(
-    () => ({ open, setOpen, titleId, descriptionId }),
-    [open, setOpen, titleId, descriptionId],
+    () => ({
+      open,
+      setOpen,
+      titleId,
+      descriptionId,
+      hasTitle,
+      hasDescription,
+      registerTitle,
+      registerDescription,
+    }),
+    [
+      open,
+      setOpen,
+      titleId,
+      descriptionId,
+      hasTitle,
+      hasDescription,
+      registerTitle,
+      registerDescription,
+    ],
   );
 
   return <DialogContext.Provider value={value}>{children}</DialogContext.Provider>;
@@ -76,7 +111,7 @@ export const DialogContent = React.forwardRef<
   HTMLDialogElement,
   React.DialogHTMLAttributes<HTMLDialogElement>
 >(function DialogContent({ className, children, onCancel, onClose, onClick, ...props }, ref) {
-  const { open, setOpen, titleId, descriptionId } = useDialogContext();
+  const { open, setOpen, titleId, descriptionId, hasTitle, hasDescription } = useDialogContext();
   const innerRef = React.useRef<HTMLDialogElement | null>(null);
 
   const setDialogRef = React.useCallback(
@@ -105,8 +140,8 @@ export const DialogContent = React.forwardRef<
     <dialog
       ref={setDialogRef}
       className={cn('ui-dialog', className)}
-      aria-labelledby={titleId}
-      aria-describedby={descriptionId}
+      aria-labelledby={hasTitle ? titleId : undefined}
+      aria-describedby={hasDescription ? descriptionId : undefined}
       onCancel={(event) => {
         event.preventDefault();
         setOpen(false);
@@ -145,7 +180,14 @@ export function DialogTitle({
   className,
   ...props
 }: React.HTMLAttributes<HTMLHeadingElement>): React.ReactElement {
-  const { titleId } = useDialogContext();
+  const { titleId, registerTitle } = useDialogContext();
+  React.useEffect(() => {
+    registerTitle(true);
+    return () => {
+      registerTitle(false);
+    };
+  }, [registerTitle]);
+
   return <h2 id={titleId} className={cn('ui-dialog__title', className)} {...props} />;
 }
 
@@ -153,7 +195,14 @@ export function DialogDescription({
   className,
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>): React.ReactElement {
-  const { descriptionId } = useDialogContext();
+  const { descriptionId, registerDescription } = useDialogContext();
+  React.useEffect(() => {
+    registerDescription(true);
+    return () => {
+      registerDescription(false);
+    };
+  }, [registerDescription]);
+
   return <p id={descriptionId} className={cn('ui-dialog__description', className)} {...props} />;
 }
 

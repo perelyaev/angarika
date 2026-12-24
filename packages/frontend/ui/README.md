@@ -23,17 +23,21 @@ import '@angarika/ui/ui.css';
 
 ## Компоненты
 
-| Компонент                | Экспорт                                                                           |
-| ------------------------ | --------------------------------------------------------------------------------- |
-| Button                   | `Button`, `ButtonVariant`, `ButtonSize`                                           |
-| Input / Textarea / Label | `Input`, `Textarea`, `Label`                                                      |
-| Card                     | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` |
-| Badge                    | `Badge`, `BadgeVariant`                                                           |
-| Alert                    | `Alert`, `AlertTitle`, `AlertDescription`                                         |
-| Separator                | `Separator`                                                                       |
-| Skeleton                 | `Skeleton`                                                                        |
-| Spinner                  | `Spinner`                                                                         |
-| Утилита                  | `cn`                                                                              |
+| Компонент                | Экспорт                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Button                   | `Button`, `ButtonVariant`, `ButtonSize`                                                                                        |
+| Input / Textarea / Label | `Input`, `Textarea`, `Label`                                                                                                   |
+| Card                     | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`                                              |
+| Badge                    | `Badge`, `BadgeVariant`                                                                                                        |
+| Alert                    | `Alert`, `AlertTitle`, `AlertDescription`                                                                                      |
+| Separator                | `Separator`                                                                                                                    |
+| Skeleton                 | `Skeleton`                                                                                                                     |
+| Spinner                  | `Spinner`                                                                                                                      |
+| Dialog                   | `Dialog`, `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogClose`  |
+| DropdownMenu             | `DropdownMenu`, `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem`, `DropdownMenuLabel`, `DropdownMenuSeparator` |
+| Toast                    | `ToastProvider`, `useToast`, `ToastOptions`                                                                                    |
+| Form                     | `FormField`, `FormLabel`, `FormControl`, `FormDescription`, `FormMessage`                                                      |
+| Утилита                  | `cn`                                                                                                                           |
 
 ## Копирование в проект
 
