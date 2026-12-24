@@ -38,14 +38,14 @@
     "@angarika/ui": "workspace:^",
     "create-angarika": "workspace:*",
     "tsx": "^4.23.16",
-    "typescript": "5.9.3"
+    "typescript": "7.1.2"
   },
   "devDependencies": {
     "@angarika/db": "workspace:^",
     "@angarika/render": "workspace:^",
     "@angarika/sqlite": "workspace:^",
-    "@types/node": "^26.6.11",
-    "vitest": "3.2.4"
+    "@types/node": "^26.6.12",
+    "vitest": "5.1.2"
   },
   "repository": {
     "type": "git",
