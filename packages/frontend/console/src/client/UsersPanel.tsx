@@ -40,7 +40,9 @@ export function UsersPanel({ client, panel, onSessionExpired }: UsersPanelProps)
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [username, setUsername] = useState('');
-  const [role, setRole] = useState<AdminRole>(panel.roles[0]?.value ?? 'editor');
+  const [role, setRole] = useState<AdminRole>(
+    panel.roles.find((item) => item.value === 'editor')?.value ?? panel.roles[0]?.value ?? 'viewer',
+  );
   const [password, setPassword] = useState('');
   const [resetFor, setResetFor] = useState<string | null>(null);
   const [resetPassword, setResetPassword] = useState('');

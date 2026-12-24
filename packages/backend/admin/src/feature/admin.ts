@@ -40,6 +40,7 @@ import {
 import { hashAdminPassword, isAdminPasswordHash, verifyAdminPassword } from './password.js';
 import {
   buildOtpauthUrl,
+  findTotpStep,
   generateRecoveryCodes,
   generateTotpSecret,
   hashRecoveryCode,
@@ -194,7 +195,7 @@ const DEFAULT_PASSWORD_MIN_LENGTH = 12;
 const MAX_PASSWORD_LENGTH = 1024;
 /** Как часто проверять пределы журнала при записи, не на каждом событии. */
 const AUDIT_PRUNE_EVERY = 50;
-const ADMIN_SCHEMA_VERSION = 4;
+const ADMIN_SCHEMA_VERSION = 5;
 const DEFAULT_OWNER_USERNAME = 'owner';
 const ROLE_CAPABILITIES: Readonly<Record<string, readonly string[]>> = {
   editor: [
@@ -448,6 +449,11 @@ export class Admin {
   registerCommand<Input, Output>(definition: AdminCommandDefinition<Input, Output>): this {
     this.#assertOpen();
     defineAdminCommand(definition);
+    // Fail-closed: мутация без capability стала бы доступна любой роли,
+    // включая viewer. Для «публичных» чтений capability по-прежнему опционален.
+    if (definition.mutates !== false && definition.capability === undefined) {
+      throw new TypeError(`Admin: мутирующая команда ${definition.id} требует capability`);
+    }
     if (this.#commands.has(definition.id)) {
       throw new TypeError(`Admin: команда ${definition.id} уже зарегистрирована`);
     }
@@ -813,6 +819,7 @@ export class Admin {
             .prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ? AND id <> ?')
             .run(user.id, options.sessionId).changes,
     );
+    this.#deleteMfaChallenges(user.id);
     return { sessionsRevoked: removed, updatedAt };
   }
 
@@ -922,6 +929,7 @@ export class Admin {
     if (input.disabled) {
       this.#db.prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ?').run(user.id);
     }
+    this.#deleteMfaChallenges(user.id);
     return this.#userSummary(this.#requireUser(user.id));
   }
 
@@ -952,6 +960,7 @@ export class Admin {
       this.#db.prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ?').run(user.id)
         .changes,
     );
+    this.#deleteMfaChallenges(user.id);
     return { revoked };
   }
 
@@ -1021,6 +1030,7 @@ export class Admin {
     input: { readonly code: string },
     now: Date,
     actorId: string,
+    sessionId?: string,
   ): { readonly recoveryCodes: readonly string[]; readonly enabledAt: string } {
     this.#assertOpen();
     const user = this.#requireUser(actorId);
@@ -1030,6 +1040,8 @@ export class Admin {
     if (user.totp_enabled_at !== null) {
       throw new AdminCommandError('conflict', 'Двухфакторный вход уже включён');
     }
+    // Подтверждение подключения не «съедает» шаг: сразу после включения
+    // пользователь входит тем же кодом, пока он ещё действует.
     if (!verifyTotp(user.totp_secret, input.code, now.getTime())) {
       throw new AdminCommandError('validation_error', 'Код не подошёл', {
         issues: [{ path: ['code'], message: 'Проверьте код в приложении' }],
@@ -1039,13 +1051,17 @@ export class Admin {
     const enabledAt = now.toISOString();
     this.#transaction(() => {
       this.#db
-        .prepare('UPDATE _angarika_admin_users SET totp_enabled_at = ? WHERE id = ?')
+        .prepare(
+          'UPDATE _angarika_admin_users SET totp_enabled_at = ?, totp_last_used_step = NULL WHERE id = ?',
+        )
         .run(enabledAt, user.id);
       this.#db.prepare('DELETE FROM _angarika_admin_recovery_codes WHERE user_id = ?').run(user.id);
       const insert = this.#db.prepare(
         'INSERT INTO _angarika_admin_recovery_codes (code_hash, created_at, used_at, user_id) VALUES (?, ?, NULL, ?)',
       );
       for (const code of recoveryCodes) insert.run(hashRecoveryCode(code), enabledAt, user.id);
+      this.#deleteMfaChallenges(user.id);
+      this.#revokeOtherSessions(user.id, sessionId);
     });
     return { recoveryCodes, enabledAt };
   }
@@ -1055,6 +1071,7 @@ export class Admin {
     input: { readonly password: string; readonly code: string },
     now: Date,
     actorId: string,
+    sessionId?: string,
   ): Promise<{ readonly disabled: true }> {
     this.#assertOpen();
     const user = this.#requireUser(actorId);
@@ -1065,6 +1082,8 @@ export class Admin {
     if (!passwordValid) {
       throw new AdminCommandError('invalid_input', 'Текущий пароль неверен');
     }
+    // Выключение требует и пароль, и код; шаг не «съедаем», чтобы можно было
+    // выключить 2FA тем же кодом, которым только что вошли.
     const totpValid =
       user.totp_secret !== null && verifyTotp(user.totp_secret, input.code, now.getTime());
     const recoveryValid =
@@ -1077,10 +1096,14 @@ export class Admin {
     this.#transaction(() => {
       this.#db
         .prepare(
-          'UPDATE _angarika_admin_users SET totp_secret = NULL, totp_enabled_at = NULL WHERE id = ?',
+          `UPDATE _angarika_admin_users
+              SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_used_step = NULL
+            WHERE id = ?`,
         )
         .run(user.id);
       this.#db.prepare('DELETE FROM _angarika_admin_recovery_codes WHERE user_id = ?').run(user.id);
+      this.#deleteMfaChallenges(user.id);
+      this.#revokeOtherSessions(user.id, sessionId);
     });
     return { disabled: true };
   }
@@ -1219,6 +1242,41 @@ export class Admin {
     return true;
   }
 
+  /** Атомарно «занимает» шаг TOTP: повторный код в том же окне не пройдёт. */
+  #claimTotpStep(userId: string, step: number): boolean {
+    const changed = Number(
+      this.#db
+        .prepare(
+          `UPDATE _angarika_admin_users
+              SET totp_last_used_step = ?
+            WHERE id = ?
+              AND (totp_last_used_step IS NULL OR totp_last_used_step < ?)`,
+        )
+        .run(step, userId, step).changes,
+    );
+    return changed === 1;
+  }
+
+  #deleteMfaChallenges(actorId: string): number {
+    return Number(
+      this.#db.prepare('DELETE FROM _angarika_admin_mfa_challenges WHERE actor_id = ?').run(actorId)
+        .changes,
+    );
+  }
+
+  /** Завершает сессии пользователя; текущую можно сохранить. */
+  #revokeOtherSessions(actorId: string, sessionId?: string): number {
+    const removed = Number(
+      sessionId === undefined
+        ? this.#db.prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ?').run(actorId)
+            .changes
+        : this.#db
+            .prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ? AND id <> ?')
+            .run(actorId, sessionId).changes,
+    );
+    return removed;
+  }
+
   #createSession(
     ctx: Context,
     nowMs: number,
@@ -1325,76 +1383,90 @@ export class Admin {
     if (version < 2) {
       // v2: сессии получают публичный id и подсказку устройства, а хеш пароля
       // переезжает из env в SQLite. Миграция аддитивная: старые сессии остаются.
-      ensureColumn(this.#db, '_angarika_admin_sessions', 'id', 'TEXT');
-      ensureColumn(this.#db, '_angarika_admin_sessions', 'ip', 'TEXT');
-      ensureColumn(this.#db, '_angarika_admin_sessions', 'user_agent', 'TEXT');
-      this.#db.exec(
-        `UPDATE _angarika_admin_sessions
-            SET id = lower(hex(randomblob(16)))
-          WHERE id IS NULL`,
-      );
-      this.#db.exec(
-        `CREATE UNIQUE INDEX IF NOT EXISTS _angarika_admin_sessions_id
-           ON _angarika_admin_sessions(id)`,
-      );
-      this.#db.exec('PRAGMA user_version = 2');
+      this.#transaction(() => {
+        ensureColumn(this.#db, '_angarika_admin_sessions', 'id', 'TEXT');
+        ensureColumn(this.#db, '_angarika_admin_sessions', 'ip', 'TEXT');
+        ensureColumn(this.#db, '_angarika_admin_sessions', 'user_agent', 'TEXT');
+        this.#db.exec(
+          `UPDATE _angarika_admin_sessions
+              SET id = lower(hex(randomblob(16)))
+            WHERE id IS NULL`,
+        );
+        this.#db.exec(
+          `CREATE UNIQUE INDEX IF NOT EXISTS _angarika_admin_sessions_id
+             ON _angarika_admin_sessions(id)`,
+        );
+        this.#db.exec('PRAGMA user_version = 2');
+      });
     }
     if (version < 3) {
       // v3: второй фактор входа. Секрет TOTP живёт рядом с хешем пароля;
       // резервные коды хранятся только как SHA-256 и гасятся при использовании.
-      ensureColumn(this.#db, '_angarika_admin_credentials', 'totp_secret', 'TEXT');
-      ensureColumn(this.#db, '_angarika_admin_credentials', 'totp_enabled_at', 'TEXT');
-      this.#db.exec(`
-        CREATE TABLE IF NOT EXISTS _angarika_admin_mfa_challenges (
-          token_hash TEXT PRIMARY KEY,
-          actor_id TEXT NOT NULL,
-          created_at TEXT NOT NULL,
-          expires_at TEXT NOT NULL,
-          attempts INTEGER NOT NULL DEFAULT 0
-        );
-        CREATE INDEX IF NOT EXISTS _angarika_admin_mfa_challenges_expires
-          ON _angarika_admin_mfa_challenges(expires_at);
-        CREATE TABLE IF NOT EXISTS _angarika_admin_recovery_codes (
-          code_hash TEXT PRIMARY KEY,
-          created_at TEXT NOT NULL,
-          used_at TEXT
-        );
-        PRAGMA user_version = ${String(ADMIN_SCHEMA_VERSION)};
-      `);
+      this.#transaction(() => {
+        ensureColumn(this.#db, '_angarika_admin_credentials', 'totp_secret', 'TEXT');
+        ensureColumn(this.#db, '_angarika_admin_credentials', 'totp_enabled_at', 'TEXT');
+        this.#db.exec(`
+          CREATE TABLE IF NOT EXISTS _angarika_admin_mfa_challenges (
+            token_hash TEXT PRIMARY KEY,
+            actor_id TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0
+          );
+          CREATE INDEX IF NOT EXISTS _angarika_admin_mfa_challenges_expires
+            ON _angarika_admin_mfa_challenges(expires_at);
+          CREATE TABLE IF NOT EXISTS _angarika_admin_recovery_codes (
+            code_hash TEXT PRIMARY KEY,
+            created_at TEXT NOT NULL,
+            used_at TEXT
+          );
+          PRAGMA user_version = 3;
+        `);
+      });
     }
     if (version < 4) {
       // v4: несколько пользователей с ролями. Владелец переносится из
       // единственной строки credentials, пароль и 2FA остаются прежними.
-      this.#db.exec(`
-        CREATE TABLE IF NOT EXISTS _angarika_admin_users (
-          id TEXT PRIMARY KEY,
-          username TEXT NOT NULL UNIQUE,
-          password_hash TEXT NOT NULL,
-          role TEXT NOT NULL CHECK(role IN ('owner', 'editor', 'viewer')),
-          totp_secret TEXT,
-          totp_enabled_at TEXT,
-          disabled_at TEXT,
-          created_at TEXT NOT NULL,
-          created_by TEXT NOT NULL
+      this.#transaction(() => {
+        this.#db.exec(`
+          CREATE TABLE IF NOT EXISTS _angarika_admin_users (
+            id TEXT PRIMARY KEY,
+            username TEXT NOT NULL UNIQUE,
+            password_hash TEXT NOT NULL,
+            role TEXT NOT NULL CHECK(role IN ('owner', 'editor', 'viewer')),
+            totp_secret TEXT,
+            totp_enabled_at TEXT,
+            disabled_at TEXT,
+            created_at TEXT NOT NULL,
+            created_by TEXT NOT NULL
+          );
+          CREATE INDEX IF NOT EXISTS _angarika_admin_users_role
+            ON _angarika_admin_users(role);
+        `);
+        ensureColumn(this.#db, '_angarika_admin_recovery_codes', 'user_id', 'TEXT');
+        this.#db.exec(
+          `UPDATE _angarika_admin_recovery_codes
+              SET user_id = '${this.#ownerId.replaceAll("'", "''")}'
+            WHERE user_id IS NULL`,
         );
-        CREATE INDEX IF NOT EXISTS _angarika_admin_users_role
-          ON _angarika_admin_users(role);
-      `);
-      ensureColumn(this.#db, '_angarika_admin_recovery_codes', 'user_id', 'TEXT');
-      this.#db.exec(
-        `UPDATE _angarika_admin_recovery_codes
-            SET user_id = '${this.#ownerId.replaceAll("'", "''")}'
-          WHERE user_id IS NULL`,
-      );
-      this.#db
-        .prepare(
-          `INSERT OR IGNORE INTO _angarika_admin_users
-          (id, username, password_hash, role, totp_secret, totp_enabled_at, disabled_at, created_at, created_by)
-         SELECT ?, ?, password_hash, 'owner', totp_secret, totp_enabled_at, NULL, updated_at, updated_by
-           FROM _angarika_admin_credentials WHERE id = 1`,
-        )
-        .run(this.#ownerId, this.#ownerUsername);
-      this.#db.exec(`PRAGMA user_version = ${String(ADMIN_SCHEMA_VERSION)}`);
+        this.#db
+          .prepare(
+            `INSERT OR IGNORE INTO _angarika_admin_users
+            (id, username, password_hash, role, totp_secret, totp_enabled_at, disabled_at, created_at, created_by)
+           SELECT ?, ?, password_hash, 'owner', totp_secret, totp_enabled_at, NULL, updated_at, updated_by
+             FROM _angarika_admin_credentials WHERE id = 1`,
+          )
+          .run(this.#ownerId, this.#ownerUsername);
+        this.#db.exec('PRAGMA user_version = 4');
+      });
+    }
+    if (version < 5) {
+      // v5: защита от повторного использования TOTP-кода (replay): храним
+      // последний успешно принятый шаг времени.
+      this.#transaction(() => {
+        ensureColumn(this.#db, '_angarika_admin_users', 'totp_last_used_step', 'INTEGER');
+        this.#db.exec(`PRAGMA user_version = ${String(ADMIN_SCHEMA_VERSION)}`);
+      });
     }
   }
 
@@ -1445,8 +1517,9 @@ export class Admin {
       return this.#error(ctx, 'origin_failed', MESSAGES.origin_failed);
     }
     const nowMs = this.#now().getTime();
-    const rateKey = ctx.ip ?? 'unknown';
-    const blockedForMs = this.#rateBlockedFor(rateKey, nowMs);
+    const ip = ctx.ip ?? 'unknown';
+    const ipKey = `login-ip:${ip}`;
+    const blockedForMs = this.#rateBlockedFor(ipKey, nowMs);
     if (blockedForMs > 0) {
       const retryAfter = Math.max(1, Math.ceil(blockedForMs / 1000));
       return this.#error(ctx, 'rate_limited', MESSAGES.rate_limited, {
@@ -1474,18 +1547,30 @@ export class Admin {
       typeof usernameRaw === 'string' && usernameRaw.trim() !== ''
         ? usernameRaw.trim().toLowerCase()
         : this.#ownerUsername;
+    const pairKey = `login:${ip}:${username.slice(0, 64)}`;
+    const pairBlockedForMs = this.#rateBlockedFor(pairKey, nowMs);
+    if (pairBlockedForMs > 0) {
+      const retryAfter = Math.max(1, Math.ceil(pairBlockedForMs / 1000));
+      return this.#error(ctx, 'rate_limited', MESSAGES.rate_limited, {
+        headers: [['retry-after', String(retryAfter)]],
+      });
+    }
     if (!USERNAME_PATTERN.test(username)) {
-      this.#recordRateFailure(rateKey, nowMs);
+      this.#recordRateFailure(pairKey, nowMs);
+      this.#recordRateFailure(ipKey, nowMs);
       return this.#error(ctx, 'invalid_credentials', MESSAGES.invalid_credentials);
     }
     const user = this.#readUserByName(username);
     const valid =
       user?.disabled_at === null && (await verifyAdminPassword(password, user.password_hash));
     if (!valid) {
-      this.#recordRateFailure(rateKey, nowMs);
+      this.#recordRateFailure(pairKey, nowMs);
+      this.#recordRateFailure(ipKey, nowMs);
       return this.#error(ctx, 'invalid_credentials', MESSAGES.invalid_credentials);
     }
-    this.#rateEntries.delete(rateKey);
+    // Успех сбрасывает только пару «IP + логин»: общий лимит по IP остаётся,
+    // иначе вход своим аккаунтом обнулял бы защиту перебора чужого.
+    this.#rateEntries.delete(pairKey);
 
     if (user.totp_enabled_at !== null) {
       const challenge = this.#createMfaChallenge(nowMs, user.id);
@@ -1508,8 +1593,9 @@ export class Admin {
       return this.#error(ctx, 'origin_failed', MESSAGES.origin_failed);
     }
     const nowMs = this.#now().getTime();
-    const rateKey = `mfa:${ctx.ip ?? 'unknown'}`;
-    const blockedForMs = this.#rateBlockedFor(rateKey, nowMs);
+    const mfaIp = ctx.ip ?? 'unknown';
+    const ipKey = `mfa-ip:${mfaIp}`;
+    const blockedForMs = this.#rateBlockedFor(ipKey, nowMs);
     if (blockedForMs > 0) {
       const retryAfter = Math.max(1, Math.ceil(blockedForMs / 1000));
       return this.#error(ctx, 'rate_limited', MESSAGES.rate_limited, {
@@ -1564,7 +1650,17 @@ export class Admin {
       return this.#error(ctx, 'unauthenticated', 'Пользователь недоступен');
     }
     const secret = challengeUser.totp_secret;
-    const totpValid = secret !== null && verifyTotp(secret, raw.code, nowMs);
+    const attemptKey = `mfa:${mfaIp}:${challengeUser.id}`;
+    const attemptBlockedForMs = this.#rateBlockedFor(attemptKey, nowMs);
+    if (attemptBlockedForMs > 0) {
+      const retryAfter = Math.max(1, Math.ceil(attemptBlockedForMs / 1000));
+      return this.#error(ctx, 'rate_limited', MESSAGES.rate_limited, {
+        headers: [['retry-after', String(retryAfter)]],
+      });
+    }
+    const totpStep = secret === null ? null : findTotpStep(secret, raw.code, nowMs);
+    // Шаг «занимается» до выдачи сессии: повторный код в том же окне не пройдёт.
+    const totpValid = totpStep !== null && this.#claimTotpStep(challengeUser.id, totpStep);
     const recoveryValid =
       !totpValid &&
       this.#consumeRecoveryCode(raw.code, new Date(nowMs).toISOString(), challengeUser.id);
@@ -1574,11 +1670,11 @@ export class Admin {
           'UPDATE _angarika_admin_mfa_challenges SET attempts = attempts + 1 WHERE token_hash = ?',
         )
         .run(tokenHash);
-      this.#recordRateFailure(rateKey, nowMs);
+      this.#recordRateFailure(attemptKey, nowMs);
+      this.#recordRateFailure(ipKey, nowMs);
       return this.#error(ctx, 'invalid_credentials', 'Неверный код подтверждения');
     }
 
-    this.#rateEntries.delete(rateKey);
     this.#db
       .prepare('DELETE FROM _angarika_admin_mfa_challenges WHERE token_hash = ?')
       .run(tokenHash);
@@ -1857,9 +1953,12 @@ export class Admin {
   }
 
   #actorCapabilities(role: string): readonly string[] {
-    if (this.#fixedCapabilities !== undefined) return [...this.#fixedCapabilities];
     const declared = this.#declaredCapabilities();
-    if (role === 'owner') return declared;
+    // Явный список — это ограничение владельца; роли editor/viewer всегда
+    // получают только пересечение объявленного и разрешённого роли.
+    if (role === 'owner') {
+      return this.#fixedCapabilities !== undefined ? [...this.#fixedCapabilities] : declared;
+    }
     const allowed = ROLE_CAPABILITIES[role];
     if (allowed === undefined) return [];
     return declared.filter((capability) => allowed.includes(capability));

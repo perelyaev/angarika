@@ -70,7 +70,7 @@ describe('учётные данные владельца', () => {
     };
     migrated.close();
     expect(credentialRow?.password_hash).toBe(passwordHash);
-    expect(version.user_version).toBe(4);
+    expect(version.user_version).toBe(5);
 
     // Перезапуск без env-хеша: пароль берётся из базы.
     const second = createAdmin({ allowedOrigins: [ORIGIN], databasePath });
@@ -274,6 +274,7 @@ describe('аудит: пределы хранения и выгрузка', () =
         defineAdminCommand({
           id: 'notes.touch',
           title: 'Заметка',
+          capability: 'content.write',
           mutates: true,
           run: () => ({ touched: true }),
         }),
@@ -326,6 +327,7 @@ describe('аудит: пределы хранения и выгрузка', () =
         defineAdminCommand({
           id: 'notes.touch',
           title: 'Заметка',
+          capability: 'content.write',
           mutates: true,
           run: () => ({ touched: true }),
         }),
@@ -381,6 +383,7 @@ describe('аудит: пределы хранения и выгрузка', () =
       defineAdminCommand({
         id: 'notes.touch',
         title: 'Заметка',
+        capability: 'content.write',
         mutates: true,
         run: () => ({ touched: true }),
       }),
@@ -453,7 +456,87 @@ describe('миграция схемы', () => {
       readonly user_version?: number;
     };
     checked.close();
-    expect(version.user_version).toBe(4);
+    expect(version.user_version).toBe(5);
+  });
+
+  it('переносит владельца, 2FA и резервные коды из базы v2 и доезжает до v5', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'angarika-admin-migrate-v2-'));
+    const databasePath = join(dir, 'admin.sqlite');
+    cleanup.push(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
+    const legacy = new DatabaseSync(databasePath);
+    legacy.exec(`
+      CREATE TABLE _angarika_admin_sessions (
+        id_hash TEXT PRIMARY KEY,
+        actor_id TEXT NOT NULL,
+        csrf_token TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        id TEXT,
+        ip TEXT,
+        user_agent TEXT
+      );
+      CREATE TABLE _angarika_admin_audit (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        at TEXT NOT NULL,
+        actor_id TEXT NOT NULL,
+        command_id TEXT NOT NULL,
+        request_id TEXT NOT NULL,
+        result TEXT NOT NULL CHECK(result IN ('ok', 'error')),
+        error_code TEXT,
+        details_json TEXT
+      );
+      CREATE TABLE _angarika_admin_credentials (
+        id INTEGER PRIMARY KEY CHECK(id = 1),
+        password_hash TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        updated_by TEXT NOT NULL,
+        totp_secret TEXT,
+        totp_enabled_at TEXT
+      );
+      CREATE TABLE _angarika_admin_recovery_codes (
+        code_hash TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL,
+        used_at TEXT
+      );
+      INSERT INTO _angarika_admin_credentials
+        (id, password_hash, updated_at, updated_by, totp_secret, totp_enabled_at)
+        VALUES (1, '${passwordHash.replaceAll("'", "''")}', '2026-01-01T00:00:00.000Z', 'owner',
+                'JBSWY3DPEHPK3PXP', '2026-01-02T00:00:00.000Z');
+      INSERT INTO _angarika_admin_recovery_codes (code_hash, created_at, used_at)
+        VALUES ('legacy-recovery-hash', '2026-01-02T00:00:00.000Z', NULL);
+      PRAGMA user_version = 2;
+    `);
+    legacy.close();
+
+    const admin = createAdmin({ allowedOrigins: [ORIGIN], databasePath });
+    cleanup.push(() => {
+      admin.close();
+    });
+    expect(admin.listUsers()).toEqual([
+      expect.objectContaining({ username: 'owner', role: 'owner', mfaEnabled: true }),
+    ]);
+    expect(admin.mfaStatus('owner')).toMatchObject({
+      enabled: true,
+      enabledAt: '2026-01-02T00:00:00.000Z',
+      recoveryCodesLeft: 1,
+      pending: false,
+    });
+
+    const checked = new DatabaseSync(databasePath);
+    const version = checked.prepare('PRAGMA user_version').get() as {
+      readonly user_version?: number;
+    };
+    const columns = checked
+      .prepare('PRAGMA table_info(_angarika_admin_users)')
+      .all() as unknown as readonly { readonly name: string }[];
+    const recovery = checked.prepare('SELECT user_id FROM _angarika_admin_recovery_codes').get() as
+      { readonly user_id?: string } | undefined;
+    checked.close();
+    expect(version.user_version).toBe(5);
+    expect(columns.map((column) => column.name)).toContain('totp_last_used_step');
+    expect(recovery?.user_id).toBe('owner');
   });
 });
 
@@ -1765,6 +1848,21 @@ describe('двухфакторный вход', () => {
     });
     expect(disabled.status).toBe(409);
   });
+
+  it('не принимает один и тот же TOTP-код повторно (replay)', async () => {
+    const { app } = await withSecurity();
+    const loggedIn = await login(app);
+    const { secret } = await enableMfa(app, loggedIn);
+
+    const firstChallenge = await challengeFor(app);
+    const code = totpCode(secret, Date.now());
+    const first = await submitCode(app, firstChallenge, code);
+    expect(first.status).toBe(200);
+
+    const second = await submitCode(app, await challengeFor(app), code);
+    expect(second.status).toBe(401);
+    expectErrorCode(await readJson(second), 'invalid_credentials');
+  });
 });
 
 describe('пользователи и роли', () => {
@@ -2009,5 +2107,72 @@ describe('пользователи и роли', () => {
     await expect(loginAs(app, 'worker2', 'reset long password')).resolves.toMatchObject({
       session: { authenticated: true },
     });
+  });
+
+  it('успешный вход другого пользователя не сбрасывает счётчик перебора', async () => {
+    const { app } = await withUsers();
+    const owner = await login(app);
+    await createUser(app, owner, 'viewer1', 'viewer', 'viewer long password');
+    const ghostAttempt = (password: string): Promise<Response> =>
+      app.fetch(
+        request('/api/session', {
+          method: 'POST',
+          origin: ORIGIN,
+          body: { username: 'ghost', password },
+        }),
+      );
+
+    for (let attempt = 0; attempt < 9; attempt += 1) {
+      expect((await ghostAttempt(`wrong password ${String(attempt)}`)).status).toBe(401);
+    }
+    // Чужой успешный вход не должен обнулять счётчик пары «IP + ghost».
+    await loginAs(app, 'viewer1', 'viewer long password');
+    expect((await ghostAttempt('wrong password again')).status).toBe(401);
+    expect((await ghostAttempt('wrong password final')).status).toBe(429);
+  });
+
+  it('явный capabilities ограничивает владельца и не раздаётся editor', async () => {
+    const admin = createAdmin({
+      passwordHash,
+      allowedOrigins: [ORIGIN],
+      databasePath: ':memory:',
+      capabilities: ['*'],
+    });
+    registerUsersAdmin(admin);
+    admin.registerCommand(
+      defineAdminCommand({
+        id: 'notes.read',
+        title: 'Прочитать заметки',
+        capability: 'content.read',
+        mutates: false,
+        run: () => ({ items: [] }),
+      }),
+    );
+    admin.registerCommand(
+      defineAdminCommand({
+        id: 'notes.write',
+        title: 'Записать заметку',
+        capability: 'content.write',
+        mutates: true,
+        run: () => ({ saved: true }),
+      }),
+    );
+    const app = createApp().mount(createAdminFeature(), { admin });
+    await app.start();
+    cleanup.push(async () => {
+      await app.stop();
+      admin.close();
+    });
+
+    const owner = await login(app);
+    expect(owner.session.actor.capabilities).toEqual(['*']);
+    const editor = await createUser(app, owner, 'editor2', 'editor', 'editor long password');
+    const editorSession = await loginAs(app, 'editor2', 'editor long password');
+    expect(editorSession.session.actor.capabilities).not.toContain('*');
+    expect(editorSession.session.actor.capabilities).not.toContain('users.write');
+    expect(editorSession.session.actor.capabilities).toEqual(
+      expect.arrayContaining(['content.read', 'content.write']),
+    );
+    expect(editor.id).toBe(editorSession.session.actor.id);
   });
 });

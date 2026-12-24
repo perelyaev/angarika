@@ -55,7 +55,7 @@ const app = createApp().mount(createAdminFeature(), { admin });
 `capabilities` и `now` настраиваются опциями.
 
 `passwordHash` нужен только для первого запуска: он сохраняется в SQLite
-(`_angarika_admin_credentials`), а дальше пароль меняется из консоли. Повторный
+(`_angarika_admin_users`), а дальше пароль меняется из консоли. Повторный
 старт без env-переменной использует хеш из базы — секрет не обязан жить в
 окружении постоянно.
 
@@ -191,7 +191,7 @@ registerAuditAdmin(admin); // capability audit.read, панель kind: 'resourc
   команду, время, requestId, результат и разрешённые метаданные. Журнал читается
   через `AdminResource` `audit` (HTTP-таблица в консоли) или `admin.listAudit`.
 - **Хранилище** — SQLite-таблицы `_angarika_admin_sessions`,
-  `_angarika_admin_audit`, `_angarika_admin_credentials` в `databasePath`; по
+  `_angarika_admin_audit`, `_angarika_admin_users` в `databasePath`; по
   умолчанию `:memory:` (только для тестов). Схема версионируется через
   `PRAGMA user_version` и обновляется аддитивно. Для production задайте путь на
   постоянном томе и включите файл в резервные копии. `close()` закрывает БД;
@@ -242,7 +242,8 @@ XSS. Пример реализации — `docs-site/app/lib/site-media*.ts`.
 TOTP по RFC 6238 (SHA-1, 30 секунд, 6 цифр) без внешних зависимостей; вход
 становится двухшаговым: `POST /api/session` возвращает челлендж,
 `POST /api/session/mfa` с кодом выдаёт сессию. Резервные коды одноразовые и
-хранятся только как SHA-256. Схема БД доезжает до v3 аддитивно.
+хранятся только как SHA-256. Схема БД доезжает до v5 аддитивно; в v5 добавлен
+`totp_last_used_step` — защита от повторного использования TOTP-кода.
 
 ## Хранение аудита
 
@@ -255,7 +256,7 @@ TOTP по RFC 6238 (SHA-1, 30 секунд, 6 цифр) без внешних з
 
 ## Границы
 
-Пока один владелец, без ролей, SSO, Portal, загрузки произвольного JS и
+Пока без SSO, Portal, загрузки произвольного JS и
 универсального CRUD. SPA-бандл вынесен в `@angarika/console` — он строится по
 манифесту и подключается через `serveStatic({ root: CONSOLE_ASSETS_DIR, spa:
 true })`. Универсальный CRUD, мутирующие resource-действия и сторонние

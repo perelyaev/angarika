@@ -66,15 +66,30 @@ export function totpCode(secret: string, timestampMs: number): string {
   return String(binary % 10 ** DIGITS).padStart(DIGITS, '0');
 }
 
+/**
+ * Возвращает номер совпавшего шага времени (counter) или `null`.
+ * Номер нужен вызывающему, чтобы «занять» шаг и не принимать код повторно.
+ */
+export function findTotpStep(
+  secret: string,
+  code: string,
+  timestampMs: number,
+  window = 1,
+): number | null {
+  const normalized = code.replace(/\s/gu, '');
+  if (!new RegExp(`^\\d{${String(DIGITS)}}$`, 'u').test(normalized)) return null;
+  const current = Math.floor(timestampMs / 1000 / STEP_SECONDS);
+  for (let offset = -window; offset <= window; offset += 1) {
+    const step = current + offset;
+    const candidate = totpCode(secret, step * STEP_SECONDS * 1000);
+    if (safeEqual(candidate, normalized)) return step;
+  }
+  return null;
+}
+
 /** Проверка кода с окном ±30 с на расхождение часов. */
 export function verifyTotp(secret: string, code: string, timestampMs: number, window = 1): boolean {
-  const normalized = code.replace(/\s/gu, '');
-  if (!new RegExp(`^\\d{${String(DIGITS)}}$`, 'u').test(normalized)) return false;
-  for (let offset = -window; offset <= window; offset += 1) {
-    const candidate = totpCode(secret, timestampMs + offset * STEP_SECONDS * 1000);
-    if (safeEqual(candidate, normalized)) return true;
-  }
-  return false;
+  return findTotpStep(secret, code, timestampMs, window) !== null;
 }
 
 /** `otpauth://`-ссылка для ручного добавления в приложение-аутентификатор. */

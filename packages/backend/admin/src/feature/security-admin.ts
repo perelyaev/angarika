@@ -224,7 +224,8 @@ export function registerSecurityAdmin(admin: Admin, options: SecurityAdminOption
       capability: 'security.write',
       mutates: true,
       input: MFA_CODE_INPUT,
-      run: (input, context) => admin.confirmMfaEnrollment(input, context.now, context.actor.id),
+      run: (input, context) =>
+        admin.confirmMfaEnrollment(input, context.now, context.actor.id, context.sessionId),
       auditDetails: (output) => ({
         recoveryCodes: output.recoveryCodes.length,
         enabledAt: output.enabledAt,
@@ -241,7 +242,8 @@ export function registerSecurityAdmin(admin: Admin, options: SecurityAdminOption
       mutates: true,
       danger: true,
       input: MFA_DISABLE_INPUT,
-      run: (input, context) => admin.disableMfa(input, context.now, context.actor.id),
+      run: (input, context) =>
+        admin.disableMfa(input, context.now, context.actor.id, context.sessionId),
       auditDetails: () => ({ disabled: true }),
     }),
   );

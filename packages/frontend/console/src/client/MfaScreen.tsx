@@ -65,7 +65,7 @@ export function MfaScreen({ expiresAt, onSubmit, onCancel }: MfaScreenProps): JS
                 id="console-mfa-code"
                 name="code"
                 type="text"
-                inputMode="numeric"
+                inputMode="text"
                 autoComplete="one-time-code"
                 autoFocus
                 value={code}
