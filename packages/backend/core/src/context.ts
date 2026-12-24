@@ -235,7 +235,11 @@ export class Context {
     // парсер сам снимает пробелы и трактует `\` как `/`, поэтому проверяем
     // итоговый origin, а не префикс строки. Явный абсолютный URL разрешён.
     const absolute = /^[a-z][a-z0-9+.-]*:/iu.test(url);
-    if (!absolute && target.origin !== base.origin) {
+    if (absolute) {
+      if (target.protocol !== 'http:' && target.protocol !== 'https:') {
+        throw new TypeError('ctx.redirect: абсолютный redirect поддерживает только http(s)');
+      }
+    } else if (target.origin !== base.origin) {
       throw new TypeError('ctx.redirect: относительный redirect не может менять origin');
     }
 

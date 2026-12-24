@@ -76,4 +76,17 @@ describe('Form', () => {
     expect(describedBy).toContain('external-help');
     expect(describedBy).toContain('own-help');
   });
+
+  it('уважает явный aria-invalid на FormControl', () => {
+    render(
+      <FormField>
+        <FormLabel>Email</FormLabel>
+        <FormControl aria-invalid>
+          <Input />
+        </FormControl>
+      </FormField>,
+    );
+
+    expect(screen.getByLabelText('Email').getAttribute('aria-invalid')).toBe('true');
+  });
 });

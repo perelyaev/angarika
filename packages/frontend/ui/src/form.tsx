@@ -142,12 +142,13 @@ export const FormControl = React.forwardRef<HTMLElement, FormControlProps>(funct
     ...(hasError ? [errorId] : []),
   ];
   const describedBy = [...new Set(merged.filter((value) => value !== ''))].join(' ') || undefined;
+  const ariaInvalid = props['aria-invalid'] ?? (invalid || undefined);
 
   return React.cloneElement(children, {
     ...props,
     id,
     ref,
-    'aria-invalid': invalid || undefined,
+    'aria-invalid': ariaInvalid,
     'aria-describedby': describedBy,
   });
 });

@@ -458,6 +458,14 @@ describe('App', () => {
     }
   });
 
+  it('ctx.redirect не принимает не-http(s) абсолютные схемы', async () => {
+    for (const url of ['javascript:alert(1)', 'data:text/html,x', 'file:///etc/passwd']) {
+      const app = createApp().get('/go', (ctx) => ctx.redirect(url));
+      const response = await app.fetch(request('/go'));
+      expect(response.status, url).toBe(500);
+    }
+  });
+
   it('декодирует именованные параметры, битое кодирование — 400', async () => {
     const app = createApp()
       .get('/u/:name', (ctx) => ({ name: ctx.params.name }))
