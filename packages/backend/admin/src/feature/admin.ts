@@ -191,7 +191,7 @@ const DEFAULT_RATE_MAX_ATTEMPTS = 10;
 const DEFAULT_RATE_WINDOW_MS = 15 * 60 * 1000;
 const DEFAULT_BUSY_TIMEOUT_MS = 5_000;
 const DEFAULT_PANEL_ORDER = 100;
-const DEFAULT_PASSWORD_MIN_LENGTH = 12;
+const DEFAULT_PASSWORD_MIN_LENGTH = 10;
 const MAX_PASSWORD_LENGTH = 1024;
 /** Как часто проверять пределы журнала при записи, не на каждом событии. */
 const AUDIT_PRUNE_EVERY = 50;
