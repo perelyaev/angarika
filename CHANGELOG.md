@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [3.1.0] - 2026-12-24
 
 ### feat
 
@@ -19,6 +19,15 @@
 - **console**: панель «Безопасность», подтверждение `danger`-команд из манифеста, экспорт и очистка ресурсов
 - **console**: сравнение ревизий контента и секций с опубликованной версией (полевой и секционный diff)
 - **admin/console**: отложенная публикация контента (`publishAt`) с ленивым включением на публичном сайте и командой отмены `cancelSchedule`
+- **ui**: Dialog, DropdownMenu, Toast и Form без внешних зависимостей — фокус, клавиатура, aria-связи, пауза таймера
+- **docs**: английские quick-start и сгенерированный English API reference; генератор ведёт ru+en
+- **ci**: публикация из GitHub Actions с provenance, проверкой тега/версий и CycloneDX SBOM; `release.mjs --prepare`
+- **test**: mutation testing Stryker для auth и core
+
+### fix
+
+- **core**: `ctx.redirect` не уводит относительный ввод на чужой origin
+- **release**: golden и API-reference обновляются после bump `VERSION`; таймаут registry — 10 минут
 
 ## [3.0.1] - 2026-12-23
 
