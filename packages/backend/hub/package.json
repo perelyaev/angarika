@@ -1,6 +1,6 @@
 {
   "name": "@angarika/hub",
-  "version": "3.0.1",
+  "version": "3.1.0",
   "private": false,
   "description": "Комнаты и broadcast для Angarika: BrokerPort + LocalBroker",
   "license": "MIT",
@@ -30,7 +30,7 @@
   },
   "dependencies": {},
   "peerDependencies": {
-    "@angarika/core": "^3.0.1"
+    "@angarika/core": "^3.1.0"
   },
   "peerDependenciesMeta": {
     "@angarika/core": {
