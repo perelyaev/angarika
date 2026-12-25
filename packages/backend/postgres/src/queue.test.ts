@@ -186,6 +186,15 @@ describe('PostgresQueue: close и ack/nack', () => {
     const second = queue.close();
     expect(second).toBe(first);
     await first;
+
+    const released = await db.query<{
+      status: string;
+      reserved_by: string | null;
+      available_at: string | number;
+    }>('SELECT status, reserved_by, available_at FROM queue_jobs WHERE queue = $1', [name]);
+    expect(released.rows).toMatchObject([{ status: 'queued', reserved_by: null }]);
+    expect(Number(released.rows[0]?.available_at)).toBeGreaterThan(Date.now());
+
     release();
     await consumer.done;
   });
@@ -194,20 +203,42 @@ describe('PostgresQueue: close и ack/nack', () => {
 describe('PostgresQueue: DLQ и типы', () => {
   it('failed_at из int8-строки приводится к number и курсор работает', async () => {
     const failedAt = '1766550000000';
+    let calls = 0;
     const pool = {
       query: (sql: string) => {
         if (sql.includes('FROM queue_dead_letters') && sql.includes('LIMIT')) {
+          calls += 1;
           return Promise.resolve({
-            rows: [
-              {
-                id: 'dead-1',
-                name: 'task',
-                payload: '1',
-                attempts: 1,
-                error: null,
-                failed_at: failedAt,
-              },
-            ],
+            rows:
+              calls === 1
+                ? [
+                    {
+                      id: 'dead-1',
+                      name: 'task',
+                      payload: '1',
+                      attempts: 1,
+                      error: null,
+                      failed_at: failedAt,
+                    },
+                    {
+                      id: 'dead-2',
+                      name: 'task',
+                      payload: '2',
+                      attempts: 1,
+                      error: null,
+                      failed_at: String(Number(failedAt) - 1),
+                    },
+                  ]
+                : [
+                    {
+                      id: 'dead-2',
+                      name: 'task',
+                      payload: '2',
+                      attempts: 1,
+                      error: null,
+                      failed_at: String(Number(failedAt) - 1),
+                    },
+                  ],
           });
         }
         return Promise.resolve({ rows: [] });
@@ -218,6 +249,11 @@ describe('PostgresQueue: DLQ и типы', () => {
 
     const page = await queue.dlqList({ limit: 1 });
     expect(page.entries[0]?.failedAt).toBe(Number(failedAt));
+    expect(page.nextCursor).toBeDefined();
+    const cursor = page.nextCursor;
+    if (cursor === undefined) throw new Error('нет cursor');
+    const second = await queue.dlqList({ limit: 1, cursor });
+    expect(second.entries.map(({ id }) => id)).toEqual(['dead-2']);
   });
 
   it('dlqList: новые записи первыми и стабильный cursor', async () => {
@@ -292,6 +328,24 @@ describe('PostgresQueue: DLQ и типы', () => {
 });
 
 describe('PostgresQueue: ошибки', () => {
+  it('non-transient ошибка claim пробрасывается из consumer.done', async () => {
+    const pool = {
+      query: (sql: string) => {
+        if (sql.includes('CREATE')) return Promise.resolve({ rows: [] });
+        if (sql.includes('RETURNING job.id')) {
+          return Promise.reject(Object.assign(new Error('missing table'), { code: '42P01' }));
+        }
+        return Promise.resolve({ rows: [] });
+      },
+    };
+    const queue = createPostgresQueue(pool, { queue: 'claim-errors', pollIntervalMs: 10 });
+    opened.push(queue);
+    const consumer = await queue.openConsumer(() => undefined);
+
+    await expect(consumer.done).rejects.toThrow('missing table');
+    await queue.close();
+  });
+
   it('сбой ack оборачивается в QueueAckError', async () => {
     let claims = 0;
     const pool = {
