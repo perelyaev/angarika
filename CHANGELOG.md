@@ -1,12 +1,20 @@
 # Changelog
 
-## [Unreleased]
+## [3.5.0] - 2026-12-25
 
 ### feat
 
 - **postgres**: `MigrationStore` — журнал `_angarika_migrations`, транзакция
   на отдельном соединении `pg.Pool`/PGlite, откат DDL и записей вместе;
   контракт `describeMigrationStoreContract` на PGlite
+
+### chore
+
+- **release**: детерминированный pre-release gate (`review:release`) и пакет
+  для независимого AI-ревью (`review:ai`); gate встроен в `--prepare` и
+  Publish workflow
+- **cli**: удаление временных каталогов тестов на Windows ретраится, а
+  неудалённые каталоги не теряются
 
 ## [3.4.0] - 2026-12-25
 

@@ -43,8 +43,8 @@ create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптер React еде
   использовать**: это последнее место, где тесты можно случайно обойти.
 - **2FA**: серия пакетов из `PUBLISH_ORDER` может не влезть в TTL одного OTP. Передайте
   код через `NPM_OTP=123456 node scripts/release.mjs 0.1.0 --publish` —
-  скрипт добавит `--otp` к каждой публикации. Повторный запуск безопасен:
-  уже опубликованная версия пропускается.
+  скрипт добавит `--otp` к каждой публикации. Повторный запуск безопасен с
+  `--allow-published`: уже опубликованная версия пропускается.
 - **Пост-проверка публикации**: после каждого `pnpm publish` скрипт поллит
   registry до появления версии и сверяет `dist.integrity` с SHA-512
   скачанного tarball (`waitForPublished`). Только после подтверждения всех
@@ -198,7 +198,7 @@ node scripts/scaffold.mjs cache --desc "Кэш на порту"
 pnpm verify                           # единый гейт: build/exports/lint/typecheck/тесты
 pnpm check:packages                   # только публичная граница (после build)
 pnpm check:naming                     # ADR 0009: имена пакетов, подпути, экспорты
-pnpm review:release --version 3.5.0   # pre-release gate (версии/golden/registry)
+pnpm review:release --version 3.5.0   # после --prepare: версии/golden/registry
 pnpm review:ai 3.5.0                  # пакет для независимого AI-ревью
 node scripts/release.mjs minor        # dry-run на текущем HEAD
 node --check scripts/release.mjs

@@ -65,7 +65,7 @@ diff stat, файлы и требования к вердикту. Ревьюе�
 
 ```bash
 pnpm verify
-# CHANGELOG: ## [3.5.0]
+# CHANGELOG-секцию создаёт сам --prepare из коммитов
 node scripts/release.mjs 3.5.0 --prepare  # bump + gate + релизный коммит
 pnpm review:ai 3.5.0                      # пакет для независимого ревьюера
 # ревьюер → approve; правки — отдельным коммитом и повторный review:ai

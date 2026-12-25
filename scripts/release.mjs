@@ -515,7 +515,7 @@ async function main() {
       execFileSync(process.execPath, reviewArgs, { cwd: ROOT, stdio: 'inherit' });
     } catch (error) {
       console.error(
-        '\nrelease review не пройден. Bump уже записан в дереве: откатите его (`git restore .`) или исправьте причину и повторите.',
+        '\nrelease review не пройден. Если это свежий запуск до коммита — откатите bump (`git restore .`). Если публикация уже частично прошла — повторите с `--allow-published`.',
       );
       throw error;
     }
