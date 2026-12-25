@@ -64,17 +64,31 @@ export async function createTempDir(prefix = 'angarika-cli-'): Promise<string> {
 export async function removeTempDirs(): Promise<void> {
   // Windows: процесс мог выйти, но ещё держать cwd/файл в каталоге; rm падает
   // с EBUSY. maxRetries ретраит с задержкой, а не делает тест флейковым.
-  const directories = tempDirs.splice(0);
+  const directories = tempDirs.slice();
+  const failed: string[] = [];
+  let firstError: unknown;
+
   await Promise.all(
-    directories.map((directory) =>
-      rm(directory, {
-        recursive: true,
-        force: true,
-        maxRetries: 10,
-        retryDelay: 100,
-      }),
-    ),
+    directories.map(async (directory) => {
+      try {
+        await rm(directory, {
+          recursive: true,
+          force: true,
+          maxRetries: 10,
+          retryDelay: 100,
+        });
+      } catch (error) {
+        failed.push(directory);
+        firstError ??= error;
+      }
+    }),
   );
+
+  // Неудалённый каталог оставляем в списке: следующий afterEach попробует
+  // снова, а не потеряет его навсегда.
+  tempDirs.splice(0, tempDirs.length, ...failed);
+  if (firstError instanceof Error) throw firstError;
+  if (firstError !== undefined) throw new Error('removeTempDirs: не удалось удалить каталог');
 }
 
 export async function writeFileIn(

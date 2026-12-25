@@ -52,6 +52,7 @@ lower_snake_case до 63 символов.
 ## Миграции
 
 ```ts
+import { MigrationRunner } from '@angarika/db';
 import { createPostgresMigrationStore } from '@angarika/postgres';
 
 const store = createPostgresMigrationStore(pool);

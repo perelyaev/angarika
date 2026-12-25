@@ -8,7 +8,7 @@
  * `--publish` — то же и сразу публикует (нужен npm-логин).
  *
  * Использование:
- *   node scripts/release.mjs patch|minor|major|x.y.z [--publish|--prepare] [--skip-tests]
+ *   node scripts/release.mjs patch|minor|major|x.y.z [--publish|--prepare] [--allow-published] [--skip-tests]
  */
 
 import { execFileSync } from 'node:child_process';
@@ -108,6 +108,7 @@ function parseArgs(argv) {
     mode,
     publish: argv.includes('--publish'),
     prepare: argv.includes('--prepare'),
+    allowPublished: argv.includes('--allow-published'),
     skipTests: argv.includes('--skip-tests'),
   };
 }
@@ -508,10 +509,16 @@ async function main() {
   const reviewScript = join(ROOT, 'scripts', 'release-review.mjs');
   if (existsSync(reviewScript)) {
     console.log('release review...');
-    execFileSync(process.execPath, [reviewScript, '--version', version, '--allow-dirty'], {
-      cwd: ROOT,
-      stdio: 'inherit',
-    });
+    const reviewArgs = [reviewScript, '--version', version, '--allow-dirty'];
+    if (options.allowPublished) reviewArgs.push('--allow-published');
+    try {
+      execFileSync(process.execPath, reviewArgs, { cwd: ROOT, stdio: 'inherit' });
+    } catch (error) {
+      console.error(
+        '\nrelease review не пройден. Bump уже записан в дереве: откатите его (`git restore .`) или исправьте причину и повторите.',
+      );
+      throw error;
+    }
   }
 
   // Bump + changelog + коммит — до публикации: по этому коммиту ставится тег

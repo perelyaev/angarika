@@ -6,7 +6,8 @@ export const MIGRATIONS_TABLE = '_angarika_migrations';
 const TABLE_NAME = /^[a-z_][a-z0-9_]{0,62}$/u;
 
 interface PostgresClient extends PostgresQueryable {
-  release?: () => void;
+  /** `pg.PoolClient.release(err)` уничтожает соединение при ошибке. */
+  release?: (error?: Error) => void;
 }
 
 /**
@@ -36,6 +37,10 @@ interface MigrationRow {
  * Если пул умеет `connect()`, транзакция идёт на отдельном соединении (как
  * `pg.Pool`); иначе используется единственная сессия (PGlite). DDL миграции
  * транзакционен: PostgreSQL откатывает и схему, и запись журнала.
+ *
+ * Порядок истории задаёт identity-колонка `seq`, а не `applied_at`: часы могут
+ * идти назад, а миграции с одинаковым временем должны сохранять порядок
+ * применения.
  */
 export class PostgresMigrationStore implements MigrationStore {
   readonly #pool: PostgresTransactionalPool;
@@ -56,11 +61,12 @@ export class PostgresMigrationStore implements MigrationStore {
   setup(): Promise<void> {
     return this.#pool
       .query(
-        `CREATE TABLE IF NOT EXISTS ${this.#table} (
+        `CREATE TABLE IF NOT EXISTS "${this.#table}" (
            id TEXT PRIMARY KEY,
            checksum TEXT NOT NULL,
            applied_at TEXT NOT NULL,
-           execution_ms INTEGER NOT NULL
+           execution_ms INTEGER NOT NULL,
+           seq BIGINT GENERATED ALWAYS AS IDENTITY
          )`,
       )
       .then(() => undefined);
@@ -70,8 +76,8 @@ export class PostgresMigrationStore implements MigrationStore {
     return this.#pool
       .query(
         `SELECT id, checksum, applied_at, execution_ms
-         FROM ${this.#table}
-         ORDER BY applied_at, id`,
+         FROM "${this.#table}"
+         ORDER BY seq`,
       )
       .then((result) =>
         result.rows.map((row) => {
@@ -99,16 +105,33 @@ export class PostgresMigrationStore implements MigrationStore {
   }
 
   transaction<T>(work: (driver: MigrationDriver) => Promise<T>): Promise<T> {
+    // Флаг ставится синхронно до первого await: иначе два вызова в одном тике
+    // проходят проверку и перемешивают операции на одной сессии PGlite.
     if (this.#inTransaction) {
       return Promise.reject(
         new Error('PostgresMigrationStore: вложенные транзакции миграций не поддерживаются'),
       );
     }
+    this.#inTransaction = true;
 
-    return this.#withConnection(async (client) => {
+    return this.#runTransaction(work).finally(() => {
+      this.#inTransaction = false;
+    });
+  }
+
+  async #runTransaction<T>(work: (driver: MigrationDriver) => Promise<T>): Promise<T> {
+    const client: PostgresClient =
+      this.#pool.connect === undefined ? this.#pool : await this.#pool.connect();
+    let releaseError: Error | undefined;
+
+    try {
       await client.query('BEGIN');
-      this.#inTransaction = true;
+    } catch (error) {
+      client.release?.(error instanceof Error ? error : undefined);
+      throw error;
+    }
 
+    try {
       const driver: MigrationDriver = {
         exec: async (sql: string): Promise<void> => {
           if (typeof client.exec === 'function') await client.exec(sql);
@@ -116,40 +139,31 @@ export class PostgresMigrationStore implements MigrationStore {
         },
         record: async (record: MigrationRecord): Promise<void> => {
           await client.query(
-            `INSERT INTO ${this.#table} (id, checksum, applied_at, execution_ms)
+            `INSERT INTO "${this.#table}" (id, checksum, applied_at, execution_ms)
              VALUES ($1, $2, $3, $4)`,
             [record.id, record.checksum, record.appliedAt, record.executionMs],
           );
         },
         remove: async (id: string): Promise<void> => {
-          await client.query(`DELETE FROM ${this.#table} WHERE id = $1`, [id]);
+          await client.query(`DELETE FROM "${this.#table}" WHERE id = $1`, [id]);
         },
       };
 
+      const result = await work(driver);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
       try {
-        const result = await work(driver);
-        await client.query('COMMIT');
-        return result;
-      } catch (error) {
-        try {
-          await client.query('ROLLBACK');
-        } catch {
-          // Соединение могло уже откатиться само; исходная ошибка важнее.
-        }
-        throw error;
-      } finally {
-        this.#inTransaction = false;
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        // Соединение в неизвестном состоянии: pg.Pool должен его уничтожить,
+        // а не вернуть в пул.
+        releaseError =
+          rollbackError instanceof Error ? rollbackError : new Error(String(rollbackError));
       }
-    });
-  }
-
-  async #withConnection<T>(work: (client: PostgresClient) => Promise<T>): Promise<T> {
-    const client: PostgresClient =
-      this.#pool.connect === undefined ? this.#pool : await this.#pool.connect();
-    try {
-      return await work(client);
+      throw error;
     } finally {
-      client.release?.();
+      client.release?.(releaseError);
     }
   }
 }

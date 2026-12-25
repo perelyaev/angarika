@@ -6,6 +6,7 @@ AI-ревью (обязательный шаг перед тегом, запус
 ## 1. Детерминированный gate
 
 ```bash
+# после bump: либо автоматически в release.mjs, либо вручную на подготовленном дереве
 pnpm review:release --version 3.5.0
 ```
 
@@ -22,19 +23,22 @@ pnpm review:release --version 3.5.0
 - версия ещё не опубликована в npm (все 23 пакета);
 - дерево чистое (флаг `--allow-dirty` только для `release.mjs`).
 
-Флаг `--allow-published` нужен только при повторном запуске Publish для уже
-частично опубликованной версии.
+Флаг `--allow-published` нужен при повторном запуске после частичной
+публикации. `Publish` передаёт его всегда: идемпотентный пропуск уже
+опубликованных пакетов — ответственность `publish-ci`, а gate в CI проверяет
+остальные инварианты.
 
 Где запускается:
 
-- `release.mjs --prepare/--publish` — автоматически до релизного коммита;
+- `release.mjs --prepare/--publish` — автоматически после bump/build, до
+  релизного коммита;
 - `Publish` workflow — после `pnpm verify`, перед публикацией;
 - вручную — `pnpm review:release`.
 
 ## 2. AI-ревью
 
-Перед тегом нужен независимый ревьюер (субагент или человек). Подготовить
-пакет:
+Перед тегом нужен независимый ревьюер (субагент или человек). Сначала
+подготовить релизный коммит, затем пакет:
 
 ```bash
 pnpm review:ai 3.5.0
@@ -62,9 +66,9 @@ diff stat, файлы и требования к вердикту. Ревьюе�
 ```bash
 pnpm verify
 # CHANGELOG: ## [3.5.0]
-pnpm review:release --version 3.5.0   # автоматически внутри release.mjs
-pnpm review:ai 3.5.0                  # независимый ревьюер → approve
-node scripts/release.mjs 3.5.0 --prepare
+node scripts/release.mjs 3.5.0 --prepare  # bump + gate + релизный коммит
+pnpm review:ai 3.5.0                      # пакет для независимого ревьюера
+# ревьюер → approve; правки — отдельным коммитом и повторный review:ai
 git push origin main && git tag v3.5.0 && git push origin v3.5.0
 gh release create v3.5.0 --verify-tag
 ```

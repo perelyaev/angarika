@@ -18,6 +18,7 @@ await storage.get('session:1'); // { userId: 'u1' }
 Журнал миграций:
 
 ```ts
+import { MigrationRunner } from '@angarika/db';
 import { createPostgresMigrationStore } from '@angarika/postgres';
 
 const store = createPostgresMigrationStore(pool);
@@ -48,5 +49,5 @@ await runner.migrate();
 
 - очередь остаётся в `@angarika/sqlite`/`@angarika/db` до отдельного
   PostgreSQL-адаптера;
-- пул принадлежит приложению: пакет не закрывает его и не управляет
-  транзакциями.
+- пул принадлежит приложению: пакет не закрывает его, а транзакцией
+  управляет только `PostgresMigrationStore.transaction()`.

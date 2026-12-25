@@ -20,7 +20,14 @@ function git(...args) {
   return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
 }
 
-const base = git('describe', '--tags', '--abbrev=0', '--match', 'v*');
+// Исключаем сам целевой тег: повторный запуск после тега не должен давать
+// пустой диапазон v3.5.0..HEAD.
+let base;
+try {
+  base = git('describe', '--tags', '--abbrev=0', '--match', 'v*', '--exclude', `v${version}`);
+} catch {
+  base = git('rev-list', '--max-parents=0', 'HEAD');
+}
 const head = git('rev-parse', 'HEAD');
 const range = `${base}..HEAD`;
 const stat = git('diff', '--stat', range);
