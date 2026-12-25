@@ -1,6 +1,6 @@
 {
   "name": "@angarika/settings",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "private": false,
   "description": "Типизированные runtime-настройки Angarika: Standard Schema, версии и адаптеры хранения",
   "license": "MIT",

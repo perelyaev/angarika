@@ -1,6 +1,6 @@
 {
   "name": "@angarika/pwa",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "private": false,
   "description": "PWA для Angarika: манифест и service worker из cache-режимов страниц",
   "license": "MIT",
