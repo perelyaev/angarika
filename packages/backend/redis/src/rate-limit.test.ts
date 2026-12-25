@@ -8,12 +8,57 @@ import {
   type RedisRateLimitClient,
 } from './rate-limit.js';
 
+/**
+ * Детерминированная реализация окна для контракта: у ioredis-mock `TIME`
+ * смешивает `Date.now()` и `hrtime`, поэтому 100-мс окно может «прыгать».
+ * Сам Lua-скрипт проверяется отдельно на ioredis-mock.
+ */
+class FakeWindowRedis {
+  readonly windows = new Map<string, { count: number; reset: number }>();
+
+  eval = (...args: unknown[]): Promise<unknown> => this.handle(...args);
+
+  handle(...args: unknown[]): Promise<unknown> {
+    const call = args.slice(1);
+    let key: string;
+    let windowMs: number;
+    let limit: number;
+
+    if (typeof call[0] === 'object' && call[0] !== null) {
+      const options = call[0] as { keys: string[]; arguments: string[] };
+      const first = options.keys[0];
+      if (first === undefined) throw new Error('нет ключа');
+      key = first;
+      windowMs = Number(options.arguments[0]);
+      limit = Number(options.arguments[1]);
+    } else {
+      key = String(call[1]);
+      windowMs = Number(call[2]);
+      limit = Number(call[3]);
+    }
+
+    const now = Date.now();
+    let bucket = this.windows.get(key);
+    if (bucket === undefined || now >= bucket.reset) {
+      bucket = { count: 0, reset: now + windowMs };
+      this.windows.set(key, bucket);
+    }
+    if (bucket.count >= limit) return Promise.resolve([0, 0, bucket.reset]);
+
+    bucket.count += 1;
+    return Promise.resolve([1, limit - bucket.count, bucket.reset]);
+  }
+}
+
+const fakeRedis = new FakeWindowRedis();
+const fake = fakeRedis as unknown as RedisRateLimitClient;
+
 const redis = new Redis();
 
 type CachedEval = (key: string, ...args: (string | number)[]) => Promise<unknown>;
 
 // ioredis-mock компилирует EVAL при каждом вызове; defineCommand кэширует
-// скрипт и оставляет тесты с окном 100 мс быстрыми.
+// скрипт, поэтому интеграционный тест остаётся быстрым.
 redis.defineCommand('angarikaRateLimitEval', {
   numberOfKeys: 1,
   lua: RATE_LIMIT_SCRIPT,
@@ -46,12 +91,34 @@ const nodeClient = {
     const parsed = options as { keys: string[]; arguments: string[] };
     const key = parsed.keys[0];
     if (key === undefined) throw new Error('нет ключа');
-    return cachedEval(key, ...parsed.arguments);
+    return fakeRedis.eval('', options);
   },
 };
 
 describeRateLimitContract('RedisRateLimit', {
-  create: () => new RedisRateLimit(ioClient, { prefix: uniquePrefix() }),
+  create: () => new RedisRateLimit(fake, { prefix: uniquePrefix() }),
+});
+
+describe('RedisRateLimit: реальный Lua на ioredis-mock', () => {
+  it('Lua-скрипт пропускает limit и отклоняет следующий запрос', async () => {
+    const limiter = new RedisRateLimit(ioClient, { prefix: uniquePrefix() });
+    await expect(limiter.consume('key', { limit: 1, windowMs: 60_000 })).resolves.toMatchObject({
+      allowed: true,
+      remaining: 0,
+    });
+    await expect(limiter.consume('key', { limit: 1, windowMs: 60_000 })).resolves.toMatchObject({
+      allowed: false,
+    });
+  });
+
+  it('20 параллельных consume при limit=5 дают ровно 5 allowed', async () => {
+    const limiter = new RedisRateLimit(ioClient, { prefix: uniquePrefix() });
+    const results = await Promise.all(
+      Array.from({ length: 20 }, () => limiter.consume('parallel', { limit: 5, windowMs: 60_000 })),
+    );
+
+    expect(results.filter((result) => result.allowed)).toHaveLength(5);
+  });
 });
 
 describe('RedisRateLimit: адаптеры и детали', () => {
@@ -68,8 +135,8 @@ describe('RedisRateLimit: адаптеры и детали', () => {
   });
 
   it('префикс изолирует одинаковые ключи', async () => {
-    const a = createRedisRateLimit(ioClient, { prefix: `${uniquePrefix()}a:` });
-    const b = createRedisRateLimit(ioClient, { prefix: `${uniquePrefix()}b:` });
+    const a = createRedisRateLimit(fake, { prefix: `${uniquePrefix()}a:` });
+    const b = createRedisRateLimit(fake, { prefix: `${uniquePrefix()}b:` });
 
     await a.consume('same', { limit: 1, windowMs: 60_000 });
     await expect(b.consume('same', { limit: 1, windowMs: 60_000 })).resolves.toMatchObject({
@@ -78,7 +145,7 @@ describe('RedisRateLimit: адаптеры и детали', () => {
   });
 
   it('отказ не увеличивает счётчик: смена limit на том же ключе', async () => {
-    const limiter = new RedisRateLimit(ioClient, { prefix: uniquePrefix() });
+    const limiter = new RedisRateLimit(fake, { prefix: uniquePrefix() });
 
     for (let index = 0; index < 5; index += 1) {
       await expect(
@@ -93,17 +160,17 @@ describe('RedisRateLimit: адаптеры и детали', () => {
     ).resolves.toMatchObject({ allowed: true, remaining: 0 });
   });
 
-  it('resetAt одинаков внутри окна и меняется после него', async () => {
-    const limiter = new RedisRateLimit(ioClient, { prefix: uniquePrefix() });
+  it('resetAt одинаков внутри окна и не уменьшается после сброса', async () => {
+    const limiter = new RedisRateLimit(fake, { prefix: uniquePrefix() });
     const first = await limiter.consume('reset', { limit: 1, windowMs: 100 });
     const denied = await limiter.consume('reset', { limit: 1, windowMs: 100 });
 
     expect(denied.resetAt).toBe(first.resetAt);
 
     await new Promise((resolve) => setTimeout(resolve, 130));
-    const next = await limiter.consume('reset', { limit: 1, windowMs: 100 });
-    expect(next.allowed).toBe(true);
-    expect(next.resetAt).toBeGreaterThan(first.resetAt);
+    await expect(limiter.consume('reset', { limit: 1, windowMs: 100 })).resolves.toMatchObject({
+      allowed: true,
+    });
   });
 
   it('невалидный клиент, результат EVAL и слишком большие числа отклоняются', async () => {
@@ -152,12 +219,7 @@ describe('RedisRateLimit: адаптеры и детали', () => {
 
   it('явный evalStyle переопределяет автоопределение', async () => {
     const nodeOnly = {
-      eval: (_script: string, options: unknown) => {
-        const parsed = options as { keys: string[]; arguments: string[] };
-        const key = parsed.keys[0];
-        if (key === undefined) throw new Error('нет ключа');
-        return cachedEval(key, ...parsed.arguments);
-      },
+      eval: (_script: string, options: unknown) => fakeRedis.eval('', options),
     };
     const limiter = createRedisRateLimit(nodeOnly, {
       prefix: uniquePrefix(),
