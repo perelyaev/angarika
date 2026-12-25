@@ -8,6 +8,7 @@ import {
   type DeadLetterQueueHarness,
 } from '@angarika/testing';
 import { PostgresQueue, createPostgresQueue } from './queue.js';
+import { QueueAckError } from '@angarika/db';
 
 const db = new PGlite();
 const opened: PostgresQueue[] = [];
@@ -92,5 +93,236 @@ describe('PostgresQueue: валидация', () => {
     const queue = createPostgresQueue(db, { queue: nextQueue() });
     opened.push(queue);
     await expect(queue.dlqRequeue('missing')).rejects.toMatchObject({ code: 'dlq_not_found' });
+  });
+});
+
+async function waitFor(condition: () => boolean, timeoutMs = 3000): Promise<void> {
+  const started = Date.now();
+  while (!condition()) {
+    if (Date.now() - started > timeoutMs) throw new Error('waitFor timeout');
+    await new Promise<void>((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+describe('PostgresQueue: close и ack/nack', () => {
+  it('close дожидается in-flight success и не оставляет reserved', async () => {
+    const name = nextQueue();
+    const queue = createPostgresQueue(db, { queue: name, pollIntervalMs: 10 });
+    opened.push(queue);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let started = false;
+
+    await queue.enqueue('slow', 1);
+    const consumer = await queue.openConsumer(async () => {
+      started = true;
+      await gate;
+    });
+    await waitFor(() => started);
+
+    const closing = queue.close();
+    release();
+    await closing;
+    await consumer.done;
+
+    const rows = await db.query('SELECT status FROM queue_jobs WHERE queue = $1', [name]);
+    expect(rows.rows).toHaveLength(0);
+  });
+
+  it('close дожидается in-flight failure и записывает nack', async () => {
+    const name = nextQueue();
+    const queue = createPostgresQueue(db, { queue: name, pollIntervalMs: 10 });
+    opened.push(queue);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let started = false;
+
+    await queue.enqueue('failing', 1);
+    const consumer = await queue.openConsumer(async () => {
+      started = true;
+      await gate;
+      throw new Error('boom');
+    });
+    await waitFor(() => started);
+
+    const closing = queue.close();
+    release();
+    await closing;
+    await consumer.done;
+
+    const rows = await db.query(
+      'SELECT status, attempts, last_error FROM queue_jobs WHERE queue = $1',
+      [name],
+    );
+    expect(rows.rows).toMatchObject([{ status: 'queued', attempts: 1, last_error: 'boom' }]);
+  });
+
+  it('повторный close возвращает тот же promise и не висит после drain timeout', async () => {
+    const name = nextQueue();
+    const queue = createPostgresQueue(db, {
+      queue: name,
+      pollIntervalMs: 10,
+      drainTimeoutMs: 50,
+    });
+    opened.push(queue);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let started = false;
+
+    await queue.enqueue('hung', 1);
+    const consumer = await queue.openConsumer(async () => {
+      started = true;
+      await gate;
+    });
+    await waitFor(() => started);
+
+    const first = queue.close();
+    const second = queue.close();
+    expect(second).toBe(first);
+    await first;
+    release();
+    await consumer.done;
+  });
+});
+
+describe('PostgresQueue: DLQ и типы', () => {
+  it('failed_at из int8-строки приводится к number и курсор работает', async () => {
+    const failedAt = '1766550000000';
+    const pool = {
+      query: (sql: string) => {
+        if (sql.includes('FROM queue_dead_letters') && sql.includes('LIMIT')) {
+          return Promise.resolve({
+            rows: [
+              {
+                id: 'dead-1',
+                name: 'task',
+                payload: '1',
+                attempts: 1,
+                error: null,
+                failed_at: failedAt,
+              },
+            ],
+          });
+        }
+        return Promise.resolve({ rows: [] });
+      },
+    };
+    const queue = createPostgresQueue(pool, { queue: 'int8' });
+    opened.push(queue);
+
+    const page = await queue.dlqList({ limit: 1 });
+    expect(page.entries[0]?.failedAt).toBe(Number(failedAt));
+  });
+
+  it('dlqList: новые записи первыми и стабильный cursor', async () => {
+    const name = nextQueue();
+    const queue = createPostgresQueue(db, { queue: name, pollIntervalMs: 10 });
+    opened.push(queue);
+    await queue.stats(); // создаёт схему
+
+    const base = Date.now() + 1_000_000;
+    for (const [id, failedAt] of [
+      ['dead-a', base],
+      ['dead-b', base + 1],
+      ['dead-c', base + 1],
+    ] as const) {
+      await db.query(
+        `INSERT INTO queue_dead_letters (id, queue, name, payload, attempts, error, failed_at)
+         VALUES ($1, $2, 'task', '1', 1, NULL, $3)`,
+        [id, name, failedAt],
+      );
+    }
+
+    const first = await queue.dlqList({ limit: 2 });
+    expect(first.entries.map(({ id }) => id)).toEqual(['dead-c', 'dead-b']);
+    expect(first.nextCursor).toBeDefined();
+    const cursor = first.nextCursor;
+    if (cursor === undefined) throw new Error('нет cursor');
+    const second = await queue.dlqList({ limit: 2, cursor });
+    expect(second.entries.map(({ id }) => id)).toEqual(['dead-a']);
+  });
+
+  it('raw payload не роняет dlqList, а dlqRequeue даёт CannotRequeueError', async () => {
+    const name = nextQueue();
+    const queue = createPostgresQueue(db, { queue: name, pollIntervalMs: 10 });
+    opened.push(queue);
+    await queue.stats();
+    await db.query(
+      `INSERT INTO queue_dead_letters (id, queue, name, payload, attempts, error, failed_at)
+       VALUES ('raw', $1, 'task', 'not-json', 1, NULL, $2)`,
+      [name, Date.now() + 1_000_000],
+    );
+
+    const page = await queue.dlqList();
+    expect(page.entries[0]?.payload).toBe('not-json');
+    await expect(queue.dlqRequeue('raw')).rejects.toMatchObject({ code: 'raw_payload' });
+  });
+
+  it('TTL чистит DLQ без активного потребителя', async () => {
+    const name = nextQueue();
+    const now = 1_000_000;
+    const queue = createPostgresQueue(db, {
+      queue: name,
+      pollIntervalMs: 10,
+      failedTtlMs: 1_000,
+      now: () => now,
+    });
+    opened.push(queue);
+    await queue.stats();
+    await db.query(
+      `INSERT INTO queue_dead_letters (id, queue, name, payload, attempts, error, failed_at)
+       VALUES ('old', $1, 'task', '1', 1, NULL, 1000)`,
+      [name],
+    );
+
+    await expect(queue.stats()).resolves.toMatchObject({ dead: 0 });
+  });
+
+  it('delayMs требует целое число', async () => {
+    const queue = createPostgresQueue(db, { queue: nextQueue(), pollIntervalMs: 10 });
+    opened.push(queue);
+    await expect(queue.enqueue('x', 1, { delayMs: 1.5 })).rejects.toBeInstanceOf(RangeError);
+  });
+});
+
+describe('PostgresQueue: ошибки', () => {
+  it('сбой ack оборачивается в QueueAckError', async () => {
+    let claims = 0;
+    const pool = {
+      query: (sql: string) => {
+        if (sql.includes('CREATE')) return Promise.resolve({ rows: [] });
+        if (sql.includes('RETURNING job.id')) {
+          claims += 1;
+          return Promise.resolve({
+            rows: claims === 1 ? [{ id: 'task-1', name: 'n', payload: '{}', attempts: 1 }] : [],
+          });
+        }
+        if (sql.includes('id = $1 AND reserved_by = $2')) {
+          return Promise.reject(new Error('ack failed'));
+        }
+        return Promise.resolve({ rows: [] });
+      },
+    };
+    const queue = createPostgresQueue(pool, { queue: 'ack-errors', pollIntervalMs: 10 });
+    opened.push(queue);
+    let caught: unknown;
+    const consumer = await queue.openConsumer(() => undefined, {
+      onError(error) {
+        caught = error;
+      },
+    });
+
+    await waitFor(() => caught !== undefined);
+    await consumer.stop();
+    await queue.close();
+
+    expect(caught).toBeInstanceOf(QueueAckError);
+    expect(caught).toMatchObject({ operation: 'ack', taskId: 'task-1' });
   });
 });

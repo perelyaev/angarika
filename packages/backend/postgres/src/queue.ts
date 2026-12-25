@@ -10,6 +10,7 @@ import type {
   QueueStats,
   QueueTask,
 } from '@angarika/db';
+import { QueueAckError } from '@angarika/db';
 import type { PostgresQueryable } from './storage.js';
 
 const DEFAULT_QUEUE = 'default';
@@ -74,7 +75,7 @@ interface DeadRow {
   payload: string;
   attempts: number;
   error: string | null;
-  failed_at: number;
+  failed_at: number | string;
 }
 
 interface ConsumerState {
@@ -119,8 +120,13 @@ function decodeCursor(cursor: string): { failedAt: number; id: string } {
       failedAt?: unknown;
       id?: unknown;
     };
-    if (typeof parsed.failedAt !== 'number' || typeof parsed.id !== 'string')
+    if (
+      typeof parsed.failedAt !== 'number' ||
+      !Number.isSafeInteger(parsed.failedAt) ||
+      typeof parsed.id !== 'string'
+    ) {
       throw new Error('bad');
+    }
     return { failedAt: parsed.failedAt, id: parsed.id };
   } catch {
     throw new RangeError('dlqList: неверный cursor');
@@ -131,6 +137,33 @@ function deadLetterReason(error: string | null | undefined): string {
   const reason = error?.trim() ?? '';
   if (reason === '' || /^visibility timeout:/iu.test(reason)) return 'visibility-timeout';
   return reason;
+}
+
+function isTransientError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const code = 'code' in error ? error.code : undefined;
+  if (
+    code === '40001' ||
+    code === '40P01' ||
+    code === '55P03' ||
+    code === '57P01' ||
+    code === '57P02' ||
+    code === '57P03' ||
+    code === '53300' ||
+    code === '53400' ||
+    code === 'ECONNRESET' ||
+    code === 'ECONNREFUSED' ||
+    code === 'ETIMEDOUT'
+  ) {
+    return true;
+  }
+  return /connection|timeout|deadlock|locked/i.test(errorMessage(error));
+}
+
+function isDuplicateObject(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const code = 'code' in error ? error.code : undefined;
+  return code === '42P07' || code === '42710' || code === '23505';
 }
 
 /**
@@ -157,6 +190,7 @@ export class PostgresQueue implements DeadLetterQueuePort {
   readonly #ready: Promise<void>;
 
   #consumer: ConsumerState | undefined;
+  #closePromise: Promise<void> | undefined;
   #closed = false;
   #wake: (() => void) | undefined;
 
@@ -218,7 +252,7 @@ export class PostgresQueue implements DeadLetterQueuePort {
     }
 
     const delayMs = options.delayMs ?? 0;
-    if (!Number.isFinite(delayMs) || delayMs < 0) {
+    if (!Number.isSafeInteger(delayMs) || delayMs < 0) {
       throw new RangeError('Queue: delayMs должен быть >= 0');
     }
 
@@ -226,7 +260,7 @@ export class PostgresQueue implements DeadLetterQueuePort {
     if (serialized === undefined)
       throw new TypeError('Queue: payload должен быть JSON-совместимым');
 
-    const now = this.#now();
+    const now = this.#clock();
     const id = randomUUID();
     await this.#db.query(
       `INSERT INTO queue_jobs
@@ -271,6 +305,7 @@ export class PostgresQueue implements DeadLetterQueuePort {
   async stats(): Promise<PostgresQueueStats> {
     await this.#ready;
     if (this.#closed) throw new Error('Queue: очередь закрыта');
+    await this.#cleanupDead();
     const result = await this.#db.query(
       `SELECT
          COUNT(*) FILTER (WHERE status = 'queued') AS queued,
@@ -293,6 +328,7 @@ export class PostgresQueue implements DeadLetterQueuePort {
   async dlqList(options: DeadLetterListOptions = {}): Promise<DeadLetterPage> {
     await this.#ready;
     if (this.#closed) throw new Error('Queue: очередь закрыта');
+    await this.#cleanupDead();
 
     const limit =
       options.limit === undefined
@@ -303,14 +339,14 @@ export class PostgresQueue implements DeadLetterQueuePort {
     if (options.cursor !== undefined) {
       const cursor = decodeCursor(options.cursor);
       args.push(cursor.failedAt, cursor.failedAt, cursor.id);
-      after = 'AND (failed_at > $2 OR (failed_at = $3 AND id > $4))';
+      after = 'AND (failed_at < $2 OR (failed_at = $3 AND id < $4))';
     }
     args.push(limit + 1);
     const result = await this.#db.query(
       `SELECT id, name, payload, attempts, error, failed_at
        FROM queue_dead_letters
        WHERE queue = $1 ${after}
-       ORDER BY failed_at, id
+       ORDER BY failed_at DESC, id DESC
        LIMIT $${String(args.length)}`,
       args,
     );
@@ -318,14 +354,26 @@ export class PostgresQueue implements DeadLetterQueuePort {
     const rows = result.rows as unknown as DeadRow[];
     const hasMore = rows.length > limit;
     const pageRows = hasMore ? rows.slice(0, limit) : rows;
-    const entries: DeadLetter[] = pageRows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      payload: JSON.parse(row.payload) as unknown,
-      attempts: row.attempts,
-      reason: deadLetterReason(row.error),
-      failedAt: row.failed_at,
-    }));
+    const entries: DeadLetter[] = pageRows.map((row) => {
+      const failedAt = Number(row.failed_at);
+      if (!Number.isSafeInteger(failedAt)) {
+        throw new TypeError('PostgresQueue: failed_at не является целым числом');
+      }
+      let payload: unknown;
+      try {
+        payload = JSON.parse(row.payload) as unknown;
+      } catch {
+        payload = row.payload;
+      }
+      return {
+        id: row.id,
+        name: row.name,
+        payload,
+        attempts: row.attempts,
+        reason: deadLetterReason(row.error),
+        failedAt,
+      };
+    });
     const last = entries[entries.length - 1];
     return hasMore && last !== undefined
       ? { entries, nextCursor: encodeCursor(last.failedAt, last.id) }
@@ -353,28 +401,39 @@ export class PostgresQueue implements DeadLetterQueuePort {
     return { taskId };
   }
 
-  async close(): Promise<void> {
-    if (this.#closed) {
-      if (this.#consumer !== undefined) await this.#consumer.done;
-      return;
-    }
+  close(): Promise<void> {
+    if (this.#closePromise !== undefined) return this.#closePromise;
     this.#closed = true;
     this.#wake?.();
+    this.#closePromise = this.#doClose();
+    return this.#closePromise;
+  }
 
+  async #doClose(): Promise<void> {
     const consumer = this.#consumer?.done;
-    if (consumer !== undefined) {
-      await Promise.race([
-        consumer,
-        new Promise<void>((resolve) => {
-          setTimeout(resolve, this.#drainTimeoutMs).unref();
-        }),
-      ]);
-    }
-    await this.#releaseReserved();
+    if (consumer === undefined) return;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => {
+        resolve(false);
+      }, this.#drainTimeoutMs);
+      timer.unref();
+    });
+    const finished = consumer.then(
+      () => true,
+      () => true,
+    );
+    const drained = await Promise.race([finished, timeout]);
+    if (timer !== undefined) clearTimeout(timer);
+
+    // Только если handler не успел: задачи вернутся с backoff. Успешный
+    // ack/nack, дошедший после close, всё равно записывается (reserved_by).
+    if (!drained) await this.#releaseReserved();
   }
 
   async #init(): Promise<void> {
-    await this.#db.query(`
+    await this.#ddl(`
       CREATE TABLE IF NOT EXISTS queue_jobs (
         id TEXT PRIMARY KEY,
         queue TEXT NOT NULL,
@@ -391,15 +450,15 @@ export class PostgresQueue implements DeadLetterQueuePort {
         updated_at BIGINT NOT NULL
       )
     `);
-    await this.#db.query(`
+    await this.#ddl(`
       CREATE INDEX IF NOT EXISTS queue_jobs_claim
         ON queue_jobs(queue, status, available_at)
     `);
-    await this.#db.query(`
+    await this.#ddl(`
       CREATE INDEX IF NOT EXISTS queue_jobs_visibility
         ON queue_jobs(status, reserved_until)
     `);
-    await this.#db.query(`
+    await this.#ddl(`
       CREATE TABLE IF NOT EXISTS queue_dead_letters (
         id TEXT PRIMARY KEY,
         queue TEXT NOT NULL,
@@ -410,10 +469,30 @@ export class PostgresQueue implements DeadLetterQueuePort {
         failed_at BIGINT NOT NULL
       )
     `);
-    await this.#db.query(`
+    await this.#ddl(`
       CREATE INDEX IF NOT EXISTS queue_dead_letters_failed_at
         ON queue_dead_letters(failed_at)
     `);
+    await this.#cleanupDead();
+  }
+
+  /**
+   * `CREATE ... IF NOT EXISTS` в PostgreSQL не атомарен: два воркера на пустой
+   * БД могут получить duplicate key в pg_type/pg_class. Ретраим только такие
+   * ошибки, остальные пробрасываем.
+   */
+  async #ddl(sql: string): Promise<void> {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        await this.#db.query(sql);
+        return;
+      } catch (error) {
+        if (attempt >= 4 || !isDuplicateObject(error)) throw error;
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 10 * (attempt + 1));
+        });
+      }
+    }
   }
 
   async #run(
@@ -425,9 +504,12 @@ export class PostgresQueue implements DeadLetterQueuePort {
       let jobs: readonly ClaimedJob[];
       try {
         jobs = await this.#claim();
-      } catch {
-        await this.#sleep(this.#pollIntervalMs);
-        continue;
+      } catch (error) {
+        if (isTransientError(error)) {
+          await this.#sleep(this.#pollIntervalMs);
+          continue;
+        }
+        throw error;
       }
 
       if (jobs.length === 0) {
@@ -459,6 +541,12 @@ export class PostgresQueue implements DeadLetterQueuePort {
         payload: job.payload,
         attempts: job.attempts,
       });
+      this.#reportError(options, error, {
+        id: job.id,
+        name: job.name,
+        payload: job.payload,
+        attempts: job.attempts,
+      });
       return;
     }
 
@@ -466,20 +554,20 @@ export class PostgresQueue implements DeadLetterQueuePort {
       await handler(task);
     } catch (error) {
       await this.#nack(job, error, options, task);
+      this.#reportError(options, error, task);
       return;
     }
     await this.#ack(job.id, options, task);
   }
 
   async #ack(id: string, options: QueueConsumeOptions, task: QueueTask): Promise<void> {
-    if (this.#closed) return;
     try {
       await this.#db.query('DELETE FROM queue_jobs WHERE id = $1 AND reserved_by = $2', [
         id,
         this.#consumerId,
       ]);
     } catch (error) {
-      this.#reportError(options, error, task);
+      this.#reportError(options, new QueueAckError('ack', id, error), task);
     }
   }
 
@@ -489,9 +577,7 @@ export class PostgresQueue implements DeadLetterQueuePort {
     options: QueueConsumeOptions,
     task: QueueTask,
   ): Promise<void> {
-    this.#reportError(options, error, task);
-    if (this.#closed) return;
-    const now = this.#now();
+    const now = this.#clock();
 
     try {
       const result = await this.#db.query(
@@ -523,12 +609,12 @@ export class PostgresQueue implements DeadLetterQueuePort {
         );
       }
     } catch (failure) {
-      this.#reportError(options, failure, task);
+      this.#reportError(options, new QueueAckError('nack', task.id, failure), task);
     }
   }
 
   async #claim(): Promise<readonly ClaimedJob[]> {
-    const now = this.#now();
+    const now = this.#clock();
     const db = this.#db;
     await db.query(
       `INSERT INTO queue_dead_letters (id, queue, name, payload, attempts, error, failed_at)
@@ -553,10 +639,7 @@ export class PostgresQueue implements DeadLetterQueuePort {
            AND attempts < max_attempts`,
       [this.#queue, now],
     );
-    await db.query('DELETE FROM queue_dead_letters WHERE queue = $1 AND failed_at < $2', [
-      this.#queue,
-      now - this.#failedTtlMs,
-    ]);
+    await this.#cleanupDead();
 
     const result = await db.query(
       `WITH candidate AS (
@@ -583,15 +666,31 @@ export class PostgresQueue implements DeadLetterQueuePort {
     }));
   }
 
+  async #cleanupDead(): Promise<void> {
+    await this.#db.query('DELETE FROM queue_dead_letters WHERE queue = $1 AND failed_at <= $2', [
+      this.#queue,
+      this.#clock() - this.#failedTtlMs,
+    ]);
+  }
+
   async #releaseReserved(): Promise<void> {
     try {
-      await this.#db.query(
-        `UPDATE queue_jobs
-         SET status = 'queued', reserved_until = NULL, reserved_by = NULL,
-             available_at = $2, updated_at = $2
-         WHERE queue = $1 AND reserved_by = $3`,
-        [this.#queue, this.#now(), this.#consumerId],
+      const rows = await this.#db.query(
+        `SELECT id, attempts FROM queue_jobs
+         WHERE queue = $1 AND reserved_by = $2`,
+        [this.#queue, this.#consumerId],
       );
+      const now = this.#clock();
+      for (const row of rows.rows) {
+        const attempts = Number(row.attempts);
+        await this.#db.query(
+          `UPDATE queue_jobs
+           SET status = 'queued', reserved_until = NULL, reserved_by = NULL,
+               available_at = $1, updated_at = $2
+           WHERE id = $3 AND reserved_by = $4`,
+          [now + backoffDelayMs(attempts), now, String(row.id), this.#consumerId],
+        );
+      }
     } catch {
       // Задачи вернутся по visibility timeout.
     }
@@ -603,6 +702,14 @@ export class PostgresQueue implements DeadLetterQueuePort {
     } catch {
       // Колбэк не должен валить воркер.
     }
+  }
+
+  #clock(): number {
+    const now = this.#now();
+    if (!Number.isSafeInteger(now)) {
+      throw new RangeError('PostgresQueue: now() должен возвращать целые миллисекунды');
+    }
+    return now;
   }
 
   async #sleep(ms: number): Promise<void> {
