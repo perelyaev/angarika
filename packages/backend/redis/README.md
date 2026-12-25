@@ -25,7 +25,8 @@ if (!result.allowed) throw new HttpError(429, 'too_many_requests');
 - окно per-key — Redis hash `{ count, reset }`, TTL — `PEXPIRE`;
 - `EVAL` атомарен: проверка, инкремент и TTL не видны по отдельности;
 - `resetAt` — абсолютное время из `TIME` Redis, одинаковое для всех
-  запросов окна;
+  запросов окна; `rateLimit` middleware вычитает локальный `Date.now()`,
+  поэтому часы приложения и Redis должны быть синхронизированы (NTP);
 - отказ не увеличивает счётчик и не сдвигает окно;
 - префикс ключей — `angarika:ratelimit:` (переопределяется `{ prefix }`).
 

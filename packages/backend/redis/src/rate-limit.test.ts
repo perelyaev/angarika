@@ -1,40 +1,62 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import Redis from 'ioredis-mock';
 import { describeRateLimitContract } from '@angarika/testing';
-import { RedisRateLimit, createRedisRateLimit } from './rate-limit.js';
+import {
+  RATE_LIMIT_SCRIPT,
+  RedisRateLimit,
+  createRedisRateLimit,
+  type RedisRateLimitClient,
+} from './rate-limit.js';
 
 const redis = new Redis();
+
+type CachedEval = (key: string, ...args: (string | number)[]) => Promise<unknown>;
+
+// ioredis-mock компилирует EVAL при каждом вызове; defineCommand кэширует
+// скрипт и оставляет тесты с окном 100 мс быстрыми.
+redis.defineCommand('angarikaRateLimitEval', {
+  numberOfKeys: 1,
+  lua: RATE_LIMIT_SCRIPT,
+});
+const cachedEval = (
+  redis as unknown as { angarikaRateLimitEval: CachedEval }
+).angarikaRateLimitEval.bind(redis);
 
 afterAll(() => {
   redis.disconnect();
 });
 
-// ioredis-mock разделяет данные между экземплярами; у каждого теста свой
-// префикс, иначе ключ 'reset' из одного теста влияет на другой.
 let prefixSequence = 0;
 function uniquePrefix(): string {
   prefixSequence += 1;
   return `test-${String(prefixSequence)}:`;
 }
 
-describeRateLimitContract('RedisRateLimit', {
-  create: () => new RedisRateLimit(redis, { prefix: uniquePrefix() }),
-});
+const ioClient = {
+  status: 'ready',
+  eval: (_script: string, ...args: unknown[]) => {
+    const key = String(args[1]);
+    return cachedEval(key, ...(args.slice(2) as (string | number)[]));
+  },
+} as RedisRateLimitClient;
 
-interface NodeStyleOptions {
-  keys: string[];
-  arguments: string[];
-}
+const nodeClient = {
+  isOpen: true,
+  eval: (_script: string, options: unknown) => {
+    const parsed = options as { keys: string[]; arguments: string[] };
+    const key = parsed.keys[0];
+    if (key === undefined) throw new Error('нет ключа');
+    return cachedEval(key, ...parsed.arguments);
+  },
+};
+
+describeRateLimitContract('RedisRateLimit', {
+  create: () => new RedisRateLimit(ioClient, { prefix: uniquePrefix() }),
+});
 
 describe('RedisRateLimit: адаптеры и детали', () => {
   it('принимает node-redis-форму eval(script, { keys, arguments })', async () => {
-    const nodeStyle = {
-      eval: (script: string, options: unknown): Promise<unknown> => {
-        const parsed = options as NodeStyleOptions;
-        return redis.eval(script, 1, parsed.keys[0], ...parsed.arguments);
-      },
-    };
-    const limiter = createRedisRateLimit(nodeStyle, { prefix: uniquePrefix() });
+    const limiter = createRedisRateLimit(nodeClient, { prefix: uniquePrefix() });
 
     await expect(limiter.consume('key', { limit: 1, windowMs: 60_000 })).resolves.toMatchObject({
       allowed: true,
@@ -46,8 +68,8 @@ describe('RedisRateLimit: адаптеры и детали', () => {
   });
 
   it('префикс изолирует одинаковые ключи', async () => {
-    const a = createRedisRateLimit(redis, { prefix: `${uniquePrefix()}a:` });
-    const b = createRedisRateLimit(redis, { prefix: `${uniquePrefix()}b:` });
+    const a = createRedisRateLimit(ioClient, { prefix: `${uniquePrefix()}a:` });
+    const b = createRedisRateLimit(ioClient, { prefix: `${uniquePrefix()}b:` });
 
     await a.consume('same', { limit: 1, windowMs: 60_000 });
     await expect(b.consume('same', { limit: 1, windowMs: 60_000 })).resolves.toMatchObject({
@@ -56,7 +78,7 @@ describe('RedisRateLimit: адаптеры и детали', () => {
   });
 
   it('отказ не увеличивает счётчик: смена limit на том же ключе', async () => {
-    const limiter = new RedisRateLimit(redis, { prefix: uniquePrefix() });
+    const limiter = new RedisRateLimit(ioClient, { prefix: uniquePrefix() });
 
     for (let index = 0; index < 5; index += 1) {
       await expect(
@@ -72,7 +94,7 @@ describe('RedisRateLimit: адаптеры и детали', () => {
   });
 
   it('resetAt одинаков внутри окна и меняется после него', async () => {
-    const limiter = new RedisRateLimit(redis, { prefix: uniquePrefix() });
+    const limiter = new RedisRateLimit(ioClient, { prefix: uniquePrefix() });
     const first = await limiter.consume('reset', { limit: 1, windowMs: 100 });
     const denied = await limiter.consume('reset', { limit: 1, windowMs: 100 });
 
@@ -84,17 +106,57 @@ describe('RedisRateLimit: адаптеры и детали', () => {
     expect(next.resetAt).toBeGreaterThan(first.resetAt);
   });
 
-  it('невалидный клиент и результат EVAL отклоняются', async () => {
+  it('невалидный клиент, результат EVAL и слишком большие числа отклоняются', async () => {
     expect(() => new RedisRateLimit({} as never)).toThrow(TypeError);
 
     const broken = { eval: () => Promise.resolve('nope') };
     const limiter = new RedisRateLimit(broken);
     await expect(limiter.consume('x', { limit: 1, windowMs: 1000 })).rejects.toThrow(TypeError);
+
+    await expect(limiter.consume('x', { limit: 1e21, windowMs: 1000 })).rejects.toThrow(RangeError);
+    await expect(
+      limiter.consume('x', { limit: 1, windowMs: Number.MAX_SAFE_INTEGER }),
+    ).rejects.toThrow(RangeError);
   });
 
-  it('ошибки клиента пробрасываются', async () => {
-    const broken = { eval: () => Promise.reject(new Error('redis down')) };
+  it('ошибки клиента пробрасываются без retry в другой форме', async () => {
+    let calls = 0;
+    const broken = {
+      status: 'ready',
+      eval: () => {
+        calls += 1;
+        return Promise.reject(new Error('redis down'));
+      },
+    };
     const limiter = new RedisRateLimit(broken);
     await expect(limiter.consume('x', { limit: 1, windowMs: 1000 })).rejects.toThrow('redis down');
+    expect(calls).toBe(1);
+  });
+
+  it('ровно один EVAL на consume', async () => {
+    let calls = 0;
+    const client = {
+      status: 'ready',
+      eval: () => {
+        calls += 1;
+        return Promise.resolve([1, 0, Date.now() + 1000]);
+      },
+    };
+    const limiter = createRedisRateLimit(client);
+
+    await expect(limiter.consume('one', { limit: 1, windowMs: 1000 })).resolves.toMatchObject({
+      allowed: true,
+    });
+    expect(calls).toBe(1);
+  });
+
+  it('явный evalStyle переопределяет автоопределение', async () => {
+    const limiter = createRedisRateLimit(nodeClient, {
+      prefix: uniquePrefix(),
+      evalStyle: 'node-redis',
+    });
+    await expect(limiter.consume('style', { limit: 1, windowMs: 1000 })).resolves.toMatchObject({
+      allowed: true,
+    });
   });
 });

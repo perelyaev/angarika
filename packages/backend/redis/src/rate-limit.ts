@@ -4,13 +4,21 @@ import type { RateLimitOptions, RateLimitPort, RateLimitResult } from '@angarika
  * Клиент с `eval`. node-redis и ioredis вызывают EVAL по-разному; адаптер
  * определяет стиль и передаёт аргументы в нужной форме.
  */
-export interface RedisRateLimitClient {
-  eval(script: string, options: unknown, ...rest: unknown[]): Promise<unknown>;
-}
+export type RedisRateLimitClient =
+  | {
+      eval(script: string, options: { keys: string[]; arguments: string[] }): Promise<unknown>;
+    }
+  | {
+      eval(script: string, numKeys: number, ...args: (string | number)[]): Promise<unknown>;
+    };
+
+export type RedisEvalStyle = 'ioredis' | 'node-redis';
 
 export interface RedisRateLimitOptions {
   /** Префикс ключей; по умолчанию `angarika:ratelimit:`. */
   prefix?: string;
+  /** Форма EVAL; по умолчанию определяется по клиенту (ioredis/node-redis). */
+  evalStyle?: RedisEvalStyle;
 }
 
 const DEFAULT_PREFIX = 'angarika:ratelimit:';
@@ -23,7 +31,7 @@ const DEFAULT_PREFIX = 'angarika:ratelimit:';
  * `reset` — абсолютное время из `TIME` Redis, а не локальные часы: у всех
  * процессов одинаковый `resetAt`, нет джиттера от сети.
  */
-const SCRIPT = `
+export const RATE_LIMIT_SCRIPT = `
 local time = redis.call('TIME')
 -- Собираем миллисекунды строкой: некоторые Lua-VM переполняют 32-битное
 -- умножение time[1] * 1000.
@@ -55,22 +63,30 @@ end
 return {1, limit - count, reset}
 `;
 
+function detectStyle(client: RedisRateLimitClient): RedisEvalStyle {
+  const shape = client as { status?: unknown; isOpen?: unknown; isReady?: unknown };
+  if (typeof shape.status === 'string') return 'ioredis';
+  if (typeof shape.isOpen === 'boolean' || typeof shape.isReady === 'boolean') return 'node-redis';
+  return 'ioredis';
+}
+
 async function evalScript(
   client: RedisRateLimitClient,
   key: string,
   windowMs: number,
   limit: number,
+  style: RedisEvalStyle,
 ): Promise<unknown> {
-  // Сначала ioredis-форма (numKeys + args); node-redis-форма — если первая
-  // отвергнута до выполнения скрипта.
-  try {
-    return await client.eval(SCRIPT, 1, key, String(windowMs), String(limit));
-  } catch {
-    return client.eval(SCRIPT, {
-      keys: [key],
-      arguments: [String(windowMs), String(limit)],
-    });
+  const run = (
+    client.eval as unknown as (script: string, ...args: unknown[]) => Promise<unknown>
+  ).bind(client);
+  if (style === 'ioredis') {
+    return run(RATE_LIMIT_SCRIPT, 1, key, String(windowMs), String(limit));
   }
+  return run(RATE_LIMIT_SCRIPT, {
+    keys: [key],
+    arguments: [String(windowMs), String(limit)],
+  });
 }
 
 /**
@@ -82,6 +98,7 @@ async function evalScript(
 export class RedisRateLimit implements RateLimitPort {
   readonly #client: RedisRateLimitClient;
   readonly #prefix: string;
+  readonly #style: RedisEvalStyle;
 
   constructor(client: RedisRateLimitClient, options: RedisRateLimitOptions = {}) {
     if (typeof client.eval !== 'function') {
@@ -93,19 +110,31 @@ export class RedisRateLimit implements RateLimitPort {
     }
     this.#client = client;
     this.#prefix = prefix;
+    this.#style = options.evalStyle ?? detectStyle(client);
   }
 
   async consume(key: string, options: RateLimitOptions): Promise<RateLimitResult> {
     if (key === '') throw new RangeError('RateLimit: key не должен быть пустым');
-    if (!Number.isInteger(options.limit) || options.limit <= 0) {
+    if (!Number.isSafeInteger(options.limit) || options.limit <= 0) {
       throw new RangeError('RateLimit: limit должен быть положительным целым');
     }
-    if (!Number.isFinite(options.windowMs) || options.windowMs <= 0) {
+    if (
+      !Number.isFinite(options.windowMs) ||
+      options.windowMs <= 0 ||
+      !Number.isSafeInteger(Math.ceil(options.windowMs)) ||
+      !Number.isSafeInteger(Date.now() + Math.ceil(options.windowMs))
+    ) {
       throw new RangeError('RateLimit: windowMs должен быть > 0');
     }
 
     const windowMs = Math.max(1, Math.ceil(options.windowMs));
-    const raw = await evalScript(this.#client, `${this.#prefix}${key}`, windowMs, options.limit);
+    const raw = await evalScript(
+      this.#client,
+      `${this.#prefix}${key}`,
+      windowMs,
+      options.limit,
+      this.#style,
+    );
 
     if (!Array.isArray(raw) || raw.length < 3) {
       throw new TypeError('RedisRateLimit: EVAL вернул неожиданный результат');

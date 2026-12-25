@@ -34,7 +34,9 @@
     "@angarika/core": "workspace:^",
     "@angarika/testing": "workspace:^",
     "@types/node": "^26.6.11",
+    "ioredis": "^5.11.1",
     "ioredis-mock": "^9.0.0",
+    "redis": "^4.7.1",
     "typescript": "5.9.3",
     "vitest": "3.2.4"
   },
