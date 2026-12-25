@@ -503,6 +503,17 @@ async function main() {
     console.log(`changelog: запись для ${version} уже есть, не дублирую`);
   }
 
+  // Детерминированный gate: версии, golden, CHANGELOG, file:-зависимости,
+  // приватные утечки и свободная версия в registry. Без него релиз не коммитим.
+  const reviewScript = join(ROOT, 'scripts', 'release-review.mjs');
+  if (existsSync(reviewScript)) {
+    console.log('release review...');
+    execFileSync(process.execPath, [reviewScript, '--version', version, '--allow-dirty'], {
+      cwd: ROOT,
+      stdio: 'inherit',
+    });
+  }
+
   // Bump + changelog + коммит — до публикации: по этому коммиту ставится тег
   // только после того, как все пакеты реально уехали в registry.
   execFileSync('git', ['add', '-A'], { cwd: ROOT });

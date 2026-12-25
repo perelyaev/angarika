@@ -198,9 +198,15 @@ node scripts/scaffold.mjs cache --desc "Кэш на порту"
 pnpm verify                           # единый гейт: build/exports/lint/typecheck/тесты
 pnpm check:packages                   # только публичная граница (после build)
 pnpm check:naming                     # ADR 0009: имена пакетов, подпути, экспорты
+pnpm review:release --version 3.5.0   # pre-release gate (версии/golden/registry)
+pnpm review:ai 3.5.0                  # пакет для независимого AI-ревью
 node scripts/release.mjs minor        # dry-run на текущем HEAD
 node --check scripts/release.mjs
 ```
+
+Детерминированный gate встроен в `release.mjs --prepare/--publish` и в
+`Publish` workflow. AI-ревью обязательно до тега: правила и формат вердикта —
+[release-review.md](release-review.md).
 
 `verify` запускает тесты последовательно (`--workspace-concurrency=1`):
 параллельный прогон на Windows изредка роняет worker IPC (`Channel closed`),

@@ -2,6 +2,7 @@ node_modules
 .stryker-tmp
 sbom.cdx.json
 sbom/
+review-*.md
 dist
 .turbo
 .angarika/
