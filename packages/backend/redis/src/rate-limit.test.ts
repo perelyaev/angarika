@@ -151,12 +151,26 @@ describe('RedisRateLimit: адаптеры и детали', () => {
   });
 
   it('явный evalStyle переопределяет автоопределение', async () => {
-    const limiter = createRedisRateLimit(nodeClient, {
+    const nodeOnly = {
+      eval: (_script: string, options: unknown) => {
+        const parsed = options as { keys: string[]; arguments: string[] };
+        const key = parsed.keys[0];
+        if (key === undefined) throw new Error('нет ключа');
+        return cachedEval(key, ...parsed.arguments);
+      },
+    };
+    const limiter = createRedisRateLimit(nodeOnly, {
       prefix: uniquePrefix(),
       evalStyle: 'node-redis',
     });
     await expect(limiter.consume('style', { limit: 1, windowMs: 1000 })).resolves.toMatchObject({
       allowed: true,
     });
+  });
+
+  it('неизвестный evalStyle отклоняется', () => {
+    expect(() => createRedisRateLimit(ioClient, { evalStyle: 'other' as never })).toThrow(
+      RangeError,
+    );
   });
 });

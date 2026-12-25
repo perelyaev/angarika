@@ -111,7 +111,7 @@ hand; regenerate with `node scripts/api-reference.mjs --update`.
 
 | Subpath | Runtime | Types |
 | --- | --- | --- |
-| `.` | `RedisRateLimit`, `createRedisRateLimit` | `RedisRateLimitClient`, `RedisRateLimitOptions` |
+| `.` | `RedisRateLimit`, `createRedisRateLimit` | `RedisEvalStyle`, `RedisRateLimitClient`, `RedisRateLimitOptions` |
 
 ## @angarika/render
 

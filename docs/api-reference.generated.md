@@ -111,7 +111,7 @@
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `RedisRateLimit`, `createRedisRateLimit` | `RedisRateLimitClient`, `RedisRateLimitOptions` |
+| `.` | `RedisRateLimit`, `createRedisRateLimit` | `RedisEvalStyle`, `RedisRateLimitClient`, `RedisRateLimitOptions` |
 
 ## @angarika/render
 

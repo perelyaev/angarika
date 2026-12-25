@@ -25,7 +25,7 @@ const DEFAULT_PREFIX = 'angarika:ratelimit:';
 
 /**
  * Одно окно = Redis hash `{ count, reset }`. Скрипт атомарен: проверка лимита,
- * инкремент и `PEXPIREAT` не видны другим клиентам по отдельности. Отказ не
+ * инкремент и `PEXPIRE` не видны другим клиентам по отдельности. Отказ не
  * меняет hash, поэтому счётчик и `resetAt` совпадают с MemoryRateLimit.
  *
  * `reset` — абсолютное время из `TIME` Redis, а не локальные часы: у всех
@@ -107,6 +107,14 @@ export class RedisRateLimit implements RateLimitPort {
     const prefix = options.prefix ?? DEFAULT_PREFIX;
     if (typeof prefix !== 'string') {
       throw new TypeError('RedisRateLimit: prefix должен быть строкой');
+    }
+    const requestedStyle = options.evalStyle as unknown as string | undefined;
+    if (
+      requestedStyle !== undefined &&
+      requestedStyle !== 'ioredis' &&
+      requestedStyle !== 'node-redis'
+    ) {
+      throw new RangeError('RedisRateLimit: evalStyle должен быть ioredis или node-redis');
     }
     this.#client = client;
     this.#prefix = prefix;

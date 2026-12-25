@@ -42,6 +42,14 @@ import { createRedisRateLimit } from '@angarika/redis';
 const limiter = createRedisRateLimit(new Redis(process.env.REDIS_URL));
 ```
 
+Форма определяется автоматически: строка `status` — ioredis, booleans
+`isOpen`/`isReady` — node-redis, иначе ioredis. Для обёрток и нестандартных
+клиентов задайте явно:
+
+```ts
+const limiter = createRedisRateLimit(client, { evalStyle: 'node-redis' });
+```
+
 ## Ограничения
 
 - **fixed window**: до 2× лимита на стыке окон — свойство профиля, а не

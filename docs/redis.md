@@ -25,6 +25,10 @@ const result = await limiter.consume(`ip:${ctx.ip}`, {
 app.use(rateLimit({ port: limiter, limit: 60, windowMs: 60_000 }));
 ```
 
+Форма `EVAL` определяется по клиенту: `status: string` — ioredis,
+`isOpen`/`isReady: boolean` — node-redis, иначе ioredis. Обёрткам можно задать
+явно: `createRedisRateLimit(client, { evalStyle: 'node-redis' })`.
+
 ## Гарантии
 
 - окно хранится в Redis hash (`count`, `reset`); `EVAL` одной операцией
