@@ -160,7 +160,7 @@ describe('RedisRateLimit: адаптеры и детали', () => {
     ).resolves.toMatchObject({ allowed: true, remaining: 0 });
   });
 
-  it('resetAt одинаков внутри окна и не уменьшается после сброса', async () => {
+  it('resetAt стабилен внутри окна, после окна снова allowed', async () => {
     const limiter = new RedisRateLimit(fake, { prefix: uniquePrefix() });
     const first = await limiter.consume('reset', { limit: 1, windowMs: 100 });
     const denied = await limiter.consume('reset', { limit: 1, windowMs: 100 });
