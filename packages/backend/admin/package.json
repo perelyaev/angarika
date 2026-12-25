@@ -1,6 +1,6 @@
 {
   "name": "@angarika/admin",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "private": false,
   "description": "Admin API Angarika: браузерный контракт, серверная feature, сессии, команды, манифест и аудит",
   "license": "MIT",
@@ -33,8 +33,8 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@angarika/core": "^3.3.0",
-    "@angarika/settings": "^3.3.0"
+    "@angarika/core": "^3.4.0",
+    "@angarika/settings": "^3.4.0"
   },
   "peerDependenciesMeta": {
     "@angarika/core": {

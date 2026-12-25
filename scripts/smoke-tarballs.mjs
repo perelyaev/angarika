@@ -303,6 +303,7 @@ if (typeof createPostgresStorage !== 'function') throw new Error('postgres: не
 if (typeof PostgresStorage !== 'function') throw new Error('postgres: нет PostgresStorage');
     `,
     ['@angarika/postgres'],
+    ['@angarika/postgres', '@angarika/db'],
   );
 
   smoke(
