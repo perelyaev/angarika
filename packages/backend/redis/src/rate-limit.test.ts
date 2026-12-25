@@ -1,79 +1,41 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
+import Redis from 'ioredis-mock';
 import { describeRateLimitContract } from '@angarika/testing';
 import { RedisRateLimit, createRedisRateLimit } from './rate-limit.js';
 
-interface Entry {
-  count: number;
-  expiresAt: number | null;
-}
+const redis = new Redis();
 
-/** Минимальный Redis с нужными командами и реальным TTL. */
-class FakeRedis {
-  readonly items = new Map<string, Entry>();
+afterAll(() => {
+  redis.disconnect();
+});
 
-  #entry(key: string): Entry {
-    const existing = this.items.get(key);
-    if (existing !== undefined && existing.expiresAt !== null && existing.expiresAt <= Date.now()) {
-      this.items.delete(key);
-    }
-    let entry = this.items.get(key);
-    if (entry === undefined) {
-      entry = { count: 0, expiresAt: null };
-      this.items.set(key, entry);
-    }
-    return entry;
-  }
-
-  incrBy(key: string, increment: number): Promise<number> {
-    const entry = this.#entry(key);
-    entry.count += increment;
-    return Promise.resolve(entry.count);
-  }
-
-  decrBy(key: string, decrement: number): Promise<number> {
-    const entry = this.#entry(key);
-    entry.count -= decrement;
-    return Promise.resolve(entry.count);
-  }
-
-  pExpire(key: string, ms: number): Promise<boolean> {
-    this.#entry(key).expiresAt = Date.now() + ms;
-    return Promise.resolve(true);
-  }
-
-  pTTL(key: string): Promise<number> {
-    const entry = this.#entry(key);
-    if (entry.expiresAt === null) return Promise.resolve(-1);
-    return Promise.resolve(Math.max(0, entry.expiresAt - Date.now()));
-  }
-}
-
-/** ioredis-подобные имена методов. */
-class LowercaseRedis extends FakeRedis {
-  incrby(key: string, increment: number): Promise<number> {
-    return this.incrBy(key, increment);
-  }
-
-  decrby(key: string, decrement: number): Promise<number> {
-    return this.decrBy(key, decrement);
-  }
-
-  pexpire(key: string, ms: number): Promise<boolean> {
-    return this.pExpire(key, ms);
-  }
-
-  pttl(key: string): Promise<number> {
-    return this.pTTL(key);
-  }
+// ioredis-mock разделяет данные между экземплярами; у каждого теста свой
+// префикс, иначе ключ 'reset' из одного теста влияет на другой.
+let prefixSequence = 0;
+function uniquePrefix(): string {
+  prefixSequence += 1;
+  return `test-${String(prefixSequence)}:`;
 }
 
 describeRateLimitContract('RedisRateLimit', {
-  create: () => new RedisRateLimit(new FakeRedis()),
+  create: () => new RedisRateLimit(redis, { prefix: uniquePrefix() }),
 });
 
+interface NodeStyleOptions {
+  keys: string[];
+  arguments: string[];
+}
+
 describe('RedisRateLimit: адаптеры и детали', () => {
-  it('принимает ioredis-имена incrby/pexpire/pttl', async () => {
-    const limiter = new RedisRateLimit(new LowercaseRedis());
+  it('принимает node-redis-форму eval(script, { keys, arguments })', async () => {
+    const nodeStyle = {
+      eval: (script: string, options: unknown): Promise<unknown> => {
+        const parsed = options as NodeStyleOptions;
+        return redis.eval(script, 1, parsed.keys[0], ...parsed.arguments);
+      },
+    };
+    const limiter = createRedisRateLimit(nodeStyle, { prefix: uniquePrefix() });
+
     await expect(limiter.consume('key', { limit: 1, windowMs: 60_000 })).resolves.toMatchObject({
       allowed: true,
       remaining: 0,
@@ -84,9 +46,8 @@ describe('RedisRateLimit: адаптеры и детали', () => {
   });
 
   it('префикс изолирует одинаковые ключи', async () => {
-    const redis = new FakeRedis();
-    const a = createRedisRateLimit(redis, { prefix: 'a:' });
-    const b = createRedisRateLimit(redis, { prefix: 'b:' });
+    const a = createRedisRateLimit(redis, { prefix: `${uniquePrefix()}a:` });
+    const b = createRedisRateLimit(redis, { prefix: `${uniquePrefix()}b:` });
 
     await a.consume('same', { limit: 1, windowMs: 60_000 });
     await expect(b.consume('same', { limit: 1, windowMs: 60_000 })).resolves.toMatchObject({
@@ -94,23 +55,8 @@ describe('RedisRateLimit: адаптеры и детали', () => {
     });
   });
 
-  it('чинит отсутствующий TTL после падения между INCR и PEXPIRE', async () => {
-    const redis = new FakeRedis();
-    const limiter = new RedisRateLimit(redis);
-    await redis.incrBy('angarika:ratelimit:repair', 1);
-
-    const result = await limiter.consume('repair', { limit: 5, windowMs: 60_000 });
-    expect(result.allowed).toBe(true);
-    expect(result.resetAt).toBeGreaterThan(Date.now());
-    await expect(redis.pTTL('angarika:ratelimit:repair')).resolves.toBeGreaterThan(0);
-  });
-
-  it('невалидный клиент отклоняется', () => {
-    expect(() => new RedisRateLimit({})).toThrow(TypeError);
-  });
-
   it('отказ не увеличивает счётчик: смена limit на том же ключе', async () => {
-    const limiter = new RedisRateLimit(new FakeRedis());
+    const limiter = new RedisRateLimit(redis, { prefix: uniquePrefix() });
 
     for (let index = 0; index < 5; index += 1) {
       await expect(
@@ -120,19 +66,35 @@ describe('RedisRateLimit: адаптеры и детали', () => {
     await expect(
       limiter.consume('limit-change', { limit: 5, windowMs: 60_000 }),
     ).resolves.toMatchObject({ allowed: false });
-
     await expect(
       limiter.consume('limit-change', { limit: 6, windowMs: 60_000 }),
     ).resolves.toMatchObject({ allowed: true, remaining: 0 });
   });
 
+  it('resetAt одинаков внутри окна и меняется после него', async () => {
+    const limiter = new RedisRateLimit(redis, { prefix: uniquePrefix() });
+    const first = await limiter.consume('reset', { limit: 1, windowMs: 100 });
+    const denied = await limiter.consume('reset', { limit: 1, windowMs: 100 });
+
+    expect(denied.resetAt).toBe(first.resetAt);
+
+    await new Promise((resolve) => setTimeout(resolve, 130));
+    const next = await limiter.consume('reset', { limit: 1, windowMs: 100 });
+    expect(next.allowed).toBe(true);
+    expect(next.resetAt).toBeGreaterThan(first.resetAt);
+  });
+
+  it('невалидный клиент и результат EVAL отклоняются', async () => {
+    expect(() => new RedisRateLimit({} as never)).toThrow(TypeError);
+
+    const broken = { eval: () => Promise.resolve('nope') };
+    const limiter = new RedisRateLimit(broken);
+    await expect(limiter.consume('x', { limit: 1, windowMs: 1000 })).rejects.toThrow(TypeError);
+  });
+
   it('ошибки клиента пробрасываются', async () => {
-    class BrokenRedis extends FakeRedis {
-      override incrBy(): Promise<number> {
-        return Promise.reject(new Error('redis down'));
-      }
-    }
-    const limiter = new RedisRateLimit(new BrokenRedis());
+    const broken = { eval: () => Promise.reject(new Error('redis down')) };
+    const limiter = new RedisRateLimit(broken);
     await expect(limiter.consume('x', { limit: 1, windowMs: 1000 })).rejects.toThrow('redis down');
   });
 });

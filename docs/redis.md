@@ -1,8 +1,7 @@
 # Redis: RateLimitPort
 
 `@angarika/redis` — fixed-window rate limit в Redis. Пакет не зависит от
-Redis-драйвера: принимает node-redis v4 (`incrBy/decrBy/pExpire/pTTL`) или
-ioredis (`incrby/decrby/pexpire/pttl`).
+Redis-драйвера: принимает node-redis v4 и ioredis через `eval`.
 
 ## Подключение
 
@@ -28,12 +27,11 @@ app.use(rateLimit({ port: limiter, limit: 60, windowMs: 60_000 }));
 
 ## Гарантии
 
-- `INCR`/`DECR` атомарны; `PEXPIRE` ставится только на первом запросе окна,
-  отказ компенсируется `DECR`.
-- `resetAt = now + PTTL` (приближён: TTL и локальные часы дают джиттер);
-  отказ не сбрасывает окно.
-- Если процесс упал между `INCR` и `PEXPIRE`, следующий запрос увидит
-  `PTTL = -1` и поставит TTL сам — окно сдвинется на эти миллисекунды.
+- окно хранится в Redis hash (`count`, `reset`); `EVAL` одной операцией
+  проверяет лимит, инкрементирует и ставит TTL.
+- `resetAt` — абсолютное время из `TIME` Redis; одинаково для всех запросов
+  окна, без джиттера локальных часов.
+- Отказ не увеличивает счётчик и не сдвигает окно.
 - Префикс — `angarika:ratelimit:`; переопределяется `{ prefix }`.
 - Общий счётчик для всех процессов приложения в одном Redis.
 
@@ -43,5 +41,5 @@ app.use(rateLimit({ port: limiter, limit: 60, windowMs: 60_000 }));
   отдельное решение.
 - Клиент принадлежит приложению: адаптер не подключается и не закрывает
   соединение.
-- При недоступном Redis `consume` отклоняется; fail-open/fail-closed
-  выбирает приложение.
+- При недоступном Redis поведение зависит от клиента (offline-очередь и
+  ретраи ioredis); fail-open/fail-closed выбирает приложение.

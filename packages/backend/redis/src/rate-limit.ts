@@ -1,80 +1,98 @@
 import type { RateLimitOptions, RateLimitPort, RateLimitResult } from '@angarika/core';
 
 /**
- * Клиент Redis в форме node-redis (`incrBy/pExpire/pTTL`) или ioredis
- * (`incrby/pexpire/pttl`). Адаптер не тянет ни один драйвер в зависимости.
+ * Клиент с `eval`. node-redis и ioredis вызывают EVAL по-разному; адаптер
+ * определяет стиль и передаёт аргументы в нужной форме.
  */
 export interface RedisRateLimitClient {
-  readonly incrBy?: (key: string, increment: number) => Promise<number>;
-  readonly incrby?: (key: string, increment: number) => Promise<number>;
-  readonly decrBy?: (key: string, decrement: number) => Promise<number>;
-  readonly decrby?: (key: string, decrement: number) => Promise<number>;
-  readonly pExpire?: (key: string, ms: number) => Promise<boolean | number>;
-  readonly pexpire?: (key: string, ms: number) => Promise<boolean | number>;
-  readonly pTTL?: (key: string) => Promise<number>;
-  readonly pttl?: (key: string) => Promise<number>;
+  eval(script: string, options: unknown, ...rest: unknown[]): Promise<unknown>;
 }
 
 export interface RedisRateLimitOptions {
   /** Префикс ключей; по умолчанию `angarika:ratelimit:`. */
   prefix?: string;
-  /** Источник времени для детерминированных тестов. */
-  now?: () => number;
-}
-
-interface Commands {
-  incr: (key: string, increment: number) => Promise<number>;
-  decr: (key: string, decrement: number) => Promise<number>;
-  expire: (key: string, ms: number) => Promise<unknown>;
-  ttl: (key: string) => Promise<number>;
 }
 
 const DEFAULT_PREFIX = 'angarika:ratelimit:';
 
-function resolveCommands(client: RedisRateLimitClient): Commands {
-  const incr = client.incrBy ?? client.incrby;
-  const decr = client.decrBy ?? client.decrby;
-  const expire = client.pExpire ?? client.pexpire;
-  const ttl = client.pTTL ?? client.pttl;
+/**
+ * Одно окно = Redis hash `{ count, reset }`. Скрипт атомарен: проверка лимита,
+ * инкремент и `PEXPIREAT` не видны другим клиентам по отдельности. Отказ не
+ * меняет hash, поэтому счётчик и `resetAt` совпадают с MemoryRateLimit.
+ *
+ * `reset` — абсолютное время из `TIME` Redis, а не локальные часы: у всех
+ * процессов одинаковый `resetAt`, нет джиттера от сети.
+ */
+const SCRIPT = `
+local time = redis.call('TIME')
+-- Собираем миллисекунды строкой: некоторые Lua-VM переполняют 32-битное
+-- умножение time[1] * 1000.
+local now = tonumber(time[1] .. string.format('%03d', math.floor(tonumber(time[2]) / 1000)))
+local window = tonumber(ARGV[1])
+local limit = tonumber(ARGV[2])
 
-  if (incr === undefined || decr === undefined || expire === undefined || ttl === undefined) {
-    throw new TypeError(
-      'RedisRateLimit: клиент должен поддерживать incrBy/incrby, decrBy/decrby, pExpire/pexpire и pTTL/pttl',
-    );
+local values = redis.call('HMGET', KEYS[1], 'count', 'reset')
+local count = tonumber(values[1]) or 0
+local reset = tonumber(values[2])
+local fresh = reset == nil or now >= reset
+
+if fresh then
+  count = 0
+  reset = now + window
+end
+
+if count >= limit then
+  return {0, 0, reset}
+end
+
+count = count + 1
+redis.call('HSET', KEYS[1], 'count', count, 'reset', reset)
+if fresh then
+  -- Относительный TTL: реальный Redis принимает большие PEXPIREAT, но
+  -- некоторые Lua-VM теряют точность на больших числах.
+  redis.call('PEXPIRE', KEYS[1], window)
+end
+return {1, limit - count, reset}
+`;
+
+async function evalScript(
+  client: RedisRateLimitClient,
+  key: string,
+  windowMs: number,
+  limit: number,
+): Promise<unknown> {
+  // Сначала ioredis-форма (numKeys + args); node-redis-форма — если первая
+  // отвергнута до выполнения скрипта.
+  try {
+    return await client.eval(SCRIPT, 1, key, String(windowMs), String(limit));
+  } catch {
+    return client.eval(SCRIPT, {
+      keys: [key],
+      arguments: [String(windowMs), String(limit)],
+    });
   }
-
-  return {
-    incr: incr.bind(client),
-    decr: decr.bind(client),
-    expire: expire.bind(client),
-    ttl: ttl.bind(client),
-  };
 }
 
 /**
  * Fixed-window rate limit в Redis.
  *
- * `INCR`/`DECR` атомарны. `PEXPIRE` ставится только на первом запросе окна;
- * если процесс упал между `INCR` и `PEXPIRE`, следующий запрос увидит
- * `PTTL = -1` и поставит TTL сам. Отказ компенсируется `DECR`, поэтому
- * счётчик и семантика совпадают с MemoryRateLimit.
- *
- * Отказ не сбрасывает окно: счётчик продолжает расти до истечения TTL, а
- * `resetAt` остаётся временем конца окна.
+ * Один `EVAL` на запрос; отдельного `INCR`/`PEXPIRE`/`PTTL` нет. Окно живёт
+ * до `reset`; при отказе hash не меняется.
  */
 export class RedisRateLimit implements RateLimitPort {
-  readonly #commands: Commands;
+  readonly #client: RedisRateLimitClient;
   readonly #prefix: string;
-  readonly #now: () => number;
 
   constructor(client: RedisRateLimitClient, options: RedisRateLimitOptions = {}) {
+    if (typeof client.eval !== 'function') {
+      throw new TypeError('RedisRateLimit: клиент должен поддерживать eval');
+    }
     const prefix = options.prefix ?? DEFAULT_PREFIX;
     if (typeof prefix !== 'string') {
       throw new TypeError('RedisRateLimit: prefix должен быть строкой');
     }
-    this.#commands = resolveCommands(client);
+    this.#client = client;
     this.#prefix = prefix;
-    this.#now = options.now ?? Date.now;
   }
 
   async consume(key: string, options: RateLimitOptions): Promise<RateLimitResult> {
@@ -86,26 +104,25 @@ export class RedisRateLimit implements RateLimitPort {
       throw new RangeError('RateLimit: windowMs должен быть > 0');
     }
 
-    const redisKey = `${this.#prefix}${key}`;
     const windowMs = Math.max(1, Math.ceil(options.windowMs));
-    const count = await this.#commands.incr(redisKey, 1);
+    const raw = await evalScript(this.#client, `${this.#prefix}${key}`, windowMs, options.limit);
 
-    if (count === 1) await this.#commands.expire(redisKey, windowMs);
+    if (!Array.isArray(raw) || raw.length < 3) {
+      throw new TypeError('RedisRateLimit: EVAL вернул неожиданный результат');
+    }
+    const allowed = Number(raw[0]);
+    const remaining = Number(raw[1]);
+    const resetAt = Number(raw[2]);
 
-    let ttl = await this.#commands.ttl(redisKey);
-    if (!Number.isFinite(ttl) || ttl < 0) {
-      await this.#commands.expire(redisKey, windowMs);
-      ttl = windowMs;
+    if (
+      !Number.isSafeInteger(allowed) ||
+      !Number.isSafeInteger(remaining) ||
+      !Number.isSafeInteger(resetAt)
+    ) {
+      throw new TypeError('RedisRateLimit: EVAL вернул нечисловые поля');
     }
 
-    const resetAt = this.#now() + ttl;
-    if (count > options.limit) {
-      // Вернуть счётчик: контракт требует, чтобы отказ не увеличивал окно.
-      await this.#commands.decr(redisKey, 1);
-      return { allowed: false, remaining: 0, resetAt };
-    }
-
-    return { allowed: true, remaining: options.limit - count, resetAt };
+    return { allowed: allowed === 1, remaining, resetAt };
   }
 }
 
