@@ -298,9 +298,10 @@ if (typeof button !== 'string' || !button.includes("import './ui.css';")) {
   smoke(
     'postgres-import',
     `
-import { createPostgresStorage, PostgresStorage } from '@angarika/postgres';
+import { createPostgresStorage, createPostgresMigrationStore, PostgresStorage } from '@angarika/postgres';
 if (typeof createPostgresStorage !== 'function') throw new Error('postgres: нет createPostgresStorage');
 if (typeof PostgresStorage !== 'function') throw new Error('postgres: нет PostgresStorage');
+if (typeof createPostgresMigrationStore !== 'function') throw new Error('postgres: нет createPostgresMigrationStore');
     `,
     ['@angarika/postgres'],
     ['@angarika/postgres', '@angarika/db'],

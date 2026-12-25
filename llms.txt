@@ -71,7 +71,7 @@
 - [@angarika/mcp](https://www.npmjs.com/package/@angarika/mcp): MCP-инструменты из IR Angarika: JSON-RPC over stdio
 - [@angarika/node](https://www.npmjs.com/package/@angarika/node): Node-транспорт для Angarika: node:http поверх стандартных Request/Response и раздача статики
 - [@angarika/openapi](https://www.npmjs.com/package/@angarika/openapi): Генератор OpenAPI 3.1 из инспекции роутов Angarika (IR)
-- [@angarika/postgres](https://www.npmjs.com/package/@angarika/postgres): PostgreSQL адаптер Angarika: KV-хранилище StoragePort поверх пула pg или PGlite
+- [@angarika/postgres](https://www.npmjs.com/package/@angarika/postgres): PostgreSQL адаптеры Angarika: KV-хранилище StoragePort и журнал миграций MigrationStore
 - [@angarika/pwa](https://www.npmjs.com/package/@angarika/pwa): PWA для Angarika: манифест и service worker из cache-режимов страниц
 - [@angarika/react](https://www.npmjs.com/package/@angarika/react): React-адаптеры Angarika: провайдер клиента, useQuery и useMutation с AbortSignal
 - [@angarika/render](https://www.npmjs.com/package/@angarika/render): SSR-рендер страниц Angarika: createPageHandler, layouts, markdown и сборка app/ через esbuild/marked

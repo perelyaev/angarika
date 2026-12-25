@@ -7,6 +7,8 @@ import type { StoragePort, StorageSetOptions } from '@angarika/db';
  */
 export interface PostgresQueryable {
   query(text: string, values?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
+  /** Выполнить несколько SQL-стейтментов; есть у PGlite, у pg-клиента — query. */
+  exec?(sql: string): Promise<unknown>;
 }
 
 export interface PostgresStorageOptions {

@@ -1,7 +1,7 @@
 # PostgreSQL: StoragePort
 
-`@angarika/postgres` — адаптер `StoragePort` поверх PostgreSQL. Пакет не
-зависит от `pg`: принимает любой пул со структурным
+`@angarika/postgres` — адаптеры `StoragePort` и `MigrationStore` поверх
+PostgreSQL. Пакет не зависит от `pg`: принимает любой пул со структурным
 `query(text, values)`, поэтому подходят `pg.Pool`, PGlite и обёртки над
 существующим клиентом.
 
@@ -46,8 +46,26 @@ lower_snake_case до 63 символов.
   `get`/`has`/`keys`, физическая чистка — `sweep()` или внешний cron.
 - Пул принадлежит приложению: пакет не закрывает его и не управляет
   транзакциями.
-- Это только `StoragePort`; очередь и журнал миграций остаются в
-  `@angarika/sqlite` до отдельных PostgreSQL-адаптеров.
+- Очередь остаётся в `@angarika/sqlite`/`@angarika/db` до отдельного
+  PostgreSQL-адаптера.
+
+## Миграции
+
+```ts
+import { createPostgresMigrationStore } from '@angarika/postgres';
+
+const store = createPostgresMigrationStore(pool);
+await store.setup();
+
+const runner = new MigrationRunner({ store, migrations });
+await runner.migrate();
+```
+
+Журнал живёт в `_angarika_migrations` (переопределяется `{ table }`).
+`transaction()` берёт отдельное соединение через `pool.connect()`, если пул
+это умеет (`pg.Pool`); PGlite использует единственную сессию. Внутри
+транзакции SQL миграции, `record` и `remove` фиксируются вместе; ошибка
+откатывает и DDL.
 
 ## Тесты
 

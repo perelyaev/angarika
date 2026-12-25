@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### feat
+
+- **postgres**: `MigrationStore` — журнал `_angarika_migrations`, транзакция
+  на отдельном соединении `pg.Pool`/PGlite, откат DDL и записей вместе;
+  контракт `describeMigrationStoreContract` на PGlite
+
 ## [3.4.0] - 2026-12-25
 
 ### feat

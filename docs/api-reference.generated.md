@@ -92,7 +92,7 @@
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `PostgresStorage`, `createPostgresStorage` | `PostgresQueryable`, `PostgresStorageOptions` |
+| `.` | `MIGRATIONS_TABLE`, `PostgresMigrationStore`, `PostgresStorage`, `createPostgresMigrationStore`, `createPostgresStorage` | `PostgresMigrationStoreOptions`, `PostgresQueryable`, `PostgresStorageOptions`, `PostgresTransactionalPool` |
 
 ## @angarika/pwa
 
