@@ -32,10 +32,10 @@
   },
   "devDependencies": {
     "@angarika/testing": "workspace:^",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "tsx": "^4.23.16",
     "typescript": "5.9.3",
-    "vitest": "3.2.4"
+    "vitest": "3.2.7"
   },
   "repository": {
     "type": "git",
