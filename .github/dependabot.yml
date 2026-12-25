@@ -32,6 +32,23 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: '@types/react-dom'
         update-types: ['version-update:semver-major']
+      # Мажоры инструментов ломают сборку (TypeScript 7 не содержит
+      # VariableDeclaration/createSourceFile, Vitest 5, Hono 5). Обновляем
+      # отдельными миграциями, а не групповым PR.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      - dependency-name: typescript-eslint
+        update-types: ['version-update:semver-major']
+      - dependency-name: vitest
+        update-types: ['version-update:semver-major']
+      - dependency-name: hono
+        update-types: ['version-update:semver-major']
+      - dependency-name: fastify
+        update-types: ['version-update:semver-major']
+      - dependency-name: eslint
+        update-types: ['version-update:semver-major']
+      - dependency-name: prettier
+        update-types: ['version-update:semver-major']
 
   # Actions в workflow тоже обновляются: пины по SHA не мешают Dependabot
   # предлагать новые версии.
