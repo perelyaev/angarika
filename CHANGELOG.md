@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### feat
+
+- **postgres**: новый пакет `@angarika/postgres` — `StoragePort` поверх
+  PostgreSQL (`pg.Pool`, PGlite или любой структурный `query`), JSON round-trip,
+  TTL, `sweep`, `COLLATE "C"` для порядка ключей; контракт проверяется на PGlite
+
 ## [3.3.0] - 2026-12-24
 
 ### feat

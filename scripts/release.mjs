@@ -60,6 +60,8 @@ const PUBLISH_ORDER = [
   '@angarika/mail',
   // SQLite-адаптеры зависят от контрактов @angarika/db.
   '@angarika/sqlite',
+  // PostgreSQL-адаптер тоже зависит только от контрактов @angarika/db.
+  '@angarika/postgres',
   '@angarika/admin',
   '@angarika/console',
   '@angarika/blocks',

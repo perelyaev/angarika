@@ -90,13 +90,14 @@ process.on('SIGTERM', () => {
 | `@angarika/mail`      | `MailPort` and SMTP submission client                                                         |
 | `@angarika/db`        | `StoragePort`, `QueuePort`, memory adapters, migrations; `./feature` for queue-worker binding |
 | `@angarika/sqlite`    | SQLite adapters on `node:sqlite`: queue, KV storage, migrations                               |
+| `@angarika/postgres`  | PostgreSQL `StoragePort` adapter over `pg.Pool`/PGlite (no driver dependency)                 |
 | `@angarika/settings`  | Typed non-secret runtime settings: Standard Schema, versions, SQLite/memory stores            |
 | `@angarika/admin`     | Admin API contract and server feature: owner sessions, CSRF, commands, manifest, audit        |
 | `@angarika/console`   | Prebuilt static React SPA for the local Admin API console                                     |
 | `create-angarika`     | Project scaffolder (`npm create angarika`)                                                    |
 | `@angarika/cli`       | `angarika` CLI: IR, `make:*`, `generate:*`, `add render` / `add pwa`, doctor, dev/build/start |
 
-The release pipeline has **22** packages: 21 under `@angarika/*` plus
+The release pipeline has **23** packages: 22 under `@angarika/*` plus
 `create-angarika`, which is unscoped.
 
 ## Routes and validation

@@ -88,6 +88,12 @@ hand; regenerate with `node scripts/api-reference.mjs --update`.
 | --- | --- | --- |
 | `.` | `generateOpenApi` | `JsonSchema`, `OpenApiDocument`, `OpenApiInfo`, `OpenApiOptions`, `OpenApiServer` |
 
+## @angarika/postgres
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `PostgresStorage`, `createPostgresStorage` | `PostgresQueryable`, `PostgresStorageOptions` |
+
 ## @angarika/pwa
 
 | Subpath | Runtime | Types |

@@ -131,6 +131,7 @@ const AUTONOMOUS = new Map([
   ['@angarika/auth', []],
   ['@angarika/mail', []],
   ['@angarika/sqlite', ['@angarika/db']],
+  ['@angarika/postgres', ['@angarika/db']],
   ['@angarika/testing', []],
   ['@angarika/pwa', []],
   ['@angarika/react', []],

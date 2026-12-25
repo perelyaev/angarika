@@ -88,6 +88,12 @@
 | --- | --- | --- |
 | `.` | `generateOpenApi` | `JsonSchema`, `OpenApiDocument`, `OpenApiInfo`, `OpenApiOptions`, `OpenApiServer` |
 
+## @angarika/postgres
+
+| Подпуть | Runtime | Типы |
+| --- | --- | --- |
+| `.` | `PostgresStorage`, `createPostgresStorage` | `PostgresQueryable`, `PostgresStorageOptions` |
+
 ## @angarika/pwa
 
 | Подпуть | Runtime | Типы |

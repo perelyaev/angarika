@@ -20,12 +20,13 @@ API (см. `pnpm check:packages`).
 
 ## Возможности и адаптеры
 
-| Пакет              | Публичные точки входа | Назначение                                                                                               |
-| ------------------ | --------------------- | -------------------------------------------------------------------------------------------------------- |
-| `@angarika/db`     | `.`, `./feature`      | `StoragePort`, `QueuePort`, memory-адаптеры, `MigrationRunner`; `./feature` — `createQueueWorkerFeature` |
-| `@angarika/sqlite` | `.`                   | `createQueue`, `createStorage`, `createMigrationStore`; SQLite-адаптеры на `node:sqlite`                 |
-| `@angarika/mail`   | `.`                   | `MailPort`, `MailMessage` и SMTP-отправка                                                                |
-| `@angarika/auth`   | `.`                   | JWT HS256 (`createJwtAuth`, `signJwt`, `verifyJwt`) и base64url-утилиты                                  |
+| Пакет                | Публичные точки входа | Назначение                                                                                               |
+| -------------------- | --------------------- | -------------------------------------------------------------------------------------------------------- |
+| `@angarika/db`       | `.`, `./feature`      | `StoragePort`, `QueuePort`, memory-адаптеры, `MigrationRunner`; `./feature` — `createQueueWorkerFeature` |
+| `@angarika/sqlite`   | `.`                   | `createQueue`, `createStorage`, `createMigrationStore`; SQLite-адаптеры на `node:sqlite`                 |
+| `@angarika/postgres` | `.`                   | `createPostgresStorage`, `PostgresStorage`, `PostgresQueryable`; KV-хранилище поверх PostgreSQL          |
+| `@angarika/mail`     | `.`                   | `MailPort`, `MailMessage` и SMTP-отправка                                                                |
+| `@angarika/auth`     | `.`                   | JWT HS256 (`createJwtAuth`, `signJwt`, `verifyJwt`) и base64url-утилиты                                  |
 
 ## Администрирование
 
