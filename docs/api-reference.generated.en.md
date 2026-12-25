@@ -107,6 +107,12 @@ hand; regenerate with `node scripts/api-reference.mjs --update`.
 | --- | --- | --- |
 | `.` | `AngarikaProvider`, `useAngarika`, `useMutation`, `useQuery`, `useSubscription` | `AngarikaProviderProps`, `MutationMutator`, `QueryFetcher`, `SubscriptionConnection`, `SubscriptionConnector`, `SubscriptionHandlers`, `UseMutationResult`, `UseQueryOptions`, `UseQueryResult`, `UseSubscriptionOptions`, `UseSubscriptionResult` |
 
+## @angarika/redis
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `RedisRateLimit`, `createRedisRateLimit` | `RedisRateLimitClient`, `RedisRateLimitOptions` |
+
 ## @angarika/render
 
 | Subpath | Runtime | Types |

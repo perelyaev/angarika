@@ -107,6 +107,12 @@
 | --- | --- | --- |
 | `.` | `AngarikaProvider`, `useAngarika`, `useMutation`, `useQuery`, `useSubscription` | `AngarikaProviderProps`, `MutationMutator`, `QueryFetcher`, `SubscriptionConnection`, `SubscriptionConnector`, `SubscriptionHandlers`, `UseMutationResult`, `UseQueryOptions`, `UseQueryResult`, `UseSubscriptionOptions`, `UseSubscriptionResult` |
 
+## @angarika/redis
+
+| Подпуть | Runtime | Типы |
+| --- | --- | --- |
+| `.` | `RedisRateLimit`, `createRedisRateLimit` | `RedisRateLimitClient`, `RedisRateLimitOptions` |
+
 ## @angarika/render
 
 | Подпуть | Runtime | Типы |

@@ -24,7 +24,8 @@ API (см. `pnpm check:packages`).
 | -------------------- | --------------------- | -------------------------------------------------------------------------------------------------------- |
 | `@angarika/db`       | `.`, `./feature`      | `StoragePort`, `QueuePort`, memory-адаптеры, `MigrationRunner`; `./feature` — `createQueueWorkerFeature` |
 | `@angarika/sqlite`   | `.`                   | `createQueue`, `createStorage`, `createMigrationStore`; SQLite-адаптеры на `node:sqlite`                 |
-| `@angarika/postgres` | `.`                   | `createPostgresStorage`, `PostgresStorage`, `PostgresQueryable`; KV-хранилище поверх PostgreSQL          |
+| `@angarika/postgres` | `.`                   | `createPostgresStorage`, `createPostgresMigrationStore`, `createPostgresQueue`; PostgreSQL-адаптеры      |
+| `@angarika/redis`    | `.`                   | `createRedisRateLimit`, `RedisRateLimit`; fixed-window rate limit в Redis                                |
 | `@angarika/mail`     | `.`                   | `MailPort`, `MailMessage` и SMTP-отправка                                                                |
 | `@angarika/auth`     | `.`                   | JWT HS256 (`createJwtAuth`, `signJwt`, `verifyJwt`) и base64url-утилиты                                  |
 
