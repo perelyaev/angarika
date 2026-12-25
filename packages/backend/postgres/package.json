@@ -1,6 +1,6 @@
 {
   "name": "@angarika/postgres",
-  "version": "3.6.0",
+  "version": "3.7.0",
   "private": false,
   "description": "PostgreSQL адаптеры Angarika: StoragePort, MigrationStore и очередь AtLeastOnce/DLQ",
   "license": "MIT",

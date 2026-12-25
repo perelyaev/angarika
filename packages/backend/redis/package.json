@@ -1,6 +1,6 @@
 {
   "name": "@angarika/redis",
-  "version": "3.6.0",
+  "version": "3.7.0",
   "private": false,
   "description": "Redis-адаптер Angarika: атомарный fixed-window RateLimitPort",
   "license": "MIT",
@@ -28,7 +28,7 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@angarika/core": "^3.6.0"
+    "@angarika/core": "^3.7.0"
   },
   "devDependencies": {
     "@angarika/core": "workspace:^",
