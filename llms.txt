@@ -37,7 +37,7 @@
 - [Миграции и сиды](https://github.com/perelyaev/angarika/blob/main/docs/migrations.md): migrations
 - [Mutation testing](https://github.com/perelyaev/angarika/blob/main/docs/mutation-testing.md): mutation-testing
 - [Рендер страниц `page.tsx` и `page.md`](https://github.com/perelyaev/angarika/blob/main/docs/page-render.md): page-render
-- [PostgreSQL: StoragePort](https://github.com/perelyaev/angarika/blob/main/docs/postgres.md): postgres
+- [PostgreSQL: StoragePort, MigrationStore и очередь](https://github.com/perelyaev/angarika/blob/main/docs/postgres.md): postgres
 - [Product v1.0: safety and operations decisions](https://github.com/perelyaev/angarika/blob/main/docs/product-v1.md): product-v1
 - [PWA](https://github.com/perelyaev/angarika/blob/main/docs/pwa.md): pwa
 - [SQLite QueuePort: durable-очередь](https://github.com/perelyaev/angarika/blob/main/docs/queue-sqlite.md): queue-sqlite
@@ -71,7 +71,7 @@
 - [@angarika/mcp](https://www.npmjs.com/package/@angarika/mcp): MCP-инструменты из IR Angarika: JSON-RPC over stdio
 - [@angarika/node](https://www.npmjs.com/package/@angarika/node): Node-транспорт для Angarika: node:http поверх стандартных Request/Response и раздача статики
 - [@angarika/openapi](https://www.npmjs.com/package/@angarika/openapi): Генератор OpenAPI 3.1 из инспекции роутов Angarika (IR)
-- [@angarika/postgres](https://www.npmjs.com/package/@angarika/postgres): PostgreSQL адаптеры Angarika: KV-хранилище StoragePort и журнал миграций MigrationStore
+- [@angarika/postgres](https://www.npmjs.com/package/@angarika/postgres): PostgreSQL адаптеры Angarika: StoragePort, MigrationStore и очередь AtLeastOnce/DLQ
 - [@angarika/pwa](https://www.npmjs.com/package/@angarika/pwa): PWA для Angarika: манифест и service worker из cache-режимов страниц
 - [@angarika/react](https://www.npmjs.com/package/@angarika/react): React-адаптеры Angarika: провайдер клиента, useQuery и useMutation с AbortSignal
 - [@angarika/render](https://www.npmjs.com/package/@angarika/render): SSR-рендер страниц Angarika: createPageHandler, layouts, markdown и сборка app/ через esbuild/marked

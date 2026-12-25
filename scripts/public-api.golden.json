@@ -165,10 +165,14 @@
     },
     "@angarika/postgres": {
       ".": [
+        "CannotRequeueError",
+        "DlqNotFoundError",
         "MIGRATIONS_TABLE",
         "PostgresMigrationStore",
+        "PostgresQueue",
         "PostgresStorage",
         "createPostgresMigrationStore",
+        "createPostgresQueue",
         "createPostgresStorage"
       ]
     },
@@ -620,6 +624,8 @@
       ".": [
         "PostgresMigrationStoreOptions",
         "PostgresQueryable",
+        "PostgresQueueOptions",
+        "PostgresQueueStats",
         "PostgresStorageOptions",
         "PostgresTransactionalPool"
       ]
@@ -851,7 +857,7 @@
     "@angarika/node": "5d541b10824bf86c9ca045b4a601ebff1631f076b80ac77c55b93f99f5d037a7",
     "@angarika/websocket": "d147cd489396d8c9071f2d07bb6a632b9b8619680af563872bc2ef11078f3bc5",
     "@angarika/openapi": "04c81affffc40f07719848acbcf4d10301200e6e2494ad10897df6cb06ee52d5",
-    "@angarika/postgres": "1311c7d19ae555faca02a3442e75b979d11bbedfab3027f09b69515840946c66",
+    "@angarika/postgres": "a915382a622d7bcc2476c357d6e1238d0dff1abaf37b48bc877783a14ad7eceb",
     "@angarika/settings": "89897dd45332db7539d341513a77c8643790293abf356ca88390fa24b186a826",
     "@angarika/sqlite": "37d4806972cbc7ee19b7a65b6dfc0bf7ed80ce2fedf55d00324c51b0c9fc2eb4",
     "@angarika/testing": "4d044c836caa635906897bca6465973dea9a952206d9afec7cb4921b4900f092",

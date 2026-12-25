@@ -1,7 +1,8 @@
-# PostgreSQL: StoragePort
+# PostgreSQL: StoragePort, MigrationStore и очередь
 
-`@angarika/postgres` — адаптеры `StoragePort` и `MigrationStore` поверх
-PostgreSQL. Пакет не зависит от `pg`: принимает любой пул со структурным
+`@angarika/postgres` — адаптеры `StoragePort`, `MigrationStore` и очереди
+`AtLeastOnceQueuePort`/`DeadLetterQueuePort` поверх PostgreSQL. Пакет не
+зависит от `pg`: принимает любой пул со структурным
 `query(text, values)`, поэтому подходят `pg.Pool`, PGlite и обёртки над
 существующим клиентом.
 
@@ -46,8 +47,8 @@ lower_snake_case до 63 символов.
   `get`/`has`/`keys`, физическая чистка — `sweep()` или внешний cron.
 - Пул принадлежит приложению: пакет не закрывает его, а транзакцией
   управляет только `PostgresMigrationStore.transaction()`.
-- Очередь остаётся в `@angarika/sqlite`/`@angarika/db` до отдельного
-  PostgreSQL-адаптера.
+- Пул принадлежит приложению: пакет не закрывает его; очередь и журнал
+  миграций используют его соединения.
 
 ## Миграции
 
@@ -68,8 +69,34 @@ await runner.migrate();
 транзакции SQL миграции, `record` и `remove` фиксируются вместе; ошибка
 откатывает и DDL.
 
+## Очередь
+
+```ts
+import { createPostgresQueue } from '@angarika/postgres';
+
+const queue = createPostgresQueue(pool, { visibilityTimeoutMs: 30_000 });
+await queue.enqueue('mail.send', { to: 'user@example.com' });
+
+const consumer = await queue.openConsumer(async (task) => {
+  await sendMail(task.payload);
+});
+
+await consumer.stop();
+await queue.close();
+```
+
+Захват — `FOR UPDATE SKIP LOCKED`: несколько процессов/потребителей не берут
+одну задачу. Профиль at-least-once: падение handler-а возвращает задачу с
+`attempts + 1` и backoff, после `maxAttempts` — DLQ. Доступны `stats()`,
+`dlqList({ limit, cursor })`, `dlqRequeue(id)`; `dlqRequeue` клонирует запись,
+оригинал остаётся в журнале.
+
+Опции: `queue`, `visibilityTimeoutMs`, `maxAttempts`, `pollIntervalMs`,
+`batchSize`, `drainTimeoutMs`, `failedTtlMs`, `now` (для тестов).
+
 ## Тесты
 
-Контракт `describeStorageContract` из `@angarika/testing` прогоняется на
-PGlite (WASM PostgreSQL) в `packages/backend/postgres/src/storage.test.ts` —
-внешний сервер для тестов не нужен.
+Контракты `describeStorageContract`, `describeMigrationStoreContract`,
+`describeQueuePortContract`, `describeAtLeastOnceQueueContract` и
+`describeDeadLetterQueueContract` из `@angarika/testing` прогоняются на PGlite
+(WASM PostgreSQL) в тестах пакета — внешний сервер для тестов не нужен.

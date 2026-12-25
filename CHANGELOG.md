@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### feat
+
+- **postgres**: `AtLeastOnceQueuePort` + `DeadLetterQueuePort` —
+  `createPostgresQueue` на `FOR UPDATE SKIP LOCKED`, visibility timeout,
+  attempts/backoff, DLQ (`stats`, `dlqList`, `dlqRequeue`); контракты очереди
+  прогоняются на PGlite
+
 ## [3.5.0] - 2026-12-25
 
 ### feat
