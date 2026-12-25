@@ -1,8 +1,8 @@
 # Redis: RateLimitPort
 
 `@angarika/redis` — fixed-window rate limit в Redis. Пакет не зависит от
-Redis-драйвера: принимает node-redis v4 (`incrBy/pExpire/pTTL`) или ioredis
-(`incrby/pexpire/pttl`).
+Redis-драйвера: принимает node-redis v4 (`incrBy/decrBy/pExpire/pTTL`) или
+ioredis (`incrby/decrby/pexpire/pttl`).
 
 ## Подключение
 
@@ -28,8 +28,10 @@ app.use(rateLimit({ port: limiter, limit: 60, windowMs: 60_000 }));
 
 ## Гарантии
 
-- `INCR` атомарен; `PEXPIRE` ставится только на первом запросе окна.
-- `resetAt = now + PTTL`; отказ не сбрасывает окно.
+- `INCR`/`DECR` атомарны; `PEXPIRE` ставится только на первом запросе окна,
+  отказ компенсируется `DECR`.
+- `resetAt = now + PTTL` (приближён: TTL и локальные часы дают джиттер);
+  отказ не сбрасывает окно.
 - Если процесс упал между `INCR` и `PEXPIRE`, следующий запрос увидит
   `PTTL = -1` и поставит TTL сам — окно сдвинется на эти миллисекунды.
 - Префикс — `angarika:ratelimit:`; переопределяется `{ prefix }`.

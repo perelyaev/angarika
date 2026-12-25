@@ -27,9 +27,9 @@ history, durable queue across processes) — v1.x.
 - лимит и окно задаёт приложение; безопасного «универсального» числа нет;
 - **fixed window** допускает до 2× лимита на стыке окон; это записано как
   свойство дефолта. Sliding window — отдельное решение по профилю;
-- реализация обязана быть **атомарной по ключу**: Redis-адаптер делает
-  INCR/EXPIRE (Lua), а не read-modify-write. Общий контракт-сьют —
-  `describeRateLimitContract` в `@angarika/testing`.
+- реализация обязана быть **атомарной по ключу**: Redis-адаптер использует
+  атомарные `INCR`/`DECR` и компенсирует отказ, а не read-modify-write.
+  Общий контракт-сьют — `describeRateLimitContract` в `@angarika/testing`.
 
 ## Trusted proxy
 

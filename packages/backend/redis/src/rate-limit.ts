@@ -7,6 +7,8 @@ import type { RateLimitOptions, RateLimitPort, RateLimitResult } from '@angarika
 export interface RedisRateLimitClient {
   readonly incrBy?: (key: string, increment: number) => Promise<number>;
   readonly incrby?: (key: string, increment: number) => Promise<number>;
+  readonly decrBy?: (key: string, decrement: number) => Promise<number>;
+  readonly decrby?: (key: string, decrement: number) => Promise<number>;
   readonly pExpire?: (key: string, ms: number) => Promise<boolean | number>;
   readonly pexpire?: (key: string, ms: number) => Promise<boolean | number>;
   readonly pTTL?: (key: string) => Promise<number>;
@@ -22,6 +24,7 @@ export interface RedisRateLimitOptions {
 
 interface Commands {
   incr: (key: string, increment: number) => Promise<number>;
+  decr: (key: string, decrement: number) => Promise<number>;
   expire: (key: string, ms: number) => Promise<unknown>;
   ttl: (key: string) => Promise<number>;
 }
@@ -30,17 +33,19 @@ const DEFAULT_PREFIX = 'angarika:ratelimit:';
 
 function resolveCommands(client: RedisRateLimitClient): Commands {
   const incr = client.incrBy ?? client.incrby;
+  const decr = client.decrBy ?? client.decrby;
   const expire = client.pExpire ?? client.pexpire;
   const ttl = client.pTTL ?? client.pttl;
 
-  if (incr === undefined || expire === undefined || ttl === undefined) {
+  if (incr === undefined || decr === undefined || expire === undefined || ttl === undefined) {
     throw new TypeError(
-      'RedisRateLimit: клиент должен поддерживать incrBy/incrby, pExpire/pexpire и pTTL/pttl',
+      'RedisRateLimit: клиент должен поддерживать incrBy/incrby, decrBy/decrby, pExpire/pexpire и pTTL/pttl',
     );
   }
 
   return {
     incr: incr.bind(client),
+    decr: decr.bind(client),
     expire: expire.bind(client),
     ttl: ttl.bind(client),
   };
@@ -49,9 +54,10 @@ function resolveCommands(client: RedisRateLimitClient): Commands {
 /**
  * Fixed-window rate limit в Redis.
  *
- * `INCR` — единственная операция, которая должна быть атомарной. `PEXPIRE`
- * ставится только на первом запросе окна; если процесс упал между `INCR` и
- * `PEXPIRE`, следующий запрос увидит `PTTL = -1` и поставит TTL сам.
+ * `INCR`/`DECR` атомарны. `PEXPIRE` ставится только на первом запросе окна;
+ * если процесс упал между `INCR` и `PEXPIRE`, следующий запрос увидит
+ * `PTTL = -1` и поставит TTL сам. Отказ компенсируется `DECR`, поэтому
+ * счётчик и семантика совпадают с MemoryRateLimit.
  *
  * Отказ не сбрасывает окно: счётчик продолжает расти до истечения TTL, а
  * `resetAt` остаётся временем конца окна.
@@ -94,6 +100,8 @@ export class RedisRateLimit implements RateLimitPort {
 
     const resetAt = this.#now() + ttl;
     if (count > options.limit) {
+      // Вернуть счётчик: контракт требует, чтобы отказ не увеличивал окно.
+      await this.#commands.decr(redisKey, 1);
       return { allowed: false, remaining: 0, resetAt };
     }
 

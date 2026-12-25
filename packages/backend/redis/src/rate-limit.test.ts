@@ -30,6 +30,12 @@ class FakeRedis {
     return Promise.resolve(entry.count);
   }
 
+  decrBy(key: string, decrement: number): Promise<number> {
+    const entry = this.#entry(key);
+    entry.count -= decrement;
+    return Promise.resolve(entry.count);
+  }
+
   pExpire(key: string, ms: number): Promise<boolean> {
     this.#entry(key).expiresAt = Date.now() + ms;
     return Promise.resolve(true);
@@ -46,6 +52,10 @@ class FakeRedis {
 class LowercaseRedis extends FakeRedis {
   incrby(key: string, increment: number): Promise<number> {
     return this.incrBy(key, increment);
+  }
+
+  decrby(key: string, decrement: number): Promise<number> {
+    return this.decrBy(key, decrement);
   }
 
   pexpire(key: string, ms: number): Promise<boolean> {
@@ -97,5 +107,32 @@ describe('RedisRateLimit: адаптеры и детали', () => {
 
   it('невалидный клиент отклоняется', () => {
     expect(() => new RedisRateLimit({})).toThrow(TypeError);
+  });
+
+  it('отказ не увеличивает счётчик: смена limit на том же ключе', async () => {
+    const limiter = new RedisRateLimit(new FakeRedis());
+
+    for (let index = 0; index < 5; index += 1) {
+      await expect(
+        limiter.consume('limit-change', { limit: 5, windowMs: 60_000 }),
+      ).resolves.toMatchObject({ allowed: true });
+    }
+    await expect(
+      limiter.consume('limit-change', { limit: 5, windowMs: 60_000 }),
+    ).resolves.toMatchObject({ allowed: false });
+
+    await expect(
+      limiter.consume('limit-change', { limit: 6, windowMs: 60_000 }),
+    ).resolves.toMatchObject({ allowed: true, remaining: 0 });
+  });
+
+  it('ошибки клиента пробрасываются', async () => {
+    class BrokenRedis extends FakeRedis {
+      override incrBy(): Promise<number> {
+        return Promise.reject(new Error('redis down'));
+      }
+    }
+    const limiter = new RedisRateLimit(new BrokenRedis());
+    await expect(limiter.consume('x', { limit: 1, windowMs: 1000 })).rejects.toThrow('redis down');
   });
 });

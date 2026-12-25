@@ -4,9 +4,10 @@
 
 ### feat
 
-- **redis**: новый пакет `@angarika/redis` — `RateLimitPort` с атомарным
-  fixed-window (`INCR` + `PEXPIRE`), совместим с node-redis и ioredis,
-  контракт `describeRateLimitContract` на in-memory Redis-клиенте
+- **redis**: новый пакет `@angarika/redis` — `RateLimitPort` с fixed-window
+  (`INCR`/`DECR` атомарны, отказ не увеличивает счётчик), совместим с
+  node-redis и ioredis, контракт `describeRateLimitContract` на in-memory
+  Redis-клиенте
 
 ## [3.6.0] - 2026-12-25
 
