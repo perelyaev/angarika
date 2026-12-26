@@ -872,7 +872,7 @@
     "@angarika/admin": "b5e5523f92766126f71f168de30a14b2e4ceec3454cbe35a05eb7a9f4f9807f6",
     "@angarika/auth": "3d98117361af50f75022c87978e409859ccb518f5f85e35fb2494eb74af0b3f6",
     "@angarika/client": "fb9fc3a2817b425fb333495cf6d3739b08af8f51d8905aae652fe342268b5423",
-    "@angarika/core": "631fdb5a738763551f47eda2b0313f79d4ad2130b4221cd7a899d65a0b0843ee",
+    "@angarika/core": "148460f88270b8c74b09a243dd19a8ffb23bf89a2b8ddaf3d05cc12df7d03aad",
     "@angarika/db": "97e7b50edfa3694453a80cea647d7a6e2e4b2e6d7fb028e98b835f571c209853",
     "@angarika/hub": "d5fa76548a5989ebeede847d305b5ea9f6b8b4c453623c0258f9c680af385da3",
     "@angarika/mail": "766426dfe4f402d7848eb4392d544b33983ac58ee06d31a3051d03197be3993f",
