@@ -89,7 +89,9 @@ await storage.keys('session:');
 ```
 
 `StoragePort`: JSON-значения, TTL через `PX`, `keys`/`clear` с сортировкой по
-байтам UTF-8. `keys`/`clear` выполняют `KEYS` + `UNLINK` в одном Lua `EVAL`:
+байтам UTF-8. Дробный `ttlMs` округляется вверх до целой миллисекунды;
+значение больше `Number.MAX_SAFE_INTEGER` даёт синхронный `RangeError`.
+`keys`/`clear` выполняют `KEYS` + `UNLINK` в одном Lua `EVAL`:
 O(N), блокируют Redis на большом keyspace; для больших наборов нужен
 отдельный индекс/префиксы. Cluster не поддерживается — `EVAL` с 0 ключей
 увидит только один узел, а произвольные KV-ключи нельзя свести к одному

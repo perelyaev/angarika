@@ -68,12 +68,16 @@ describe('RedisStorage: детали', () => {
     const storage = createRedisStorage(client, { prefix: uniquePrefix() });
     await storage.set('a*b', 1);
     await storage.set('a?b', 2);
+    await storage.set('a]b', 3);
+    await storage.set('a\\b', 4);
     await storage.set('axb', 3);
 
     await expect(storage.keys('a*')).resolves.toEqual(['a*b']);
     await expect(storage.keys('a?')).resolves.toEqual(['a?b']);
+    await expect(storage.keys('a]')).resolves.toEqual(['a]b']);
+    await expect(storage.keys('a\\')).resolves.toEqual(['a\\b']);
     await storage.clear('a*');
-    await expect(storage.keys()).resolves.toEqual(['a?b', 'axb']);
+    await expect(storage.keys()).resolves.toEqual(['a?b', 'a\\b', 'a]b', 'axb']);
   });
 
   it('настроенный prefix с glob-символами не выходит за namespace', async () => {
