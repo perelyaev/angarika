@@ -141,7 +141,8 @@
         "serve",
         "serveStatic",
         "startMetricsServer",
-        "stderrLogger"
+        "stderrLogger",
+        "stdoutLogger"
       ],
       "./testing": [
         "createHttpContractApp",
@@ -872,12 +873,12 @@
     "@angarika/admin": "b5e5523f92766126f71f168de30a14b2e4ceec3454cbe35a05eb7a9f4f9807f6",
     "@angarika/auth": "3d98117361af50f75022c87978e409859ccb518f5f85e35fb2494eb74af0b3f6",
     "@angarika/client": "fb9fc3a2817b425fb333495cf6d3739b08af8f51d8905aae652fe342268b5423",
-    "@angarika/core": "28cfe4d0e8baab1d91ad08f088e1282867f1604ac3c8ca2ed8b5b6c4648f7ca7",
+    "@angarika/core": "c4b2e609170482de08f848f29f547f1717acee63646fb9cab6ae732efc5dea6d",
     "@angarika/db": "97e7b50edfa3694453a80cea647d7a6e2e4b2e6d7fb028e98b835f571c209853",
     "@angarika/hub": "d5fa76548a5989ebeede847d305b5ea9f6b8b4c453623c0258f9c680af385da3",
     "@angarika/mail": "766426dfe4f402d7848eb4392d544b33983ac58ee06d31a3051d03197be3993f",
     "@angarika/mcp": "bc1e75e21503aa253f15cad39516429a0d511e9ef812f1ab9033a200eb3c8084",
-    "@angarika/node": "39347b7dc860eed2736ddf2cb87301c97802f3692843b10e8743ea43fdcbcc7e",
+    "@angarika/node": "9688826937ec2e78e07080c3b99df91f7e79c65b007bd9e550b92450b52da275",
     "@angarika/websocket": "d147cd489396d8c9071f2d07bb6a632b9b8619680af563872bc2ef11078f3bc5",
     "@angarika/openapi": "04c81affffc40f07719848acbcf4d10301200e6e2494ad10897df6cb06ee52d5",
     "@angarika/postgres": "a915382a622d7bcc2476c357d6e1238d0dff1abaf37b48bc877783a14ad7eceb",

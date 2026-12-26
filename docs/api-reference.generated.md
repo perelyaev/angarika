@@ -79,7 +79,7 @@
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `nodeCrypto`, `resolvePath`, `serve`, `serveStatic`, `startMetricsServer`, `stderrLogger` | `CryptoPort`, `HealthOptions`, `ListenHandle`, `ListenOptions`, `ListenStats`, `MetricsServer`, `ResolveResult`, `ServeStaticOptions`, `ShutdownOptions`, `ShutdownResult`, `SocketState`, `StderrLoggerOptions`, `UpgradeContext`, `UpgradeListener` |
+| `.` | `nodeCrypto`, `resolvePath`, `serve`, `serveStatic`, `startMetricsServer`, `stderrLogger`, `stdoutLogger` | `CryptoPort`, `HealthOptions`, `ListenHandle`, `ListenOptions`, `ListenStats`, `MetricsServer`, `ResolveResult`, `ServeStaticOptions`, `ShutdownOptions`, `ShutdownResult`, `SocketState`, `StderrLoggerOptions`, `UpgradeContext`, `UpgradeListener` |
 | `./testing` | `createHttpContractApp`, `describeHttpTransportContract` | `HttpTransportFactory`, `HttpTransportHarness` |
 
 ## @angarika/openapi

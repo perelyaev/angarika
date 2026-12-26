@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { connect } from 'node:net';
-import { createApp } from '@angarika/core';
+import { createApp, nullLogger, type LoggerPort } from '@angarika/core';
 import { serve, type ListenHandle } from './index.js';
 
 interface Running {
@@ -22,10 +22,11 @@ async function startServer(
     headersTimeout?: number;
     requestTimeout?: number;
     publicOrigin?: string;
+    logger?: LoggerPort | false;
     health?: { readyCheck?: () => boolean | Promise<boolean> };
   } = {},
 ): Promise<Running> {
-  const handle = serve(app, { port: 0, host: '127.0.0.1', ...options });
+  const handle = serve(app, { port: 0, host: '127.0.0.1', logger: false, ...options });
   await handle.ready();
   return { handle, url: `http://127.0.0.1:${String(handle.port)}` };
 }
@@ -543,6 +544,42 @@ describe('serve()', () => {
         value,
       ).toThrow(TypeError);
     }
+  });
+
+  it('serve включает stdout-логгер по умолчанию, logger:false отключает', async () => {
+    const app = createApp();
+    const handle = serve(app, { port: 0, host: '127.0.0.1' });
+    await handle.ready();
+    expect(app.logger).not.toBe(nullLogger);
+    await stop(handle);
+
+    const quiet = createApp();
+    const quietHandle = serve(quiet, { port: 0, host: '127.0.0.1', logger: false });
+    await quietHandle.ready();
+    expect(quiet.logger).toBe(nullLogger);
+    await stop(quietHandle);
+  });
+
+  it('serve передаёт логи запросов явному logger', async () => {
+    const entries: { message: string; fields: Record<string, unknown> }[] = [];
+    const logger: LoggerPort = {
+      debug: () => undefined,
+      info: (message, fields) => {
+        entries.push({ message, fields: { ...fields } });
+      },
+      warn: () => undefined,
+      error: () => undefined,
+    };
+    const app = createApp().get('/', () => 'ok');
+    const server = await startServer(app, { logger });
+
+    await fetch(server.url);
+    expect(entries.length).toBeGreaterThan(0);
+
+    expect(entries[0]).toMatchObject({
+      message: 'request',
+      fields: { method: 'GET', status: 200, channel: 'http' },
+    });
   });
 
   it('security headers по умолчанию и opt-out', async () => {

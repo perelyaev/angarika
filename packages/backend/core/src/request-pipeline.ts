@@ -33,7 +33,7 @@ export interface RequestPipelineDeps {
   readonly messages: Messages;
   readonly notFound: HttpError;
   readonly rawBodyHandlers: WeakSet<Handler>;
-  readonly logger: LoggerPort;
+  logger: LoggerPort;
   readonly metrics: RequestMetricsPort | undefined;
 }
 
@@ -62,6 +62,11 @@ export class RequestPipeline {
 
   constructor(deps: RequestPipelineDeps) {
     this.#deps = deps;
+  }
+
+  /** Транспорт может включить логирование после создания App (serve()). */
+  setLogger(logger: LoggerPort): void {
+    this.#deps.logger = logger;
   }
 
   /** Точка входа для Fetch API: чистый Response поверх быстрого handle. */

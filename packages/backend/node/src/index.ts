@@ -13,15 +13,18 @@ import {
   createRequestId,
   defaultMessages,
   HttpError,
+  nullLogger,
   toRawErrorResponse,
   type App,
   type HeadersLike,
+  type LoggerPort,
   type RawBody,
   type RequestLike,
 } from '@angarika/core';
+import { stdoutLogger } from './logger.js';
 
 export { nodeCrypto, type CryptoPort } from './crypto.js';
-export { stderrLogger, type StderrLoggerOptions } from './logger.js';
+export { stderrLogger, stdoutLogger, type StderrLoggerOptions } from './logger.js';
 export { startMetricsServer, type MetricsServer } from './metrics.js';
 export { serveStatic, type ServeStaticOptions } from './static.js';
 export { resolvePath, type ResolveResult } from './resolve.js';
@@ -98,6 +101,11 @@ export interface ListenOptions {
    * и подсети (`10.0.0.0/8`, `::1/128`).
    */
   trustedProxies?: readonly string[];
+  /**
+   * Логгер запросов. По умолчанию `serve()` включает `stdoutLogger()`, если
+   * приложение не создано с явным `logger`; `false` отключает логи.
+   */
+  logger?: LoggerPort | false;
   /** Базовые security-заголовки; по умолчанию включены. */
   securityHeaders?: boolean;
   /**
@@ -908,6 +916,14 @@ function applySecurityHeaders(outgoing: ServerResponse): void {
  * `serve()` — единственная точка входа.
  */
 export function serve(app: App, options: ListenOptions = {}): ListenHandle {
+  if (options.logger === false) {
+    // Явный opt-out: logger приложения не трогаем.
+  } else if (options.logger !== undefined) {
+    app.setLogger(options.logger);
+  } else if (app.logger === nullLogger) {
+    app.setLogger(stdoutLogger());
+  }
+
   const richRequest = options.richRequest === true;
   const run = richRequest ? handleRequest : handleRequestFast;
   const shutdownTimeout = options.shutdownTimeout ?? 10_000;

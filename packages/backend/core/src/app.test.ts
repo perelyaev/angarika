@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
 import { HttpError } from './errors.js';
+import type { LoggerPort } from './logger.js';
 import type { StandardSchemaV1 } from './schema.js';
 
 function request(path: string, init?: RequestInit): Request {
@@ -8,6 +9,20 @@ function request(path: string, init?: RequestInit): Request {
 }
 
 describe('App', () => {
+  it('setLogger подменяет логгер после создания', () => {
+    const app = createApp();
+    const logger: LoggerPort = {
+      debug: () => undefined,
+      info: () => undefined,
+      warn: () => undefined,
+      error: () => undefined,
+    };
+
+    app.setLogger(logger);
+
+    expect(app.logger).toBe(logger);
+  });
+
   it('бросает при конфликте имён параметров на одном уровне', () => {
     const app = createApp();
     app.get('/users/:id', () => 'ok');

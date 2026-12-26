@@ -13,13 +13,10 @@ export interface StderrLoggerOptions {
   env?: NodeJS.ProcessEnv;
 }
 
-/**
- * Реализация логгера в @angarika/node: одна строка JSON на запись в stderr.
- *
- * Фильтрация уровней — здесь, а не в порте: «не настроил — работает»
- * (дефолт info), ядро остаётся чистым.
- */
-export function stderrLogger(options: StderrLoggerOptions = {}): LoggerPort {
+function createJsonLogger(
+  writeLine: (line: string) => void,
+  options: StderrLoggerOptions,
+): LoggerPort {
   const env = options.env ?? process.env;
   const envLevel = env.ANGARIKA_LOG_LEVEL;
   const level = options.level ?? (isLogLevel(envLevel) ? envLevel : 'info');
@@ -35,7 +32,7 @@ export function stderrLogger(options: StderrLoggerOptions = {}): LoggerPort {
       ...fields,
     });
 
-    process.stderr.write(`${line}\n`);
+    writeLine(`${line}\n`);
   }
 
   return {
@@ -52,4 +49,22 @@ export function stderrLogger(options: StderrLoggerOptions = {}): LoggerPort {
       write('error', message, fields);
     },
   };
+}
+
+/**
+ * Одна строка JSON на запись в stdout. `serve()` использует этот логгер по
+ * умолчанию; уровень — `ANGARIKA_LOG_LEVEL` или `info`.
+ */
+export function stdoutLogger(options: StderrLoggerOptions = {}): LoggerPort {
+  return createJsonLogger((line) => process.stdout.write(line), options);
+}
+
+/**
+ * Реализация логгера в @angarika/node: одна строка JSON на запись в stderr.
+ *
+ * Фильтрация уровней — здесь, а не в порте: «не настроил — работает»
+ * (дефолт info), ядро остаётся чистым.
+ */
+export function stderrLogger(options: StderrLoggerOptions = {}): LoggerPort {
+  return createJsonLogger((line) => process.stderr.write(line), options);
 }

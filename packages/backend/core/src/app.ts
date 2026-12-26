@@ -101,7 +101,7 @@ export class App {
   /** Один порт на приложение: guard'ы получают результат через ctx.principal. */
   private readonly auth: AuthPort | undefined;
   /** Порт логирования: доступен транспорту для WS-событий. */
-  private readonly loggerPort: LoggerPort;
+  private loggerPort: LoggerPort;
   /** Handler-ы, которым нужно сырое тело без parseBody. */
   private readonly rawBodyHandlers = new WeakSet<Handler>();
   private readonly featureHost = new FeatureHost();
@@ -130,6 +130,16 @@ export class App {
   /** Логгер приложения: транспорт и WS-слой пишут через него. */
   get logger(): LoggerPort {
     return this.loggerPort;
+  }
+
+  /**
+   * Подменяет логгер после создания. Нужен транспорту: `serve()` включает
+   * stdout-логи по умолчанию, не меняя явно настроенный logger приложения.
+   */
+  setLogger(logger: LoggerPort): this {
+    this.loggerPort = logger;
+    this.pipeline.setLogger(logger);
+    return this;
   }
 
   use(...items: Middleware[]): this {

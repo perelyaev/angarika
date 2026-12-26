@@ -22,10 +22,23 @@ export interface LoggerPort {
 ## Реализация (`@angarika/node`)
 
 ```ts
-createApp({ logger: stderrLogger({ level: 'info' }) });
+import { createApp } from '@angarika/core';
+import { serve, stderrLogger } from '@angarika/node';
+
+const app = createApp();
+serve(app, { port: 3000 }); // serve() включает stdoutLogger()
+
+// Явный логгер приложения имеет приоритет:
+const explicit = createApp({ logger: stderrLogger({ level: 'info' }) });
+serve(explicit, { port: 3001 });
+
+// Отключить логи транспорта:
+serve(app, { port: 3000, logger: false });
 ```
 
-- одна строка JSON на запись в stderr, ноль зависимостей;
+- `serve()` использует `stdoutLogger()` по умолчанию, если у приложения не
+  задан явный `logger`; `stderrLogger()` остаётся для journald/stderr-потока;
+- одна строка JSON на запись, ноль зависимостей;
 - порог: `level` опции → `ANGARIKA_LOG_LEVEL` → `info`;
 - `ts` — ISO-строка: читается в `journalctl`/`docker logs`; цена — доли
   микросекунды, если станет заметно — профиль, а не спор.

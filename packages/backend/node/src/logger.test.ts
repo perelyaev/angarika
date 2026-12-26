@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { stderrLogger } from './logger.js';
+import { stderrLogger, stdoutLogger } from './logger.js';
 
 const chunks: string[] = [];
 const originalWrite = process.stderr.write.bind(process.stderr);
+const originalStdoutWrite = process.stdout.write.bind(process.stdout);
 
 function capture(): void {
   chunks.length = 0;
@@ -14,6 +15,33 @@ function capture(): void {
 
 afterEach(() => {
   process.stderr.write = originalWrite;
+  process.stdout.write = originalStdoutWrite;
+});
+
+function captureStdout(): string[] {
+  const output: string[] = [];
+  process.stdout.write = (chunk: string | Uint8Array) => {
+    output.push(typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8'));
+    return true;
+  };
+  return output;
+}
+
+describe('stdoutLogger', () => {
+  it('пишет JSON в stdout, а не в stderr', () => {
+    const stdout = captureStdout();
+    const logger = stdoutLogger({ level: 'info' });
+
+    logger.info('request', { method: 'GET', status: 200 });
+
+    expect(stdout).toHaveLength(1);
+    expect(JSON.parse(stdout[0] ?? '{}')).toMatchObject({
+      level: 'info',
+      msg: 'request',
+      method: 'GET',
+      status: 200,
+    });
+  });
 });
 
 describe('stderrLogger', () => {
