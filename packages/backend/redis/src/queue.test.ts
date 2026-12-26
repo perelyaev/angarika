@@ -285,7 +285,8 @@ describe('RedisQueue: валидация и DLQ', () => {
       eval: (script: string, ...args: unknown[]) => {
         if (script === QUEUE_SCRIPTS.claim.lua && !failed) {
           failed = true;
-          return Promise.reject(Object.assign(new Error('reset'), { code: 'ECONNRESET' }));
+          // Реальный ioredis ReplyError не имеет .code — проверяем message.
+          return Promise.reject(new Error('CLUSTERDOWN The cluster is down'));
         }
         const method = client.eval.bind(client) as (...values: unknown[]) => Promise<unknown>;
         return method(script, ...args);

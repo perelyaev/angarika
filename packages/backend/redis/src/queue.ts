@@ -96,17 +96,13 @@ local batch = tonumber(ARGV[3])
 local consumer = ARGV[4]
 local cutoff = ARGV[5]
 
--- TTL журнала: чистим чанками вместе с claim, чтобы не заводить cron.
-while true do
-  local deadIds = redis.call('ZRANGEBYSCORE', KEYS[${KEYSETS.dead}],
-    '-inf', cutoff, 'LIMIT', 0, 1000)
-  if #deadIds == 0 then break end
-  for _, id in ipairs(deadIds) do
-    local p = id .. ':'
-    redis.call('HDEL', KEYS[${KEYSETS.deadData}], p..'name', p..'payload', p..'attempts', p..'error')
-    redis.call('ZREM', KEYS[${KEYSETS.dead}], id)
-  end
-  if #deadIds < 1000 then break end
+-- TTL журнала: не больше 1000 записей за один claim, остальное — следующие.
+local deadIds = redis.call('ZRANGEBYSCORE', KEYS[${KEYSETS.dead}],
+  '-inf', cutoff, 'LIMIT', 0, 1000)
+for _, id in ipairs(deadIds) do
+  local p = id .. ':'
+  redis.call('HDEL', KEYS[${KEYSETS.deadData}], p..'name', p..'payload', p..'attempts', p..'error')
+  redis.call('ZREM', KEYS[${KEYSETS.dead}], id)
 end
 
 -- Просроченные reserved: в DLQ или обратно в ready.
@@ -255,20 +251,14 @@ return {
     numberOfKeys: 5,
     lua: `
 local cutoff = ARGV[1]
-local removed = 0
-while true do
-  local ids = redis.call('ZRANGEBYSCORE', KEYS[${KEYSETS.dead}],
-    '-inf', cutoff, 'LIMIT', 0, 1000)
-  if #ids == 0 then break end
-  for _, id in ipairs(ids) do
-    local p = id .. ':'
-    redis.call('HDEL', KEYS[${KEYSETS.deadData}], p..'name', p..'payload', p..'attempts', p..'error')
-    redis.call('ZREM', KEYS[${KEYSETS.dead}], id)
-    removed = removed + 1
-  end
-  if #ids < 1000 then break end
+local ids = redis.call('ZRANGEBYSCORE', KEYS[${KEYSETS.dead}],
+  '-inf', cutoff, 'LIMIT', 0, 1000)
+for _, id in ipairs(ids) do
+  local p = id .. ':'
+  redis.call('HDEL', KEYS[${KEYSETS.deadData}], p..'name', p..'payload', p..'attempts', p..'error')
+  redis.call('ZREM', KEYS[${KEYSETS.dead}], id)
 end
-return removed
+return #ids
 `,
   },
 
@@ -429,7 +419,13 @@ function isTransientRedisError(error: unknown): boolean {
   ) {
     return true;
   }
-  return /connection|timeout|loading|readonly|cluster down|try again/i.test(errorMessage(error));
+  const message = errorMessage(error);
+  if (/^(?:CLUSTERDOWN|TRYAGAIN|MASTERDOWN|NOREPLICAS|READONLY|LOADING)\b/i.test(message)) {
+    return true;
+  }
+  return /SocketClosedUnexpectedly|ClientOffline|RootNodesUnavailable|connection|timeout|loading|readonly/i.test(
+    message,
+  );
 }
 
 function serializePayload(payload: unknown): string {
