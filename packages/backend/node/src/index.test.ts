@@ -463,14 +463,29 @@ describe('serve()', () => {
     await expect(trustedRight.json()).resolves.toEqual({ ip: '203.0.113.9' });
   });
 
-  it('trustedProxies отклоняет CIDR при старте', () => {
-    expect(() =>
-      serve(createApp(), {
-        port: 0,
-        host: '127.0.0.1',
-        trustedProxies: ['10.0.0.0/8'],
-      }),
-    ).toThrow(TypeError);
+  it('trustedProxies принимает CIDR', async () => {
+    const app = createApp().get('/ip', (ctx) => ({ ip: ctx.ip }));
+    const server = await startServer(app, { trustedProxies: ['127.0.0.0/8'] });
+    running.push(server);
+
+    const forwarded = await fetch(`${server.url}/ip`, {
+      headers: { 'x-forwarded-for': '203.0.113.9' },
+    });
+    await expect(forwarded.json()).resolves.toEqual({ ip: '203.0.113.9' });
+  });
+
+  it('trustedProxies отклоняет неверный CIDR', () => {
+    for (const value of ['10.0.0.0/33', '10.0.0.0/-1', 'not-an-ip', '::1/129']) {
+      expect(
+        () =>
+          serve(createApp(), {
+            port: 0,
+            host: '127.0.0.1',
+            trustedProxies: [value],
+          }),
+        value,
+      ).toThrow(TypeError);
+    }
   });
 
   it('security headers по умолчанию и opt-out', async () => {

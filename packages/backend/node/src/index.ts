@@ -7,7 +7,7 @@ import {
   type Server,
   type ServerResponse,
 } from 'node:http';
-import { isIP } from 'node:net';
+import { BlockList, isIP } from 'node:net';
 import type { Socket } from 'node:net';
 import {
   createRequestId,
@@ -93,8 +93,9 @@ export interface ListenOptions {
   /** Тайм-аут всего запроса. По умолчанию 300 с; 0 — отключить. */
   requestTimeout?: number;
   /**
-   * Точные IP reverse-proxy, которым доверяем X-Forwarded-For.
-   * Пусто (по умолчанию) — заголовок игнорируется. CIDR — в v1.x.
+   * IP или CIDR reverse-proxy, которым доверяем X-Forwarded-For.
+   * Пусто (по умолчанию) — заголовок игнорируется. Поддерживаются IPv4/IPv6
+   * и подсети (`10.0.0.0/8`, `::1/128`).
    */
   trustedProxies?: readonly string[];
   /** Базовые security-заголовки; по умолчанию включены. */
@@ -721,10 +722,49 @@ function parseForwardedIp(raw: string): string | null {
   return host !== undefined && isIP(host) === 4 ? normalizeIp(host) : null;
 }
 
-function resolveClientIp(incoming: IncomingMessage, trusted: ReadonlySet<string>): string {
+function createTrustedProxies(values: readonly string[]): BlockList {
+  const list = new BlockList();
+
+  for (const value of values) {
+    const slash = value.indexOf('/');
+    const address = slash === -1 ? value : value.slice(0, slash);
+    const ip = normalizeIp(address);
+    const family = isIP(ip);
+    if (family === 0) {
+      throw new TypeError(`serve: trustedProxies ожидает IP или CIDR, получено «${value}»`);
+    }
+
+    const type = family === 4 ? 'ipv4' : 'ipv6';
+    if (slash === -1) {
+      list.addAddress(ip, type);
+      continue;
+    }
+
+    const prefixText = value.slice(slash + 1);
+    if (!/^\d{1,3}$/u.test(prefixText)) {
+      throw new TypeError(`serve: trustedProxies: неверный CIDR «${value}»`);
+    }
+    const prefix = Number(prefixText);
+    const maximum = family === 4 ? 32 : 128;
+    if (prefix < 0 || prefix > maximum) {
+      throw new TypeError(`serve: trustedProxies: префикс вне 0..${String(maximum)} в «${value}»`);
+    }
+    list.addSubnet(ip, prefix, type);
+  }
+
+  return list;
+}
+
+function isTrustedProxy(trusted: BlockList, ip: string): boolean {
+  const family = isIP(ip);
+  if (family === 0) return false;
+  return trusted.check(ip, family === 4 ? 'ipv4' : 'ipv6');
+}
+
+function resolveClientIp(incoming: IncomingMessage, trusted: BlockList): string {
   const peer = normalizeIp(incoming.socket.remoteAddress ?? '');
 
-  if (!trusted.has(peer)) return peer;
+  if (!isTrustedProxy(trusted, peer)) return peer;
 
   const raw = incoming.headers['x-forwarded-for'];
   if (raw === undefined) return peer;
@@ -745,7 +785,7 @@ function resolveClientIp(incoming: IncomingMessage, trusted: ReadonlySet<string>
   // Справа налево: первый адрес, которому не доверяем, — клиент.
   for (let index = chain.length - 1; index >= 0; index -= 1) {
     const candidate = chain[index];
-    if (candidate !== undefined && !trusted.has(candidate)) return candidate;
+    if (candidate !== undefined && !isTrustedProxy(trusted, candidate)) return candidate;
   }
 
   return chain[0] ?? peer;
@@ -826,17 +866,7 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
   const securityHeaders = options.securityHeaders !== false;
   const publicOrigin =
     options.publicOrigin === undefined ? REQUEST_ORIGIN : parsePublicOrigin(options.publicOrigin);
-  const trustedProxies = new Set(
-    (options.trustedProxies ?? []).map((value) => {
-      const ip = normalizeIp(value);
-      if (isIP(ip) === 0) {
-        throw new TypeError(
-          `serve: trustedProxies допускает только точные IP, получено «${value}»`,
-        );
-      }
-      return ip;
-    }),
-  );
+  const trustedProxies = createTrustedProxies(options.trustedProxies ?? []);
   const health = options.health;
 
   if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0) {

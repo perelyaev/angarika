@@ -33,12 +33,13 @@ history, durable queue across processes) — v1.x.
 
 ## Trusted proxy
 
-- `trustedProxies` — список **точных** IP (без CIDR в v1.0), которым
-  разрешено подставлять `X-Forwarded-For`.
+- `trustedProxies` — список IP и CIDR (IPv4/IPv6), которым разрешено
+  подставлять `X-Forwarded-For`: `['127.0.0.1', '10.0.0.0/8', '::1/128']`.
+  Неверный адрес/префикс — ошибка старта.
 - Если peer не входит в список, `ctx.ip` — адрес сокета; заголовок
   игнорируется. Это защищает rate limit от подмены IP.
 - Если входит — XFF читается справа налево, trusted-хопы пропускаются;
-  клиент — первый untrusted. CIDR/add-hop — отдельное решение после v1.0.
+  клиент — первый untrusted. Add-hop по-прежнему не поддерживается.
 - `trustedProxies` не включает HTTPS-детект: `req.secure` появится вместе с
   cookie-сессиями.
 

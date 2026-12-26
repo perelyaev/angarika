@@ -14,8 +14,8 @@
 2. **Релизы без пиннинга всех пакетов из docs-site.**
    Приватный `docs-site` на `workspace:*` не должен поднимать 24 публикуемых
    пакета. Считать, сколько релизов были фреймворковыми; changesets — кандидат.
-3. **Эксплуатационный патч:** CIDR для `trustedProxies`, stdout-логгер по
-   умолчанию в `serve()`, noindex/limit_req для docs-site.
+3. **Эксплуатационный патч:** CIDR для `trustedProxies` (сделано в 3.10),
+   stdout-логгер по умолчанию в `serve()`, noindex/limit_req для docs-site.
 
 ## 2.0
 
