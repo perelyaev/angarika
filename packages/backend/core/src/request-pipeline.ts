@@ -21,6 +21,7 @@ import {
 import { LiteResponse } from './response.js';
 import type { Handler, Router } from './router.js';
 import type { StandardSchemaV1 } from './schema.js';
+import type { SpanPort, TracerPort } from './tracing.js';
 import type { UpgradeDecision } from './ws.js';
 import { upgradeWebSocket } from './ws-upgrade.js';
 import { decodeParams } from './params.js';
@@ -35,6 +36,7 @@ export interface RequestPipelineDeps {
   readonly rawBodyHandlers: WeakSet<Handler>;
   logger: LoggerPort;
   readonly metrics: RequestMetricsPort | undefined;
+  readonly tracer: TracerPort | undefined;
 }
 
 export interface HandleRequestOptions {
@@ -85,6 +87,7 @@ export class RequestPipeline {
     const requestId = inboundRequestId(request) ?? nextRequestId();
     const pathname = request.pathname ?? new URL(request.url).pathname;
     const method = request.method;
+    const span = this.#startSpan(method, pathname, requestId, options.channel ?? 'http');
     let ctx: Context | undefined;
 
     try {
@@ -156,6 +159,8 @@ export class RequestPipeline {
         });
       }
 
+      this.#endSpan(span, response.status, startedAt);
+
       return response;
     } catch (error) {
       const raw = toRawErrorResponse(error, requestId, deps.messages);
@@ -164,6 +169,8 @@ export class RequestPipeline {
           ? { ...raw, headers: [...raw.headers, ['allow', error.allowed.join(', ')] as const] }
           : raw;
       const response = mergeResponseHeaders(withAllow, ctx?.responseHeaders ?? {});
+
+      this.#endSpan(span, response.status, startedAt, error);
 
       if (deps.logger !== nullLogger || deps.metrics !== undefined) {
         this.#logRequest({
@@ -233,5 +240,47 @@ export class RequestPipeline {
       ...(entry.error === undefined ? {} : { error: entry.error }),
       ...(entry.stack === undefined ? {} : { stack: entry.stack }),
     });
+  }
+
+  #startSpan(
+    method: string,
+    path: string,
+    requestId: string,
+    channel: string,
+  ): SpanPort | undefined {
+    const tracer = this.#deps.tracer;
+    if (tracer === undefined) return undefined;
+    try {
+      return tracer.startSpan('http.request', {
+        'http.method': method,
+        'http.route': path,
+        'request.id': requestId,
+        channel,
+      });
+    } catch {
+      // Ошибка трассировки не должна ломать запрос.
+      return undefined;
+    }
+  }
+
+  #endSpan(span: SpanPort | undefined, status: number, startedAt: number, error?: unknown): void {
+    if (span === undefined) return;
+    try {
+      span.setAttribute('http.status_code', status);
+      span.setAttribute('http.duration_ms', Date.now() - startedAt);
+      if (error !== undefined) {
+        span.setAttribute(
+          'error',
+          error instanceof Error
+            ? error.message
+            : typeof error === 'string'
+              ? error
+              : 'Unknown error',
+        );
+      }
+      span.end();
+    } catch {
+      // Трассировка не должна влиять на ответ.
+    }
   }
 }

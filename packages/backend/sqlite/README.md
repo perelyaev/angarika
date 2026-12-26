@@ -1,6 +1,8 @@
 # @angarika/sqlite
 
 Официальные адаптеры Angarika на встроенном `node:sqlite` (Node ≥ 24).
+CI-проверка `check:node-sqlite` следит, чтобы `node:sqlite` не печатал
+`ExperimentalWarning` и `engines.node` оставался `>=24`.
 Пакет технологический: контракты очереди, KV-хранилища и миграций
 (`QueuePort`, `StoragePort`, `MigrationRunner`/`MigrationStore`) остаются в
 `@angarika/db`, а здесь находятся их SQLite-реализации: `createQueue`,

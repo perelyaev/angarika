@@ -54,6 +54,7 @@
 - [Статика: serveStatic](https://github.com/perelyaev/angarika/blob/main/docs/static.md): static
 - [SQLite StoragePort](https://github.com/perelyaev/angarika/blob/main/docs/storage-sqlite.md): storage-sqlite
 - [Storage: key-value порт](https://github.com/perelyaev/angarika/blob/main/docs/storage.md): storage
+- [Трассировка: TracerPort](https://github.com/perelyaev/angarika/blob/main/docs/tracing.md): tracing
 - [UI-кит Angarika (shadcn-стиль без зависимостей)](https://github.com/perelyaev/angarika/blob/main/docs/ui.md): ui
 - [WebSocket-контракт (проект)](https://github.com/perelyaev/angarika/blob/main/docs/ws-contract.md): ws-contract
 

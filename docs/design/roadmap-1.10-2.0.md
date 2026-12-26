@@ -25,9 +25,9 @@
   зафиксировать это в доке;
 - render split: runtime-handler vs build-tooling, когда появится второй
   потребитель build-tooling;
-- OpenTelemetry-хук;
-- `node:sqlite`: пин engines + CI-проверка отсутствия ExperimentalWarning;
-  риск ограничен адаптером за StoragePort/QueuePort.
+- OpenTelemetry-хук (generic `TracerPort` добавлен в 3.12);
+- `node:sqlite`: пин engines + CI-проверка отсутствия ExperimentalWarning
+  (добавлено в 3.12: `check:node-sqlite` в `verify`);
 
 ## Не делаем сейчас
 

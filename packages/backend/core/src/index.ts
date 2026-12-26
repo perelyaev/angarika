@@ -64,6 +64,7 @@ export {
   type LogLevel,
   type LoggerPort,
 } from './logger.js';
+export { type SpanPort, type TraceAttributes, type TracerPort } from './tracing.js';
 export { operationIdOf } from './naming.js';
 export { defaultMessages, type Messages, type MessagesOverride } from './messages.js';
 export {

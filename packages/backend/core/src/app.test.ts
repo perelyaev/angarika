@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
 import { HttpError } from './errors.js';
 import { nullLogger, type LoggerPort } from './logger.js';
+import type { SpanPort, TracerPort } from './tracing.js';
 import type { StandardSchemaV1 } from './schema.js';
 
 function request(path: string, init?: RequestInit): Request {
@@ -22,6 +23,67 @@ describe('App', () => {
 
     expect(app.logger).toBe(logger);
     expect(app.loggerConfigured).toBe(true);
+  });
+
+  it('tracer получает спан запроса, статус, длительность и ошибку', async () => {
+    const spans: {
+      name: string;
+      attributes: Record<string, unknown>;
+      status: number | undefined;
+      ended: boolean;
+    }[] = [];
+    const tracer: TracerPort = {
+      startSpan(name, attributes) {
+        const state: {
+          name: string;
+          attributes: Record<string, unknown>;
+          status: number | undefined;
+          ended: boolean;
+        } = { name, attributes: { ...attributes }, status: undefined, ended: false };
+        spans.push(state);
+        const span: SpanPort = {
+          setAttribute(key, value) {
+            if (key === 'http.status_code') state.status = Number(value);
+            state.attributes[key] = value;
+          },
+          end() {
+            state.ended = true;
+          },
+        };
+        return span;
+      },
+    };
+    const app = createApp({ tracer })
+      .get('/ok', () => 'ok')
+      .get('/fail', () => {
+        throw new HttpError(500, 'boom');
+      });
+
+    await app.fetch(request('/ok'));
+    await app.fetch(request('/fail'));
+
+    expect(spans).toHaveLength(2);
+    expect(spans[0]).toMatchObject({
+      name: 'http.request',
+      attributes: { 'http.method': 'GET', 'http.route': '/ok', 'http.status_code': 200 },
+      ended: true,
+    });
+    expect(spans[1]).toMatchObject({
+      attributes: { 'http.status_code': 500, error: 'boom' },
+      ended: true,
+    });
+  });
+
+  it('ошибка tracer не ломает запрос', async () => {
+    const app = createApp({
+      tracer: {
+        startSpan() {
+          throw new Error('tracer down');
+        },
+      },
+    }).get('/', () => 'ok');
+
+    await expect(app.fetch(request('/'))).resolves.toMatchObject({ status: 200 });
   });
 
   it('loggerConfigured различает явный nullLogger и дефолт', () => {

@@ -14,6 +14,7 @@ import { assertSchemas, assertWebSocketMessages, setQueryArrays } from './reques
 import { RequestPipeline } from './request-pipeline.js';
 import { Router, type Handler, type RouteInfo, type RouteSchemas } from './router.js';
 import type { StandardSchemaV1 } from './schema.js';
+import type { TracerPort } from './tracing.js';
 import type { SocketHandler, UpgradeDecision, WebSocketMessageSchemas } from './ws.js';
 
 export type RouteMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
@@ -28,6 +29,8 @@ export interface AppOptions {
   logger?: LoggerPort;
   /** Метрики запросов; по умолчанию выключены. */
   metrics?: RequestMetricsPort;
+  /** Трассировка запросов (OpenTelemetry-адаптер); по умолчанию выключена. */
+  tracer?: TracerPort;
   /** Частичный override сообщений для клиента; остальные остаются дефолтными. */
   messages?: MessagesOverride;
   /** Dev-режим: проверять ответы против response-схемы и логировать расхождения. */
@@ -137,6 +140,7 @@ export class App {
       rawBodyHandlers: this.rawBodyHandlers,
       logger: this.loggerPort,
       metrics: options.metrics,
+      tracer: options.tracer,
     });
   }
 

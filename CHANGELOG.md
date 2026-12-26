@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### feat
+
+- **core**: `TracerPort`/`SpanPort` — опциональная трассировка запросов
+  (`http.request`, статус/длительность/ошибка); `AppOptions.tracer`
+- **build**: `check:node-sqlite` в `verify` — импорт `node:sqlite` без
+  `ExperimentalWarning` и пин `engines.node >=24`
+
 ## [3.11.0] - 2026-12-26
 
 ### feat
