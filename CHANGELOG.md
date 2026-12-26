@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.11.0] - 2026-12-26
+
+### feat
+
+- **node**: `serve()` по умолчанию включает `stdoutLogger()`, если приложение не создано с явным logger; `logger:false` ставит `nullLogger`, явный logger приоритетнее; `App.setLogger`/`loggerConfigured`; `StdoutLoggerOptions`/`JsonLoggerOptions`n
+
 ## [3.10.0] - 2026-12-26
 
 ### feat
