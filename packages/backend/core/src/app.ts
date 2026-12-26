@@ -102,6 +102,8 @@ export class App {
   private readonly auth: AuthPort | undefined;
   /** Порт логирования: доступен транспорту для WS-событий. */
   private loggerPort: LoggerPort;
+  /** true — logger задан приложением/транспортом, serve() не включает дефолт. */
+  private loggerExplicit: boolean;
   /** Handler-ы, которым нужно сырое тело без parseBody. */
   private readonly rawBodyHandlers = new WeakSet<Handler>();
   private readonly featureHost = new FeatureHost();
@@ -111,6 +113,7 @@ export class App {
     this.validateResponses = options.validateResponses === true;
     this.auth = options.auth;
     this.loggerPort = options.logger ?? nullLogger;
+    this.loggerExplicit = options.logger !== undefined;
     const validator = options.validator ?? standardSchemaValidator;
     const messages: Messages = { ...defaultMessages, ...options.messages };
     const notFound = Object.freeze(new HttpError(404, messages.not_found, { code: 'not_found' }));
@@ -132,12 +135,18 @@ export class App {
     return this.loggerPort;
   }
 
+  /** Был ли logger задан явно (createApp/setLogger). */
+  get loggerConfigured(): boolean {
+    return this.loggerExplicit;
+  }
+
   /**
    * Подменяет логгер после создания. Нужен транспорту: `serve()` включает
    * stdout-логи по умолчанию, не меняя явно настроенный logger приложения.
    */
   setLogger(logger: LoggerPort): this {
     this.loggerPort = logger;
+    this.loggerExplicit = true;
     this.pipeline.setLogger(logger);
     return this;
   }

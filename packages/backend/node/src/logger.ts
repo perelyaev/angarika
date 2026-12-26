@@ -6,16 +6,19 @@ import {
   type LogLevel,
 } from '@angarika/core';
 
-export interface StderrLoggerOptions {
+export interface JsonLoggerOptions {
   /** Порог: ниже — не пишется. По умолчанию ANGARIKA_LOG_LEVEL или 'info'. */
   level?: LogLevel;
   /** Для тестов: подменить окружение. */
   env?: NodeJS.ProcessEnv;
 }
 
+export type StderrLoggerOptions = JsonLoggerOptions;
+export type StdoutLoggerOptions = JsonLoggerOptions;
+
 function createJsonLogger(
   writeLine: (line: string) => void,
-  options: StderrLoggerOptions,
+  options: JsonLoggerOptions,
 ): LoggerPort {
   const env = options.env ?? process.env;
   const envLevel = env.ANGARIKA_LOG_LEVEL;
@@ -55,7 +58,7 @@ function createJsonLogger(
  * Одна строка JSON на запись в stdout. `serve()` использует этот логгер по
  * умолчанию; уровень — `ANGARIKA_LOG_LEVEL` или `info`.
  */
-export function stdoutLogger(options: StderrLoggerOptions = {}): LoggerPort {
+export function stdoutLogger(options: StdoutLoggerOptions = {}): LoggerPort {
   return createJsonLogger((line) => process.stdout.write(line), options);
 }
 

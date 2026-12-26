@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
 import { HttpError } from './errors.js';
-import type { LoggerPort } from './logger.js';
+import { nullLogger, type LoggerPort } from './logger.js';
 import type { StandardSchemaV1 } from './schema.js';
 
 function request(path: string, init?: RequestInit): Request {
@@ -21,6 +21,12 @@ describe('App', () => {
     app.setLogger(logger);
 
     expect(app.logger).toBe(logger);
+    expect(app.loggerConfigured).toBe(true);
+  });
+
+  it('loggerConfigured различает явный nullLogger и дефолт', () => {
+    expect(createApp().loggerConfigured).toBe(false);
+    expect(createApp({ logger: nullLogger }).loggerConfigured).toBe(true);
   });
 
   it('бросает при конфликте имён параметров на одном уровне', () => {

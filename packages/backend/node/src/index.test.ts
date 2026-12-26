@@ -582,6 +582,47 @@ describe('serve()', () => {
     });
   });
 
+  it('явный logger приложения сохраняется, nullLogger и false работают', async () => {
+    const explicit: LoggerPort = {
+      debug: () => undefined,
+      info: () => undefined,
+      warn: () => undefined,
+      error: () => undefined,
+    };
+    const app = createApp({ logger: explicit });
+    const handle = serve(app, { port: 0, host: '127.0.0.1' });
+    await handle.ready();
+    expect(app.logger).toBe(explicit);
+    await stop(handle);
+
+    const quiet = createApp({ logger: nullLogger });
+    const quietHandle = serve(quiet, { port: 0, host: '127.0.0.1' });
+    await quietHandle.ready();
+    expect(quiet.logger).toBe(nullLogger);
+    await stop(quietHandle);
+
+    const forcedOff = createApp({ logger: explicit });
+    const offHandle = serve(forcedOff, { port: 0, host: '127.0.0.1', logger: false });
+    await offHandle.ready();
+    expect(forcedOff.logger).toBe(nullLogger);
+    await stop(offHandle);
+  });
+
+  it('неудачный serve не меняет logger, невалидный logger отклоняется', () => {
+    const app = createApp();
+    expect(() => serve(app, { port: 0, host: '127.0.0.1', maxBodyBytes: -1 })).toThrow(TypeError);
+    expect(app.logger).toBe(nullLogger);
+    expect(app.loggerConfigured).toBe(false);
+
+    expect(() =>
+      serve(createApp(), {
+        port: 0,
+        host: '127.0.0.1',
+        logger: {} as LoggerPort,
+      }),
+    ).toThrow(TypeError);
+  });
+
   it('security headers по умолчанию и opt-out', async () => {
     const app = createApp().get('/headers', () => 'ok');
 

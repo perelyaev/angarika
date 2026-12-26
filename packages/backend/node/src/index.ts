@@ -24,7 +24,13 @@ import {
 import { stdoutLogger } from './logger.js';
 
 export { nodeCrypto, type CryptoPort } from './crypto.js';
-export { stderrLogger, stdoutLogger, type StderrLoggerOptions } from './logger.js';
+export {
+  stderrLogger,
+  stdoutLogger,
+  type JsonLoggerOptions,
+  type StderrLoggerOptions,
+  type StdoutLoggerOptions,
+} from './logger.js';
 export { startMetricsServer, type MetricsServer } from './metrics.js';
 export { serveStatic, type ServeStaticOptions } from './static.js';
 export { resolvePath, type ResolveResult } from './resolve.js';
@@ -103,7 +109,8 @@ export interface ListenOptions {
   trustedProxies?: readonly string[];
   /**
    * Логгер запросов. По умолчанию `serve()` включает `stdoutLogger()`, если
-   * приложение не создано с явным `logger`; `false` отключает логи.
+   * приложение не создано с явным `logger`; `false` полностью отключает логи
+   * (ставит `nullLogger`). Логгер общий для приложения и всех его серверов.
    */
   logger?: LoggerPort | false;
   /** Базовые security-заголовки; по умолчанию включены. */
@@ -915,15 +922,16 @@ function applySecurityHeaders(outgoing: ServerResponse): void {
  *
  * `serve()` — единственная точка входа.
  */
-export function serve(app: App, options: ListenOptions = {}): ListenHandle {
-  if (options.logger === false) {
-    // Явный opt-out: logger приложения не трогаем.
-  } else if (options.logger !== undefined) {
-    app.setLogger(options.logger);
-  } else if (app.logger === nullLogger) {
-    app.setLogger(stdoutLogger());
+function assertLogger(logger: LoggerPort): void {
+  const candidate = logger as unknown as Record<string, unknown>;
+  for (const method of ['debug', 'info', 'warn', 'error'] as const) {
+    if (typeof candidate[method] !== 'function') {
+      throw new TypeError(`serve: logger.${method} должен быть функцией`);
+    }
   }
+}
 
+export function serve(app: App, options: ListenOptions = {}): ListenHandle {
   const richRequest = options.richRequest === true;
   const run = richRequest ? handleRequest : handleRequestFast;
   const shutdownTimeout = options.shutdownTimeout ?? 10_000;
@@ -956,6 +964,17 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
 
   if (!Number.isSafeInteger(requestTimeout) || requestTimeout < 0) {
     throw new TypeError('serve: requestTimeout должен быть неотрицательным целым');
+  }
+
+  // Логгер меняем только после валидации опций: неудачный serve() не должен
+  // оставлять приложение с другим logger.
+  if (options.logger === false) {
+    app.setLogger(nullLogger);
+  } else if (options.logger !== undefined) {
+    assertLogger(options.logger);
+    app.setLogger(options.logger);
+  } else if (!app.loggerConfigured) {
+    app.setLogger(stdoutLogger());
   }
 
   // Реестр соединений: closeIdleConnections не знает ни про наши стримы, ни

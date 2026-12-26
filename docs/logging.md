@@ -37,7 +37,12 @@ serve(app, { port: 3000, logger: false });
 ```
 
 - `serve()` использует `stdoutLogger()` по умолчанию, если у приложения не
-  задан явный `logger`; `stderrLogger()` остаётся для journald/stderr-потока;
+  задан явный `logger`; `logger: false` полностью отключает логи
+  (`nullLogger`), `logger: <port>` переопределяет приложение;
+- логгер общий для приложения и всех его `serve()`-серверов; явный
+  `createApp({ logger })` (включая `nullLogger`) имеет приоритет над
+  авто-`stdoutLogger`;
+- `stderrLogger()` остаётся для journald/stderr-потока;
 - одна строка JSON на запись, ноль зависимостей;
 - порог: `level` опции → `ANGARIKA_LOG_LEVEL` → `info`;
 - `ts` — ISO-строка: читается в `journalctl`/`docker logs`; цена — доли
