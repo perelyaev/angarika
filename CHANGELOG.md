@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.10.0] - 2026-12-26
+
+### feat
+
+- **node**: rustedProxies принимает IPv4/IPv6 CIDR; IPv4-mapped IPv6
+  нормализуется (dotted/hex/expanded), IPv4 и IPv6 матчатся раздельно,
+  неверный префикс — ошибка старта
+
 ## [3.9.0] - 2026-12-26
 
 ### feat
