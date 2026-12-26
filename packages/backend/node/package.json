@@ -1,6 +1,6 @@
 {
   "name": "@angarika/node",
-  "version": "3.11.0",
+  "version": "3.12.0",
   "private": false,
   "description": "Node-транспорт для Angarika: node:http поверх стандартных Request/Response и раздача статики",
   "license": "MIT",
@@ -30,7 +30,7 @@
   },
   "dependencies": {},
   "peerDependencies": {
-    "@angarika/core": "^3.11.0"
+    "@angarika/core": "^3.12.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
