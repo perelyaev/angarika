@@ -4,7 +4,7 @@
 
 ### feat
 
-- **node**: rustedProxies принимает IPv4/IPv6 CIDR; IPv4-mapped IPv6
+- **node**: trustedProxies принимает IPv4/IPv6 CIDR; IPv4-mapped IPv6
   нормализуется (dotted/hex/expanded), IPv4 и IPv6 матчатся раздельно,
   неверный префикс — ошибка старта
 
@@ -847,7 +847,7 @@ Single-node production baseline: 17 packages (16 `@angarika/*` + create).
   `maxKeys`, contract suite;
 - `@angarika/backend-metrics`: Prometheus text 0.0.4, build info, request
   histogram, loopback listener;
-- `ctx.ip` + `trustedProxies`, security headers, `/livez` + `/readyz` в
+- `ctx.ip` + `ttrustedProxies`, security headers, `/livez` + `/readyz` в
   транспорте (вне IR/OpenAPI/клиента);
 - HAProxy ingress с per-backend PROXY protocol и реальным IP, email-alerting
   через локальный Postfix, backup/restore, runbook, smoke.

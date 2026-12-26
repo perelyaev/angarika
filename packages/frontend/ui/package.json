@@ -1,6 +1,6 @@
 {
   "name": "@angarika/ui",
-  "version": "3.9.0",
+  "version": "3.10.0",
   "private": false,
   "description": "React UI-кит Angarika: доступные компоненты и CSS-токены без runtime-зависимостей",
   "license": "MIT",
