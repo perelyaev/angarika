@@ -1,6 +1,6 @@
-# Redis: RateLimitPort
+# Redis: RateLimitPort и очередь
 
-`@angarika/redis` — fixed-window rate limit в Redis. Пакет не зависит от
+`@angarika/redis` — rate limit и очередь в Redis. Пакет не зависит от
 Redis-драйвера: принимает node-redis v4 и ioredis через `eval`.
 
 ## Подключение
@@ -48,3 +48,26 @@ app.use(rateLimit({ port: limiter, limit: 60, windowMs: 60_000 }));
   соединение.
 - При недоступном Redis поведение зависит от клиента (offline-очередь и
   ретраи ioredis); fail-open/fail-closed выбирает приложение.
+
+## Очередь
+
+```ts
+import { createRedisQueue } from '@angarika/redis';
+
+const queue = createRedisQueue(client, { visibilityTimeoutMs: 30_000 });
+await queue.enqueue('mail.send', { to: 'user@example.com' });
+
+const consumer = await queue.openConsumer(async (task) => {
+  await sendMail(task.payload);
+});
+```
+
+Захват, ack, nack, release, expiry и наблюдение — Lua `EVAL`; несколько
+воркеров не берут одну задачу. Профиль at-least-once: ошибка handler-а даёт
+retry с backoff, после `maxAttempts` — DLQ. `stats()`,
+`dlqList({ limit, cursor })`, `dlqRequeue(id)`; requeue клонирует запись,
+оригинал остаётся в журнале.
+
+Опции: `queue`, `prefix`, `visibilityTimeoutMs`, `maxAttempts`,
+`pollIntervalMs`, `batchSize`, `drainTimeoutMs`, `failedTtlMs`, `now`,
+`evalStyle`.

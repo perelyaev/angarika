@@ -311,9 +311,11 @@ if (typeof createPostgresQueue !== 'function') throw new Error('postgres: нет
   smoke(
     'redis-import',
     `
-import { createRedisRateLimit, RedisRateLimit } from '@angarika/redis';
+import { createRedisQueue, createRedisRateLimit, RedisQueue, RedisRateLimit } from '@angarika/redis';
 if (typeof createRedisRateLimit !== 'function') throw new Error('redis: нет createRedisRateLimit');
 if (typeof RedisRateLimit !== 'function') throw new Error('redis: нет RedisRateLimit');
+if (typeof createRedisQueue !== 'function') throw new Error('redis: нет createRedisQueue');
+if (typeof RedisQueue !== 'function') throw new Error('redis: нет RedisQueue');
 `,
     ['@angarika/redis'],
   );

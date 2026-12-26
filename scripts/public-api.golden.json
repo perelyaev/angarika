@@ -178,7 +178,11 @@
     },
     "@angarika/redis": {
       ".": [
+        "CannotRequeueError",
+        "DlqNotFoundError",
+        "RedisQueue",
         "RedisRateLimit",
+        "createRedisQueue",
         "createRedisRateLimit"
       ]
     },
@@ -638,7 +642,10 @@
     },
     "@angarika/redis": {
       ".": [
+        "RedisEvalClient",
         "RedisEvalStyle",
+        "RedisQueueOptions",
+        "RedisQueueStats",
         "RedisRateLimitClient",
         "RedisRateLimitOptions"
       ]
@@ -871,7 +878,7 @@
     "@angarika/websocket": "d147cd489396d8c9071f2d07bb6a632b9b8619680af563872bc2ef11078f3bc5",
     "@angarika/openapi": "04c81affffc40f07719848acbcf4d10301200e6e2494ad10897df6cb06ee52d5",
     "@angarika/postgres": "a915382a622d7bcc2476c357d6e1238d0dff1abaf37b48bc877783a14ad7eceb",
-    "@angarika/redis": "0bb97c99d1347a0cb28a89e2cbc341db0413b5cc4ac43b18800aa0d9442e8cf9",
+    "@angarika/redis": "d3f8c1ebb60d4d97015c46015dd01a5fc412f1fa4fc0970be795303f701568fd",
     "@angarika/settings": "89897dd45332db7539d341513a77c8643790293abf356ca88390fa24b186a826",
     "@angarika/sqlite": "37d4806972cbc7ee19b7a65b6dfc0bf7ed80ce2fedf55d00324c51b0c9fc2eb4",
     "@angarika/testing": "4d044c836caa635906897bca6465973dea9a952206d9afec7cb4921b4900f092",

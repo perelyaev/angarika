@@ -304,6 +304,10 @@ importers:
         version: 3.2.4(@types/node@26.6.12)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(tsx@4.23.16)
 
   packages/backend/redis:
+    dependencies:
+      '@angarika/db':
+        specifier: workspace:^
+        version: link:../db
     devDependencies:
       '@angarika/core':
         specifier: workspace:^

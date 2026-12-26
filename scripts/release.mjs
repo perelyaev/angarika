@@ -52,14 +52,14 @@ function runNpmCapture(args) {
 /** Порядок публикации: ядро → всё, что от него зависит; инструменты — рядом. */
 const PUBLISH_ORDER = [
   '@angarika/core',
-  // Redis-адаптер rate limit зависит только от core.
-  '@angarika/redis',
   // Настройки автономны; admin зависит от settings и использует core как peer.
   '@angarika/settings',
   // Контракты данных и memory-адаптеры; core — только необязательный peer для ./feature.
   '@angarika/db',
   '@angarika/testing',
   '@angarika/mail',
+  // Redis-адаптеры: RateLimitPort (core types) и очередь (db contracts).
+  '@angarika/redis',
   // SQLite-адаптеры зависят от контрактов @angarika/db.
   '@angarika/sqlite',
   // PostgreSQL-адаптер тоже зависит только от контрактов @angarika/db.

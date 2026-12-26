@@ -2,7 +2,7 @@
   "name": "@angarika/redis",
   "version": "3.7.0",
   "private": false,
-  "description": "Redis-адаптер Angarika: атомарный fixed-window RateLimitPort",
+  "description": "Redis-адаптеры Angarika: RateLimitPort и очередь с DLQ",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -26,6 +26,9 @@
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@angarika/db": "workspace:^"
   },
   "peerDependencies": {
     "@angarika/core": "^3.7.0"
@@ -52,7 +55,8 @@
   "keywords": [
     "angarika",
     "redis",
-    "rate-limit"
+    "rate-limit",
+    "queue"
   ],
   "sideEffects": false
 }

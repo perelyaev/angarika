@@ -1,18 +1,16 @@
 import type { RateLimitOptions, RateLimitPort, RateLimitResult } from '@angarika/core';
+import {
+  resolveEvalStyle,
+  runEvalScript,
+  type RedisEvalClient,
+  type RedisEvalStyle,
+} from './client.js';
 
 /**
  * Клиент с `eval`. node-redis и ioredis вызывают EVAL по-разному; адаптер
  * определяет стиль и передаёт аргументы в нужной форме.
  */
-export type RedisRateLimitClient =
-  | {
-      eval(script: string, options: { keys: string[]; arguments: string[] }): Promise<unknown>;
-    }
-  | {
-      eval(script: string, numKeys: number, ...args: (string | number)[]): Promise<unknown>;
-    };
-
-export type RedisEvalStyle = 'ioredis' | 'node-redis';
+export type RedisRateLimitClient = RedisEvalClient;
 
 export interface RedisRateLimitOptions {
   /** Префикс ключей; по умолчанию `angarika:ratelimit:`. */
@@ -63,32 +61,6 @@ end
 return {1, limit - count, reset}
 `;
 
-function detectStyle(client: RedisRateLimitClient): RedisEvalStyle {
-  const shape = client as { status?: unknown; isOpen?: unknown; isReady?: unknown };
-  if (typeof shape.status === 'string') return 'ioredis';
-  if (typeof shape.isOpen === 'boolean' || typeof shape.isReady === 'boolean') return 'node-redis';
-  return 'ioredis';
-}
-
-async function evalScript(
-  client: RedisRateLimitClient,
-  key: string,
-  windowMs: number,
-  limit: number,
-  style: RedisEvalStyle,
-): Promise<unknown> {
-  const run = (
-    client.eval as unknown as (script: string, ...args: unknown[]) => Promise<unknown>
-  ).bind(client);
-  if (style === 'ioredis') {
-    return run(RATE_LIMIT_SCRIPT, 1, key, String(windowMs), String(limit));
-  }
-  return run(RATE_LIMIT_SCRIPT, {
-    keys: [key],
-    arguments: [String(windowMs), String(limit)],
-  });
-}
-
 /**
  * Fixed-window rate limit в Redis.
  *
@@ -108,17 +80,9 @@ export class RedisRateLimit implements RateLimitPort {
     if (typeof prefix !== 'string') {
       throw new TypeError('RedisRateLimit: prefix должен быть строкой');
     }
-    const requestedStyle = options.evalStyle as unknown as string | undefined;
-    if (
-      requestedStyle !== undefined &&
-      requestedStyle !== 'ioredis' &&
-      requestedStyle !== 'node-redis'
-    ) {
-      throw new RangeError('RedisRateLimit: evalStyle должен быть ioredis или node-redis');
-    }
     this.#client = client;
     this.#prefix = prefix;
-    this.#style = options.evalStyle ?? detectStyle(client);
+    this.#style = resolveEvalStyle(client, options.evalStyle);
   }
 
   async consume(key: string, options: RateLimitOptions): Promise<RateLimitResult> {
@@ -136,11 +100,11 @@ export class RedisRateLimit implements RateLimitPort {
     }
 
     const windowMs = Math.max(1, Math.ceil(options.windowMs));
-    const raw = await evalScript(
+    const raw = await runEvalScript(
       this.#client,
-      `${this.#prefix}${key}`,
-      windowMs,
-      options.limit,
+      RATE_LIMIT_SCRIPT,
+      [`${this.#prefix}${key}`],
+      [windowMs, options.limit],
       this.#style,
     );
 

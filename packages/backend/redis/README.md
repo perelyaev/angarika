@@ -1,8 +1,7 @@
 # @angarika/redis
 
-Redis-адаптер `RateLimitPort` для Angarika. Fixed-window одной атомарной
-Lua-операцией (`EVAL`): проверка лимита, инкремент и TTL не перемешиваются с
-другими клиентами. Подходит node-redis v4 и ioredis.
+Redis-адаптеры Angarika: `RateLimitPort` и очередь с DLQ. Все операции —
+атомарные Lua `EVAL`; подходит node-redis v4 и ioredis.
 
 ```ts
 import { createClient } from 'redis';
@@ -49,6 +48,28 @@ const limiter = createRedisRateLimit(new Redis(process.env.REDIS_URL));
 ```ts
 const limiter = createRedisRateLimit(client, { evalStyle: 'node-redis' });
 ```
+
+## Очередь
+
+```ts
+import { createRedisQueue } from '@angarika/redis';
+
+const queue = createRedisQueue(client, { visibilityTimeoutMs: 30_000 });
+await queue.enqueue('mail.send', { to: 'user@example.com' });
+
+const consumer = await queue.openConsumer(async (task) => {
+  await sendMail(task.payload);
+});
+
+await consumer.stop();
+await queue.close();
+```
+
+`at-least-once`: claim увеличивает `attempts`, падение handler-а возвращает
+задачу с backoff, после `maxAttempts` — в DLQ. `stats()`, `dlqList({ limit,
+cursor })` и `dlqRequeue(id)` доступны; `dlqRequeue` клонирует запись, оригинал
+остаётся в журнале. Ключи: `ready`/`reserved`/`dead` (ZSET) + hash-ы задач и
+DLQ; TTL журнала чистится при claim и чтении.
 
 ## Ограничения
 

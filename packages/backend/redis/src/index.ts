@@ -1,7 +1,15 @@
 export {
   RedisRateLimit,
   createRedisRateLimit,
-  type RedisEvalStyle,
   type RedisRateLimitClient,
   type RedisRateLimitOptions,
 } from './rate-limit.js';
+export type { RedisEvalClient, RedisEvalStyle } from './client.js';
+export {
+  CannotRequeueError,
+  DlqNotFoundError,
+  RedisQueue,
+  createRedisQueue,
+  type RedisQueueOptions,
+  type RedisQueueStats,
+} from './queue.js';

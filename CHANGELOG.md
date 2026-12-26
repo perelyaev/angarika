@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### feat
+
+- **redis**: `AtLeastOnceQueuePort` + `DeadLetterQueuePort` —
+  `createRedisQueue` на атомарных Lua `EVAL`: ZSET ready/reserved/dead,
+  visibility timeout, attempts/backoff, DLQ (`stats`, `dlqList` с cursor,
+  `dlqRequeue`), TTL журнала; контракты очереди на `ioredis-mock`
+
 ## [3.7.0] - 2026-12-25
 
 ### feat
