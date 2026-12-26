@@ -28,6 +28,19 @@ const client = {
   },
 } as RedisEvalClient;
 
+const nodeClient = {
+  isOpen: true,
+  eval: (_script: string, options: unknown) => {
+    const parsed = options as { keys: string[]; arguments: string[] };
+    const command = commandByScript.get(_script);
+    if (command === undefined) throw new Error('RedisStorage: неизвестный скрипт');
+    const methods = redis as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+    const method = methods[command];
+    if (method === undefined) throw new Error(`RedisStorage: нет команды ${command}`);
+    return method.call(redis, ...parsed.keys, ...parsed.arguments);
+  },
+} as RedisEvalClient;
+
 let prefixSequence = 0;
 function uniquePrefix(): string {
   prefixSequence += 1;
@@ -61,6 +74,40 @@ describe('RedisStorage: детали', () => {
     await expect(storage.keys('a?')).resolves.toEqual(['a?b']);
     await storage.clear('a*');
     await expect(storage.keys()).resolves.toEqual(['a?b', 'axb']);
+  });
+
+  it('настроенный prefix с glob-символами не выходит за namespace', async () => {
+    const base = uniquePrefix();
+    const wild = createRedisStorage(client, { prefix: `${base}p*:` });
+    const other = createRedisStorage(client, { prefix: `${base}pX:` });
+    await other.set('victim', 1);
+
+    await expect(wild.keys()).resolves.toEqual([]);
+    await wild.clear();
+    await expect(other.get('victim')).resolves.toBe(1);
+
+    const bracket = createRedisStorage(client, { prefix: `${base}q[1]:` });
+    const sibling = createRedisStorage(client, { prefix: `${base}q1:` });
+    await sibling.set('victim', 2);
+    await expect(bracket.keys()).resolves.toEqual([]);
+    await bracket.clear();
+    await expect(sibling.get('victim')).resolves.toBe(2);
+  });
+
+  it('слишком большой TTL отклоняется синхронно', () => {
+    const storage = createRedisStorage(client, { prefix: uniquePrefix() });
+    expect(() => storage.set('x', 1, { ttlMs: 1e19 })).toThrow(RangeError);
+    expect(() => storage.set('x', 1, { ttlMs: Number.MAX_VALUE })).toThrow(RangeError);
+  });
+
+  it('принимает node-redis-форму eval и пробрасывает ошибки', async () => {
+    const storage = createRedisStorage(nodeClient, { prefix: uniquePrefix() });
+    await storage.set('node', { ok: true });
+    await expect(storage.get('node')).resolves.toEqual({ ok: true });
+
+    const broken = { eval: () => Promise.reject(new Error('redis down')) };
+    const failing = createRedisStorage(broken);
+    await expect(failing.get('x')).rejects.toThrow('redis down');
   });
 
   it('без TTL значение живёт и после паузы', async () => {

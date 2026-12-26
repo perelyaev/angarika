@@ -71,7 +71,7 @@ return '['..table.concat(out, ',')..']'
 local all = redis.call('KEYS', ARGV[1])
 local removed = 0
 for _, key in ipairs(all) do
-  removed = removed + redis.call('DEL', key)
+  removed = removed + redis.call('UNLINK', key)
 end
 return removed
 `,
@@ -137,6 +137,10 @@ export class RedisStorage implements StoragePort {
     if (ttlMs !== undefined && (!Number.isFinite(ttlMs) || ttlMs <= 0)) {
       throw new RangeError('Storage: ttlMs должен быть положительным числом');
     }
+    const ttl = ttlMs === undefined ? '' : String(Math.ceil(ttlMs));
+    if (ttl !== '' && !Number.isSafeInteger(Number(ttl))) {
+      throw new RangeError('Storage: ttlMs слишком велик для Redis PX');
+    }
 
     let serialized: unknown;
     try {
@@ -148,7 +152,6 @@ export class RedisStorage implements StoragePort {
       throw new TypeError('RedisStorage: значение должно быть JSON-совместимым');
     }
 
-    const ttl = ttlMs === undefined ? '' : String(Math.ceil(ttlMs));
     return this.#eval(STORAGE_SCRIPTS.set, [this.#key(key)], [serialized, ttl]).then(
       () => undefined,
     );
@@ -165,13 +168,13 @@ export class RedisStorage implements StoragePort {
   }
 
   async keys(prefix = ''): Promise<readonly string[]> {
-    const pattern = `${this.#prefix}${escapeGlob(prefix)}*`;
+    const pattern = `${escapeGlob(this.#prefix)}${escapeGlob(prefix)}*`;
     const raw = await this.#eval(STORAGE_SCRIPTS.keys, [], [pattern, this.#prefix]);
     return parseHexArray(raw);
   }
 
   async clear(prefix = ''): Promise<void> {
-    const pattern = `${this.#prefix}${escapeGlob(prefix)}*`;
+    const pattern = `${escapeGlob(this.#prefix)}${escapeGlob(prefix)}*`;
     await this.#eval(STORAGE_SCRIPTS.clear, [], [pattern]);
   }
 
