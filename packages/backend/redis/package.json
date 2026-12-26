@@ -1,6 +1,6 @@
 {
   "name": "@angarika/redis",
-  "version": "3.7.0",
+  "version": "3.8.0",
   "private": false,
   "description": "Redis-адаптеры Angarika: RateLimitPort и очередь с DLQ",
   "license": "MIT",
@@ -31,7 +31,7 @@
     "@angarika/db": "workspace:^"
   },
   "peerDependencies": {
-    "@angarika/core": "^3.7.0"
+    "@angarika/core": "^3.8.0"
   },
   "devDependencies": {
     "@angarika/core": "workspace:^",
