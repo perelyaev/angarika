@@ -1,6 +1,9 @@
 # Трассировка: TracerPort
 
-Ядро не зависит от `@opentelemetry/api`; транспорт получает generic-порт:
+Ядро не зависит от `@opentelemetry/api`; транспорт получает generic-порт.
+Атрибуты — **Angarika-имена**, адаптер обязан смапить их на OTel semconv
+(`http.request.method`, `http.route`, `http.response.status_code`,
+`error.type` и т.д.); готового OTel-адаптера в ядре нет.
 
 ```ts
 export interface SpanPort {
@@ -38,9 +41,15 @@ serve(app, { port: 3000 });
 ## Что попадает в спан
 
 - имя `http.request`;
-- атрибуты старта: `http.method`, `http.route`, `request.id`, `channel`;
+- атрибуты старта: `http.method`, `http.route` (шаблон, например
+  `/users/:id`; для 404 — `<unmatched>`), `request.id`, `channel`;
 - при завершении: `http.status_code`, `http.duration_ms`;
-- при исключении: `error` с сообщением; ответ всё равно отдаётся по контракту.
+- `error` — только для 5xx (исключение или `http_500`); штатные 4xx ошибкой
+  спана не считаются;
+- `http.duration_ms` — до формирования ответа: для streaming/SSE тело может
+  читаться дольше, это не входит в длительность спана;
+- ответ всё равно отдаётся по контракту.
 
-Ошибка `startSpan`/`setAttribute`/`end` не ломает запрос. Трассировка
-опциональна: без `tracer` спаны не создаются.
+Ошибка `startSpan`/`setAttribute`/`end` не ломает запрос; `end()` вызывается
+один раз даже если атрибут бросил. Трассировка опциональна: без `tracer`
+спаны не создаются.

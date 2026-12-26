@@ -86,6 +86,59 @@ describe('App', () => {
     await expect(app.fetch(request('/'))).resolves.toMatchObject({ status: 200 });
   });
 
+  it('http.route — шаблон, 4xx не error, 5xx Response — http_500', async () => {
+    const spans: { attributes: Record<string, unknown>; ended: boolean }[] = [];
+    const tracer: TracerPort = {
+      startSpan(name, attributes) {
+        const state = { attributes: { ...attributes } as Record<string, unknown>, ended: false };
+        spans.push(state);
+        return {
+          setAttribute(key, value) {
+            state.attributes[key] = value;
+          },
+          end() {
+            state.ended = true;
+          },
+        };
+      },
+    };
+    const app = createApp({ tracer })
+      .get('/users/:id', () => 'ok')
+      .get('/teapot', () => new Response('x', { status: 500 }));
+
+    await app.fetch(request('/users/123'));
+    await app.fetch(request('/missing'));
+    await app.fetch(request('/teapot'));
+
+    expect(spans[0]?.attributes['http.route']).toBe('/users/:id');
+    expect(spans[1]?.attributes).toMatchObject({
+      'http.route': '<unmatched>',
+      'http.status_code': 404,
+    });
+    expect(spans[1]?.attributes.error).toBeUndefined();
+    expect(spans[2]?.attributes).toMatchObject({ 'http.status_code': 500, error: 'http_500' });
+    expect(spans.every((span) => span.ended)).toBe(true);
+  });
+
+  it('end вызывается, даже если setAttribute/end падают', async () => {
+    let ends = 0;
+    const app = createApp({
+      tracer: {
+        startSpan: () => ({
+          setAttribute() {
+            throw new Error('attribute failed');
+          },
+          end() {
+            ends += 1;
+          },
+        }),
+      },
+    }).get('/', () => 'ok');
+
+    await expect(app.fetch(request('/'))).resolves.toMatchObject({ status: 200 });
+    expect(ends).toBe(1);
+  });
+
   it('loggerConfigured различает явный nullLogger и дефолт', () => {
     expect(createApp().loggerConfigured).toBe(false);
     expect(createApp({ logger: nullLogger }).loggerConfigured).toBe(true);

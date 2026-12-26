@@ -66,6 +66,8 @@ interface Node {
 export interface Match {
   handler: Handler;
   params: Params;
+  /** Шаблон маршрута (`/users/:id`), а не сырой pathname. */
+  pattern?: string;
   schemas?: RouteSchemas;
   guards?: readonly Guard[];
 }
@@ -229,7 +231,7 @@ export class Router {
 
   match(method: string, path: string): Match | null {
     const parts = segments(path);
-    return this.walk(this.root, parts, 0, {}, method as Method);
+    return this.walk(this.root, parts, 0, {}, method as Method, '');
   }
 
   /**
@@ -283,15 +285,16 @@ export class Router {
     index: number,
     params: Params,
     method: Method,
+    pattern: string,
   ): Match | null {
     if (index === parts.length) {
       const entry = node.routes.get(method);
-      if (entry) return toMatch(entry, params);
+      if (entry) return toMatch(entry, params, pattern === '' ? '/' : pattern);
 
       // HEAD обслуживаем GET-ом.
       if (method === 'HEAD') {
         const get = node.routes.get('GET');
-        if (get) return toMatch(get, params);
+        if (get) return toMatch(get, params, pattern === '' ? '/' : pattern);
       }
 
       // Wildcard — «остаток пути», и остаток бывает пустым: /assets/* ловит
@@ -301,7 +304,9 @@ export class Router {
           node.wildcard.routes.get(method) ??
           (method === 'HEAD' ? node.wildcard.routes.get('GET') : undefined);
 
-        if (wildcard) return toMatch(wildcard, { ...params, '*': '' });
+        if (wildcard) {
+          return toMatch(wildcard, { ...params, '*': '' }, `${pattern}/*`);
+        }
       }
 
       return null;
@@ -312,7 +317,14 @@ export class Router {
 
     const staticNode = node.static.get(segment);
     if (staticNode) {
-      const found = this.walk(staticNode, parts, index + 1, params, method);
+      const found = this.walk(
+        staticNode,
+        parts,
+        index + 1,
+        params,
+        method,
+        `${pattern}/${segment}`,
+      );
       if (found) return found;
     }
 
@@ -323,6 +335,7 @@ export class Router {
         index + 1,
         { ...params, [node.param.name]: segment },
         method,
+        `${pattern}/:${node.param.name}`,
       );
       if (found) return found;
     }
@@ -333,7 +346,11 @@ export class Router {
         (method === 'HEAD' ? node.wildcard.routes.get('GET') : undefined);
 
       if (entry) {
-        const match = toMatch(entry, { ...params, '*': parts.slice(index).join('/') });
+        const match = toMatch(
+          entry,
+          { ...params, '*': parts.slice(index).join('/') },
+          `${pattern}/*`,
+        );
         return match;
       }
     }
@@ -373,8 +390,8 @@ function addNodeMethods(node: Node, out: Set<Method>): void {
   if (node.routes.has('GET')) out.add('HEAD');
 }
 
-function toMatch(entry: RouteEntry, params: Params): Match {
-  const match: Match = { handler: entry.handler, params };
+function toMatch(entry: RouteEntry, params: Params, pattern: string): Match {
+  const match: Match = { handler: entry.handler, params, pattern };
   if (entry.schemas !== undefined) match.schemas = entry.schemas;
   if (entry.guards !== undefined) match.guards = entry.guards;
   return match;

@@ -87,11 +87,17 @@ export class RequestPipeline {
     const requestId = inboundRequestId(request) ?? nextRequestId();
     const pathname = request.pathname ?? new URL(request.url).pathname;
     const method = request.method;
-    const span = this.#startSpan(method, pathname, requestId, options.channel ?? 'http');
+    let span: SpanPort | undefined;
     let ctx: Context | undefined;
 
     try {
       const match = deps.router.match(method, pathname);
+      span = this.#startSpan(
+        method,
+        match?.pattern ?? '<unmatched>',
+        requestId,
+        options.channel ?? 'http',
+      );
       const context = new Context(
         request,
         match === null ? {} : decodeParams(match.params, deps.messages),
@@ -268,16 +274,16 @@ export class RequestPipeline {
     try {
       span.setAttribute('http.status_code', status);
       span.setAttribute('http.duration_ms', Date.now() - startedAt);
-      if (error !== undefined) {
+      if (status >= 500) {
         span.setAttribute(
           'error',
-          error instanceof Error
-            ? error.message
-            : typeof error === 'string'
-              ? error
-              : 'Unknown error',
+          error instanceof Error ? error.message : typeof error === 'string' ? error : 'http_500',
         );
       }
+    } catch {
+      // Ошибка атрибута не должна мешать закрыть спан.
+    }
+    try {
       span.end();
     } catch {
       // Трассировка не должна влиять на ответ.
