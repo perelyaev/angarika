@@ -4,7 +4,7 @@
 
 ### feat
 
-- **node**: `serve()` по умолчанию включает `stdoutLogger()`, если приложение не создано с явным logger; `logger:false` ставит `nullLogger`, явный logger приоритетнее; `App.setLogger`/`loggerConfigured`; `StdoutLoggerOptions`/`JsonLoggerOptions`n
+- **node**: `serve()` по умолчанию включает `stdoutLogger()`, если приложение не создано с явным logger; `logger:false` ставит `nullLogger`, явный logger приоритетнее; `App.setLogger`/`loggerConfigured`; `StdoutLoggerOptions`/`JsonLoggerOptions`
 
 ## [3.10.0] - 2026-12-26
 
