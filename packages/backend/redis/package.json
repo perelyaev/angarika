@@ -2,7 +2,7 @@
   "name": "@angarika/redis",
   "version": "3.8.0",
   "private": false,
-  "description": "Redis-адаптеры Angarika: RateLimitPort и очередь с DLQ",
+  "description": "Redis-адаптеры Angarika: StoragePort, RateLimitPort и очередь с DLQ",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -56,7 +56,8 @@
     "angarika",
     "redis",
     "rate-limit",
-    "queue"
+    "queue",
+    "storage"
   ],
   "sideEffects": false
 }

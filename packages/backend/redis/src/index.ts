@@ -13,3 +13,4 @@ export {
   type RedisQueueOptions,
   type RedisQueueStats,
 } from './queue.js';
+export { RedisStorage, createRedisStorage, type RedisStorageOptions } from './storage.js';

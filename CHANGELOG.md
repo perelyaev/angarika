@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### feat
+
+- **redis**: `StoragePort` — `createRedisStorage`: JSON-значения, TTL через
+  `PX`, `keys`/`clear` с сортировкой по байтам UTF-8 и экранированием glob;
+  контракт `describeStorageContract` на `ioredis-mock`
+
 ## [3.8.0] - 2026-12-26
 
 ### feat

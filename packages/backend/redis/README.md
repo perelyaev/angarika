@@ -1,7 +1,7 @@
 # @angarika/redis
 
-Redis-адаптеры Angarika: `RateLimitPort` и очередь с DLQ. Все операции —
-атомарные Lua `EVAL`; подходит node-redis v4 и ioredis.
+Redis-адаптеры Angarika: `StoragePort`, `RateLimitPort` и очередь с DLQ. Все
+операции — атомарные Lua `EVAL`; подходит node-redis v4 и ioredis.
 
 ```ts
 import { createClient } from 'redis';
@@ -75,6 +75,21 @@ DLQ; TTL журнала чистится при claim и чтении.
 Redis Cluster; `queue`/`prefix` не должны содержать `{`/`}`. Время
 visibility/backoff/TTL считается от `now()` воркеров — нужна синхронизация
 часов (NTP).
+
+## Хранилище
+
+```ts
+import { createRedisStorage } from '@angarika/redis';
+
+const storage = createRedisStorage(client);
+await storage.set('session:1', { userId: 'u1' }, { ttlMs: 60_000 });
+await storage.get('session:1'); // { userId: 'u1' }
+await storage.keys('session:'); // ['session:1']
+```
+
+JSON-значения, TTL через `PX`, `keys`/`clear` с сортировкой по байтам UTF-8.
+`keys`/`clear` используют `KEYS` и рассчитаны на один Redis (не Cluster):
+произвольные KV-ключи нельзя свести к одному hash-tag.
 
 ## Ограничения
 

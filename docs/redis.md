@@ -1,7 +1,7 @@
-# Redis: RateLimitPort и очередь
+# Redis: StoragePort, RateLimitPort и очередь
 
-`@angarika/redis` — rate limit и очередь в Redis. Пакет не зависит от
-Redis-драйвера: принимает node-redis v4 и ioredis через `eval`.
+`@angarika/redis` — KV-хранилище, rate limit и очередь в Redis. Пакет не
+зависит от Redis-драйвера: принимает node-redis v4 и ioredis через `eval`.
 
 ## Подключение
 
@@ -76,3 +76,18 @@ retry с backoff, после `maxAttempts` — DLQ. `stats()`,
 Опции: `queue`, `prefix`, `visibilityTimeoutMs`, `maxAttempts`,
 `pollIntervalMs`, `batchSize`, `drainTimeoutMs`, `failedTtlMs`, `now`,
 `evalStyle`.
+
+## Хранилище
+
+```ts
+import { createRedisStorage } from '@angarika/redis';
+
+const storage = createRedisStorage(client);
+await storage.set('session:1', { userId: 'u1' }, { ttlMs: 60_000 });
+await storage.get('session:1');
+await storage.keys('session:');
+```
+
+`StoragePort`: JSON-значения, TTL через `PX`, `keys`/`clear` с сортировкой по
+байтам UTF-8. `keys`/`clear` используют `KEYS` и рассчитаны на один Redis
+(не Cluster) — произвольные KV-ключи нельзя свести к одному hash-tag.

@@ -90,7 +90,7 @@ process.on('SIGTERM', () => {
 | `@angarika/mail`      | `MailPort` and SMTP submission client                                                         |
 | `@angarika/db`        | `StoragePort`, `QueuePort`, memory adapters, migrations; `./feature` for queue-worker binding |
 | `@angarika/sqlite`    | SQLite adapters on `node:sqlite`: queue, KV storage, migrations                               |
-| `@angarika/redis`     | Redis adapters: atomic rate limit and queue with DLQ, node-redis/ioredis compatible           |
+| `@angarika/redis`     | Redis adapters: KV storage, atomic rate limit and queue with DLQ, node-redis/ioredis          |
 | `@angarika/postgres`  | PostgreSQL `StoragePort` adapter over `pg.Pool`/PGlite (no driver dependency)                 |
 | `@angarika/settings`  | Typed non-secret runtime settings: Standard Schema, versions, SQLite/memory stores            |
 | `@angarika/admin`     | Admin API contract and server feature: owner sessions, CSRF, commands, manifest, audit        |

@@ -111,7 +111,7 @@ hand; regenerate with `node scripts/api-reference.mjs --update`.
 
 | Subpath | Runtime | Types |
 | --- | --- | --- |
-| `.` | `CannotRequeueError`, `DlqNotFoundError`, `RedisQueue`, `RedisRateLimit`, `createRedisQueue`, `createRedisRateLimit` | `RedisEvalClient`, `RedisEvalStyle`, `RedisQueueOptions`, `RedisQueueStats`, `RedisRateLimitClient`, `RedisRateLimitOptions` |
+| `.` | `CannotRequeueError`, `DlqNotFoundError`, `RedisQueue`, `RedisRateLimit`, `RedisStorage`, `createRedisQueue`, `createRedisRateLimit`, `createRedisStorage` | `RedisEvalClient`, `RedisEvalStyle`, `RedisQueueOptions`, `RedisQueueStats`, `RedisRateLimitClient`, `RedisRateLimitOptions`, `RedisStorageOptions` |
 
 ## @angarika/render
 
