@@ -277,7 +277,11 @@ export class RequestPipeline {
       if (status >= 500) {
         span.setAttribute(
           'error',
-          error instanceof Error ? error.message : typeof error === 'string' ? error : 'http_500',
+          error instanceof Error
+            ? error.message
+            : typeof error === 'string'
+              ? error
+              : `http_${String(status)}`,
         );
       }
     } catch {

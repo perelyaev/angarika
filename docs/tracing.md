@@ -3,7 +3,8 @@
 Ядро не зависит от `@opentelemetry/api`; транспорт получает generic-порт.
 Атрибуты — **Angarika-имена**, адаптер обязан смапить их на OTel semconv
 (`http.request.method`, `http.route`, `http.response.status_code`,
-`error.type` и т.д.); готового OTel-адаптера в ядре нет.
+`error.type` и т.д.); готового OTel-адаптера в ядре нет. Пример ниже —
+минимальный passthrough, не готовая semconv-интеграция.
 
 ```ts
 export interface SpanPort {
@@ -44,7 +45,7 @@ serve(app, { port: 3000 });
 - атрибуты старта: `http.method`, `http.route` (шаблон, например
   `/users/:id`; для 404 — `<unmatched>`), `request.id`, `channel`;
 - при завершении: `http.status_code`, `http.duration_ms`;
-- `error` — только для 5xx (исключение или `http_500`); штатные 4xx ошибкой
+- `error` — только для 5xx (исключение или `http_<status>`); штатные 4xx ошибкой
   спана не считаются;
 - `http.duration_ms` — до формирования ответа: для streaming/SSE тело может
   читаться дольше, это не входит в длительность спана;
