@@ -27,6 +27,8 @@ describe('App', () => {
   it('loggerConfigured различает явный nullLogger и дефолт', () => {
     expect(createApp().loggerConfigured).toBe(false);
     expect(createApp({ logger: nullLogger }).loggerConfigured).toBe(true);
+    expect(() => createApp({ logger: {} as LoggerPort })).toThrow(TypeError);
+    expect(() => createApp().setLogger({} as LoggerPort)).toThrow(TypeError);
   });
 
   it('бросает при конфликте имён параметров на одном уровне', () => {

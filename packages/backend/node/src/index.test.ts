@@ -621,6 +621,10 @@ describe('serve()', () => {
         logger: {} as LoggerPort,
       }),
     ).toThrow(TypeError);
+
+    const withWs = createApp().ws('/chat', () => undefined);
+    expect(() => serve(withWs, { port: 0, host: '127.0.0.1' })).toThrow(/WS-транспорт/u);
+    expect(withWs.logger).toBe(nullLogger);
   });
 
   it('security headers по умолчанию и opt-out', async () => {

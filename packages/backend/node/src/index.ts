@@ -966,17 +966,6 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
     throw new TypeError('serve: requestTimeout должен быть неотрицательным целым');
   }
 
-  // Логгер меняем только после валидации опций: неудачный serve() не должен
-  // оставлять приложение с другим logger.
-  if (options.logger === false) {
-    app.setLogger(nullLogger);
-  } else if (options.logger !== undefined) {
-    assertLogger(options.logger);
-    app.setLogger(options.logger);
-  } else if (!app.loggerConfigured) {
-    app.setLogger(stdoutLogger());
-  }
-
   // Реестр соединений: closeIdleConnections не знает ни про наши стримы, ни
   // (в будущем) про WebSocket. Shutdown ходит по этому реестру, и он же даст
   // честные метрики «сколько соединений открыто».
@@ -1042,6 +1031,17 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
       'app.ws() зарегистрировал WS-роуты, но WS-транспорт не подключён. ' +
         'Установите @angarika/websocket и передайте serve(app, { ...websocket(app) }).',
     );
+  }
+
+  // Логгер меняем только после валидации опций и WS-транспорта: неудачный
+  // serve() не должен оставлять приложение с другим logger.
+  if (options.logger === false) {
+    app.setLogger(nullLogger);
+  } else if (options.logger !== undefined) {
+    assertLogger(options.logger);
+    app.setLogger(options.logger);
+  } else if (!app.loggerConfigured) {
+    app.setLogger(stdoutLogger());
   }
 
   const upgradeListener = options.upgrade;

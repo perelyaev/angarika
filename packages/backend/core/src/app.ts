@@ -52,6 +52,15 @@ export type TypedRouteContext<B = unknown, Q = undefined, H = undefined> = Conte
   input: { query: Q; headers: H };
 };
 
+function assertLoggerPort(logger: LoggerPort): void {
+  const candidate = logger as unknown as Record<string, unknown>;
+  for (const method of ['debug', 'info', 'warn', 'error'] as const) {
+    if (typeof candidate[method] !== 'function') {
+      throw new TypeError(`App: logger.${method} должен быть функцией`);
+    }
+  }
+}
+
 /**
  * Декларативный роут: схемы входа, guard'ы и хендлер.
  *
@@ -112,6 +121,7 @@ export class App {
   constructor(options: AppOptions = {}) {
     this.validateResponses = options.validateResponses === true;
     this.auth = options.auth;
+    if (options.logger !== undefined) assertLoggerPort(options.logger);
     this.loggerPort = options.logger ?? nullLogger;
     this.loggerExplicit = options.logger !== undefined;
     const validator = options.validator ?? standardSchemaValidator;
@@ -145,6 +155,7 @@ export class App {
    * stdout-логи по умолчанию, не меняя явно настроенный logger приложения.
    */
   setLogger(logger: LoggerPort): this {
+    assertLoggerPort(logger);
     this.loggerPort = logger;
     this.loggerExplicit = true;
     this.pipeline.setLogger(logger);
