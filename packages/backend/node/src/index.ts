@@ -564,9 +564,27 @@ interface ConnectionState {
   state: SocketState;
 }
 
-/** Нормализует IPv4-mapped IPv6, чтобы 127.0.0.1 и ::ffff:127.0.0.1 совпали. */
+/**
+ * IPv4-mapped IPv6 → dotted IPv4. Поддерживает dotted и hex-формы,
+ * регистр не важен; всё остальное (включая невалидный `::ffff:...`) не трогаем.
+ */
+function mappedIpv4(ip: string): string | null {
+  const value = ip.trim();
+  const dotted = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/iu.exec(value);
+  if (dotted !== null) {
+    const candidate = dotted[1];
+    return candidate !== undefined && isIP(candidate) === 4 ? candidate : null;
+  }
+
+  const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/iu.exec(value);
+  if (hex === null) return null;
+  const high = Number.parseInt(hex[1] ?? '0', 16);
+  const low = Number.parseInt(hex[2] ?? '0', 16);
+  return `${String(high >> 8)}.${String(high & 0xff)}.${String(low >> 8)}.${String(low & 0xff)}`;
+}
+
 function normalizeIp(ip: string): string {
-  return ip.startsWith('::ffff:') ? ip.slice('::ffff:'.length) : ip;
+  return mappedIpv4(ip) ?? ip.trim();
 }
 
 type HostResult = { ok: true; host: string | null } | { ok: false };
@@ -722,21 +740,28 @@ function parseForwardedIp(raw: string): string | null {
   return host !== undefined && isIP(host) === 4 ? normalizeIp(host) : null;
 }
 
-function createTrustedProxies(values: readonly string[]): BlockList {
-  const list = new BlockList();
+interface TrustedProxies {
+  readonly ipv4: BlockList;
+  readonly ipv6: BlockList;
+}
+
+function createTrustedProxies(values: readonly string[]): TrustedProxies {
+  // Раздельные списки: Node BlockList.check(ipv4) может считать IPv4
+  // входящим в IPv6-подсеть через ::ffff:0:0/96.
+  const trusted: TrustedProxies = { ipv4: new BlockList(), ipv6: new BlockList() };
 
   for (const value of values) {
     const slash = value.indexOf('/');
-    const address = slash === -1 ? value : value.slice(0, slash);
-    const ip = normalizeIp(address);
+    const rawAddress = (slash === -1 ? value : value.slice(0, slash)).trim();
+    const ip = normalizeIp(rawAddress);
     const family = isIP(ip);
     if (family === 0) {
       throw new TypeError(`serve: trustedProxies ожидает IP или CIDR, получено «${value}»`);
     }
 
-    const type = family === 4 ? 'ipv4' : 'ipv6';
     if (slash === -1) {
-      list.addAddress(ip, type);
+      if (family === 4) trusted.ipv4.addAddress(ip, 'ipv4');
+      else trusted.ipv6.addAddress(ip, 'ipv6');
       continue;
     }
 
@@ -744,24 +769,37 @@ function createTrustedProxies(values: readonly string[]): BlockList {
     if (!/^\d{1,3}$/u.test(prefixText)) {
       throw new TypeError(`serve: trustedProxies: неверный CIDR «${value}»`);
     }
-    const prefix = Number(prefixText);
+    let prefix = Number(prefixText);
     const maximum = family === 4 ? 32 : 128;
+
+    // Mapped CIDR ::ffff:a.b.c.d/104 эквивалентен IPv4 /8.
+    if (family === 4 && prefix > maximum) {
+      if (!/^::ffff:/iu.test(rawAddress) || prefix < 96) {
+        throw new TypeError(
+          `serve: trustedProxies: префикс вне 0..${String(maximum)} в «${value}»`,
+        );
+      }
+      prefix -= 96;
+    }
     if (prefix < 0 || prefix > maximum) {
       throw new TypeError(`serve: trustedProxies: префикс вне 0..${String(maximum)} в «${value}»`);
     }
-    list.addSubnet(ip, prefix, type);
+
+    if (family === 4) trusted.ipv4.addSubnet(ip, prefix, 'ipv4');
+    else trusted.ipv6.addSubnet(ip, prefix, 'ipv6');
   }
 
-  return list;
+  return trusted;
 }
 
-function isTrustedProxy(trusted: BlockList, ip: string): boolean {
+function isTrustedProxy(trusted: TrustedProxies, ip: string): boolean {
   const family = isIP(ip);
-  if (family === 0) return false;
-  return trusted.check(ip, family === 4 ? 'ipv4' : 'ipv6');
+  if (family === 4) return trusted.ipv4.check(ip, 'ipv4');
+  if (family === 6) return trusted.ipv6.check(ip, 'ipv6');
+  return false;
 }
 
-function resolveClientIp(incoming: IncomingMessage, trusted: BlockList): string {
+function resolveClientIp(incoming: IncomingMessage, trusted: TrustedProxies): string {
   const peer = normalizeIp(incoming.socket.remoteAddress ?? '');
 
   if (!isTrustedProxy(trusted, peer)) return peer;

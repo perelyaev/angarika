@@ -474,6 +474,49 @@ describe('serve()', () => {
     await expect(forwarded.json()).resolves.toEqual({ ip: '203.0.113.9' });
   });
 
+  it('IPv6 CIDR не доверяет IPv4-пирам', async () => {
+    const app = createApp().get('/ip', (ctx) => ({ ip: ctx.ip }));
+    for (const trustedProxies of [['::/0'], ['::/64']]) {
+      const server = await startServer(app, { trustedProxies });
+      running.push(server);
+      const response = await fetch(`${server.url}/ip`, {
+        headers: { 'x-forwarded-for': '203.0.113.9' },
+      });
+      const body = (await response.json()) as { ip: string };
+      expect(body.ip, trustedProxies.join(',')).toContain('127.0.0.1');
+    }
+  });
+
+  it('нормализует mapped IPv6 в hex/uppercase и mapped CIDR', async () => {
+    const app = createApp().get('/ip', (ctx) => ({ ip: ctx.ip }));
+    const server = await startServer(app, { trustedProxies: ['127.0.0.1'] });
+    running.push(server);
+
+    const hexMapped = await fetch(`${server.url}/ip`, {
+      headers: { 'x-forwarded-for': '::ffff:7f00:1' },
+    });
+    await expect(hexMapped.json()).resolves.toEqual({ ip: '127.0.0.1' });
+
+    const uppercase = await fetch(`${server.url}/ip`, {
+      headers: { 'x-forwarded-for': '::FFFF:10.0.0.5' },
+    });
+    await expect(uppercase.json()).resolves.toEqual({ ip: '10.0.0.5' });
+
+    const nonMapped = await fetch(`${server.url}/ip`, {
+      headers: { 'x-forwarded-for': '::ffff:1:2:3:4' },
+    });
+    await expect(nonMapped.json()).resolves.toEqual({ ip: '::ffff:1:2:3:4' });
+
+    const mappedCidr = await startServer(app, {
+      trustedProxies: ['::ffff:127.0.0.0/104'],
+    });
+    running.push(mappedCidr);
+    const fromMappedCidr = await fetch(`${mappedCidr.url}/ip`, {
+      headers: { 'x-forwarded-for': '203.0.113.9' },
+    });
+    await expect(fromMappedCidr.json()).resolves.toEqual({ ip: '203.0.113.9' });
+  });
+
   it('trustedProxies отклоняет неверный CIDR', () => {
     for (const value of ['10.0.0.0/33', '10.0.0.0/-1', 'not-an-ip', '::1/129']) {
       expect(
