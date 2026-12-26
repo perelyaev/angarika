@@ -57,6 +57,35 @@ function createClock(): ClockLike {
   };
 }
 
+async function waitFor(condition: () => boolean, timeoutMs = 3000): Promise<void> {
+  const started = Date.now();
+  while (!condition()) {
+    if (Date.now() - started > timeoutMs) throw new Error('waitFor timeout');
+    await new Promise<void>((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+function crc16(value: string): number {
+  let crc = 0;
+  for (const byte of Buffer.from(value, 'utf8')) {
+    crc ^= byte << 8;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc & 0x8000) === 0 ? crc << 1 : (crc << 1) ^ 0x1021;
+      crc &= 0xffff;
+    }
+  }
+  return crc;
+}
+
+function redisSlot(key: string): number {
+  const start = key.indexOf('{');
+  if (start >= 0) {
+    const end = key.indexOf('}', start + 1);
+    if (end > start + 1) key = key.slice(start + 1, end);
+  }
+  return crc16(key) % 16384;
+}
+
 const clock = createClock();
 const visibilityMs = 30_000;
 const maxAttempts = 5;
@@ -131,7 +160,7 @@ describe('RedisQueue: валидация и DLQ', () => {
     const queue = createRedisQueue(client, { queue: name, now: () => clock.now() });
     opened.push(queue);
 
-    const base = `angarika:queue:${name}:`;
+    const base = `angarika:queue:{${name}}:`;
     const dead = `${base}dead-data`;
     const entries = [
       ['raw', 'not-json', 2_000_000],
@@ -164,5 +193,116 @@ describe('RedisQueue: валидация и DLQ', () => {
     const requeued = await queue.dlqRequeue('newer');
     expect(typeof requeued.taskId).toBe('string');
     await expect(queue.stats()).resolves.toMatchObject({ dead: 3, queued: 1 });
+  });
+
+  it('dlqList корректно делит записи с одинаковым failedAt', async () => {
+    const name = nextQueue();
+    const base = `angarika:queue:{${name}}:`;
+    const queue = createRedisQueue(client, { queue: name, now: () => clock.now() });
+    opened.push(queue);
+    for (const id of ['a', 'b', 'c', 'd']) {
+      await redis.hset(`${base}dead-data`, {
+        [`${id}:name`]: 'dead.task',
+        [`${id}:payload`]: '1',
+        [`${id}:attempts`]: '1',
+        [`${id}:error`]: 'boom',
+      });
+      await redis.zadd(`${base}dead`, 2_000_000, id);
+    }
+
+    const first = await queue.dlqList({ limit: 2 });
+    expect(first.entries.map(({ id }) => id)).toEqual(['d', 'c']);
+    const cursor = first.nextCursor;
+    if (cursor === undefined) throw new Error('нет cursor');
+    const second = await queue.dlqList({ limit: 2, cursor });
+    expect(second.entries.map(({ id }) => id)).toEqual(['b', 'a']);
+  });
+
+  it('TTL чистит DLQ без активного потребителя', async () => {
+    const name = nextQueue();
+    const base = `angarika:queue:{${name}}:`;
+    const queue = createRedisQueue(client, {
+      queue: name,
+      now: () => clock.now(),
+      failedTtlMs: 1000,
+    });
+    opened.push(queue);
+    await redis.hset(`${base}dead-data`, {
+      'old:name': 'dead.task',
+      'old:payload': '1',
+      'old:attempts': '1',
+      'old:error': 'boom',
+    });
+    await redis.zadd(`${base}dead`, 1, 'old');
+
+    await expect(queue.stats()).resolves.toMatchObject({ dead: 0 });
+  });
+
+  it('все пять ключей попадают в один слот Redis Cluster', async () => {
+    const captured: string[][] = [];
+    const capture = {
+      status: 'ready',
+      eval: (_script: string, ...args: unknown[]) => {
+        const numberOfKeys = Number(args[0]);
+        captured.push(args.slice(1, 1 + numberOfKeys).map(String));
+        return Promise.resolve(1);
+      },
+    } as RedisEvalClient;
+    const queue = createRedisQueue(capture, { queue: 'cluster-slot', now: () => 1 });
+    await queue.enqueue('x', 1);
+    await queue.close();
+
+    expect(captured).toHaveLength(1);
+    const slots = new Set(captured[0]?.map(redisSlot));
+    expect(slots.size).toBe(1);
+    expect(() => createRedisQueue(capture, { queue: 'bad{queue}' })).toThrow(RangeError);
+  });
+
+  it('\\u001f в name и payload не ломает claim', async () => {
+    const queue = createRedisQueue(client, {
+      queue: nextQueue(),
+      now: () => clock.now(),
+      pollIntervalMs: 50,
+    });
+    opened.push(queue);
+    const name = 'task\u001fpart';
+    const payload = { text: 'a\u001fb' };
+    const seen: unknown[] = [];
+    await queue.enqueue(name, payload);
+    const consumer = await queue.openConsumer((task) => {
+      expect(task.name).toBe(name);
+      seen.push(task.payload);
+    });
+    await waitFor(() => seen.length === 1);
+    await consumer.stop();
+    expect(seen).toEqual([payload]);
+  });
+
+  it('единичная транзиентная ошибка claim не останавливает consumer', async () => {
+    let failed = false;
+    const flaky = {
+      status: 'ready',
+      eval: (script: string, ...args: unknown[]) => {
+        if (script === QUEUE_SCRIPTS.claim.lua && !failed) {
+          failed = true;
+          return Promise.reject(Object.assign(new Error('reset'), { code: 'ECONNRESET' }));
+        }
+        const method = client.eval.bind(client) as (...values: unknown[]) => Promise<unknown>;
+        return method(script, ...args);
+      },
+    } as RedisEvalClient;
+    const queue = createRedisQueue(flaky, {
+      queue: nextQueue(),
+      now: () => clock.now(),
+      pollIntervalMs: 50,
+    });
+    opened.push(queue);
+    let delivered = false;
+    await queue.enqueue('retry', 1);
+    const consumer = await queue.openConsumer(() => {
+      delivered = true;
+    });
+    await waitFor(() => delivered);
+    await consumer.stop();
   });
 });

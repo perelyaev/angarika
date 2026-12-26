@@ -96,12 +96,17 @@ local batch = tonumber(ARGV[3])
 local consumer = ARGV[4]
 local cutoff = ARGV[5]
 
--- TTL журнала: чистим вместе с claim, чтобы не заводить отдельный cron.
-local deadIds = redis.call('ZRANGEBYSCORE', KEYS[${KEYSETS.dead}], '-inf', cutoff)
-for _, id in ipairs(deadIds) do
-  local p = id .. ':'
-  redis.call('HDEL', KEYS[${KEYSETS.deadData}], p..'name', p..'payload', p..'attempts', p..'error')
-  redis.call('ZREM', KEYS[${KEYSETS.dead}], id)
+-- TTL журнала: чистим чанками вместе с claim, чтобы не заводить cron.
+while true do
+  local deadIds = redis.call('ZRANGEBYSCORE', KEYS[${KEYSETS.dead}],
+    '-inf', cutoff, 'LIMIT', 0, 1000)
+  if #deadIds == 0 then break end
+  for _, id in ipairs(deadIds) do
+    local p = id .. ':'
+    redis.call('HDEL', KEYS[${KEYSETS.deadData}], p..'name', p..'payload', p..'attempts', p..'error')
+    redis.call('ZREM', KEYS[${KEYSETS.dead}], id)
+  end
+  if #deadIds < 1000 then break end
 end
 
 -- Просроченные reserved: в DLQ или обратно в ready.
@@ -128,6 +133,11 @@ end
 
 local ready = redis.call('ZRANGEBYSCORE', KEYS[${KEYSETS.ready}], '-inf', now, 'LIMIT', 0, batch)
 local out = {}
+local function hex(s)
+  return (string.gsub(tostring(s), '.', function(c)
+    return string.format('%02x', string.byte(c))
+  end))
+end
 for _, id in ipairs(ready) do
   local p = id .. ':'
   local name = redis.call('HGET', KEYS[${KEYSETS.jobs}], p..'name')
@@ -138,13 +148,13 @@ for _, id in ipairs(ready) do
     redis.call('HSET', KEYS[${KEYSETS.jobs}], p..'attempts', attempts,
       p..'reservedBy', consumer, p..'updatedAt', now)
     redis.call('ZADD', KEYS[${KEYSETS.reserved}], now + visibility, id)
-    table.insert(out, tostring(id))
-    table.insert(out, tostring(name))
-    table.insert(out, tostring(payload))
-    table.insert(out, tostring(attempts))
+    table.insert(out, '"'..hex(id)..'"')
+    table.insert(out, '"'..hex(name)..'"')
+    table.insert(out, '"'..hex(payload)..'"')
+    table.insert(out, '"'..hex(attempts)..'"')
   end
 end
-return table.concat(out, '\\31')
+return '['..table.concat(out, ',')..']'
 `,
   },
 
@@ -245,13 +255,20 @@ return {
     numberOfKeys: 5,
     lua: `
 local cutoff = ARGV[1]
-local ids = redis.call('ZRANGEBYSCORE', KEYS[${KEYSETS.dead}], '-inf', cutoff)
-for _, id in ipairs(ids) do
-  local p = id .. ':'
-  redis.call('HDEL', KEYS[${KEYSETS.deadData}], p..'name', p..'payload', p..'attempts', p..'error')
-  redis.call('ZREM', KEYS[${KEYSETS.dead}], id)
+local removed = 0
+while true do
+  local ids = redis.call('ZRANGEBYSCORE', KEYS[${KEYSETS.dead}],
+    '-inf', cutoff, 'LIMIT', 0, 1000)
+  if #ids == 0 then break end
+  for _, id in ipairs(ids) do
+    local p = id .. ':'
+    redis.call('HDEL', KEYS[${KEYSETS.deadData}], p..'name', p..'payload', p..'attempts', p..'error')
+    redis.call('ZREM', KEYS[${KEYSETS.dead}], id)
+    removed = removed + 1
+  end
+  if #ids < 1000 then break end
 end
-return #ids
+return removed
 `,
   },
 
@@ -262,36 +279,52 @@ return #ids
 local limit = tonumber(ARGV[1])
 local cursorFailed = ARGV[2]
 local cursorId = ARGV[3]
-local all = redis.call('ZREVRANGE', KEYS[${KEYSETS.dead}], 0, -1, 'WITHSCORES')
 local out = {}
 local count = 0
-for index = 1, #all, 2 do
-  local id = all[index]
-  local failedAt = tonumber(all[index + 1])
-  local include = true
-  if cursorFailed ~= '' then
-    local cf = tonumber(cursorFailed)
-    if failedAt > cf or (failedAt == cf and id >= cursorId) then
-      include = false
-    end
+local function hex(s)
+  return (string.gsub(tostring(s), '.', function(c)
+    return string.format('%02x', string.byte(c))
+  end))
+end
+local function add(id, failedAt)
+  if count >= limit + 1 then return true end
+  local p = id .. ':'
+  local values = redis.call('HMGET', KEYS[${KEYSETS.deadData}],
+    p..'name', p..'payload', p..'attempts', p..'error')
+  if values[1] then
+    table.insert(out, '"'..hex(id)..'"')
+    table.insert(out, '"'..hex(values[1])..'"')
+    table.insert(out, '"'..hex(values[2] or '')..'"')
+    table.insert(out, '"'..hex(values[3] or '0')..'"')
+    table.insert(out, '"'..hex(values[4] or '')..'"')
+    table.insert(out, '"'..hex(failedAt)..'"')
+    count = count + 1
   end
-  if include then
-    local p = id .. ':'
-    local values = redis.call('HMGET', KEYS[${KEYSETS.deadData}],
-      p..'name', p..'payload', p..'attempts', p..'error')
-    if values[1] then
-      table.insert(out, tostring(id))
-      table.insert(out, tostring(values[1]))
-      table.insert(out, tostring(values[2] or ''))
-      table.insert(out, tostring(values[3] or '0'))
-      table.insert(out, tostring(values[4] or ''))
-      table.insert(out, tostring(failedAt))
-      count = count + 1
-      if count >= limit + 1 then break end
+  return count >= limit + 1
+end
+
+if cursorFailed == '' then
+  local page = redis.call('ZREVRANGE', KEYS[${KEYSETS.dead}], 0, limit, 'WITHSCORES')
+  for index = 1, #page, 2 do
+    if add(page[index], tonumber(page[index + 1])) then break end
+  end
+else
+  local cf = tonumber(cursorFailed)
+  -- Старшая часть группы с тем же score: id < cursorId, по убыванию id.
+  local same = redis.call('ZRANGEBYSCORE', KEYS[${KEYSETS.dead}], cf, cf)
+  for index = #same, 1, -1 do
+    local id = same[index]
+    if id < cursorId and add(id, cf) then break end
+  end
+  if count < limit + 1 then
+    local lower = redis.call('ZREVRANGEBYSCORE', KEYS[${KEYSETS.dead}],
+      '('..cursorFailed, '-inf', 'WITHSCORES', 'LIMIT', 0, limit + 1)
+    for index = 1, #lower, 2 do
+      if add(lower[index], tonumber(lower[index + 1])) then break end
     end
   end
 end
-return table.concat(out, '\\31')
+return '['..table.concat(out, ',')..']'
 `,
   },
 
@@ -379,6 +412,26 @@ function errorMessage(error: unknown): string {
   return String(error);
 }
 
+function isTransientRedisError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const code = 'code' in error ? error.code : undefined;
+  if (
+    code === 'ECONNRESET' ||
+    code === 'ECONNREFUSED' ||
+    code === 'ETIMEDOUT' ||
+    code === 'ENOTFOUND' ||
+    code === 'READONLY' ||
+    code === 'LOADING' ||
+    code === 'CLUSTERDOWN' ||
+    code === 'TRYAGAIN' ||
+    code === 'MASTERDOWN' ||
+    code === 'NOREPLICAS'
+  ) {
+    return true;
+  }
+  return /connection|timeout|loading|readonly|cluster down|try again/i.test(errorMessage(error));
+}
+
 function serializePayload(payload: unknown): string {
   let serialized: unknown;
   try {
@@ -400,12 +453,23 @@ function parsePayload(payload: string): unknown {
   }
 }
 
-/** EVAL возвращает flat-строку: ioredis-mock не конвертирует динамические Lua-таблицы. */
-function flatStrings(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map(String);
+/**
+ * EVAL возвращает JSON-массив hex-строк: ioredis-mock не конвертирует
+ * динамические Lua-таблицы, а hex безопасен для любых байтов payload/name/error.
+ */
+function parseHexFields(value: unknown): string[] {
   if (typeof value === 'string') {
-    return value === '' ? [] : value.split('\u001f');
+    try {
+      const parsed = JSON.parse(value) as unknown;
+      if (Array.isArray(parsed)) {
+        return parsed.map((field) => Buffer.from(String(field), 'hex').toString('utf8'));
+      }
+    } catch {
+      return [];
+    }
+    return [];
   }
+  if (Array.isArray(value)) return value.map(String);
   return [];
 }
 
@@ -482,9 +546,15 @@ export class RedisQueue implements DeadLetterQueuePort {
     if (typeof prefix !== 'string' || prefix === '') {
       throw new RangeError('RedisQueue: prefix не должен быть пустым');
     }
+    if (prefix.includes('{') || prefix.includes('}')) {
+      throw new RangeError('RedisQueue: prefix не должен содержать { или }');
+    }
     const queue = options.queue ?? DEFAULT_QUEUE;
     if (typeof queue !== 'string' || queue === '') {
       throw new RangeError('Queue: queue не должен быть пустым');
+    }
+    if (queue.includes('{') || queue.includes('}')) {
+      throw new RangeError('Queue: queue не должен содержать { или }');
     }
 
     const visibilityTimeoutMs = options.visibilityTimeoutMs ?? DEFAULT_VISIBILITY_TIMEOUT_MS;
@@ -515,7 +585,9 @@ export class RedisQueue implements DeadLetterQueuePort {
     this.#failedTtlMs = failedTtlMs;
     this.#now = options.now ?? (() => Date.now());
 
-    const base = `${prefix}${queue}:`;
+    // Один hash-tag на всю очередь: все пять ключей попадают в один слот
+    // Redis Cluster, иначе EVAL падает с CROSSSLOT.
+    const base = `${prefix}{${queue}}:`;
     this.#keys = [
       `${base}ready`,
       `${base}reserved`,
@@ -608,7 +680,7 @@ export class RedisQueue implements DeadLetterQueuePort {
       cursor?.failedAt ?? '',
       cursor?.id ?? '',
     ]);
-    const flat = flatStrings(result);
+    const flat = parseHexFields(result);
     const entries: DeadLetter[] = [];
     for (let index = 0; index + 5 < flat.length; index += 6) {
       entries.push({
@@ -690,7 +762,16 @@ export class RedisQueue implements DeadLetterQueuePort {
     state: ConsumerState,
   ): Promise<void> {
     while (!this.#closing && !state.stopRequested) {
-      const jobs = await this.#claim();
+      let jobs: readonly ClaimedJob[];
+      try {
+        jobs = await this.#claim();
+      } catch (error) {
+        if (isTransientRedisError(error)) {
+          await this.#sleep(this.#pollIntervalMs);
+          continue;
+        }
+        throw error;
+      }
 
       if (jobs.length === 0) {
         await this.#sleep(this.#pollIntervalMs);
@@ -772,7 +853,7 @@ export class RedisQueue implements DeadLetterQueuePort {
       this.#consumerId,
       now - this.#failedTtlMs,
     ]);
-    const flat = flatStrings(result);
+    const flat = parseHexFields(result);
     const jobs: ClaimedJob[] = [];
     for (let index = 0; index + 3 < flat.length; index += 4) {
       jobs.push({

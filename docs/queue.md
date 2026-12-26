@@ -108,7 +108,7 @@ await queue.enqueue('send-mail', { to: 'user@example.com' });
 
 ## Границы
 
-Порт в `@angarika/db`, адаптер в `@angarika/sqlite`: Redis/Go-sidecar
-подключатся тем же контрактом, когда появится вторая нода. Очередь не
-заменяет storage:
+Порт в `@angarika/db`; адаптеры — `@angarika/sqlite`, `@angarika/postgres` и
+`@angarika/redis` (Lua `EVAL`, один hash-tag на очередь для Redis Cluster).
+Очередь не заменяет storage:
 хранение состояния — `StoragePort`, доставка — `QueuePort`.

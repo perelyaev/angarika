@@ -89,7 +89,7 @@ process.on('SIGTERM', () => {
 | `@angarika/db`        | `StoragePort`, `QueuePort`, memory-адаптеры, миграции; `./feature` для queue-worker   |
 | `@angarika/sqlite`    | SQLite-адаптеры на `node:sqlite`: очередь, KV-хранилище, миграции                     |
 | `@angarika/postgres`  | PostgreSQL-адаптеры: StoragePort, MigrationStore и очередь с DLQ                      |
-| `@angarika/redis`     | Redis `RateLimitPort`: fixed-window, совместим с node-redis и ioredis                 |
+| `@angarika/redis`     | Redis-адаптеры: rate limit и очередь с DLQ, node-redis/ioredis                        |
 | `@angarika/settings`  | Типизированные несекретные runtime-настройки: Standard Schema, версии, SQLite         |
 | `@angarika/admin`     | Контракт Admin API и серверная фича: сессии владельца, CSRF, команды, манифест, аудит |
 | `@angarika/console`   | Готовый статический React SPA локальной консоли поверх Admin API                      |

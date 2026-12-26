@@ -316,8 +316,9 @@ if (typeof createRedisRateLimit !== 'function') throw new Error('redis: нет c
 if (typeof RedisRateLimit !== 'function') throw new Error('redis: нет RedisRateLimit');
 if (typeof createRedisQueue !== 'function') throw new Error('redis: нет createRedisQueue');
 if (typeof RedisQueue !== 'function') throw new Error('redis: нет RedisQueue');
-`,
+    `,
     ['@angarika/redis'],
+    ['@angarika/redis', '@angarika/db'],
   );
 
   smoke(

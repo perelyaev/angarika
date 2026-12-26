@@ -68,6 +68,11 @@ retry с backoff, после `maxAttempts` — DLQ. `stats()`,
 `dlqList({ limit, cursor })`, `dlqRequeue(id)`; requeue клонирует запись,
 оригинал остаётся в журнале.
 
+Все пять ключей очереди заключены в один hash-tag (`{queue}`), поэтому
+`EVAL` работает и в Redis Cluster без `CROSSSLOT`; `queue`/`prefix` не должны
+содержать `{`/`}`. Время visibility, backoff и TTL считается от `now()`
+воркеров, поэтому часы воркеров и Redis должны быть синхронизированы (NTP).
+
 Опции: `queue`, `prefix`, `visibilityTimeoutMs`, `maxAttempts`,
 `pollIntervalMs`, `batchSize`, `drainTimeoutMs`, `failedTtlMs`, `now`,
 `evalStyle`.
