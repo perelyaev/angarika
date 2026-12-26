@@ -39,6 +39,9 @@ history, durable queue across processes) — v1.x.
 - В список можно включать **только реальные reverse-proxy**: любой клиент,
   попавший в доверенный CIDR (особенно `/0`), сможет подставлять
   `X-Forwarded-For` и влиять на `ctx.ip`, rate limit и allowlist.
+- IPv4-mapped IPv6 нормализуется к IPv4 (dotted/hex/expanded), включая CIDR:
+  `::ffff:127.0.0.0/104` = `127.0.0.0/8`, `::ffff:0:0/96` = все IPv4.
+  Mapped-префиксы `/33..95` отклоняются.
 - Если peer не входит в список, `ctx.ip` — адрес сокета; заголовок
   игнорируется. Это защищает rate limit от подмены IP.
 - Если входит — XFF читается справа налево, trusted-хопы пропускаются;

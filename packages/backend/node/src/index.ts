@@ -568,8 +568,23 @@ interface ConnectionState {
  * IPv4-mapped IPv6 → dotted IPv4. Поддерживает dotted и hex-формы,
  * регистр не важен; всё остальное (включая невалидный `::ffff:...`) не трогаем.
  */
-function mappedIpv4(ip: string): string | null {
+function canonicalizeIpv6(ip: string): string {
   const value = ip.trim();
+  if (isIP(value) !== 6) return value;
+  try {
+    return new URL(`http://[${value}]/`).hostname.slice(1, -1);
+  } catch {
+    return value;
+  }
+}
+
+function isMappedIpv6(ip: string): boolean {
+  if (isIP(ip) !== 6) return false;
+  return /^::ffff:[0-9a-f]{1,4}:[0-9a-f]{1,4}$/iu.test(canonicalizeIpv6(ip));
+}
+
+function mappedIpv4(ip: string): string | null {
+  const value = canonicalizeIpv6(ip);
   const dotted = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/iu.exec(value);
   if (dotted !== null) {
     const candidate = dotted[1];
@@ -774,7 +789,7 @@ function createTrustedProxies(values: readonly string[]): TrustedProxies {
 
     // Mapped CIDR ::ffff:a.b.c.d/104 эквивалентен IPv4 /8.
     if (family === 4 && prefix > maximum) {
-      if (!/^::ffff:/iu.test(rawAddress) || prefix < 96) {
+      if (!isMappedIpv6(rawAddress) || prefix < 96) {
         throw new TypeError(
           `serve: trustedProxies: префикс вне 0..${String(maximum)} в «${value}»`,
         );

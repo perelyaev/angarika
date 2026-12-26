@@ -507,6 +507,11 @@ describe('serve()', () => {
     });
     await expect(nonMapped.json()).resolves.toEqual({ ip: '::ffff:1:2:3:4' });
 
+    const expandedMapped = await fetch(`${server.url}/ip`, {
+      headers: { 'x-forwarded-for': '0:0:0:0:0:ffff:7f00:1' },
+    });
+    await expect(expandedMapped.json()).resolves.toEqual({ ip: '127.0.0.1' });
+
     const mappedCidr = await startServer(app, {
       trustedProxies: ['::ffff:127.0.0.0/104'],
     });
@@ -515,6 +520,15 @@ describe('serve()', () => {
       headers: { 'x-forwarded-for': '203.0.113.9' },
     });
     await expect(fromMappedCidr.json()).resolves.toEqual({ ip: '203.0.113.9' });
+
+    const expandedCidr = await startServer(app, {
+      trustedProxies: ['0:0:0:0:0:ffff:127.0.0.0/104'],
+    });
+    running.push(expandedCidr);
+    const fromExpandedCidr = await fetch(`${expandedCidr.url}/ip`, {
+      headers: { 'x-forwarded-for': '203.0.113.9' },
+    });
+    await expect(fromExpandedCidr.json()).resolves.toEqual({ ip: '203.0.113.9' });
   });
 
   it('trustedProxies отклоняет неверный CIDR', () => {
