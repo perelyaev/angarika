@@ -2,6 +2,7 @@ import { access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { scanApp, type AppRoute } from '@angarika/approuter';
 import { contractVersion } from '../contract.js';
+import { CliError } from '../errors.js';
 import { renderTable } from '../io.js';
 import { defineCommand, type Command, type CommandContext } from '../types.js';
 import { requireConfig } from './shared.js';
@@ -47,6 +48,15 @@ async function hasDirectory(root: string, name: string): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+async function scanOrThrow<T>(scan: () => Promise<T>): Promise<T> {
+  try {
+    return await scan();
+  } catch (error) {
+    if (error instanceof CliError) throw error;
+    throw new CliError(error instanceof Error ? error.message : String(error));
   }
 }
 
@@ -131,20 +141,20 @@ function renderScanned(
 export function createRouteListCommand(): Command {
   return defineCommand({
     name: 'route:list',
-    description: 'Показать IR-маршруты или страницы app/ без запуска сервера',
+    description: 'Показать IR-маршруты или страницы app/ и src/app/ без запуска сервера',
     requiresConfig: true,
     options: [
       {
         name: 'filter',
         flags: ['--filter'],
         type: 'string',
-        description: 'Фильтр по FILE/METHOD/ROUTE/SOURCE/operationId',
+        description: 'Фильтр по FILE/METHOD/PATH/KIND/SOURCE/operationId',
       },
       {
         name: 'verbose',
         flags: ['--verbose'],
         type: 'boolean',
-        description: 'Показать operationId, cache и tags (только для app/)',
+        description: 'Показать operationId, layouts (src/app), cache и tags (app/)',
       },
     ],
     run: async (context) => {
@@ -167,48 +177,50 @@ export function createRouteListCommand(): Command {
       }
 
       if (await hasDirectory(projectRoot, 'src/app')) {
-        const scanned = await scanApp(join(projectRoot, 'src', 'app'));
-        const rows = filterAppRouterRows(
-          scanned.routes.map((route) => ({
-            kind: route.kind,
-            method: route.method,
-            path: route.path,
-            file: route.file,
-            layouts: route.layouts,
-            ...(route.operationId === undefined ? {} : { operationId: route.operationId }),
-          })),
-          filter,
-        );
+        const scanned = await scanOrThrow(() => scanApp(join(projectRoot, 'src', 'app')));
+        if (scanned.routes.length > 0 || scanned.layouts.length > 0) {
+          const rows = filterAppRouterRows(
+            scanned.routes.map((route) => ({
+              kind: route.kind,
+              method: route.method,
+              path: route.path,
+              file: route.file,
+              layouts: route.layouts,
+              ...(route.operationId === undefined ? {} : { operationId: route.operationId }),
+            })),
+            filter,
+          );
 
-        if (context.io.json) {
-          context.io.outJson({
-            contractVersion,
-            count: rows.length,
-            routes: rows.map((row) => ({ ...row, route: row.path })),
-          });
+          if (context.io.json) {
+            context.io.outJson({
+              contractVersion,
+              count: rows.length,
+              routes: rows.map((row) => ({ ...row, route: row.path })),
+            });
+            return 0;
+          }
+
+          if (rows.length === 0) {
+            context.io.out('маршруты не найдены');
+            return 0;
+          }
+
+          const headers = ['KIND', 'METHOD', 'PATH', 'FILE'];
+          if (verbose) headers.push('OPERATION', 'LAYOUTS');
+          context.io.out(
+            renderTable(
+              headers,
+              rows.map((row) => [
+                row.kind,
+                row.method,
+                row.path,
+                row.file,
+                ...(verbose ? [row.operationId ?? '', row.layouts.join(', ')] : []),
+              ]),
+            ),
+          );
           return 0;
         }
-
-        if (rows.length === 0) {
-          context.io.out('маршруты не найдены');
-          return 0;
-        }
-
-        const headers = ['KIND', 'METHOD', 'PATH', 'FILE'];
-        if (verbose) headers.push('OPERATION', 'LAYOUTS');
-        context.io.out(
-          renderTable(
-            headers,
-            rows.map((row) => [
-              row.kind,
-              row.method,
-              row.path,
-              row.file,
-              ...(verbose ? [row.operationId ?? '', row.layouts.join(', ')] : []),
-            ]),
-          ),
-        );
-        return 0;
       }
 
       const loaded = await context.loadApp();

@@ -291,6 +291,34 @@ describe('route:list — src/app', () => {
     expect(result.stdout).toContain('page');
     expect(result.stdout).toContain('page.tsx');
   });
+
+  it('приоритет app/, пустой src/app не скрывает IR, ошибки — JSON', async () => {
+    const priority = await createTempDir();
+    await writeMjsConfig(priority);
+    await writeFakeApp(priority);
+    await writeFileIn(priority, 'app/page.tsx', 'export default function Legacy() {}');
+    await writeFileIn(priority, 'src/app/page.tsx', 'export default function Next() {}');
+    const fromApp = JSON.parse((await runIn(priority, ['route:list', '--json'])).stdout) as {
+      routes: { file: string }[];
+    };
+    expect(fromApp.routes[0]?.file).toBe('app/page.tsx');
+
+    const emptySrc = await createTempDir();
+    await writeMjsConfig(emptySrc);
+    await writeFakeApp(emptySrc);
+    await writeFileIn(emptySrc, 'src/app/README.md', 'не конвенция');
+    const fallback = await runIn(emptySrc, ['route:list', '--json']);
+    expect(fallback.code).toBe(0);
+    expect(fallback.stdout).toContain('/health');
+
+    const broken = await createTempDir();
+    await writeMjsConfig(broken);
+    await writeFakeApp(broken);
+    await writeFileIn(broken, 'src/app/page.tsx', 'export const nothing = 1;');
+    const error = await runIn(broken, ['route:list', '--json']);
+    expect(error.code).toBe(1);
+    expect(JSON.parse(error.stderr)).toMatchObject({ code: 1 });
+  });
 });
 it('--filter работает в IR-fallback без app/', async () => {
   const directory = await fakeProject();

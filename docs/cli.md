@@ -204,6 +204,8 @@ JSON единый по форме `routes[].method` + `routes[].path` (кано�
   если пусты, description — если не задан;
 - `app/`: `{ file, method, path, route, source, operationId, exports,
 cache?, tags? }`.
+- `src/app` (через `@angarika/approuter`): `{ kind, method, path, route, file,
+layouts, operationId? }`; приоритет источников — `app/` → `src/app` → IR.
 
 ## `make:route` / `make:middleware`
 
