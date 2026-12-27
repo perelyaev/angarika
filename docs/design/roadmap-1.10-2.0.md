@@ -21,7 +21,7 @@
 ## 2.0
 
 - разрез `App` (God-class ~1000 строк): единый конструктор ответов уже сейчас,
-  полный pipeline — в 2.0;
+  pipeline вынесен в `request-pipeline.ts`, `app.ts` — около 400 строк;
 - единая модель маршрутов: файловая конвенция — генератор поверх того же IR,
   зафиксировано в [route-model.md](route-model.md);
 - render split: runtime-handler vs build-tooling, когда появится второй
