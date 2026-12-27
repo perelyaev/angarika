@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.16.0] - 2026-12-27
+
+### feat
+
+- **render**: статическая генерация (R3) — `renderStaticPages` рендерит
+  страницы из IR `@angarika/approuter` в HTML, `writeStaticPages` пишет
+  `/about` → `about/index.html`; динамические маршруты пропускаются до
+  `generateStaticParams`
+- защита: запись только внутри `outDir`, `data()` прерывается по
+  `dataTimeoutMs`, `origin` и `renderer` валидируются
+
 ## [3.15.0] - 2026-12-27
 
 ### feat
