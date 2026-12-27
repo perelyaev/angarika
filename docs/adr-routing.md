@@ -54,14 +54,19 @@
 
 ## Пакеты
 
-| Пакет                   | Роль                                                  | Зависимости          |
-| ----------------------- | ----------------------------------------------------- | -------------------- |
-| `@angarika/approuter`   | скан `src/app/`, дерево layout'ов, IR, ошибки сканера | ноль                 |
-| `@angarika/render`      | порт `PageRenderer`, экранирование, `raw()`           | ноль                 |
-| `@angarika/render`      | адаптер по умолчанию: `renderToStaticMarkup`          | `react`, `react-dom` |
-| `@angarika/render-html` | адаптер без фреймворка                                | ноль                 |
-| `@angarika/islands`     | клиентский загрузчик островов                         | ноль                 |
-| `@angarika/core`        | без изменений                                         | ноль                 |
+| Пакет                   | Роль                                                  | Зависимости             |
+| ----------------------- | ----------------------------------------------------- | ----------------------- |
+| `@angarika/approuter`   | скан `src/app/`, дерево layout'ов, IR, ошибки сканера | `@angarika/core` (peer) |
+| `@angarika/render`      | порт `PageRenderer`, экранирование, `raw()`           | ноль                    |
+| `@angarika/render`      | адаптер по умолчанию: `renderToStaticMarkup`          | `react`, `react-dom`    |
+| `@angarika/render-html` | адаптер без фреймворка                                | ноль                    |
+| `@angarika/islands`     | клиентский загрузчик островов                         | ноль                    |
+| `@angarika/core`        | без изменений                                         | ноль                    |
+
+`AppRoute` из R1 — build-time проекция: `path`/`method`/`operationId`
+маппятся на `RouteInfo`; `kind`/`file`/`layouts` остаются метаданными
+сборки. `schemas`/`guards` сканер не выводит — их добавляет рантайм при
+регистрации маршрута.
 
 ## Порядок работ
 

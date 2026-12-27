@@ -80,6 +80,8 @@ const PUBLISH_ORDER = [
   '@angarika/pwa',
   // SSR-страницы: runtime зависит только от core, React — peer.
   '@angarika/render',
+  // Сканер src/app: зависит только от core (operationIdOf).
+  '@angarika/approuter',
   // UI-кит: только React peer, без зависимостей от других пакетов.
   '@angarika/ui',
   'create-angarika',

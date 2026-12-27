@@ -50,14 +50,15 @@ API (см. `pnpm check:packages`).
 
 ## Генераторы, тестирование, инструменты
 
-| Пакет               | Публичные точки входа | Назначение                                                                                        |
-| ------------------- | --------------------- | ------------------------------------------------------------------------------------------------- |
-| `@angarika/client`  | `.`                   | типизированный client из IR                                                                       |
-| `@angarika/openapi` | `.`                   | OpenAPI 3.1 из IR                                                                                 |
-| `@angarika/mcp`     | `.`                   | MCP tools/server из IR                                                                            |
-| `@angarika/testing` | `.`                   | контракт-сьюты storage, rate-limit, queue и профилей; memory-транспорт                            |
-| `@angarika/cli`     | `bin angarika`, `.`   | `new`, `dev`, `build`, `start`, `doctor`, `route:list`, `generate:*`, `add`, `db:*`, `queue:work` |
-| `create-angarika`   | `bin create-angarika` | каркас проекта с `angarika.config.ts`, app/server, тестом и скриптами                             |
+| Пакет                 | Публичные точки входа | Назначение                                                                                        |
+| --------------------- | --------------------- | ------------------------------------------------------------------------------------------------- |
+| `@angarika/client`    | `.`                   | типизированный client из IR                                                                       |
+| `@angarika/approuter` | `.`                   | сканер `src/app`: page/layout/route, layout-цепочка и диагностика конвенции                       |
+| `@angarika/openapi`   | `.`                   | OpenAPI 3.1 из IR                                                                                 |
+| `@angarika/mcp`       | `.`                   | MCP tools/server из IR                                                                            |
+| `@angarika/testing`   | `.`                   | контракт-сьюты storage, rate-limit, queue и профилей; memory-транспорт                            |
+| `@angarika/cli`       | `bin angarika`, `.`   | `new`, `dev`, `build`, `start`, `doctor`, `route:list`, `generate:*`, `add`, `db:*`, `queue:work` |
+| `create-angarika`     | `bin create-angarika` | каркас проекта с `angarika.config.ts`, app/server, тестом и скриптами                             |
 
 ## Feature lifecycle
 

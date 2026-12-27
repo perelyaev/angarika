@@ -15,7 +15,7 @@ hand; regenerate with `node scripts/api-reference.mjs --update`.
 
 | Subpath | Runtime | Types |
 | --- | --- | --- |
-| `.` | `AppRouterScanError`, `maskSource`, `scanApp` | `AppRoute`, `AppRouteKind`, `AppRouteMethod`, `AppRouterIssue`, `AppRouterIssueCode`, `AppScanResult` |
+| `.` | `AppRouterScanError`, `scanApp` | `AppRoute`, `AppRouteKind`, `AppRouteMethod`, `AppRouterIssue`, `AppRouterIssueCode`, `AppScanResult` |
 
 ## @angarika/auth
 

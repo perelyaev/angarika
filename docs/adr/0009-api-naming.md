@@ -24,7 +24,7 @@
 - Имя пакета — **одно lower-case слово**: `@angarika/<word>`.
   - хорошо: `core`, `node`, `db`, `sqlite`, `auth`, `mail`, `hub`, `pwa`,
     `client`, `render`, `react`, `testing`, `openapi`, `mcp`, `websocket`,
-    `cli`;
+    `approuter`, `cli`;
   - плохо: `client-generator`, `render-react`, `queue-sqlite`,
     `storage-sqlite`.
 - Единственное исключение — `create-angarika`: вне scope имя является

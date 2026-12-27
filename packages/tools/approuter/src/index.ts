@@ -13,7 +13,8 @@ export interface AppRoute {
   readonly file: string;
   /** Layout-файлы от корня к каталогу страницы; у route.ts пусто (ADR §9). */
   readonly layouts: readonly string[];
-  readonly operationId: string;
+  /** У wildcard (`*`) не задаётся: operationId коллидирует с точным роутом. */
+  readonly operationId?: string;
 }
 
 export interface AppScanResult {
@@ -28,7 +29,9 @@ export type AppRouterIssueCode =
   | 'duplicate_route'
   | 'dynamic_segment_conflict'
   | 'catch_all_not_last'
-  | 'unsupported_mode';
+  | 'unsupported_mode'
+  | 'duplicate_layout'
+  | 'app_root_not_found';
 
 export interface AppRouterIssue {
   readonly code: AppRouterIssueCode;
@@ -84,16 +87,27 @@ export async function scanApp(appRoot: string): Promise<AppScanResult> {
 
   for (const file of files) {
     if (!LAYOUT_FILES.has(file.name)) continue;
+    const previous = layoutByDir.get(file.directory);
+    if (previous !== undefined) {
+      issues.push(
+        issue('duplicate_layout', file.rel, `второй layout в каталоге; уже есть ${previous}`),
+      );
+    }
     layouts.push(file.rel);
     layoutByDir.set(file.directory, file.rel);
-    if (!hasDefaultExport(maskSource(await readSource(file.abs)))) {
+    const rawLayout = await readSource(file.abs);
+    const maskedLayout = maskSource(rawLayout);
+    if (!hasDefaultExport(maskedLayout)) {
       issues.push(issue('missing_default_export', file.rel, 'layout должен иметь default export'));
     }
+    checkMode(exportedNames(maskedLayout), rawLayout, file.rel, issues);
   }
 
   const routes: AppRoute[] = [];
   const seen = new Map<string, { file: string; kind: AppRouteKind }>();
   const dynamicByParent = new Map<string, string>();
+  const pageDirs = new Map<string, string>();
+  const routeDirs = new Map<string, string>();
 
   for (const file of files) {
     const isPage = PAGE_FILES.has(file.name);
@@ -104,10 +118,11 @@ export async function scanApp(appRoot: string): Promise<AppScanResult> {
     const source = maskSource(rawSource);
     const names = exportedNames(source);
     const directory = file.directory;
-    const path = routePath(directory);
+    const path = routePath(directory, file.rel);
     const layoutsForPage = isPage ? layoutChain(directory) : [];
 
     if (isPage) {
+      pageDirs.set(directory, file.rel);
       if (!hasDefaultExport(source)) {
         issues.push(issue('missing_default_export', file.rel, 'page должен иметь default export'));
       }
@@ -118,8 +133,10 @@ export async function scanApp(appRoot: string): Promise<AppScanResult> {
         path,
         file: file.rel,
         layouts: layoutsForPage,
+        directory,
       });
     } else {
+      routeDirs.set(directory, file.rel);
       const methods = [...names].filter((name): name is AppRouteMethod => isHttpMethod(name));
       if (methods.length === 0) {
         issues.push(
@@ -134,9 +151,18 @@ export async function scanApp(appRoot: string): Promise<AppScanResult> {
           path,
           file: file.rel,
           layouts: [],
+          directory,
         });
       }
     }
+  }
+
+  for (const [directory, pageFile] of pageDirs) {
+    const routeFile = routeDirs.get(directory);
+    if (routeFile === undefined) continue;
+    issues.push(
+      issue('page_route_conflict', pageFile, `page и route в одном каталоге (${routeFile})`),
+    );
   }
 
   if (issues.length > 0) throw new AppRouterScanError(issues);
@@ -150,40 +176,48 @@ export async function scanApp(appRoot: string): Promise<AppScanResult> {
 
   return { routes, layouts };
 
-  function addRoute(route: Omit<AppRoute, 'operationId'>): void {
+  function addRoute(route: Omit<AppRoute, 'operationId'> & { directory: string }): void {
     const key = `${route.method} ${route.path}`;
     const previous = seen.get(key);
     if (previous !== undefined) {
-      issues.push(
-        issue(
-          previous.kind === route.kind ? 'duplicate_route' : 'page_route_conflict',
-          route.file,
-          previous.kind === route.kind
-            ? `${key} уже объявлен в ${previous.file}`
-            : `page и route делят ${route.path}`,
-          route.path,
-        ),
-      );
+      if (previous.kind === route.kind) {
+        issues.push(
+          issue(
+            'duplicate_route',
+            route.file,
+            `${key} уже объявлен в ${previous.file}`,
+            route.path,
+          ),
+        );
+      } else {
+        // Конфликт page+route одного каталога добавит проход по pageDirs/routeDirs.
+      }
       return;
     }
     seen.set(key, { file: route.file, kind: route.kind });
-    routes.push({ ...route, operationId: operationIdOf(route.method, route.path) });
+    const { directory: _directory, ...routeData } = route;
+    routes.push({
+      ...routeData,
+      ...(route.path.includes('*') ? {} : { operationId: operationIdOf(route.method, route.path) }),
+    });
   }
 
-  function routePath(directory: string): string {
+  function routePath(directory: string, file: string): string {
     if (directory === '') return '/';
-    const segments = directory.split('/').filter((segment) => segment !== '');
+    const segments = directory
+      .split('/')
+      .filter((segment) => segment !== '')
+      .filter((segment) => !(segment.startsWith('(') && segment.endsWith(')')));
     const parts: string[] = [];
     let dynamicParent = '';
     for (const [index, segment] of segments.entries()) {
-      if (segment.startsWith('(') && segment.endsWith(')')) continue;
       const dynamic = /^\[\[?\.{3}([A-Za-z_$][\w$]*)\]\]?$/u.exec(segment);
       if (dynamic !== null) {
         if (index !== segments.length - 1) {
           issues.push(
             issue(
               'catch_all_not_last',
-              directory,
+              file,
               `catch-all [${dynamic[1] ?? ''}] должен быть последним сегментом`,
             ),
           );
@@ -243,8 +277,16 @@ async function walk(root: string, directory = ''): Promise<ScannedFile[]> {
   let entries;
   try {
     entries = await readdir(join(root, directory), { withFileTypes: true });
-  } catch {
-    return [];
+  } catch (error) {
+    if (isNotFound(error)) {
+      if (directory === '') {
+        throw new AppRouterScanError([
+          { code: 'app_root_not_found', message: `app-router: каталог не найден: ${root}` },
+        ]);
+      }
+      return [];
+    }
+    throw error;
   }
 
   const files: ScannedFile[] = [];
@@ -262,6 +304,15 @@ async function walk(root: string, directory = ''): Promise<ScannedFile[]> {
   return files;
 }
 
+function isNotFound(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === 'ENOENT'
+  );
+}
+
 async function readSource(path: string): Promise<string> {
   return readFile(path, 'utf8');
 }
@@ -277,12 +328,30 @@ function checkMode(
   issues: AppRouterIssue[],
 ): void {
   if (!names.has('mode')) return;
-  const match = /\bmode\s*=\s*['"]([^'"]+)['"]/u.exec(source);
-  if (match !== null && match[1] !== 'static') {
+  const stripped = stripComments(source);
+  const declaration = /^\s*(?:export\s+)?(?:const|let|var)\s+mode\b([^\n]*)$/mu.exec(stripped);
+  if (declaration === null) {
+    issues.push(issue('unsupported_mode', file, 'mode должен быть объявлен строковым литералом'));
+    return;
+  }
+  const literal = /=\s*(['"])([^'"]*)\1\s*;?/u.exec(declaration[1] ?? '');
+  if (literal === null) {
+    issues.push(issue('unsupported_mode', file, 'mode должен быть строковым литералом'));
+    return;
+  }
+  if (literal[2] !== 'static') {
     issues.push(
-      issue('unsupported_mode', file, `режим «${match[1] ?? ''}» не поддерживается: только static`),
+      issue(
+        'unsupported_mode',
+        file,
+        `режим «${literal[2] ?? ''}» не поддерживается: только static`,
+      ),
     );
   }
+}
+
+function stripComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/gu, (match) => match.replace(/[^\n]/gu, ' '));
 }
 
 function exportedNames(source: string): Set<string> {
@@ -311,7 +380,7 @@ function isHttpMethod(name: string): name is AppRouteMethod {
  * Заменяет комментарии и строки пробелами, сохраняя длину и переводы строк:
  * regex-проверки экспортов не должны срабатывать внутри строк/комментариев.
  */
-export function maskSource(source: string): string {
+function maskSource(source: string): string {
   let result = '';
   let state: 'code' | 'line' | 'block' | 'single' | 'double' | 'template' = 'code';
 
@@ -335,6 +404,11 @@ export function maskSource(source: string): string {
       continue;
     }
     if (state === 'single' || state === 'double' || state === 'template') {
+      if ((state === 'single' || state === 'double') && char === '\n') {
+        state = 'code';
+        result += char;
+        continue;
+      }
       if (char === '\\') {
         result += '  ';
         index += 1;

@@ -12,6 +12,9 @@ const { routes, layouts } = await scanApp('src/app');
 //            file: 'users/[id]/page.tsx', layouts: ['layout.tsx'], operationId: 'get_users_id' }]
 ```
 
+У путей с `*` (`[...slug]`) `operationId` не задаётся: он коллидирует с
+точным роутом (`/files` и `/files/*`).
+
 ## Конвенция
 
 | Файл                        | Результат                          |

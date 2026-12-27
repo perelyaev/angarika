@@ -15,7 +15,7 @@
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `AppRouterScanError`, `maskSource`, `scanApp` | `AppRoute`, `AppRouteKind`, `AppRouteMethod`, `AppRouterIssue`, `AppRouterIssueCode`, `AppScanResult` |
+| `.` | `AppRouterScanError`, `scanApp` | `AppRoute`, `AppRouteKind`, `AppRouteMethod`, `AppRouterIssue`, `AppRouterIssueCode`, `AppScanResult` |
 
 ## @angarika/auth
 

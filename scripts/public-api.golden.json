@@ -358,7 +358,6 @@
     "@angarika/approuter": {
       ".": [
         "AppRouterScanError",
-        "maskSource",
         "scanApp"
       ]
     },
@@ -914,7 +913,7 @@
     "@angarika/react": "42d9939bd5a57201686730110cf6c1d45531c4fbb4f0f31378d50881fe4ff054",
     "@angarika/render": "e1e45ffde0a510761b0b8e7fffebda8ff3eb83ced7145d0eddeddb8801d972ac",
     "@angarika/ui": "e720ba3e3e0532fd9a52e77a9cd0e20c26ddcb3828d2633341d01042123950fe",
-    "@angarika/approuter": "6780c5cee215e964f3b4d7e616f7c940fd1524e53c96d141841928ce1f250cb7",
+    "@angarika/approuter": "6b357399abec57c0828186fd64a3f9f84ca7400a51d88a62fc3f92855f36a966",
     "@angarika/cli": "0a7ebcfdcc5cad8516fd6a84c190bea22ec287f7c486227f663c6e9abdfcec7c"
   }
 }

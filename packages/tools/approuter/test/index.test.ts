@@ -126,4 +126,69 @@ describe('scanApp', () => {
 
     expect(errors).toEqual([expect.objectContaining({ code: 'catch_all_not_last' })]);
   });
+
+  it('не ломается на апострофе в JSX до default export', async () => {
+    const result = await scan({
+      'page.tsx': "function Hint() { return <p>Don't</p>; }\nexport default Hint;",
+    });
+
+    expect(result.routes).toEqual([expect.objectContaining({ path: '/' })]);
+  });
+
+  it('игнорирует mode в комментарии/строке, но требует литерал static', async () => {
+    const ok = await scan({
+      'page.tsx':
+        "// mode = 'dynamic'\nconst doc = \"mode = 'dynamic'\";\n" +
+        "export const mode = 'static';\nexport default function Page() {}",
+    });
+    expect(ok.routes).toHaveLength(1);
+
+    const bad = await issues({
+      'page.tsx': "export const mode: string = 'dynamic';\nexport default function Page() {}",
+    });
+    expect(bad).toEqual([expect.objectContaining({ code: 'unsupported_mode' })]);
+  });
+
+  it('catch-all внутри route-группы остаётся последним и без operationId', async () => {
+    const grouped = await scan({
+      'docs/[...slug]/(g)/page.tsx': 'export default function Docs() {}',
+    });
+    expect(grouped.routes[0]?.path).toBe('/docs/*');
+    expect(grouped.routes[0]?.operationId).toBeUndefined();
+
+    const optional = await scan({
+      'docs/[[...slug]]/page.ts': 'export default function Optional() {}',
+    });
+    expect(optional.routes[0]?.path).toBe('/docs/*');
+    expect(optional.routes[0]?.operationId).toBeUndefined();
+  });
+
+  it('ловит duplicate layout и отсутствующий root', async () => {
+    const layoutErrors = await issues({
+      'layout.tsx': 'export default function Root() {}',
+      'layout.ts': 'export default function Root2() {}',
+      'page.tsx': 'export default function Page() {}',
+    });
+    expect(layoutErrors).toEqual([expect.objectContaining({ code: 'duplicate_layout' })]);
+
+    try {
+      await scanApp(join(await fixture({}), 'src', 'missing'));
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppRouterScanError);
+      expect((error as AppRouterScanError).issues[0]).toMatchObject({
+        code: 'app_root_not_found',
+      });
+      return;
+    }
+    throw new Error('ожидалась AppRouterScanError');
+  });
+
+  it('ловит page+route с разными методами в одном каталоге', async () => {
+    const errors = await issues({
+      'page.tsx': 'export default function Page() {}',
+      'route.ts': 'export function POST() { return new Response(); }',
+    });
+
+    expect(errors).toEqual([expect.objectContaining({ code: 'page_route_conflict' })]);
+  });
 });
