@@ -1,5 +1,6 @@
 import { access } from 'node:fs/promises';
 import { join } from 'node:path';
+import { scanApp, type AppRoute } from '@angarika/approuter';
 import { contractVersion } from '../contract.js';
 import { renderTable } from '../io.js';
 import { defineCommand, type Command, type CommandContext } from '../types.js';
@@ -38,6 +39,38 @@ async function hasAppDirectory(root: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+async function hasDirectory(root: string, name: string): Promise<boolean> {
+  try {
+    await access(join(root, name));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+interface AppRouterRow {
+  readonly kind: AppRoute['kind'];
+  readonly method: string;
+  readonly path: string;
+  readonly file: string;
+  readonly layouts: readonly string[];
+  readonly operationId?: string;
+}
+
+function filterAppRouterRows(
+  rows: readonly AppRouterRow[],
+  filter: string | undefined,
+): AppRouterRow[] {
+  if (filter === undefined || filter.trim() === '') return [...rows];
+  const needle = filter.toLowerCase();
+  return rows.filter((row) =>
+    [row.file, row.method, row.path, row.kind, row.operationId ?? '']
+      .join(' ')
+      .toLowerCase()
+      .includes(needle),
+  );
 }
 
 function filterRows(rows: readonly ScannedRoute[], filter: string | undefined): ScannedRoute[] {
@@ -130,6 +163,51 @@ export function createRouteListCommand(): Command {
         }
 
         renderScanned(context, scanned, verbose);
+        return 0;
+      }
+
+      if (await hasDirectory(projectRoot, 'src/app')) {
+        const scanned = await scanApp(join(projectRoot, 'src', 'app'));
+        const rows = filterAppRouterRows(
+          scanned.routes.map((route) => ({
+            kind: route.kind,
+            method: route.method,
+            path: route.path,
+            file: route.file,
+            layouts: route.layouts,
+            ...(route.operationId === undefined ? {} : { operationId: route.operationId }),
+          })),
+          filter,
+        );
+
+        if (context.io.json) {
+          context.io.outJson({
+            contractVersion,
+            count: rows.length,
+            routes: rows.map((row) => ({ ...row, route: row.path })),
+          });
+          return 0;
+        }
+
+        if (rows.length === 0) {
+          context.io.out('маршруты не найдены');
+          return 0;
+        }
+
+        const headers = ['KIND', 'METHOD', 'PATH', 'FILE'];
+        if (verbose) headers.push('OPERATION', 'LAYOUTS');
+        context.io.out(
+          renderTable(
+            headers,
+            rows.map((row) => [
+              row.kind,
+              row.method,
+              row.path,
+              row.file,
+              ...(verbose ? [row.operationId ?? '', row.layouts.join(', ')] : []),
+            ]),
+          ),
+        );
         return 0;
       }
 

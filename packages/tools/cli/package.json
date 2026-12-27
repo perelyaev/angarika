@@ -33,6 +33,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@angarika/approuter": "workspace:^",
     "@angarika/core": "workspace:^",
     "@angarika/pwa": "workspace:^",
     "@angarika/ui": "workspace:^",

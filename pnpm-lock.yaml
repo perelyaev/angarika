@@ -614,6 +614,9 @@ importers:
 
   packages/tools/cli:
     dependencies:
+      '@angarika/approuter':
+        specifier: workspace:^
+        version: link:../approuter
       '@angarika/core':
         specifier: workspace:^
         version: link:../../backend/core

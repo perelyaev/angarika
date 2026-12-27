@@ -230,6 +230,68 @@ describe('route:list — сканер app/', () => {
     expect(result.stderr).toContain('app/a/page.tsx');
   });
 });
+
+describe('route:list — src/app', () => {
+  it('читает src/app через approuter и отдаёт канонический JSON', async () => {
+    const directory = await createTempDir();
+    await writeMjsConfig(directory);
+    await writeFakeApp(directory);
+    await writeFileIn(directory, 'src/app/page.tsx', 'export default function Home() {}');
+    await writeFileIn(directory, 'src/app/docs/page.tsx', 'export default function Docs() {}');
+    await writeFileIn(
+      directory,
+      'src/app/api/route.ts',
+      'export function GET() { return new Response(); }',
+    );
+
+    const result = await runIn(directory, ['route:list', '--json']);
+    const payload = JSON.parse(result.stdout) as {
+      count: number;
+      routes: {
+        kind: string;
+        method: string;
+        path: string;
+        route: string;
+        file: string;
+        layouts: string[];
+        operationId?: string;
+      }[];
+    };
+
+    expect(result.code).toBe(0);
+    expect(payload.count).toBe(3);
+    expect(payload.routes).toEqual([
+      expect.objectContaining({ kind: 'page', method: 'GET', path: '/', route: '/' }),
+      expect.objectContaining({
+        kind: 'route',
+        method: 'GET',
+        path: '/api',
+        file: 'api/route.ts',
+      }),
+      expect.objectContaining({
+        kind: 'page',
+        method: 'GET',
+        path: '/docs',
+        file: 'docs/page.tsx',
+      }),
+    ]);
+    expect(payload.routes.every((row) => row.path === row.route)).toBe(true);
+  });
+
+  it('печатает таблицу src/app', async () => {
+    const directory = await createTempDir();
+    await writeMjsConfig(directory);
+    await writeFakeApp(directory);
+    await writeFileIn(directory, 'src/app/page.tsx', 'export default function Home() {}');
+
+    const result = await runIn(directory, ['route:list']);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('KIND');
+    expect(result.stdout).toContain('page');
+    expect(result.stdout).toContain('page.tsx');
+  });
+});
 it('--filter работает в IR-fallback без app/', async () => {
   const directory = await fakeProject();
   const result = await runIn(directory, ['route:list', '--filter', 'health']);

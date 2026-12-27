@@ -183,7 +183,11 @@ angarika route:list --verbose        # operationId, cache, tags
 - дубль «путь + метод» валит `route:list` и `angarika build` с обоими файлами;
   это же ловит `page.md` + `page.tsx` в одном каталоге.
 
-Без `app/` источник — `app.routes()` (IR ядра), как раньше: путь, метод,
+Проект с `src/app/` (Next-подобная конвенция) читается через
+`@angarika/approuter`: таблица `KIND/METHOD/PATH/FILE`, `--json` добавляет
+`kind`, `layouts`, `operationId`; `path` — канонический, `route` — алиас.
+
+Без `app/` и `src/app/` источник — `app.routes()` (IR ядра), как раньше: путь, метод,
 guards, описание, без `listen`.
 
 Инварианты файловой конвенции и рантайм-IR —
