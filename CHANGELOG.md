@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.14.0] - 2026-12-27
+
+### feat
+
+- **approuter**: новый пакет `@angarika/approuter` — сканер `src/app`:
+  `page`/`layout`/`route`, layout-цепочка, динамические и catch-all
+  сегменты, route-группы, канонический `operationId`
+- диагностика конвенции: default export, HTTP-методы, page/route и дубли,
+  динамические имена, catch-all, `mode`, duplicate layout, отсутствующий root
+
+### docs
+
+- ADR routing: R1 отмечен реализованным, маппинг `AppRoute → RouteInfo`;
+  API reference, naming ADR и README обновлены; пакетов 25
+
 ## [3.13.0] - 2026-12-27
 
 ### feat
