@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.19.0] - 2026-12-27
+
+### feat
+
+- **cli**: `route:list` читает `src/app` через `@angarika/approuter`
+  (KIND/METHOD/PATH/FILE, `--verbose` — operation/layouts, `--json` с
+  `kind`/`layouts`/`operationId`); приоритет `app/` → `src/app` → IR
+- пустой/посторонний `src/app` не скрывает IR-проект; ошибки сканеров
+  отдаются как `CliError` и JSON `{error,code}`
+
 ## [3.18.0] - 2026-12-27
 
 ### feat
