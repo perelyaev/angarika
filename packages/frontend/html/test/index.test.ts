@@ -28,7 +28,21 @@ describe('html', () => {
 
   it('экранирует числа и отклоняет объекты', () => {
     expect(html`${42}`.value).toBe('42');
+    expect(html`${10n}`.value).toBe('10');
+    expect(html`${true}`.value).toBe('true');
     expect(() => html`${{ toString: () => '<x>' }}`).toThrow(TypeError);
+    expect(() => html`${Symbol('x')}`).toThrow(TypeError);
+    expect(() => html`${() => 'x'}`).toThrow(TypeError);
+    expect(() => raw(42 as never)).toThrow(TypeError);
+  });
+
+  it('вкладывает Html в массивы и ловит циклы', () => {
+    const bold = raw('<b>x</b>');
+    expect(html`${[bold, ['y']]}`.value).toBe('<b>x</b>y');
+
+    const cyclic: unknown[] = [];
+    cyclic.push(cyclic);
+    expect(() => html`${cyclic}`).toThrow(TypeError);
   });
 
   it('renderHtml идемпотентен для Html', () => {

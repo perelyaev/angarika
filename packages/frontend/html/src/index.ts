@@ -6,7 +6,7 @@
  * тянет DOM-типы — подходит для SSG, писем и HTML-страниц.
  */
 
-const HTML_BRAND = Symbol('angarika.html');
+const HTML_BRAND = Symbol.for('angarika.html');
 
 export interface Html {
   readonly [HTML_BRAND]: true;
@@ -15,6 +15,9 @@ export interface Html {
 
 /** Доверенный HTML-фрагмент: не экранируется при вставке. */
 export function raw(value: string): Html {
+  if (typeof value !== 'string') {
+    throw new TypeError('raw: ожидается строка');
+  }
   return { [HTML_BRAND]: true, value };
 }
 
@@ -57,10 +60,16 @@ export function renderHtml(value: unknown): string {
   return renderValue(value);
 }
 
-function renderValue(value: unknown): string {
+function renderValue(value: unknown, seen: Set<unknown> = new Set<unknown>()): string {
   if (isHtml(value)) return value.value;
   if (value === null || value === undefined || value === false) return '';
-  if (Array.isArray(value)) return value.map((item) => renderValue(item)).join('');
+  if (Array.isArray(value)) {
+    if (seen.has(value)) throw new TypeError('html: циклический массив');
+    seen.add(value);
+    const rendered = value.map((item) => renderValue(item, seen)).join('');
+    seen.delete(value);
+    return rendered;
+  }
   if (typeof value === 'string') return escapeHtml(value);
   if (typeof value === 'number' || typeof value === 'bigint') return escapeHtml(String(value));
   if (typeof value === 'boolean') return value ? 'true' : '';
