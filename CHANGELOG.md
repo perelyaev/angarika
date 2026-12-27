@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.15.0] - 2026-12-27
+
+### feat
+
+- **render**: порт `PageRenderer` и `createReactRenderer` (R2);
+  `createPageHandler` принимает `renderer`, функциональный `render`
+  сохранён для совместимости; оба одновременно — `TypeError`
+
+### docs
+
+- `page-render` и ADR routing: R2 отмечен, порт и пример обновлены
+
 ## [3.14.0] - 2026-12-27
 
 ### feat
