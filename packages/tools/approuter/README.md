@@ -35,7 +35,9 @@ const { routes, layouts } = await scanApp('src/app');
 - `page_route_conflict` / `duplicate_route`;
 - `dynamic_segment_conflict` — `[id]` и `[slug]` на одном уровне;
 - `catch_all_not_last`;
-- `unsupported_mode` — `mode` кроме `static`.
+- `unsupported_mode` — `mode` кроме `static` или нелитерал;
+- `duplicate_layout` — два `layout` в каталоге;
+- `app_root_not_found` — нет каталога `src/app`.
 
 Пакет — R1 из [ADR routing](../../../docs/adr-routing.md); рантайм-интеграция
 `src/app` и render split — следующие шаги.

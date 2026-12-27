@@ -108,6 +108,7 @@ export async function scanApp(appRoot: string): Promise<AppScanResult> {
   const dynamicByParent = new Map<string, string>();
   const pageDirs = new Map<string, string>();
   const routeDirs = new Map<string, string>();
+  const reportedConflictDirs = new Set<string>();
 
   for (const file of files) {
     const isPage = PAGE_FILES.has(file.name);
@@ -160,9 +161,12 @@ export async function scanApp(appRoot: string): Promise<AppScanResult> {
   for (const [directory, pageFile] of pageDirs) {
     const routeFile = routeDirs.get(directory);
     if (routeFile === undefined) continue;
-    issues.push(
-      issue('page_route_conflict', pageFile, `page и route в одном каталоге (${routeFile})`),
-    );
+    if (!reportedConflictDirs.has(directory)) {
+      reportedConflictDirs.add(directory);
+      issues.push(
+        issue('page_route_conflict', pageFile, `page и route в одном каталоге (${routeFile})`),
+      );
+    }
   }
 
   if (issues.length > 0) throw new AppRouterScanError(issues);
@@ -190,7 +194,10 @@ export async function scanApp(appRoot: string): Promise<AppScanResult> {
           ),
         );
       } else {
-        // Конфликт page+route одного каталога добавит проход по pageDirs/routeDirs.
+        issues.push(
+          issue('page_route_conflict', route.file, `page и route делят ${route.path}`, route.path),
+        );
+        reportedConflictDirs.add(route.directory);
       }
       return;
     }
@@ -234,7 +241,7 @@ export async function scanApp(appRoot: string): Promise<AppScanResult> {
           issues.push(
             issue(
               'dynamic_segment_conflict',
-              directory,
+              file,
               `на одном уровне разные параметры: :${existing} и :${name}`,
             ),
           );
@@ -309,7 +316,8 @@ function isNotFound(error: unknown): boolean {
     typeof error === 'object' &&
     error !== null &&
     'code' in error &&
-    (error as { code?: unknown }).code === 'ENOENT'
+    ((error as { code?: unknown }).code === 'ENOENT' ||
+      (error as { code?: unknown }).code === 'ENOTDIR')
   );
 }
 
@@ -329,7 +337,9 @@ function checkMode(
 ): void {
   if (!names.has('mode')) return;
   const stripped = stripComments(source);
-  const declaration = /^\s*(?:export\s+)?(?:const|let|var)\s+mode\b([^\n]*)$/mu.exec(stripped);
+  const declaration =
+    /^\s*(?:export\s+)?(?:const|let|var)\s+mode\b([\s\S]*?);/mu.exec(stripped) ??
+    /^\s*(?:export\s+)?(?:const|let|var)\s+mode\b([^\n]*)$/mu.exec(stripped);
   if (declaration === null) {
     issues.push(issue('unsupported_mode', file, 'mode должен быть объявлен строковым литералом'));
     return;

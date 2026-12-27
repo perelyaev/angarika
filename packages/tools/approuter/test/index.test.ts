@@ -191,4 +191,22 @@ describe('scanApp', () => {
 
     expect(errors).toEqual([expect.objectContaining({ code: 'page_route_conflict' })]);
   });
+
+  it('ловит page/route из разных каталогов, если путь совпал через группу', async () => {
+    const errors = await issues({
+      '(a)/page.tsx': 'export default function Page() {}',
+      'route.ts': 'export function GET() { return new Response(); }',
+    });
+
+    expect(errors).toEqual([expect.objectContaining({ code: 'page_route_conflict' })]);
+  });
+
+  it('принимает mode с переносом строки', async () => {
+    const result = await scan({
+      'page.tsx':
+        "export const mode: 'static' | 'dynamic' =\n  'static';\n" +
+        'export default function Page() {}',
+    });
+    expect(result.routes).toHaveLength(1);
+  });
 });
