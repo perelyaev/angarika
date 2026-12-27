@@ -91,6 +91,21 @@ node scripts/release-review.mjs --version 3.19.0 --allow-tag --allow-published
 Expected: `pnpm verify` is green, tarball smoke covers 16 scenarios, release
 review reports `ok (3.19.0)`.
 
+### Full source bundle
+
+If the reviewer prefers one file instead of browsing the repository:
+
+```bash
+pnpm full-source
+```
+
+This writes `docs/full-source.md` (excluded from git): every tracked source,
+test, manifest, workflow and build script, grouped by path with fenced code.
+It is generated from the `v3.19.0` code and records both the release commit and
+the working-tree commit. The bundle intentionally excludes `docs/`, lockfiles,
+`dist`, `node_modules` and generated copies; this dossier remains the map for
+documentation.
+
 `pnpm verify` includes:
 
 | Gate                     | What it proves                                    |
