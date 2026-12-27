@@ -26,6 +26,8 @@
   зафиксировано в [route-model.md](route-model.md);
 - render split: runtime-handler vs build-tooling, когда появится второй
   потребитель build-tooling;
+- R1 `@angarika/approuter`: сканер `src/app` с `page`/`layout`/`route` и
+  диагностикой конвенции (сделано в 3.14);
 - OpenTelemetry-хук (generic `TracerPort` добавлен в 3.12);
 - `node:sqlite`: пин engines + CI-проверка отсутствия ExperimentalWarning
   (добавлено в 3.12: `check:node-sqlite` в `verify`);

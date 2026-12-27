@@ -83,6 +83,7 @@ process.on('SIGTERM', () => {
 | `@angarika/react`     | React-хуки: провайдер, `useQuery`, `useMutation`, `useSubscription` с AbortSignal     |
 | `@angarika/ui`        | React UI-кит: доступные компоненты, CSS-токены, без runtime-зависимостей              |
 | `@angarika/render`    | SSR страниц: `createPageHandler`, layouts, markdown, сборка через esbuild             |
+| `@angarika/approuter` | Сканер `src/app`: конвенции page/layout/route в IR, диагностика                       |
 | `@angarika/pwa`       | Манифест, service worker и офлайн-очередь мутаций PWA                                 |
 | `@angarika/testing`   | `MemoryTransport` + контракт-сьюты storage, rate-limit и очереди                      |
 | `@angarika/mail`      | `MailPort` и SMTP-клиент через submission-релей                                       |
@@ -96,7 +97,7 @@ process.on('SIGTERM', () => {
 | `create-angarika`     | Шаблон проекта (`npm create angarika`)                                                |
 | `@angarika/cli`       | CLI `angarika`: IR, `make:*`, `generate:*`, `add render`, doctor, dev/build/start     |
 
-В релизном конвейере **24** пакетов: 23 под `@angarika/*` плюс
+В релизном конвейере **25** пакетов: 24 под `@angarika/*` плюс
 `create-angarika` — он вне скоупа.
 
 ## Роуты и валидация

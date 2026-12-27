@@ -11,6 +11,12 @@ hand; regenerate with `node scripts/api-reference.mjs --update`.
 | `.` | `ADMIN_API_VERSION`, `ADMIN_CSRF_HEADER`, `ADMIN_SESSION_COOKIE`, `AdminCommandError`, `VERSION`, `assertAdminSchema`, `defineAdminCommand`, `defineAdminResource`, `describeAdminCommand`, `isAdminErrorCode`, `validateResourceFields`, `validateResourceFilters` | `AdminActor`, `AdminAnonymousSession`, `AdminAuditDetail`, `AdminAuditDetails`, `AdminAuditEvent`, `AdminAuditPage`, `AdminAuthenticatedSession`, `AdminBadgeTone`, `AdminBlockCatalogItem`, `AdminBlockField`, `AdminBlockFieldOption`, `AdminBlocksPanelDescriptor`, `AdminCommandContext`, `AdminCommandDefinition`, `AdminCommandErrorCode`, `AdminCommandInfo`, `AdminContentField`, `AdminContentPanelCommands`, `AdminContentPanelDescriptor`, `AdminErrorBody`, `AdminErrorCode`, `AdminErrorResponse`, `AdminIssue`, `AdminLoginResult`, `AdminManifest`, `AdminMediaItem`, `AdminMediaPanelCommands`, `AdminMediaPanelDescriptor`, `AdminMfaChallenge`, `AdminMfaStatus`, `AdminNavigationItem`, `AdminPanelDescriptor`, `AdminPasswordPolicy`, `AdminResourceDefinition`, `AdminResourceField`, `AdminResourceFieldType`, `AdminResourceFilter`, `AdminResourceFilterOption`, `AdminResourceListDefinition`, `AdminResourceListQuery`, `AdminResourcePage`, `AdminResourcePanelDescriptor`, `AdminResourceRecord`, `AdminResponse`, `AdminRole`, `AdminSchema`, `AdminSchemaIssue`, `AdminSecurityPanelCommands`, `AdminSecurityPanelDescriptor`, `AdminSessionSummary`, `AdminSessionView`, `AdminSettingField`, `AdminSettingsPanelDescriptor`, `AdminSuccessResponse`, `AdminSystemInfo`, `AdminSystemPanelDescriptor`, `AdminUserSummary`, `AdminUsersPanelCommands`, `AdminUsersPanelDescriptor` |
 | `./feature` | `Admin`, `buildOtpauthUrl`, `createAdmin`, `createAdminFeature`, `generateTotpSecret`, `hashAdminPassword`, `isAdminPasswordHash`, `registerAuditAdmin`, `registerSecurityAdmin`, `registerSettingsAdmin`, `registerUsersAdmin`, `totpCode`, `verifyAdminPassword` | `AdminAppInfo`, `AdminAuditRetentionOptions`, `AdminFeatureDeps`, `AdminLoginRateLimitOptions`, `AdminOptions`, `AdminResourcePanelOptions`, `AdminSessionsView`, `AuditAdminOptions`, `SecurityAdminOptions`, `SettingsAdminOptions`, `SettingsUpdateInput`, `UsersAdminOptions` |
 
+## @angarika/approuter
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `AppRouterScanError`, `maskSource`, `scanApp` | `AppRoute`, `AppRouteKind`, `AppRouteMethod`, `AppRouterIssue`, `AppRouterIssueCode`, `AppScanResult` |
+
 ## @angarika/auth
 
 | Subpath | Runtime | Types |

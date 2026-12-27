@@ -3,7 +3,8 @@
 Статус: зафиксировано для 2.0. Документ описывает рантайм-роутер
 `@angarika/core` и файловую конвенцию `app/`. `layout` уже собирается
 `@angarika/render`/`pages:build`, но в IR маршрутов не участвует; `route.ts`
-и острова — планируемые расширения ([adr-routing.md](../adr-routing.md)).
+и острова — планируемые расширения ([adr-routing.md](../adr-routing.md)),
+сканер `src/app` — `@angarika/approuter` (R1).
 Полные правила файлов — [route-conventions.md](../route-conventions.md).
 
 ## Канонический IR

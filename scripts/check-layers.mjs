@@ -141,7 +141,10 @@ const AUTONOMOUS = new Map([
   ['@angarika/console', ['@angarika/admin']],
   ['create-angarika', []],
 ]);
-const TOOLS = new Map([['@angarika/cli', []]]);
+const TOOLS = new Map([
+  ['@angarika/cli', []],
+  ['@angarika/approuter', ['@angarika/core']],
+]);
 
 function isOptionalCoreFile(packageName, relativePath) {
   if (packageName === '@angarika/hub') {

@@ -61,6 +61,7 @@
 ## Packages
 
 - [@angarika/admin](https://www.npmjs.com/package/@angarika/admin): Admin API Angarika: браузерный контракт, серверная feature, сессии, команды, манифест и аудит
+- [@angarika/approuter](https://www.npmjs.com/package/@angarika/approuter): Сканер src/app для Angarika: page/layout/route в канонический IR, ошибки конвенции
 - [@angarika/auth](https://www.npmjs.com/package/@angarika/auth): JWT HS256 и AuthPort для Angarika
 - [@angarika/blocks](https://www.npmjs.com/package/@angarika/blocks): Контракт композиции страниц Angarika: PageDocument, реестр блоков, схемы props и валидатор; React-адаптер в ./react
 - [@angarika/cli](https://www.npmjs.com/package/@angarika/cli): CLI Angarika: маршруты, генерация, doctor и запуск проекта
