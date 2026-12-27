@@ -270,7 +270,14 @@ if (!output.includes('angarika')) throw new Error('cli: help output missing');
 if (!output.includes('add pwa')) throw new Error('cli: add pwa command missing from help');
 `,
     ['@angarika/cli'],
-    ['@angarika/cli', '@angarika/core', '@angarika/pwa', '@angarika/ui', 'create-angarika'],
+    [
+      '@angarika/cli',
+      '@angarika/approuter',
+      '@angarika/core',
+      '@angarika/pwa',
+      '@angarika/ui',
+      'create-angarika',
+    ],
   );
 
   smoke(
