@@ -73,7 +73,7 @@
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `ISLAND_ATTRIBUTE`, `ISLAND_PROPS_ATTRIBUTE`, `escapeAttribute`, `islandElement`, `mountIslands` | `IslandComponent`, `IslandElementOptions`, `IslandProps`, `IslandRegistry`, `MountIslandsOptions` |
+| `.` | `ISLAND_ATTRIBUTE`, `ISLAND_PROPS_ATTRIBUTE`, `escapeAttribute`, `islandElement`, `mountIslands` | `IslandComponent`, `IslandContainerLike`, `IslandElementLike`, `IslandElementOptions`, `IslandMountResult`, `IslandProps`, `IslandRegistry`, `MountIslandsOptions` |
 
 ## @angarika/mail
 

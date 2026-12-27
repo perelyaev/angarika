@@ -2,7 +2,8 @@
 
 Острова (R4 из [ADR routing](../../../docs/adr-routing.md)): страница — это
 статический HTML, а интерактивными становятся только явно помеченные узлы.
-Полной гидратации страницы нет.
+Полной гидратации страницы нет. Пакет не требует `lib.dom`: контейнер и
+элементы описаны минимальными интерфейсами.
 
 ## Сервер
 
@@ -13,29 +14,33 @@ islandElement({ name: 'Counter', props: { start: 0 } });
 // <div data-island="Counter" data-props="{&quot;start&quot;:0}"></div>
 ```
 
-- имя и JSON-props экранируются для атрибута;
-- функции, `undefined`, `Symbol` и циклические ссылки — `TypeError`, а не
-  молчаливый `null`;
-- `children` — доверенный HTML (обычно SSR-разметка острова).
+- имя тримится и экранируется, JSON-props экранируется для атрибута;
+- `TypeError`: пустое имя, функция/`undefined`/`Symbol`, `NaN`/`Infinity`,
+  Symbol-ключи, массив вместо объекта, циклические ссылки;
+- `trustedChildren` — сырой HTML (доверенная SSR-разметка острова).
 
 ## Клиент
 
 ```ts
 import { mountIslands } from '@angarika/islands';
 
-mountIslands({
-  Counter: (props, element) => {
-    /* отрисовать */
+const { mounted, errors } = mountIslands(
+  {
+    Counter: (props, element) => {
+      /* отрисовать */
+    },
   },
-});
+  { onError: (message) => console.warn(message) },
+);
 ```
 
-- находит все `[data-island]` в `document` (или в `root`);
-- монтирует по имени из реестра, передавая props и сам узел;
-- повторно не монтирует уже обработанные узлы (`once: false` отключает);
-- неизвестное имя, битый `data-props` и падение компонента логируются в
-  `console.error` и не ломают остальные острова;
-- возвращает число смонтированных островов.
+- находит `[data-island]` в `root` или в `document`;
+- монтирует по имени из реестра (`Object.hasOwn`, прототип не участвует),
+  передавая props и сам элемент;
+- один и тот же узел не монтируется повторно (`once: false` отключает);
+- возвращает `{ mounted, errors }`; ошибки также уходят в `onError`
+  (без него — молча);
+- в Node без `document` возвращает `{ mounted: 0, errors: [] }`.
 
 ## Ограничения
 

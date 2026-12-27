@@ -5,8 +5,8 @@
 [route-model.md](design/route-model.md). Дальше — R2 (порт рендера), R3
 (SSG) и острова; `PageRenderer`/`createReactRenderer` (R2) и
 `renderStaticPages`/`writeStaticPages` (R3, базовая SSG без
-`generateStaticParams`) уже в `@angarika/render`; R4 (`islandElement` и `mountIslands`) — в `@angarika/islands`.
-Это единственный источник правды для R1–R4.
+`generateStaticParams`) уже в `@angarika/render`; R4 (`islandElement`/`mountIslands`,
+сборка реестра `*.island.tsx` — задача сборки приложения) — в `@angarika/islands`.
 
 ## Контекст
 
@@ -51,8 +51,8 @@
 9. **`route.ts` — только JSON-API.** Не вкладывается в `layout`. Не сочетается с
    `page` на одном пути.
 10. **Экранирование.** Значения, попадающие в HTML, экранируются по умолчанию.
-    Сырой HTML — только через явный `raw(...)`.
-11. **Первый проект — сайт angarika.ru.** Проверка на проде обязательна
+    Сырой HTML — только через явный `raw(...)`; исключение — `trustedChildren`
+    острова, объявленный доверенным контрактом `islandElement`.
     (`frontend.md`, «Проверка на проде»).
 
 ## Пакеты

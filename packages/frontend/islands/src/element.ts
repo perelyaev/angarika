@@ -2,22 +2,22 @@ import { escapeAttribute } from './escape.js';
 
 export interface IslandElementOptions {
   /** Имя острова в реестре (`Counter`). */
-  readonly name: string;
-  /** Props: сериализуются в `data-props` и экранируются для атрибута. */
+  readonly name: unknown;
+  /** Props: плоский JSON-объект, сериализуется в `data-props`. */
   readonly props?: Record<string, unknown>;
-  /** Дочерний HTML (например, SSR-разметка острова); по умолчанию пусто. */
-  readonly children?: string;
+  /** Доверенный HTML (например, SSR-разметка острова); по умолчанию пусто. */
+  readonly trustedChildren?: string;
 }
 
 /**
- * Серверная разметка острова.
+ * Серверная разметка острова: `<div data-island="Counter" data-props="...">`.
  *
- * `props` должны быть JSON-сериализуемыми; несериализуемые значения (функции,
- * BigInt, циклические ссылки) — `TypeError`, а не молчаливый `null`.
+ * Несериализуемые значения (функции, Symbol, undefined, NaN/Infinity,
+ * циклические ссылки) — `TypeError`: молчаливый `null` в проде недопустим.
  */
 export function islandElement(options: IslandElementOptions): string {
-  const { name } = options;
-  if (typeof name !== 'string' || name.trim() === '') {
+  const name = typeof options.name === 'string' ? options.name.trim() : '';
+  if (name === '') {
     throw new TypeError('islandElement: name обязателен');
   }
 
@@ -35,15 +35,23 @@ export function islandElement(options: IslandElementOptions): string {
     attributes += ` data-props="${escapeAttribute(json)}"`;
   }
 
-  const children = options.children ?? '';
-  return `<div ${attributes}>${children}</div>`;
+  return `<div ${attributes}>${options.trustedChildren ?? ''}</div>`;
 }
 
-/** JSON props; функции/символы/undefined молча теряются — это ошибка. */
 function serializeProps(props: Record<string, unknown>): string {
+  if (Array.isArray(props)) {
+    throw new TypeError('props должны быть объектом, а не массивом');
+  }
+  for (const key of Reflect.ownKeys(props)) {
+    if (typeof key === 'symbol') throw new TypeError('Symbol-ключи в props не сериализуются');
+  }
+
   return JSON.stringify(props, (_key, value: unknown) => {
     if (typeof value === 'function' || typeof value === 'symbol' || value === undefined) {
       throw new TypeError('несериализуемое значение');
+    }
+    if (typeof value === 'number' && !Number.isFinite(value)) {
+      throw new TypeError('NaN/Infinity в props не сериализуются');
     }
     return value;
   });
