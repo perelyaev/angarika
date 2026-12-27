@@ -18,6 +18,7 @@ New here? [English quick start](./docs/quick-start.en.md).
 
 Public API entry points: [docs/api-reference.md](./docs/api-reference.md) ·
 adapter guarantees: [docs/adapter-matrix.md](./docs/adapter-matrix.md)
+External review dossiers: [docs/reviews](./docs/reviews/README.md)
 Migration from 2.x: [docs/migration-3.0.md](./docs/migration-3.0.md)
 
 ![Angarika contact form: schema validation, email via SmtpMail](docs/assets/demo.png)

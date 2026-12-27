@@ -16,6 +16,7 @@
 
 Публичные точки входа: [docs/api-reference.md](./docs/api-reference.md) ·
 гарантии адаптеров: [docs/adapter-matrix.md](./docs/adapter-matrix.md)
+Материалы для внешнего ревью: [docs/reviews](./docs/reviews/README.md)
 Переход с 2.x: [docs/migration-3.0.md](./docs/migration-3.0.md)
 
 ![Контактная форма Angarika: валидация по схеме, письмо через SmtpMail](docs/assets/demo.png)
