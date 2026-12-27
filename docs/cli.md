@@ -186,6 +186,9 @@ angarika route:list --verbose        # operationId, cache, tags
 Без `app/` источник — `app.routes()` (IR ядра), как раньше: путь, метод,
 guards, описание, без `listen`.
 
+Инварианты файловой конвенции и рантайм-IR —
+[route-model.md](design/route-model.md).
+
 ```bash
 angarika route:list --json
 ```

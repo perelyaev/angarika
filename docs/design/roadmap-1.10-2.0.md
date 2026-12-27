@@ -15,14 +15,15 @@
    Приватный `docs-site` на `workspace:*` не должен поднимать 24 публикуемых
    пакета. Считать, сколько релизов были фреймворковыми; changesets — кандидат.
 3. **Эксплуатационный патч:** CIDR для `trustedProxies` (сделано в 3.10),
-   stdout-логгер по умолчанию в `serve()`, noindex/limit_req для docs-site.
+   stdout-логгер по умолчанию в `serve()` и noindex/limit_req для docs-site
+   (сделано в 3.11).
 
 ## 2.0
 
 - разрез `App` (God-class ~1000 строк): единый конструктор ответов уже сейчас,
   полный pipeline — в 2.0;
 - единая модель маршрутов: файловая конвенция — генератор поверх того же IR,
-  зафиксировать это в доке;
+  зафиксировано в [route-model.md](route-model.md);
 - render split: runtime-handler vs build-tooling, когда появится второй
   потребитель build-tooling;
 - OpenTelemetry-хук (generic `TracerPort` добавлен в 3.12);
