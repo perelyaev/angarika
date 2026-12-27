@@ -193,10 +193,13 @@ guards, описание, без `listen`.
 angarika route:list --json
 ```
 
-JSON единый: `routes` всегда содержит `method`, `path` (канонический шаблон;
-для `app/` дополнительно `route` — совместимый алиас), `guards`,
-`description`. Для `app/` ещё `file`, `source`, `operationId`,
-опционально `cache`/`tags`.
+JSON единый по форме `routes[].method` + `routes[].path` (канонический
+шаблон) + совместимый `routes[].route`. Дальше поля зависят от ветки:
+
+- IR: `{ method, path, route, guards?, description? }`; guards опускаются,
+  если пусты, description — если не задан;
+- `app/`: `{ file, method, path, route, source, operationId, exports,
+cache?, tags? }`.
 
 ## `make:route` / `make:middleware`
 

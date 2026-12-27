@@ -171,6 +171,53 @@ describe('route:list — сканер app/', () => {
     expect(payload.count).toBe(3);
     expect(payload.routes.every((row) => row.route.startsWith('/products'))).toBe(true);
     expect(payload.routes.every((row) => row.path === row.route)).toBe(true);
+    expect(payload.routes.find((row) => row.file.endsWith('update.ts'))).toMatchObject({
+      method: 'PATCH',
+      path: '/products/:id',
+      route: '/products/:id',
+      source: 'convention',
+      exports: ['update'],
+      operationId: 'patch_products_id',
+    });
+  });
+
+  it('--json сохраняет override и IR-поля WS/guards', async () => {
+    const appDir = await pageProject();
+    await writeFileIn(appDir, 'app/custom/page.tsx', "export const route = 'PUT /custom/:id';");
+    const scanned = JSON.parse((await runIn(appDir, ['route:list', '--json'])).stdout) as {
+      routes: { file: string; method: string; path: string; route: string; source: string }[];
+    };
+    expect(scanned.routes.find((row) => row.file.endsWith('custom/page.tsx'))).toMatchObject({
+      method: 'PUT',
+      path: '/custom/:id',
+      route: '/custom/:id',
+      source: 'override',
+    });
+
+    const irDir = await createTempDir();
+    await writeMjsConfig(irDir);
+    await writeFakeApp(
+      irDir,
+      'export const app = { routes() { return [' +
+        "{ method: 'GET', path: '/health' }, " +
+        "{ method: 'WS', path: '/socket' }, " +
+        "{ method: 'POST', path: '/users', guards: [{ name: 'auth' }], description: 'create' }" +
+        ']; } };\n',
+    );
+    const ir = JSON.parse((await runIn(irDir, ['route:list', '--json'])).stdout) as {
+      routes: { method: string; path: string; route: string; guards?: string[] }[];
+    };
+    expect(ir.routes).toEqual([
+      { method: 'GET', path: '/health', route: '/health' },
+      { method: 'WS', path: '/socket', route: '/socket' },
+      {
+        method: 'POST',
+        path: '/users',
+        route: '/users',
+        guards: ['auth'],
+        description: 'create',
+      },
+    ]);
   });
 
   it('конфликт валит build', async () => {
