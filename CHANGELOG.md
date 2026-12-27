@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.13.0] - 2026-12-27
+
+### feat
+
+- **cli**: `route:list --json` единый для IR и `app/` — канонический
+  `path` плюс совместимый `route`; поля веток документированы и покрыты
+  тестами (override, WS, guards, operationId)
+
+### docs
+
+- design route model: канонический `RouteInfo`, файловая конвенция `app/`
+  как build-time проекция, инварианты operationId/конфликтов, границы
+  сканера; синхронизированы `adr-routing`, `cli.md` и roadmap
+
 ## [3.12.0] - 2026-12-26
 
 ### feat
