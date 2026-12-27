@@ -283,6 +283,10 @@ await writeStaticPages(results, './dist'); // /about → dist/about/index.html
 - динамические маршруты (`:id`, `*`) пропускаются: для них нужен
   `generateStaticParams`, которого пока нет;
 - `/` → `index.html`, `/about` → `about/index.html`.
+- `data()` получает пустые `params`/`query` (динамики в SSG нет) и
+  прерывается по `dataTimeoutMs`; `origin` обязателен как абсолютный URL;
+- `writeStaticPages` не пишет за пределы `outDir` — путь с `..` даёт
+  `PageBuildError`.
 
 ## Сборка
 

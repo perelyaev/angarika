@@ -1,5 +1,5 @@
 import { mkdir, stat, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { createElement, type ComponentType, type ReactElement } from 'react';
 import { PageBuildError } from './errors.js';
 import { createReactRenderer } from './renderer.js';
@@ -32,14 +32,17 @@ export async function renderStaticPages(
 ): Promise<readonly StaticPageResult[]> {
   const root = resolve(options.root);
   const buildDir = resolve(options.buildDir);
+  if (options.renderer !== undefined && typeof options.renderer.render !== 'function') {
+    throw new TypeError('renderStaticPages: renderer.render должен быть функцией');
+  }
   const renderer = options.renderer ?? createReactRenderer();
-  const origin = options.origin ?? DEFAULT_ORIGIN;
+  const origin = normalizeOrigin(options.origin ?? DEFAULT_ORIGIN);
   const dataTimeoutMs = options.dataTimeoutMs ?? DEFAULT_DATA_TIMEOUT_MS;
   const cache = new Map<string, Record<string, unknown>>();
   const results: StaticPageResult[] = [];
 
   for (const page of options.pages) {
-    if (page.path.includes(':') || page.path.includes('*')) continue;
+    if (isDynamicPath(page.path)) continue;
 
     const location = outputLocation(page.file, root, buildDir);
     const module = await loadPageModule(location.outputPath, page.file, cache);
@@ -55,7 +58,7 @@ export async function renderStaticPages(
       layouts: layouts.map((layout) => layout.relative),
     });
 
-    const request = new Request(new URL(page.path, origin));
+    const request = new Request(new URL(encodeURI(page.path), origin));
     let element = markdown
       ? createElement('div', { dangerouslySetInnerHTML: { __html: module.html } })
       : await reactPageElement(module, request, dataTimeoutMs);
@@ -98,7 +101,13 @@ export async function writeStaticPages(
   const written: string[] = [];
 
   for (const result of results) {
-    const target = join(base, result.file);
+    const target = resolve(base, result.file);
+    const inside = relative(base, target);
+    if (inside === '' || inside.startsWith('..') || isAbsolute(inside)) {
+      throw new PageBuildError(
+        `writeStaticPages: ${result.path} ведёт за пределы outDir (${result.file})`,
+      );
+    }
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, result.html, 'utf8');
     written.push(target);
@@ -109,8 +118,25 @@ export async function writeStaticPages(
 
 /** URL-путь → файл относительно outDir: `/` → `index.html`. */
 function outputFile(path: string): string {
-  const segments = path.split('/').filter((segment) => segment !== '');
+  const segments = path.split('/').filter((segment) => segment !== '' && segment !== '.');
+  if (segments.some((segment) => segment === '..')) {
+    throw new PageBuildError(`renderStaticPages: недопустимый путь страницы ${path}`);
+  }
   return segments.length === 0 ? 'index.html' : `${segments.join('/')}/index.html`;
+}
+
+function isDynamicPath(path: string): boolean {
+  return path.split('/').some((segment) => segment.startsWith(':') || segment.includes('*'));
+}
+
+function normalizeOrigin(origin: string): string {
+  try {
+    return new URL(origin).origin;
+  } catch {
+    throw new TypeError(
+      `renderStaticPages: origin должен быть абсолютным URL, получено «${origin}»`,
+    );
+  }
 }
 
 interface OutputLocation {
@@ -236,7 +262,8 @@ async function reactPageElement(
     request,
     signal: dataSignal(dataTimeoutMs),
   };
-  const props = pageModule.data === undefined ? {} : await pageModule.data(context);
+  const props =
+    pageModule.data === undefined ? {} : await runData(pageModule.data, context, dataTimeoutMs);
 
   if (
     props !== undefined &&
@@ -249,6 +276,31 @@ async function reactPageElement(
     pageModule.default as ComponentType<Record<string, unknown>>,
     (props ?? {}) as Record<string, unknown>,
   );
+}
+
+/** `data()` с таймаутом: зависшая загрузка не подвешивает SSG. */
+function runData(
+  data: (context: PageDataContext) => unknown,
+  context: PageDataContext,
+  timeoutMs: number,
+): Promise<unknown> {
+  const pending = Promise.resolve().then(() => data(context));
+  // data() может отклониться после таймаута: без обработчика Node сообщит
+  // unhandled rejection.
+  pending.catch(() => undefined);
+
+  if (timeoutMs === Infinity) return pending;
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new PageBuildError(`data() не завершилась за ${String(timeoutMs)} мс`));
+    }, timeoutMs);
+  });
+
+  return Promise.race([pending, timeout]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
+  });
 }
 
 function dataSignal(timeoutMs: number): AbortSignal {

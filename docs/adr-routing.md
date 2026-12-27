@@ -4,7 +4,8 @@
 с `page`/`layout`/`route` и отдаёт IR; текущая конвенция `app/` описана в
 [route-model.md](design/route-model.md). Дальше — R2 (порт рендера), R3
 (SSG) и острова; `PageRenderer`/`createReactRenderer` (R2) и
-`renderStaticPages`/`writeStaticPages` (R3) уже в `@angarika/render`.
+`renderStaticPages`/`writeStaticPages` (R3, базовая SSG без
+`generateStaticParams`) уже в `@angarika/render`.
 Это единственный источник правды для R1–R4.
 
 ## Контекст

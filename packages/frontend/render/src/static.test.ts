@@ -97,4 +97,50 @@ describe('renderStaticPages', () => {
       'about page',
     );
   });
+
+  it('не пишет за пределы outDir', async () => {
+    await expect(
+      writeStaticPages(
+        [{ path: '/../../escaped', file: '../../escaped/index.html', html: '<p>x</p>' }],
+        join(tempRoot, 'out'),
+      ),
+    ).rejects.toThrow(/за пределы outDir/u);
+  });
+
+  it('прерывает data() по таймауту', async () => {
+    await writeFileTree(buildDir, {
+      'slow/page.js':
+        'export async function data() { await new Promise((r) => setTimeout(r, 200)); return {}; }\n' +
+        'export default function Slow() { return null; }\n',
+    });
+
+    await expect(
+      renderStaticPages({
+        root: join(tempRoot, 'app'),
+        buildDir,
+        pages: [{ path: '/slow', file: 'slow/page.tsx' }],
+        dataTimeoutMs: 20,
+      }),
+    ).rejects.toThrow(/не завершилась/u);
+  });
+
+  it('отклоняет невалидный origin и renderer', async () => {
+    await expect(
+      renderStaticPages({
+        root: join(tempRoot, 'app'),
+        buildDir,
+        pages: [],
+        origin: 'not a url',
+      }),
+    ).rejects.toThrow(TypeError);
+
+    await expect(
+      renderStaticPages({
+        root: join(tempRoot, 'app'),
+        buildDir,
+        pages: [],
+        renderer: {} as never,
+      }),
+    ).rejects.toThrow(TypeError);
+  });
 });
