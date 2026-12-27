@@ -59,6 +59,8 @@ function scannedJson(rows: readonly ScannedRoute[]): unknown {
     routes: rows.map((row) => ({
       file: row.file,
       method: row.method,
+      // Каноническая модель: path; route — совместимый алиас app/-сканера.
+      path: row.route,
       route: row.route,
       source: row.source,
       operationId: row.operationId,
@@ -149,7 +151,8 @@ export function createRouteListCommand(): Command {
         context.io.outJson({
           contractVersion,
           count: rows.length,
-          routes: rows,
+          // Каноническая модель: path; route — совместимый алиас IR.
+          routes: rows.map((row) => ({ ...row, route: row.path })),
         });
         return 0;
       }

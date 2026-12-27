@@ -48,10 +48,11 @@ describe('route:list', () => {
     expect(result.code).toBe(0);
     expect(payload.contractVersion).toBe(1);
     expect(payload.count).toBe(2);
-    expect(payload.routes[0]).toEqual({ method: 'GET', path: '/health' });
+    expect(payload.routes[0]).toEqual({ method: 'GET', path: '/health', route: '/health' });
     expect(payload.routes[1]).toEqual({
       method: 'POST',
       path: '/users',
+      route: '/users',
       guards: ['auth'],
       description: 'create user',
     });
@@ -164,11 +165,12 @@ describe('route:list — сканер app/', () => {
     const result = await runIn(directory, ['route:list', '--json', '--filter', 'products']);
     const payload = JSON.parse(result.stdout) as {
       count: number;
-      routes: { file: string; method: string; route: string; source: string }[];
+      routes: { file: string; method: string; path: string; route: string; source: string }[];
     };
     expect(result.code).toBe(0);
     expect(payload.count).toBe(3);
     expect(payload.routes.every((row) => row.route.startsWith('/products'))).toBe(true);
+    expect(payload.routes.every((row) => row.path === row.route)).toBe(true);
   });
 
   it('конфликт валит build', async () => {
