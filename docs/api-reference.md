@@ -45,6 +45,7 @@ API (см. `pnpm check:packages`).
 | `@angarika/blocks`  | `.`, `./react`, `./client` | `PageDocument`, `BlockRegistry`, `defineBlock`, `validatePageDocument`; `./react` — `createReactBlockKit`, `defineIsland`; `./client` — `hydrateIslands` |
 | `@angarika/render`  | `.`, `./build-pages`       | SSR page handler, layouts, markdown, сборка `app/`                                                                                                       |
 | `@angarika/islands` | `.`                        | разметка `data-island` и клиентский загрузчик островов по реестру                                                                                        |
+| `@angarika/html`    | `.`                        | HTML без фреймворка: `html`, `raw`, экранирование                                                                                                        |
 | `@angarika/pwa`     | `.`, `./cli`               | манифест, service worker, cache-режимы; `./cli` — рецепт для `add pwa`                                                                                   |
 | `@angarika/react`   | `.`                        | React-провайдер и хуки с `AbortSignal`                                                                                                                   |
 | `@angarika/ui`      | `.`, `./cli`, `./ui.css`   | компоненты, CSS-токены, `cn`; `./cli` — рецепт `add ui`; React — peer                                                                                    |

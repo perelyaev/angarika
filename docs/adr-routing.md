@@ -6,7 +6,7 @@
 (SSG) и острова; `PageRenderer`/`createReactRenderer` (R2) и
 `renderStaticPages`/`writeStaticPages` (R3, базовая SSG без
 `generateStaticParams`) уже в `@angarika/render`; R4 (`islandElement`/`mountIslands`,
-сборка реестра `*.island.tsx` — задача сборки приложения) — в `@angarika/islands`.
+сборка реестра `*.island.tsx` — задача сборки приложения) — в `@angarika/islands`; R5 — в `@angarika/html`.
 
 ## Контекст
 
@@ -38,7 +38,7 @@
    `renderToStaticMarkup`. JSX компилирует сборщик. `react` и `react-dom` —
    зависимости только этого пакета.
 7. **Альтернативные рендереры:**
-   - `@angarika/render-html` — тег `html\`...\``с экранированием,`raw()` для
+   - `@angarika/html` — тег `html` с экранированием, `raw()` для
      доверенной разметки, ноль зависимостей. Отдельная задача, не блокирует R3.
    - `@angarika/render-vue` — не в первой версии.
 8. **Интерактив — острова.** Страница по умолчанию статический HTML без JS.
@@ -57,14 +57,14 @@
 
 ## Пакеты
 
-| Пакет                   | Роль                                                  | Зависимости             |
-| ----------------------- | ----------------------------------------------------- | ----------------------- |
-| `@angarika/approuter`   | скан `src/app/`, дерево layout'ов, IR, ошибки сканера | `@angarika/core` (peer) |
-| `@angarika/render`      | порт `PageRenderer`, экранирование, `raw()`           | ноль                    |
-| `@angarika/render`      | адаптер по умолчанию: `renderToStaticMarkup`          | `react`, `react-dom`    |
-| `@angarika/render-html` | адаптер без фреймворка                                | ноль                    |
-| `@angarika/islands`     | клиентский загрузчик островов                         | ноль                    |
-| `@angarika/core`        | без изменений                                         | ноль                    |
+| Пакет                 | Роль                                                  | Зависимости             |
+| --------------------- | ----------------------------------------------------- | ----------------------- |
+| `@angarika/approuter` | скан `src/app/`, дерево layout'ов, IR, ошибки сканера | `@angarika/core` (peer) |
+| `@angarika/render`    | порт `PageRenderer`, экранирование, `raw()`           | ноль                    |
+| `@angarika/render`    | адаптер по умолчанию: `renderToStaticMarkup`          | `react`, `react-dom`    |
+| `@angarika/html`      | адаптер без фреймворка: `html`, `raw`, escaping       | ноль                    |
+| `@angarika/islands`   | клиентский загрузчик островов                         | ноль                    |
+| `@angarika/core`      | без изменений                                         | ноль                    |
 
 `AppRoute` из R1 — build-time проекция: `path`/`method`/`operationId`
 маппятся на `RouteInfo`; `kind`/`file`/`layouts` остаются метаданными
@@ -77,7 +77,7 @@
 - **R2** `@angarika/render` — порт и экранирование. Не зависит от R1.
 - **R3** `@angarika/render` — SSG страниц и layout'ов. Зависит от R1 и R2.
 - **R4** `@angarika/islands` и сборка реестра островов. Зависит от R3.
-- **R5** `@angarika/render-html`. Зависит от R2, параллельно с R3–R4.
+- **R5** `@angarika/html`. Зависит от R2, параллельно с R3–R4.
 - **Потом:** генерация папок из `@angarika/schema` (`make api`), миграция
   сайта angarika.ru.
 

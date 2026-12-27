@@ -84,6 +84,7 @@ const PUBLISH_ORDER = [
   '@angarika/approuter',
   // Острова: разметка + клиентский загрузчик, без зависимостей.
   '@angarika/islands',
+  '@angarika/html',
   // UI-кит: только React peer, без зависимостей от других пакетов.
   '@angarika/ui',
   'create-angarika',

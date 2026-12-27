@@ -69,6 +69,7 @@
 - [@angarika/console](https://www.npmjs.com/package/@angarika/console): Готовый статический React SPA локальной консоли Angarika для Admin API
 - [@angarika/core](https://www.npmjs.com/package/@angarika/core): Ядро Angarika: Fetch API, роутер, middleware, контекст, CORS, rate-limit и метрики. Без зависимостей от Node
 - [@angarika/db](https://www.npmjs.com/package/@angarika/db): Контракты данных Angarika: StoragePort, QueuePort, миграции и memory-адаптеры
+- [@angarika/html](https://www.npmjs.com/package/@angarika/html): HTML-рендерер Angarika без фреймворка: html``, raw() и экранирование по умолчанию
 - [@angarika/hub](https://www.npmjs.com/package/@angarika/hub): Комнаты и broadcast для Angarika: BrokerPort + LocalBroker
 - [@angarika/islands](https://www.npmjs.com/package/@angarika/islands): Острова Angarika: разметка data-island на сервере и клиентский загрузчик по реестру
 - [@angarika/mail](https://www.npmjs.com/package/@angarika/mail): SMTP-отправка для Angarika: MailPort через submission-релей, без MX и очередей

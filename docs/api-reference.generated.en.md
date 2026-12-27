@@ -62,6 +62,12 @@ hand; regenerate with `node scripts/api-reference.mjs --update`.
 | `.` | `ChecksumMismatchError`, `DuplicateMigrationError`, `MemoryQueue`, `MemoryStorage`, `MigrationError`, `MigrationExecutionError`, `MigrationFileError`, `MigrationNameError`, `MigrationOrderError`, `MigrationRunner`, `MissingDownMigrationError`, `QueueAckError`, `SeedExecutionError`, `checksumOf`, `createMemoryQueue`, `createMemoryStorage`, `discoverMigrations`, `discoverSeeds`, `normalizeSql` | `AtLeastOnceQueuePort`, `DeadLetter`, `DeadLetterListOptions`, `DeadLetterPage`, `DeadLetterQueuePort`, `MemoryQueueOptions`, `MemoryStorageOptions`, `MigrateOptions`, `MigrateResult`, `Migration`, `MigrationDriver`, `MigrationRecord`, `MigrationRunnerOptions`, `MigrationState`, `MigrationStatus`, `MigrationStatusValue`, `MigrationStep`, `MigrationStore`, `QueueConsumeOptions`, `QueueConsumer`, `QueueEnqueueOptions`, `QueueErrorHandler`, `QueueHandler`, `QueuePort`, `QueueProducerPort`, `QueueStats`, `QueueTask`, `RollbackOptions`, `RollbackResult`, `Seed`, `SeedOptions`, `SeedResult`, `StoragePort`, `StorageSetOptions` |
 | `./feature` | `createQueueWorkerFeature` | `QueueWorkerFeatureDeps` |
 
+## @angarika/html
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `escapeHtml`, `html`, `raw`, `renderHtml` | `Html` |
+
 ## @angarika/hub
 
 | Subpath | Runtime | Types |
