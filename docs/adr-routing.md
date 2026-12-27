@@ -3,7 +3,8 @@
 Статус: принято. R1 реализован: `@angarika/approuter` сканирует `src/app/`
 с `page`/`layout`/`route` и отдаёт IR; текущая конвенция `app/` описана в
 [route-model.md](design/route-model.md). Дальше — R2 (порт рендера), R3
-(SSG) и острова; это единственный источник правды для R1–R4.
+(SSG) и острова; `PageRenderer`/`createReactRenderer` из R2 уже в
+`@angarika/render`. Это единственный источник правды для R1–R4.
 
 ## Контекст
 

@@ -3,8 +3,8 @@ import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path
 import { pathToFileURL } from 'node:url';
 import { HttpError, type RequestLike, type SchemaIssues } from '@angarika/core';
 import { createElement, type ComponentType, type ReactElement } from 'react';
-import { renderToString } from 'react-dom/server';
 import { PageBuildError } from './errors.js';
+import { createReactRenderer } from './renderer.js';
 import type {
   CreatePageHandlerOptions,
   LoadedPageModule,
@@ -17,7 +17,7 @@ import type {
   PageLayoutModule,
   PageLayoutProps,
   PageModule,
-  PageRender,
+  PageRenderer,
   PageRoute,
   PageValidation,
 } from './types.js';
@@ -130,7 +130,13 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
   const pages = preparePages(options.pages);
   const cacheMaxAge = options.cacheMaxAge ?? DEFAULT_CACHE_MAX_AGE;
   const dataTimeoutMs = options.dataTimeoutMs ?? DEFAULT_DATA_TIMEOUT_MS;
-  const render: PageRender = options.render ?? ((element) => renderToString(element));
+  if (options.render !== undefined && options.renderer !== undefined) {
+    throw new TypeError('createPageHandler: передайте render или renderer, но не оба');
+  }
+  const renderer: PageRenderer =
+    options.renderer ??
+    (options.render === undefined ? createReactRenderer() : { render: options.render });
+  const render = (element: ReactElement): string | Promise<string> => renderer.render(element);
   const moduleCache = new Map<string, CachedModule>();
 
   if (!Number.isInteger(cacheMaxAge) || cacheMaxAge < 0) {

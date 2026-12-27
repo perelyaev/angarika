@@ -145,10 +145,10 @@ npm i -D esbuild   # только для сборки .ts/.tsx
 
 Экспорты:
 
-| Вход                           | Что даёт                                                                                      |
-| ------------------------------ | --------------------------------------------------------------------------------------------- |
-| `@angarika/render`             | `createPageHandler`, типы `PageDataContext`, `PageModule`, `PageLayoutProps`, `PageDebugInfo` |
-| `@angarika/render/build-pages` | `buildPages`, `watchPages`, `PAGE_MANIFEST_FILE`, типы manifest                               |
+| Вход                           | Что даёт                                                                                                                                  |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `@angarika/render`             | `createPageHandler`, `createReactRenderer`, порт `PageRenderer`, типы `PageDataContext`, `PageModule`, `PageLayoutProps`, `PageDebugInfo` |
+| `@angarika/render/build-pages` | `buildPages`, `watchPages`, `PAGE_MANIFEST_FILE`, типы manifest                                                                           |
 
 `build-pages` — отдельный вход: основной `dist/index.js` не импортирует
 esbuild/marked и не требует их для рантайма.
@@ -168,7 +168,7 @@ const pageHandler = createPageHandler({
   root: './app',
   buildDir: './.angarika/pages',
   pages, // из route-scan: route + source file
-  render: undefined, // по умолчанию renderToString из react-dom/server
+  // renderer не задан → createReactRenderer() (renderToString)
   onError: (error, page) => log.error(error, page.file),
   debug: (info) => log.debug(info.layouts), // layout-цепочка root → leaf
   notFound: { route: '/404', file: 'app/404/page.tsx' }, // кастомная 404
@@ -177,6 +177,24 @@ const pageHandler = createPageHandler({
 });
 
 app.get('/*', pageHandler); // после API-роутов
+```
+
+### Порт рендера
+
+R2: рендер — объект `PageRenderer` с методом `render(element)`.
+`createReactRenderer()` — реализация на `react-dom/server`; свой порт
+подключается через `renderer`, старый `render` оставлен как функция-алиас.
+Передавать оба нельзя — `TypeError`.
+
+```ts
+import { createPageHandler, createReactRenderer } from '@angarika/render';
+
+createPageHandler({
+  root: './app',
+  buildDir: './.angarika/pages',
+  pages,
+  renderer: createReactRenderer(), // или своя реализация PageRenderer
+});
 ```
 
 `handler` принимает настоящий `Request` (тесты, прямой вызов) или ctx-подобный

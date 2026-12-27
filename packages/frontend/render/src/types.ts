@@ -90,8 +90,16 @@ export interface PageDebugInfo {
   readonly layouts: readonly string[];
 }
 
+/**
+ * Порт рендера (R2): принимает React-элемент и отдаёт HTML.
+ * Реализация по умолчанию — `createReactRenderer`.
+ */
+export interface PageRenderer {
+  render(element: ReactElement): string | Promise<string>;
+}
+
 /** Инъекция рендера: в проде — `renderToString`, в тестах — свой. */
-export type PageRender = (element: ReactElement) => string | Promise<string>;
+export type PageRender = PageRenderer['render'];
 
 /** Контекст, который handler получает от `app.get('/*', handler)`. */
 export interface PageHandlerContext {
@@ -123,6 +131,8 @@ export interface CreatePageHandlerOptions {
   readonly pages: readonly PageRoute[];
   /** Рендер; по умолчанию `react-dom/server.renderToString`. */
   readonly render?: PageRender;
+  /** Порт рендера; альтернатива `render`. Передавать только один из двух. */
+  readonly renderer?: PageRenderer;
   /** Диагностика: стек и причина не уходят в HTML, только сюда. */
   readonly onError?: (error: unknown, page: PageRoute) => void;
   /**

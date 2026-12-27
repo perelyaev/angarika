@@ -1,4 +1,5 @@
 export { createPageHandler } from './handler.js';
+export { createReactRenderer } from './renderer.js';
 export { normalizeSearchText } from './search.js';
 export { PageBuildError } from './errors.js';
 export type {
@@ -16,6 +17,7 @@ export type {
   PageLayoutProps,
   PageModule,
   PageRender,
+  PageRenderer,
   PageRoute,
   PageValidation,
 } from './types.js';

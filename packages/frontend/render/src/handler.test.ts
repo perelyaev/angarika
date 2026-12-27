@@ -167,6 +167,18 @@ export default function Page() {
 const globals = globalThis as unknown as Record<string, unknown>;
 
 describe('createPageHandler', () => {
+  it('render и renderer взаимоисключающие', () => {
+    expect(() =>
+      createPageHandler({
+        root: 'app',
+        buildDir: '.angarika/pages',
+        pages: [],
+        render: () => '',
+        renderer: { render: () => '' },
+      }),
+    ).toThrow(TypeError);
+  });
+
   let tempRoot = '';
   let buildDir = '';
   let handler: ReturnType<typeof createPageHandler>;
