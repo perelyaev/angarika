@@ -1,5 +1,6 @@
 export { createPageHandler } from './handler.js';
 export { createReactRenderer } from './renderer.js';
+export { renderStaticPages, writeStaticPages } from './static.js';
 export { normalizeSearchText } from './search.js';
 export { PageBuildError } from './errors.js';
 export type {
@@ -18,6 +19,9 @@ export type {
   PageModule,
   PageRender,
   PageRenderer,
+  PageSourceRoute,
+  RenderStaticPagesOptions,
+  StaticPageResult,
   PageRoute,
   PageValidation,
 } from './types.js';

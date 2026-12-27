@@ -98,6 +98,41 @@ export interface PageRenderer {
   render(element: ReactElement): string | Promise<string>;
 }
 
+/**
+ * Минимальная форма IR-маршрута из `@angarika/approuter`: renderer не
+ * импортирует сканер, ему нужны только путь и исходник.
+ */
+export interface PageSourceRoute {
+  readonly path: string;
+  readonly file: string;
+}
+
+/** Результат статической генерации одной страницы. */
+export interface StaticPageResult {
+  /** URL-путь документа (`/docs/getting-started`). */
+  readonly path: string;
+  /** Файл относительно `outDir` (`docs/getting-started/index.html`). */
+  readonly file: string;
+  readonly html: string;
+}
+
+export interface RenderStaticPagesOptions {
+  /** Каталог `app/` или `src/app/`. */
+  readonly root: string;
+  /** Каталог собранных модулей (`.angarika/pages`). */
+  readonly buildDir: string;
+  /** Страницы из IR `approuter` (`path` + `file`). */
+  readonly pages: readonly PageSourceRoute[];
+  /** Порт рендера; по умолчанию `createReactRenderer()`. */
+  readonly renderer?: PageRenderer;
+  /** `data()` получает этот URL (по умолчанию `http://localhost`). */
+  readonly origin?: string;
+  /** Таймаут `data()`, мс; по умолчанию 10 000. */
+  readonly dataTimeoutMs?: number;
+  /** Диагностика layout-цепочки на страницу. */
+  readonly debug?: (info: PageDebugInfo) => void;
+}
+
 /** Инъекция рендера: в проде — `renderToString`, в тестах — свой. */
 export type PageRender = PageRenderer['render'];
 

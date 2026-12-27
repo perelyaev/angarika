@@ -123,7 +123,7 @@
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `PageBuildError`, `createPageHandler`, `createReactRenderer`, `normalizeSearchText` | `CreatePageHandlerOptions`, `LoadedPageModule`, `MarkdownPageModule`, `PageCacheMode`, `PageDataContext`, `PageDebugInfo`, `PageHandler`, `PageHandlerContext`, `PageHandlerInput`, `PageHandlerResult`, `PageLayoutModule`, `PageLayoutProps`, `PageModule`, `PageRender`, `PageRenderer`, `PageRoute`, `PageValidation` |
+| `.` | `PageBuildError`, `createPageHandler`, `createReactRenderer`, `normalizeSearchText`, `renderStaticPages`, `writeStaticPages` | `CreatePageHandlerOptions`, `LoadedPageModule`, `MarkdownPageModule`, `PageCacheMode`, `PageDataContext`, `PageDebugInfo`, `PageHandler`, `PageHandlerContext`, `PageHandlerInput`, `PageHandlerResult`, `PageLayoutModule`, `PageLayoutProps`, `PageModule`, `PageRender`, `PageRenderer`, `PageRoute`, `PageSourceRoute`, `PageValidation`, `RenderStaticPagesOptions`, `StaticPageResult` |
 | `./build-pages` | `PAGE_MANIFEST_FILE`, `buildPages`, `renderMarkdown`, `watchPages` | `BuildPagesApi`, `BuildPagesOptions`, `LoadEsbuild`, `PageBuildEntry`, `PageBuildKind`, `PageBuildManifest`, `WatchPagesOptions` |
 
 ## @angarika/settings

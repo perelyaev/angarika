@@ -167,6 +167,25 @@ never for requests with `Cookie` or `Authorization` (then
 interrupted: a CPU-bound component blocks the event loop. This is an explicit
 MVP boundary.
 
+## Static generation
+
+`renderStaticPages` renders IR pages (from `@angarika/approuter`) to HTML
+without an HTTP server; `writeStaticPages` writes `/about` to
+`about/index.html`.
+
+```ts
+import { renderStaticPages, writeStaticPages } from '@angarika/render';
+
+const results = await renderStaticPages({
+  root: './src/app',
+  buildDir: './.angarika/pages',
+  pages: [{ path: '/about', file: 'about/page.tsx' }],
+});
+await writeStaticPages(results, './dist');
+```
+
+Dynamic routes (`:id`, `*`) are skipped until `generateStaticParams` exists.
+
 ## Build
 
 ```bash

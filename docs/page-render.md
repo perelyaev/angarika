@@ -252,6 +252,38 @@ Handler находит собранный модуль по `file` страни�
 `data()`. Sync-рендер не прерывается: CPU-bound цикл в компоненте блокирует
 процесс — осознанное ограничение MVP.
 
+## Статическая генерация (SSG)
+
+R3: `renderStaticPages` рендерит страницы из IR `@angarika/approuter` в
+готовый HTML без HTTP-сервера.
+
+```ts
+import { scanApp } from '@angarika/approuter';
+import { renderStaticPages, writeStaticPages } from '@angarika/render';
+
+const { routes } = await scanApp('src/app');
+const pages = routes
+  .filter((route) => route.kind === 'page')
+  .map((route) => ({ path: route.path, file: route.file }));
+
+const results = await renderStaticPages({
+  root: './src/app',
+  buildDir: './.angarika/pages',
+  pages,
+  origin: 'https://angarika.ru', // URL для `data()`
+});
+
+await writeStaticPages(results, './dist'); // /about → dist/about/index.html
+```
+
+- модули берутся из `buildDir` (их собрал `pages:build`), layout-цепочка —
+  по каталогам собранной страницы;
+- `data()` получает синтетический `Request` с `origin` и пустыми
+  `params`/`query`;
+- динамические маршруты (`:id`, `*`) пропускаются: для них нужен
+  `generateStaticParams`, которого пока нет;
+- `/` → `index.html`, `/about` → `about/index.html`.
+
 ## Сборка
 
 ```bash

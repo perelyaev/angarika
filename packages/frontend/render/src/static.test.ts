@@ -1,0 +1,100 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { renderStaticPages, writeStaticPages } from './static.js';
+import { cleanupTempProject, createTempProject, writeFileTree } from './test-support.fixture.js';
+
+const PAGES = [
+  { path: '/', file: 'page.tsx' },
+  { path: '/about', file: 'about/page.tsx' },
+  { path: '/docs', file: 'docs/page.md' },
+  { path: '/users/:id', file: 'users/[id]/page.tsx' },
+  { path: '/files/*', file: 'files/[...slug]/page.tsx' },
+  { path: '/broken', file: 'broken/page.tsx' },
+];
+
+const ROOT_LAYOUT = `
+import { createElement } from 'react';
+
+export default function Root(props) {
+  return createElement('html', null, [
+    createElement('head', { key: 'h' }, createElement('title', null, 'SSG')),
+    createElement('body', { key: 'b' }, props.children),
+  ]);
+}
+`;
+
+const ABOUT_PAGE = `
+import { createElement } from 'react';
+
+export default function About() {
+  return createElement('main', null, 'about page');
+}
+`;
+
+const MARKDOWN_PAGE = `export const html = '<h1>Docs</h1><p>hello</p>';\nexport const title = 'Docs';\n`;
+
+const BROKEN_PAGE = `export const nothing = 1;\n`;
+
+describe('renderStaticPages', () => {
+  let tempRoot = '';
+  let buildDir = '';
+
+  beforeAll(async () => {
+    tempRoot = await createTempProject();
+    buildDir = join(tempRoot, 'pages');
+    await writeFileTree(buildDir, {
+      'layout.js': ROOT_LAYOUT,
+      'page.js': `import { createElement } from 'react';\nexport default function Home() { return createElement('h1', null, 'home'); }\n`,
+      'about/page.js': ABOUT_PAGE,
+      'docs/page.js': MARKDOWN_PAGE,
+      'users/[id]/page.js': `export default function User() { return null; }\n`,
+      'files/[...slug]/page.js': `export default function Files() { return null; }\n`,
+      'broken/page.js': BROKEN_PAGE,
+    });
+  });
+
+  afterAll(async () => {
+    await cleanupTempProject(tempRoot);
+  });
+
+  it('рендерит статические страницы в layout и пропускает динамические', async () => {
+    const results = await renderStaticPages({
+      root: join(tempRoot, 'app'),
+      buildDir,
+      pages: PAGES.filter((page) => page.path !== '/broken'),
+    });
+
+    expect(results.map((result) => result.path)).toEqual(['/', '/about', '/docs']);
+    expect(results[0]?.file).toBe('index.html');
+    expect(results[1]?.file).toBe('about/index.html');
+    expect(results[1]?.html).toContain('<main>about page</main>');
+    expect(results[1]?.html.startsWith('<!doctype html>')).toBe(true);
+    expect(results[2]?.html).toContain('<h1>Docs</h1>');
+  });
+
+  it('падает на странице без default и html', async () => {
+    await expect(
+      renderStaticPages({
+        root: join(tempRoot, 'app'),
+        buildDir,
+        pages: [{ path: '/broken', file: 'broken/page.tsx' }],
+      }),
+    ).rejects.toThrow(/не экспортирует/u);
+  });
+
+  it('пишет файлы в outDir', async () => {
+    const results = await renderStaticPages({
+      root: join(tempRoot, 'app'),
+      buildDir,
+      pages: [{ path: '/about', file: 'about/page.tsx' }],
+    });
+    const outDir = join(tempRoot, 'out');
+    const written = await writeStaticPages(results, outDir);
+
+    expect(written).toHaveLength(1);
+    await expect(readFile(join(outDir, 'about', 'index.html'), 'utf8')).resolves.toContain(
+      'about page',
+    );
+  });
+});
