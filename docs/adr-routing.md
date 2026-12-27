@@ -5,7 +5,7 @@
 [route-model.md](design/route-model.md). Дальше — R2 (порт рендера), R3
 (SSG) и острова; `PageRenderer`/`createReactRenderer` (R2) и
 `renderStaticPages`/`writeStaticPages` (R3, базовая SSG без
-`generateStaticParams`) уже в `@angarika/render`.
+`generateStaticParams`) уже в `@angarika/render`; R4 (`islandElement` и `mountIslands`) — в `@angarika/islands`.
 Это единственный источник правды для R1–R4.
 
 ## Контекст

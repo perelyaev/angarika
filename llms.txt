@@ -70,6 +70,7 @@
 - [@angarika/core](https://www.npmjs.com/package/@angarika/core): Ядро Angarika: Fetch API, роутер, middleware, контекст, CORS, rate-limit и метрики. Без зависимостей от Node
 - [@angarika/db](https://www.npmjs.com/package/@angarika/db): Контракты данных Angarika: StoragePort, QueuePort, миграции и memory-адаптеры
 - [@angarika/hub](https://www.npmjs.com/package/@angarika/hub): Комнаты и broadcast для Angarika: BrokerPort + LocalBroker
+- [@angarika/islands](https://www.npmjs.com/package/@angarika/islands): Острова Angarika: разметка data-island на сервере и клиентский загрузчик по реестру
 - [@angarika/mail](https://www.npmjs.com/package/@angarika/mail): SMTP-отправка для Angarika: MailPort через submission-релей, без MX и очередей
 - [@angarika/mcp](https://www.npmjs.com/package/@angarika/mcp): MCP-инструменты из IR Angarika: JSON-RPC over stdio
 - [@angarika/node](https://www.npmjs.com/package/@angarika/node): Node-транспорт для Angarika: node:http поверх стандартных Request/Response и раздача статики

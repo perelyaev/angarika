@@ -69,6 +69,12 @@
 | `.` | `createHub`, `createLocalBroker` | `BrokerPort`, `Hub`, `HubHistoryRecord`, `HubOptions`, `HubStoragePort` |
 | `./feature` | `createHubFeature` | `HubFeatureDeps`, `HubFeatureWebSocketOptions` |
 
+## @angarika/islands
+
+| Подпуть | Runtime | Типы |
+| --- | --- | --- |
+| `.` | `ISLAND_ATTRIBUTE`, `ISLAND_PROPS_ATTRIBUTE`, `escapeAttribute`, `islandElement`, `mountIslands` | `IslandComponent`, `IslandElementOptions`, `IslandProps`, `IslandRegistry`, `MountIslandsOptions` |
+
 ## @angarika/mail
 
 | Подпуть | Runtime | Типы |

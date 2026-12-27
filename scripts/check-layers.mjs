@@ -139,6 +139,7 @@ const AUTONOMOUS = new Map([
   ['@angarika/blocks', []],
   ['@angarika/ui', []],
   ['@angarika/console', ['@angarika/admin']],
+  ['@angarika/islands', []],
   ['create-angarika', []],
 ]);
 const TOOLS = new Map([

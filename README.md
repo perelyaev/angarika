@@ -86,6 +86,7 @@ process.on('SIGTERM', () => {
 | `@angarika/ui`        | React UI kit: accessible components, CSS tokens, zero runtime dependencies                    |
 | `@angarika/render`    | SSR pages: `createPageHandler`, layouts, markdown, esbuild build                              |
 | `@angarika/approuter` | Scanner for `src/app`: page/layout/route conventions into IR, diagnostics                     |
+| `@angarika/islands`   | Server data-island markup and client loader that mounts registered islands                    |
 | `@angarika/pwa`       | PWA manifest, service worker and offline mutation queue                                       |
 | `@angarika/testing`   | `MemoryTransport` + contract suites for storage, rate-limit and queue                         |
 | `@angarika/mail`      | `MailPort` and SMTP submission client                                                         |
@@ -99,7 +100,7 @@ process.on('SIGTERM', () => {
 | `create-angarika`     | Project scaffolder (`npm create angarika`)                                                    |
 | `@angarika/cli`       | `angarika` CLI: IR, `make:*`, `generate:*`, `add render` / `add pwa`, doctor, dev/build/start |
 
-The release pipeline has **25** packages: 24 under `@angarika/*` plus
+The release pipeline has **26** packages: 25 under `@angarika/*` plus
 `create-angarika`, which is unscoped.
 
 ## Routes and validation

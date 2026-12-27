@@ -82,6 +82,8 @@ const PUBLISH_ORDER = [
   '@angarika/render',
   // Сканер src/app: зависит только от core (operationIdOf).
   '@angarika/approuter',
+  // Острова: разметка + клиентский загрузчик, без зависимостей.
+  '@angarika/islands',
   // UI-кит: только React peer, без зависимостей от других пакетов.
   '@angarika/ui',
   'create-angarika',

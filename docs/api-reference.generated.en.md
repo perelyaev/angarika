@@ -69,6 +69,12 @@ hand; regenerate with `node scripts/api-reference.mjs --update`.
 | `.` | `createHub`, `createLocalBroker` | `BrokerPort`, `Hub`, `HubHistoryRecord`, `HubOptions`, `HubStoragePort` |
 | `./feature` | `createHubFeature` | `HubFeatureDeps`, `HubFeatureWebSocketOptions` |
 
+## @angarika/islands
+
+| Subpath | Runtime | Types |
+| --- | --- | --- |
+| `.` | `ISLAND_ATTRIBUTE`, `ISLAND_PROPS_ATTRIBUTE`, `escapeAttribute`, `islandElement`, `mountIslands` | `IslandComponent`, `IslandElementOptions`, `IslandProps`, `IslandRegistry`, `MountIslandsOptions` |
+
 ## @angarika/mail
 
 | Subpath | Runtime | Types |
