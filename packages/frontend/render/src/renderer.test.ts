@@ -16,4 +16,14 @@ describe('createReactRenderer', () => {
     const html = await renderer.render(createElement('span'));
     expect(html).toBe('kind:span');
   });
+
+  it('принимает async render и отклоняет нестроку', async () => {
+    const renderer = createReactRenderer((element) =>
+      Promise.resolve(`async:${element.type as string}`),
+    );
+    await expect(renderer.render(createElement('b'))).resolves.toBe('async:b');
+
+    const broken = createReactRenderer((() => 42) as unknown as () => string);
+    expect(() => broken.render(createElement('b'))).toThrow(TypeError);
+  });
 });

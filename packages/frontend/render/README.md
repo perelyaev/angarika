@@ -119,8 +119,7 @@ Content with [links](/docs), lists, tables and fenced code.
 ## Handler
 
 ```ts
-import { createPageHandler } from '@angarika/render';
-import { renderToString } from 'react-dom/server';
+import { createPageHandler, createReactRenderer } from '@angarika/render';
 import type { PageRoute } from '@angarika/render';
 
 const pages: PageRoute[] = [
@@ -133,7 +132,7 @@ const pageHandler = createPageHandler({
   root: './app',
   buildDir: './.angarika/pages',
   pages,
-  render: renderToString, // optional; useful in tests
+  renderer: createReactRenderer(), // optional; default implementation
   notFound: { route: '/404', file: 'app/404/page.tsx' }, // optional custom 404
   onError: (error, page) => log.error(error, page.file),
   debug: (info) => log.debug(info.layouts),

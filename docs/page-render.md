@@ -183,7 +183,7 @@ app.get('/*', pageHandler); // после API-роутов
 
 R2: рендер — объект `PageRenderer` с методом `render(element)`.
 `createReactRenderer()` — реализация на `react-dom/server`; свой порт
-подключается через `renderer`, старый `render` оставлен как функция-алиас.
+подключается через `renderer`, старый `render` сохранён для совместимости.
 Передавать оба нельзя — `TypeError`.
 
 ```ts

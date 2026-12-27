@@ -129,7 +129,7 @@ export interface CreatePageHandlerOptions {
   readonly buildDir: string;
   /** Страницы из route-scan: route + исходный/собранный файл. */
   readonly pages: readonly PageRoute[];
-  /** Рендер; по умолчанию `react-dom/server.renderToString`. */
+  /** Функциональный рендер; для нового кода используйте `renderer`. */
   readonly render?: PageRender;
   /** Порт рендера; альтернатива `render`. Передавать только один из двух. */
   readonly renderer?: PageRenderer;

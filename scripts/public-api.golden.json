@@ -913,7 +913,7 @@
     "@angarika/console": "ce647b47eb48ad8d16e0d90909f25a237b888f5ccd5fa7a14de9a9d52f861d9e",
     "@angarika/pwa": "d733efbfb24fbe6db86e245e2d1e06460a142aa45272528ff85186e6511a039f",
     "@angarika/react": "42d9939bd5a57201686730110cf6c1d45531c4fbb4f0f31378d50881fe4ff054",
-    "@angarika/render": "d933e02ce1513477da55b67eeec74bbcaf9289db5174964300a8d9226e588f32",
+    "@angarika/render": "a34220c19769154bc416420dcbcf163060ad357193bce593e98b11ea8d336e69",
     "@angarika/ui": "e720ba3e3e0532fd9a52e77a9cd0e20c26ddcb3828d2633341d01042123950fe",
     "@angarika/approuter": "6b357399abec57c0828186fd64a3f9f84ca7400a51d88a62fc3f92855f36a966",
     "@angarika/cli": "0a7ebcfdcc5cad8516fd6a84c190bea22ec287f7c486227f663c6e9abdfcec7c"

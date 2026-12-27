@@ -133,6 +133,12 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
   if (options.render !== undefined && options.renderer !== undefined) {
     throw new TypeError('createPageHandler: передайте render или renderer, но не оба');
   }
+  if (options.render !== undefined && typeof options.render !== 'function') {
+    throw new TypeError('createPageHandler: render должен быть функцией');
+  }
+  if (options.renderer !== undefined && typeof options.renderer.render !== 'function') {
+    throw new TypeError('createPageHandler: renderer.render должен быть функцией');
+  }
   const renderer: PageRenderer =
     options.renderer ??
     (options.render === undefined ? createReactRenderer() : { render: options.render });
