@@ -57,6 +57,8 @@ serve(app, { port: 3000, logger: false });
 - `channel` — `http` по умолчанию; MCP передаёт `mcp` (`app.handle(request, { channel })`),
   WS-события идут с `ws`-контекстом;
 - непойманное исключение → `error` + `error`/`stack`, ответ 500 по контракту;
+  для штатных 4xx (`HttpError`) пишется `error`-сообщение без `stack` —
+  стек только у 5xx, иначе каждый 404 шумит указателем на `new App`;
 - WS: `ws.upgrade` (info), `ws.upgrade.rejected` (warn, со статусом),
   `ws.close` (debug), `ws.backpressure` (debug).
 

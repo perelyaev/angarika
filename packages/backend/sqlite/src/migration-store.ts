@@ -119,6 +119,7 @@ export class SqliteMigrationStore implements MigrationStore {
        VALUES (?, ?, ?, ?)`,
     );
     const remove = db.prepare(`DELETE FROM ${MIGRATIONS_TABLE} WHERE id = ?`);
+    const has = db.prepare(`SELECT 1 FROM ${MIGRATIONS_TABLE} WHERE id = ?`);
 
     const driver: MigrationDriver = {
       exec: (sql: string): Promise<void> => {
@@ -133,6 +134,7 @@ export class SqliteMigrationStore implements MigrationStore {
         remove.run(id);
         return Promise.resolve();
       },
+      isApplied: (id: string): Promise<boolean> => Promise.resolve(has.get(id) !== undefined),
     };
 
     db.exec('BEGIN IMMEDIATE');

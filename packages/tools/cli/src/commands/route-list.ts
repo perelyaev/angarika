@@ -67,6 +67,7 @@ interface AppRouterRow {
   readonly file: string;
   readonly layouts: readonly string[];
   readonly operationId?: string;
+  readonly catchAll?: 'required' | 'optional';
 }
 
 function filterAppRouterRows(
@@ -187,6 +188,7 @@ export function createRouteListCommand(): Command {
               file: route.file,
               layouts: route.layouts,
               ...(route.operationId === undefined ? {} : { operationId: route.operationId }),
+              ...(route.catchAll === undefined ? {} : { catchAll: route.catchAll }),
             })),
             filter,
           );

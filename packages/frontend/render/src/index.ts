@@ -21,6 +21,7 @@ export type {
   PageRenderer,
   PageSourceRoute,
   RenderStaticPagesOptions,
+  StaticPageSkipInfo,
   StaticPageResult,
   PageRoute,
   PageValidation,

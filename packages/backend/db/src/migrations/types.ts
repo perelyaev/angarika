@@ -139,6 +139,12 @@ export interface MigrationDriver {
   record(record: MigrationRecord): Promise<void>;
   /** Удаляет запись при откате. */
   remove(id: string): Promise<void>;
+  /**
+   * Перечитывает факт применения внутри текущей транзакции. Нужен Postgres:
+   * advisory lock берётся после чтения общего state, поэтому второй инстанс
+   * обязан проверить запись уже под локом и пропустить миграцию.
+   */
+  isApplied?(id: string): Promise<boolean>;
 }
 
 /** Настройки `MigrationRunner`. */

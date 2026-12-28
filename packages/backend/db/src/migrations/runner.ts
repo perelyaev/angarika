@@ -194,7 +194,7 @@ export class MigrationRunner {
   async migrate(options: MigrateOptions = {}): Promise<MigrateResult> {
     const dryRun = options.dryRun === true;
     const state = await this.#loadState();
-    const skipped = state.appliedIds;
+    const skipped = [...state.appliedIds];
     const pending = state.pending.map(({ id }) => id);
 
     if (dryRun) {
@@ -214,7 +214,12 @@ export class MigrationRunner {
       const started = Date.now();
 
       try {
-        await this.#store.transaction(async (driver) => {
+        const appliedNow = await this.#store.transaction(async (driver) => {
+          // Другой инстанс мог применить миграцию, пока мы ждали его
+          // advisory lock: перечитываем журнал уже внутри транзакции.
+          if (driver.isApplied !== undefined && (await driver.isApplied(migration.id))) {
+            return false;
+          }
           await driver.exec(migration.up);
           await driver.record({
             id: migration.id,
@@ -222,7 +227,12 @@ export class MigrationRunner {
             appliedAt: this.#now().toISOString(),
             executionMs: Date.now() - started,
           });
+          return true;
         });
+        if (!appliedNow) {
+          skipped.push(migration.id);
+          continue;
+        }
       } catch (error) {
         if (error instanceof MigrationError) throw error;
         throw new MigrationExecutionError(migration.id, error);

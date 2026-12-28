@@ -153,6 +153,10 @@ export class PostgresMigrationStore implements MigrationStore {
         remove: async (id: string): Promise<void> => {
           await client.query(`DELETE FROM "${this.#table}" WHERE id = $1`, [id]);
         },
+        isApplied: async (id: string): Promise<boolean> => {
+          const result = await client.query(`SELECT 1 FROM "${this.#table}" WHERE id = $1`, [id]);
+          return result.rows.length > 0;
+        },
       };
 
       const result = await work(driver);

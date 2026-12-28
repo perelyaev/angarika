@@ -122,7 +122,13 @@ async function startServer(file: string, port: number, middleware: boolean): Pro
         'SERVER_CPUS задан, но taskset доступен только на Linux — affinity не применена',
       );
     } else {
-      await execFileAsync('taskset', ['-p', '-c', cpus, String(child.pid)]);
+      await execFileAsync('taskset', ['-p', '-c', cpus, String(child.pid)]).catch(
+        (error: unknown) => {
+          console.warn(
+            `taskset не применил affinity: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        },
+      );
     }
   }
 

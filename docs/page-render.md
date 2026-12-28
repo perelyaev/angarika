@@ -289,7 +289,8 @@ await writeStaticPages(results, './dist'); // /about → dist/about/index.html
   в `PageBuildError`, `onSkip` отдаёт `{ path, file, reason: 'dynamic' }`;
 - `/` → `index.html`, `/about` → `about/index.html`.
 - `data()` получает пустые `params`/`query` (динамики в SSG нет) и
-  прерывается по `dataTimeoutMs`; `origin` обязателен как абсолютный URL;
+  прерывается по `dataTimeoutMs`; `origin` по умолчанию
+  `http://localhost`, если задан — обязан быть абсолютным URL;
 - `writeStaticPages` не пишет за пределы `outDir` — путь с `..` даёт
   `PageBuildError`.
 - `file` в `pages` — путь относительно `root` (`page.tsx`) или с префиксом

@@ -127,6 +127,24 @@ describe('MigrationRunner.migrate', () => {
     expect(store.setups).toBe(1);
   });
 
+  it('пропускает миграцию, применённую другим инстансом под локом', async () => {
+    const store = new FakeStore();
+    const transaction = store.transaction.bind(store);
+    store.transaction = (work) =>
+      transaction((driver) =>
+        work({
+          ...driver,
+          isApplied: (id) => Promise.resolve(id === '001_users'),
+        }),
+      );
+
+    const result = await createRunner(store).migrate();
+
+    expect(result.applied.map(({ id }) => id)).toEqual(['002_posts', '003_tags']);
+    expect(result.skipped).toContain('001_users');
+    expect(store.executed).not.toContain(USERS.up);
+  });
+
   it('повторный запуск идемпотентен', async () => {
     const store = new FakeStore();
     const runner = createRunner(store);

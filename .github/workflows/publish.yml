@@ -35,6 +35,23 @@ jobs:
       # (docs/release-review.md), в CI без LLM-ключа не автоматизируется.
       - run: node scripts/release-review.mjs --allow-tag --allow-published
 
+      # tar фиксирует структуру packages/... (upload-artifact с несколькими
+      # glob'ами поднимает общий корень до packages/) и включает ui/copy,
+      # который генерируется build-скриптом и нужен опубликованному ui.
+      - name: Pack verified dist
+        run: |
+          set -euo pipefail
+          cd packages
+          tar -czf ../verified-dist.tar.gz \
+            backend/*/dist frontend/*/dist frontend/ui/copy tools/*/dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified-dist
+          path: verified-dist.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
   publish:
     # 27 пакетов + репликация registry: прогон занимает ~70–120 минут.
     timeout-minutes: 180
@@ -60,10 +77,20 @@ jobs:
           cache: pnpm
           registry-url: https://registry.npmjs.org
 
-      # same install/build gates as verify: publish must not ship a different
-      # dist than the one that passed CI.
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm verify
+      # OIDC-job не запускает install-скрипты и не собирает код заново.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@95815c38cf2ff2164869cbab79da8d1f422bc89e # v4.2.1
+        with:
+          name: verified-dist
+          path: .
+      - name: Check verified dist
+        run: |
+          set -euo pipefail
+          tar -xzf verified-dist.tar.gz -C packages
+          for d in packages/backend/*/dist packages/frontend/*/dist; do test -f "$d/index.js"; done
+          test -f packages/tools/cli/dist/bin.js
+          test -f packages/tools/approuter/dist/index.js
+          test -f packages/frontend/ui/copy/ui.css
 
       - name: Generate SBOM
         run: pnpm sbom:generate
@@ -75,12 +102,14 @@ jobs:
 
       # Trusted Publisher: OIDC/provenance without a long-lived token.
       - name: Publish with provenance (OIDC)
+        id: oidc
+        continue-on-error: true
         run: node scripts/publish-ci.mjs
 
       # Fallback for registries without Trusted Publisher configured. The
       # token is not present in the OIDC path above.
       - name: Publish with provenance (token fallback)
-        if: failure()
+        if: steps.oidc.outcome == 'failure'
         run: node scripts/publish-ci.mjs
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

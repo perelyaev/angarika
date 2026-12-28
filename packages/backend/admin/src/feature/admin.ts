@@ -194,15 +194,39 @@ interface RateEntry {
 /** Ключ лимитера: IPv6 агрегируется до /64, иначе ротация адресов растит Map. */
 function rateIpKey(ip: string): string {
   if (isIP(ip) !== 6) return `ip:${ip}`;
-  const normalized = ip.toLowerCase();
+  let normalized: string;
+  try {
+    // URL парсер приводит IPv6 к канонической compressed-форме; иначе
+    // 2001:0db8:: и 2001:db8:: дают разные ключи.
+    normalized = new URL(`http://[${ip}]`).hostname.slice(1, -1);
+  } catch {
+    return `ip:${ip.toLowerCase()}`;
+  }
   const [head = '', tail = ''] = normalized.split('::');
   const left = head === '' ? [] : head.split(':');
   const right = tail === '' ? [] : tail.split(':');
-  const groups = [
+  const raw = [
     ...left,
     ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill('0'),
     ...right,
   ];
+  const groups = raw.map((group) => group.replace(/^0+/u, '') || '0');
+  const ipv4Of = (high: string, low: string): string => {
+    const value = (Number.parseInt(high, 16) * 65_536 + Number.parseInt(low, 16)).toString();
+    return `ip:${[24, 16, 8, 0].map((shift) => String((Number(value) >>> shift) & 255)).join('.')}`;
+  };
+  // IPv4-mapped (::ffff:0:0/96) и NAT64 (64:ff9b::/96): встроенный IPv4
+  // должен считаться как IPv4, иначе разные клиенты схлопываются в /64.
+  if (groups.slice(0, 5).every((group) => group === '0') && groups[5] === 'ffff') {
+    return ipv4Of(groups[6] ?? '0', groups[7] ?? '0');
+  }
+  if (
+    groups[0] === '64' &&
+    groups[1] === 'ff9b' &&
+    groups.slice(2, 6).every((group) => group === '0')
+  ) {
+    return ipv4Of(groups[6] ?? '0', groups[7] ?? '0');
+  }
   return `ipv6:${groups.slice(0, 4).join(':')}::/64`;
 }
 
@@ -324,6 +348,7 @@ export class Admin {
   readonly #panels = new Map<string, AdminPanelDescriptor>();
   readonly #resources = new Map<string, AdminResourceDefinition>();
   readonly #rateEntries = new Map<string, RateEntry>();
+  #rateOverflowUntil = 0;
   #auditWrites = 0;
   #closed = false;
 
@@ -2243,7 +2268,9 @@ export class Admin {
 
   #rateBlockedFor(key: string, nowMs: number): number {
     const entry = this.#rateEntries.get(key);
-    if (entry === undefined) return 0;
+    if (entry === undefined) {
+      return this.#rateOverflowUntil > nowMs ? this.#rateOverflowUntil - nowMs : 0;
+    }
     if (entry.resetAt <= nowMs) {
       this.#rateEntries.delete(key);
       return 0;
@@ -2255,6 +2282,13 @@ export class Admin {
     if (this.#rateEntries.size >= RATE_SWEEP_THRESHOLD) this.#sweepRateEntries(nowMs);
     const current = this.#rateEntries.get(key);
     if (current === undefined || current.resetAt <= nowMs) {
+      // Не вытесняем активные блокировки: флуд новыми ключами не должен
+      // снимать уже выставленный лимит. Если все записи заблокированы,
+      // новые ключи получают общий fail-closed отказ на окно.
+      if (current === undefined && this.#rateEntries.size >= MAX_RATE_ENTRIES) {
+        this.#rateOverflowUntil = Math.max(this.#rateOverflowUntil, nowMs + this.#rateWindowMs);
+        return;
+      }
       this.#rateEntries.set(key, { count: 1, resetAt: nowMs + this.#rateWindowMs });
       return;
     }
@@ -2265,10 +2299,18 @@ export class Admin {
     for (const [key, entry] of this.#rateEntries) {
       if (entry.resetAt <= nowMs) this.#rateEntries.delete(key);
     }
+    // Вытесняем только незаблокированные записи: активная блокировка не
+    // должна сниматься флудом новых ключей.
     while (this.#rateEntries.size >= MAX_RATE_ENTRIES) {
-      const oldest = this.#rateEntries.keys().next().value;
-      if (oldest === undefined) break;
-      this.#rateEntries.delete(oldest);
+      let evicted = false;
+      for (const [key, entry] of this.#rateEntries) {
+        if (entry.count < this.#rateMaxAttempts) {
+          this.#rateEntries.delete(key);
+          evicted = true;
+          break;
+        }
+      }
+      if (!evicted) break;
     }
   }
 

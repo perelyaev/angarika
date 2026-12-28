@@ -22,9 +22,10 @@
 
 ### chore
 
-- **release**: publish-job прогоняет тот же `pnpm verify`, pnpm
-  зафиксирован, NPM_TOKEN остаётся только в token-fallback, Rekor/registry
-  409 повторяются идемпотентно; CI использует `pipefail`
+- **release**: publish-job получает dist из verify-артефакта и не запускает
+  install-скрипты в OIDC-окружении; pnpm зафиксирован, NPM_TOKEN остаётся
+  только в token-fallback, Rekor/registry 409 повторяются идемпотентно; CI
+  использует `pipefail`
 - **full-source**: bundle включает фикстуры/шаблоны и режется на части для
   передачи внешнему ревьюеру
 - bench: await taskset/taskkill, таймауты waitReady, per-connection окно WS,

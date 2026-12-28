@@ -263,12 +263,12 @@ export async function scanApp(appRoot: string): Promise<AppScanResult> {
         dynamicByParent.set(key, name);
         parts.push(`:${name}`);
       } else {
-        if (/[:*]/u.test(segment)) {
+        if (segment.includes('*')) {
           issues.push(
             issue(
               'unsupported_segment',
               file,
-              `статический сегмент ${JSON.stringify(segment)} не может содержать : или *`,
+              `статический сегмент ${JSON.stringify(segment)} не может содержать *`,
             ),
           );
         }

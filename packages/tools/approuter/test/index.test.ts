@@ -169,12 +169,11 @@ describe('scanApp', () => {
     expect(required.routes[0]?.catchAll).toBe('required');
   });
 
-  it.skipIf(process.platform === 'win32')('отвергает : и * в статическом сегменте', async () => {
+  it.skipIf(process.platform === 'win32')('отвергает * в статическом сегменте', async () => {
     const errors = await issues({
-      'docs/a:b/page.tsx': 'export default function Page() {}',
       'docs/c*d/page.tsx': 'export default function Page() {}',
     });
-    expect(errors.filter((error) => error.code === 'unsupported_segment')).toHaveLength(2);
+    expect(errors.filter((error) => error.code === 'unsupported_segment')).toHaveLength(1);
   });
 
   it('ловит duplicate layout и отсутствующий root', async () => {

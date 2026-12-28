@@ -74,7 +74,9 @@ const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: '
   .filter((file) => INCLUDED_EXTENSIONS.has(extensionOf(file)))
   .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
 
-const files = tracked.map((file) => {
+// Dossier — единственный docs-файл в bundle: без него ссылка в шапке ведёт
+// в пустоту для внешнего ревьюера.
+const files = [...tracked, 'docs/reviews/external-review-3.19.md'].map((file) => {
   const content = readFileSync(join(ROOT, file), 'utf8').replace(/\r\n/gu, '\n');
   return { file, content };
 });
@@ -82,10 +84,10 @@ const files = tracked.map((file) => {
 const totalLines = files.reduce((sum, entry) => sum + entry.content.split('\n').length, 0);
 const header = `# Angarika ${VERSION} — полный исходный текст
 
-Собрано из \`${ROOT}\`. Релиз \`v${VERSION}\` — коммит \`${TAG_COMMIT.slice(0, 7)}\`;
+Собрано из репозитория Angarika. Релиз \`v${VERSION}\` — коммит \`${TAG_COMMIT.slice(0, 7)}\`;
 рабочее дерево на момент сборки — \`${HEAD}\`.
-Включены только tracked-файлы кода и конфигов; исключены \`docs/\`, \`node_modules\`,
-\`dist\`, lockfile, review-артефакты и сгенерированные копии.
+Включены tracked-файлы кода и конфигов плюс \`docs/reviews/external-review-3.19.md\`;
+исключены остальные \`docs/\`, \`node_modules\`, \`dist\`, lockfile и сгенерированные копии.
 
 Файлов: ${String(files.length)}. Строк: ${String(totalLines)}.
 
