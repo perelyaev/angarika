@@ -179,6 +179,30 @@ const pageHandler = createPageHandler({
 app.get('/*', pageHandler); // после API-роутов
 ```
 
+### `src/app` runtime
+
+`mountAppRouter` регистрирует `route.ts` из собранного `buildDir` и монтирует
+страницы одним catch-all:
+
+```ts
+import { scanApp } from '@angarika/approuter';
+import { mountAppRouter } from '@angarika/render';
+
+const { routes } = await scanApp('src/app');
+await mountAppRouter({
+  app,
+  root: 'src/app',
+  buildDir: '.angarika/pages',
+  routes,
+});
+app.start(); // после mountAppRouter
+```
+
+`route.ts` экспортирует HTTP-методы `(request, ctx) => Response|unknown`;
+`[[...slug]]` регистрируется и на родительский путь. Страницы обслуживает
+`createPageHandler`; API-маршруты всегда регистрируются раньше catch-all.
+Перед запуском нужен `angarika pages:build`.
+
 ### Порт рендера
 
 R2: рендер — объект `PageRenderer` с методом `render(element)`.

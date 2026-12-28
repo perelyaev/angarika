@@ -1,4 +1,10 @@
 export { createPageHandler } from './handler.js';
+export {
+  mountAppRouter,
+  type AppRouteHandler,
+  type AppRouteLike,
+  type MountAppRouterOptions,
+} from './app-router.js';
 export { createReactRenderer } from './renderer.js';
 export { renderStaticPages, writeStaticPages } from './static.js';
 export { normalizeSearchText } from './search.js';

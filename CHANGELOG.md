@@ -1,5 +1,21 @@
 # Changelog
 
+## [3.22.0] - 2026-12-28
+
+### feat
+
+- **render**: `mountAppRouter` — runtime-интеграция `src/app`:
+  регистрирует `route.ts` из собранного `buildDir` как HTTP-методы
+  `(request, ctx) => Response|unknown` и монтирует страницы одним catch-all
+  после API-роутов; `[[...slug]]` регистрируется и на родительский путь
+- `mountAppRouter` принимает `loadModule` для тестов/кастомного загрузчика
+  и `pageOptions` для `notFound`/renderer/кэша
+
+### docs
+
+- `page-render.md` и README `@angarika/render`: пример runtime-интеграции
+  `src/app`; `pages:build` собирает `route.ts` в `.angarika/pages`
+
 ## [3.21.0] - 2026-12-28
 
 ### feat

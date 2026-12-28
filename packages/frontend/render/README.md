@@ -228,3 +228,16 @@ Layouts are markup-only chains. One React render per request; data caching is
 `data()`'s responsibility.
 
 Security headers remain the transport's job (`@angarika/core` / Node adapter).
+
+## `src/app` runtime
+
+```ts
+import { scanApp } from '@angarika/approuter';
+import { mountAppRouter } from '@angarika/render';
+
+const { routes } = await scanApp('src/app');
+await mountAppRouter({ app, root: 'src/app', buildDir: '.angarika/pages', routes });
+```
+
+`route.ts` exports HTTP methods as `(request, ctx) => Response|unknown`; pages
+are mounted as one catch-all after API routes. Run `angarika pages:build` first.
