@@ -803,5 +803,6 @@ npm run pwa:check`. Офлайн-очередь уровня Б в рецепт 
 мутация без `page.tsx` даёт API-only роут (`app/webhooks/create.ts` →
 `POST /webhooks`); `route`-экспорт страницы задаёт путь и её мутациям.
 Полные правила: [route-conventions.md](./route-conventions.md).
-`pages:build --watch` — пересборка при изменениях `.ts`/`.tsx`/`.md` в корне;
+`pages:build --watch` — пересборка при изменениях `.ts`/`.tsx`/`.md` в выбранном
+`root` (`app/` или `src/app/`);
 JSON lines `{event:'build'|'error'}`; остановка по SIGINT/SIGTERM.

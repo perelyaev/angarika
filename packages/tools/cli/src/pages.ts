@@ -181,7 +181,10 @@ export async function buildProjectPagesIfDeclared(
   project: ProjectManifest,
 ): Promise<PageBuildManifestLike | null> {
   if (!projectDeclaresRenderPackage(project.manifest)) return null;
-  if (!(await directoryExists(join(project.dir, DEFAULT_PAGES_ROOT)))) return null;
+  const hasPages =
+    (await directoryExists(join(project.dir, 'app'))) ||
+    (await directoryExists(join(project.dir, 'src', 'app')));
+  if (!hasPages) return null;
 
   return buildProjectPages(project.dir);
 }
