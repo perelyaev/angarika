@@ -1,3 +1,4 @@
+import { assertQueuePayloadBytes } from './contract.js';
 import type {
   QueueConsumer,
   QueueConsumeOptions,
@@ -14,6 +15,8 @@ interface InternalTask extends QueueTask {
 export interface MemoryQueueOptions {
   /** Максимум ожидающих задач; при переполнении enqueue отклоняется. */
   maxSize?: number;
+  /** Максимальный размер JSON-payload в байтах; undefined — без лимита. */
+  maxPayloadBytes?: number;
 }
 
 /**
@@ -26,6 +29,7 @@ export interface MemoryQueueOptions {
 export class MemoryQueue implements QueuePort {
   readonly #tasks: InternalTask[] = [];
   readonly #maxSize: number;
+  readonly #maxPayloadBytes: number | undefined;
   #seq = 0;
   #id = 0;
   #closed = false;
@@ -40,6 +44,14 @@ export class MemoryQueue implements QueuePort {
     }
 
     this.#maxSize = maxSize;
+    const maxPayloadBytes = options.maxPayloadBytes;
+    if (
+      maxPayloadBytes !== undefined &&
+      (!Number.isSafeInteger(maxPayloadBytes) || maxPayloadBytes < 0)
+    ) {
+      throw new RangeError('Queue: maxPayloadBytes должен быть неотрицательным целым');
+    }
+    this.#maxPayloadBytes = maxPayloadBytes;
   }
 
   enqueue(name: string, payload: unknown, options: { delayMs?: number } = {}): Promise<string> {
@@ -59,6 +71,12 @@ export class MemoryQueue implements QueuePort {
 
     if (!Number.isFinite(delayMs) || delayMs < 0) {
       return Promise.reject(new RangeError('Queue: delayMs должен быть >= 0'));
+    }
+
+    try {
+      assertQueuePayloadBytes(JSON.stringify(payload), this.#maxPayloadBytes);
+    } catch (error) {
+      return Promise.reject(error instanceof Error ? error : new Error(String(error)));
     }
 
     const id = `task-${String(++this.#id)}`;

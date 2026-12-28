@@ -10,7 +10,7 @@ import type {
   QueueStats,
   QueueTask,
 } from '@angarika/db';
-import { QueueAckError } from '@angarika/db';
+import { assertQueuePayloadBytes, QueueAckError } from '@angarika/db';
 import type { PostgresQueryable } from './storage.js';
 
 const DEFAULT_QUEUE = 'default';
@@ -33,6 +33,8 @@ export interface PostgresQueueOptions {
   drainTimeoutMs?: number;
   failedTtlMs?: number;
   now?: () => number;
+  /** Максимальный размер JSON-payload в байтах; undefined — без лимита. */
+  maxPayloadBytes?: number;
 }
 
 export type PostgresQueueStats = QueueStats;
@@ -185,6 +187,7 @@ export class PostgresQueue implements DeadLetterQueuePort {
   readonly #batchSize: number;
   readonly #drainTimeoutMs: number;
   readonly #failedTtlMs: number;
+  readonly #maxPayloadBytes: number | undefined;
   readonly #now: () => number;
   readonly #consumerId = `queue-${String(process.pid)}-${randomUUID()}`;
   readonly #ready: Promise<void>;
@@ -235,6 +238,14 @@ export class PostgresQueue implements DeadLetterQueuePort {
         min: 0,
       },
     );
+    const maxPayloadBytes = options.maxPayloadBytes;
+    if (
+      maxPayloadBytes !== undefined &&
+      (!Number.isSafeInteger(maxPayloadBytes) || maxPayloadBytes < 0)
+    ) {
+      throw new RangeError('PostgresQueue: maxPayloadBytes должен быть неотрицательным целым');
+    }
+    this.#maxPayloadBytes = maxPayloadBytes;
     this.#now = options.now ?? (() => Date.now());
     this.#ready = this.#init();
     this.#ready.catch(() => undefined);
@@ -259,6 +270,7 @@ export class PostgresQueue implements DeadLetterQueuePort {
     const serialized = JSON.stringify(payload) as string | undefined;
     if (serialized === undefined)
       throw new TypeError('Queue: payload должен быть JSON-совместимым');
+    assertQueuePayloadBytes(serialized, this.#maxPayloadBytes);
 
     const now = this.#clock();
     const id = randomUUID();

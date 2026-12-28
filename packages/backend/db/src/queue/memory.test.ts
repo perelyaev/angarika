@@ -125,6 +125,14 @@ describe('MemoryQueue', () => {
     await queue.close();
   });
 
+  it('maxPayloadBytes отклоняет большой payload', async () => {
+    const queue = createMemoryQueue({ maxPayloadBytes: 8 });
+
+    await expect(queue.enqueue('big', 'x'.repeat(20))).rejects.toThrow(/maxPayloadBytes=8/u);
+    await expect(queue.enqueue('small', 'ok')).resolves.toEqual(expect.any(String));
+    await queue.close();
+  });
+
   it('id уникальны в пределах очереди', async () => {
     const queue = createMemoryQueue();
 

@@ -62,6 +62,15 @@ export interface QueueEnqueueOptions {
   delayMs?: number;
 }
 
+/** Отклоняет payload больше явного лимита; undefined — лимита нет. */
+export function assertQueuePayloadBytes(serialized: string, max?: number): void {
+  if (max === undefined) return;
+  const bytes = new TextEncoder().encode(serialized).byteLength;
+  if (bytes > max) {
+    throw new RangeError(`Queue: payload ${String(bytes)} B больше maxPayloadBytes=${String(max)}`);
+  }
+}
+
 /**
  * Ресурс одного потребителя. Владеет только собственной подпиской:
  * не закрывает очередь и не отменяет уже начатые handler-ы.

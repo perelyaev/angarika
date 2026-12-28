@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.23.0] - 2026-12-28
+
+### feat
+
+- **queue**: `maxPayloadBytes` у MemoryQueue, SQLite, Postgres и Redis —
+  `enqueue` отклоняет JSON-payload больше лимита `RangeError`-ом, не
+  записывая задачу; по умолчанию лимита нет
+
+### docs
+
+- `docs/queue.md`: лимит payload и когда его задавать
+
 ## [3.22.0] - 2026-12-28
 
 ### feat

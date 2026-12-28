@@ -8,7 +8,12 @@ import type {
   QueueHandler,
   QueueTask,
 } from '@angarika/db';
-import { MigrationExecutionError, MigrationRunner, QueueAckError } from '@angarika/db';
+import {
+  assertQueuePayloadBytes,
+  MigrationExecutionError,
+  MigrationRunner,
+  QueueAckError,
+} from '@angarika/db';
 import { createMigrationStore } from './migration-store.js';
 import { queueSchemaMigration } from './queue-migrations.js';
 
@@ -109,6 +114,8 @@ interface SqliteQueueCommonOptions {
   busyTimeoutMs?: number;
   /** Источник времени для тестов и детерминированного восстановления. */
   now?: () => number;
+  /** Максимальный размер JSON-payload в байтах; undefined — без лимита. */
+  maxPayloadBytes?: number;
 }
 
 /**
@@ -433,6 +440,7 @@ export class SqliteQueue implements DeadLetterQueuePort {
   readonly #drainTimeoutMs: number;
   readonly #failedTtlMs: number;
   readonly #busyTimeoutMs: number;
+  readonly #maxPayloadBytes: number | undefined;
   readonly #now: () => number;
   readonly #consumerId = `queue-${String(process.pid)}-${randomUUID()}`;
   readonly #ready: Promise<void>;
@@ -471,6 +479,7 @@ export class SqliteQueue implements DeadLetterQueuePort {
     const drainTimeoutMs = options.drainTimeoutMs ?? DEFAULT_DRAIN_TIMEOUT_MS;
     const failedTtlMs = options.failedTtlMs ?? DEFAULT_FAILED_TTL_MS;
     const busyTimeoutMs = options.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS;
+    const maxPayloadBytes = options.maxPayloadBytes;
 
     assertPositiveInteger('visibilityTimeoutMs', visibilityTimeoutMs);
     assertPositiveInteger('maxAttempts', maxAttempts);
@@ -479,6 +488,12 @@ export class SqliteQueue implements DeadLetterQueuePort {
     assertNonNegativeInteger('drainTimeoutMs', drainTimeoutMs);
     assertNonNegativeInteger('failedTtlMs', failedTtlMs);
     assertNonNegativeInteger('busyTimeoutMs', busyTimeoutMs);
+    if (
+      maxPayloadBytes !== undefined &&
+      (!Number.isSafeInteger(maxPayloadBytes) || maxPayloadBytes < 0)
+    ) {
+      throw new RangeError('Queue: maxPayloadBytes должен быть неотрицательным целым');
+    }
 
     if (options.now !== undefined && typeof options.now !== 'function') {
       throw new TypeError('Queue: now должен быть функцией');
@@ -493,6 +508,7 @@ export class SqliteQueue implements DeadLetterQueuePort {
     this.#drainTimeoutMs = drainTimeoutMs;
     this.#failedTtlMs = failedTtlMs;
     this.#busyTimeoutMs = busyTimeoutMs;
+    this.#maxPayloadBytes = maxPayloadBytes;
     this.#now = options.now ?? (() => Date.now());
 
     this.#ready = this.#init();
@@ -521,6 +537,7 @@ export class SqliteQueue implements DeadLetterQueuePort {
     if (serialized === undefined) {
       throw new TypeError('Queue: payload должен быть JSON-совместимым');
     }
+    assertQueuePayloadBytes(serialized, this.#maxPayloadBytes);
 
     const statements = this.#statements;
     if (statements === undefined) throw new Error('Queue: очередь закрыта');

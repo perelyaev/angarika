@@ -10,7 +10,7 @@ import type {
   QueueStats,
   QueueTask,
 } from '@angarika/db';
-import { QueueAckError } from '@angarika/db';
+import { assertQueuePayloadBytes, QueueAckError } from '@angarika/db';
 import {
   resolveEvalStyle,
   runEvalScript,
@@ -347,6 +347,8 @@ export interface RedisQueueOptions {
   drainTimeoutMs?: number;
   /** Время жизни записи в DLQ. */
   failedTtlMs?: number;
+  /** Максимальный размер JSON-payload в байтах; undefined — без лимита. */
+  maxPayloadBytes?: number;
   /** Источник времени для тестов. */
   now?: () => number;
   /** Форма EVAL; по умолчанию определяется по клиенту. */
@@ -526,6 +528,7 @@ export class RedisQueue implements DeadLetterQueuePort {
   readonly #batchSize: number;
   readonly #drainTimeoutMs: number;
   readonly #failedTtlMs: number;
+  readonly #maxPayloadBytes: number | undefined;
   readonly #now: () => number;
   readonly #consumerId = `queue-${String(process.pid)}-${randomUUID()}`;
 
@@ -559,6 +562,7 @@ export class RedisQueue implements DeadLetterQueuePort {
     const batchSize = options.batchSize ?? DEFAULT_BATCH_SIZE;
     const drainTimeoutMs = options.drainTimeoutMs ?? DEFAULT_DRAIN_TIMEOUT_MS;
     const failedTtlMs = options.failedTtlMs ?? DEFAULT_FAILED_TTL_MS;
+    const maxPayloadBytes = options.maxPayloadBytes;
 
     assertPositiveInteger('visibilityTimeoutMs', visibilityTimeoutMs);
     assertPositiveInteger('maxAttempts', maxAttempts);
@@ -566,6 +570,12 @@ export class RedisQueue implements DeadLetterQueuePort {
     assertPositiveInteger('batchSize', batchSize);
     assertNonNegativeInteger('drainTimeoutMs', drainTimeoutMs);
     assertNonNegativeInteger('failedTtlMs', failedTtlMs);
+    if (
+      maxPayloadBytes !== undefined &&
+      (!Number.isSafeInteger(maxPayloadBytes) || maxPayloadBytes < 0)
+    ) {
+      throw new RangeError('RedisQueue: maxPayloadBytes должен быть неотрицательным целым');
+    }
 
     if (options.now !== undefined && typeof options.now !== 'function') {
       throw new TypeError('Queue: now должен быть функцией');
@@ -579,6 +589,7 @@ export class RedisQueue implements DeadLetterQueuePort {
     this.#batchSize = batchSize;
     this.#drainTimeoutMs = drainTimeoutMs;
     this.#failedTtlMs = failedTtlMs;
+    this.#maxPayloadBytes = maxPayloadBytes;
     this.#now = options.now ?? (() => Date.now());
 
     // Один hash-tag на всю очередь: все пять ключей попадают в один слот
@@ -608,6 +619,7 @@ export class RedisQueue implements DeadLetterQueuePort {
     }
 
     const serialized = serializePayload(payload);
+    assertQueuePayloadBytes(serialized, this.#maxPayloadBytes);
     const now = this.#clock();
     const id = randomUUID();
     await this.#eval(QUEUE_SCRIPTS.enqueue, [

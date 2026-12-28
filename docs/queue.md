@@ -95,6 +95,10 @@ await queue.close();
 `onError` получает ошибку после решения о retry/DLQ. `enqueue` поддерживает
 `delayMs`, `stats()` отдаёт `{ queued, reserved, dead }`.
 
+Все адаптеры принимают `maxPayloadBytes`: `enqueue` отклоняет JSON-payload
+больше лимита `RangeError`-ом, не записывая задачу. По умолчанию лимита нет —
+задавайте его под размер задачи и лимиты SQLite/Redis.
+
 ```ts
 import { createQueue } from '@angarika/sqlite';
 
