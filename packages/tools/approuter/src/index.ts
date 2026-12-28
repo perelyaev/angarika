@@ -3,6 +3,10 @@ import { join } from 'node:path';
 import { operationIdOf } from '@angarika/core';
 
 export type AppRouteKind = 'page' | 'route';
+
+function compareCodeUnits(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
 export type AppRouteMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
 
 export interface AppRoute {
@@ -15,6 +19,8 @@ export interface AppRoute {
   readonly layouts: readonly string[];
   /** У wildcard (`*`) не задаётся: operationId коллидирует с точным роутом. */
   readonly operationId?: string;
+  /** `[[...slug]]` — optional catch-all; `[...slug]` — required. */
+  readonly catchAll?: 'required' | 'optional';
 }
 
 export interface AppScanResult {
@@ -29,6 +35,7 @@ export type AppRouterIssueCode =
   | 'duplicate_route'
   | 'dynamic_segment_conflict'
   | 'catch_all_not_last'
+  | 'unsupported_segment'
   | 'unsupported_mode'
   | 'duplicate_layout'
   | 'app_root_not_found';
@@ -120,6 +127,11 @@ export async function scanApp(appRoot: string): Promise<AppScanResult> {
     const names = exportedNames(source);
     const directory = file.directory;
     const path = routePath(directory, file.rel);
+    const catchAll = path.includes('*')
+      ? /\[\[\.{3}[^\]]+\]\]/u.test(directory)
+        ? ('optional' as const)
+        : ('required' as const)
+      : undefined;
     const layoutsForPage = isPage ? layoutChain(directory) : [];
 
     if (isPage) {
@@ -135,6 +147,7 @@ export async function scanApp(appRoot: string): Promise<AppScanResult> {
         file: file.rel,
         layouts: layoutsForPage,
         directory,
+        ...(catchAll === undefined ? {} : { catchAll }),
       });
     } else {
       routeDirs.set(directory, file.rel);
@@ -153,6 +166,7 @@ export async function scanApp(appRoot: string): Promise<AppScanResult> {
           file: file.rel,
           layouts: [],
           directory,
+          ...(catchAll === undefined ? {} : { catchAll }),
         });
       }
     }
@@ -173,10 +187,10 @@ export async function scanApp(appRoot: string): Promise<AppScanResult> {
 
   routes.sort((left, right) =>
     left.path === right.path
-      ? left.method.localeCompare(right.method)
-      : left.path.localeCompare(right.path),
+      ? compareCodeUnits(left.method, right.method)
+      : compareCodeUnits(left.path, right.path),
   );
-  layouts.sort((left, right) => left.localeCompare(right));
+  layouts.sort(compareCodeUnits);
 
   return { routes, layouts };
 
@@ -249,6 +263,15 @@ export async function scanApp(appRoot: string): Promise<AppScanResult> {
         dynamicByParent.set(key, name);
         parts.push(`:${name}`);
       } else {
+        if (/[:*]/u.test(segment)) {
+          issues.push(
+            issue(
+              'unsupported_segment',
+              file,
+              `статический сегмент ${JSON.stringify(segment)} не может содержать : или *`,
+            ),
+          );
+        }
         parts.push(segment);
       }
       dynamicParent = `${dynamicParent}/${segment}`;
@@ -297,7 +320,7 @@ async function walk(root: string, directory = ''): Promise<ScannedFile[]> {
   }
 
   const files: ScannedFile[] = [];
-  for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
+  for (const entry of entries.sort((left, right) => compareCodeUnits(left.name, right.name))) {
     if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
     const rel = directory === '' ? entry.name : `${directory}/${entry.name}`;
     if (entry.isDirectory()) files.push(...(await walk(root, rel)));

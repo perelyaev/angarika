@@ -107,7 +107,9 @@ function declarationFingerprint(packageDir) {
   walk(join(packageDir, 'dist'), '');
   if (files.length === 0) return null;
   const hash = createHash('sha256');
-  for (const [relativePath, path] of files.sort(([left], [right]) => left.localeCompare(right))) {
+  for (const [relativePath, path] of files.sort(([left], [right]) =>
+    left < right ? -1 : left > right ? 1 : 0,
+  )) {
     const text = readFileSync(path, 'utf8')
       .replaceAll('\r\n', '\n')
       .replace(/^\/\/# sourceMappingURL=.*$/gmu, '');

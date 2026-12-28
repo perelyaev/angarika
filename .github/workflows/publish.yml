@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.28.5
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -34,7 +36,7 @@ jobs:
       - run: node scripts/release-review.mjs --allow-tag --allow-published
 
   publish:
-    # 25 пакетов + репликация registry: прогон занимает ~70–90 минут.
+    # 27 пакетов + репликация registry: прогон занимает ~70–120 минут.
     timeout-minutes: 180
     needs: verify
     # Pre-release не публикуем в latest; dispatch — только с тега v*.
@@ -49,6 +51,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.28.5
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -56,10 +60,10 @@ jobs:
           cache: pnpm
           registry-url: https://registry.npmjs.org
 
-      # id-token доступен в этом job: install-скрипты зависимостей не запускаем.
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-      # verify собирал dist в другом job; здесь он нужен заново для publish.
-      - run: pnpm build
+      # same install/build gates as verify: publish must not ship a different
+      # dist than the one that passed CI.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm verify
 
       - name: Generate SBOM
         run: pnpm sbom:generate
@@ -69,9 +73,14 @@ jobs:
           name: sbom-cyclonedx
           path: sbom/
 
-      # NPM_TOKEN нужен только без Trusted Publisher; OIDC-права дают
-      # provenance и позволяют публиковать без долгоживущего токена.
-      - name: Publish with provenance
+      # Trusted Publisher: OIDC/provenance without a long-lived token.
+      - name: Publish with provenance (OIDC)
+        run: node scripts/publish-ci.mjs
+
+      # Fallback for registries without Trusted Publisher configured. The
+      # token is not present in the OIDC path above.
+      - name: Publish with provenance (token fallback)
+        if: failure()
         run: node scripts/publish-ci.mjs
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

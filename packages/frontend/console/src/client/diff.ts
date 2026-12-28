@@ -38,7 +38,7 @@ export function diffFields(
   const labelOf = new Map(labels.map((field) => [field.name, field.label]));
   const names = new Set([...Object.keys(beforeRecord), ...Object.keys(afterRecord)]);
   const changes: FieldChange[] = [];
-  for (const name of [...names].sort((left, right) => left.localeCompare(right))) {
+  for (const name of [...names].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))) {
     const hasBefore = Object.hasOwn(beforeRecord, name);
     const hasAfter = Object.hasOwn(afterRecord, name);
     const beforeValue = beforeRecord[name];

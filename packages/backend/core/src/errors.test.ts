@@ -79,7 +79,7 @@ describe('дешёвый путь 4xx', () => {
     const response = await app.fetch(request('/bad'));
 
     expect(response.status).toBe(400);
-    expect(fields[0]?.stack).toBeNull();
+    expect(fields[0]?.stack).toBeUndefined();
   });
 });
 

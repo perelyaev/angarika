@@ -50,6 +50,30 @@ describe('PostgresMigrationStore: валидация', () => {
 });
 
 describe('PostgresMigrationStore: порядок и откат', () => {
+  it('берёт advisory lock в транзакции миграции', async () => {
+    const queries: string[] = [];
+    const proxy = {
+      query: async (
+        sql: string,
+        values?: unknown[],
+      ): Promise<{ rows: Record<string, unknown>[] }> => {
+        queries.push(sql);
+        const result = await db.query(sql, values);
+        return { rows: result.rows as Record<string, unknown>[] };
+      },
+      exec: (sql: string) => db.exec(sql),
+    };
+    const store = createPostgresMigrationStore(proxy, { table: 'migrations_lock' });
+
+    try {
+      await store.setup();
+      await store.transaction(() => Promise.resolve());
+      expect(queries.some((sql) => sql.includes('pg_advisory_xact_lock'))).toBe(true);
+    } finally {
+      await db.query('DROP TABLE IF EXISTS migrations_lock');
+    }
+  });
+
   it('порядок применения не зависит от applied_at и лексикографии id', async () => {
     const store = createPostgresMigrationStore(db, { table: 'migrations_order' });
 

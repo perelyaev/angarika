@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { isIP } from 'node:net';
 import type { Context } from '@angarika/core';
 import {
   ADMIN_API_VERSION,
@@ -37,7 +38,12 @@ import {
   validateResourceFields,
   validateResourceFilters,
 } from '../index.js';
-import { hashAdminPassword, isAdminPasswordHash, verifyAdminPassword } from './password.js';
+import {
+  hashAdminPassword,
+  isAdminPasswordHash,
+  needsAdminPasswordRehash,
+  verifyAdminPassword,
+} from './password.js';
 import {
   buildOtpauthUrl,
   findTotpStep,
@@ -185,7 +191,32 @@ interface RateEntry {
   resetAt: number;
 }
 
+/** Ключ лимитера: IPv6 агрегируется до /64, иначе ротация адресов растит Map. */
+function rateIpKey(ip: string): string {
+  if (isIP(ip) !== 6) return `ip:${ip}`;
+  const normalized = ip.toLowerCase();
+  const [head = '', tail = ''] = normalized.split('::');
+  const left = head === '' ? [] : head.split(':');
+  const right = tail === '' ? [] : tail.split(':');
+  const groups = [
+    ...left,
+    ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill('0'),
+    ...right,
+  ];
+  return `ipv6:${groups.slice(0, 4).join(':')}::/64`;
+}
+
 const DEFAULT_OWNER_ID = 'owner';
+const MAX_RATE_ENTRIES = 4_096;
+const RATE_SWEEP_THRESHOLD = 1_024;
+/**
+ * Валидный scrypt-хеш для ветки «пользователя нет/он отключён».
+ *
+ * verifyAdminPassword всё равно считает scrypt: иначе время ответа
+ * (`29 мс` против `0.7 мс`) выдаёт существование логина.
+ */
+const DUMMY_PASSWORD_HASH =
+  'scrypt$2$131072$8$1$YW5nYXJpa2EtYWRtaW4tZHVtbXktc2FsdA$TGQRFgtnmTHDF-jwrwmV-_-NFdW0RuPZr2TFanV_QR7N6DpZ3dgr52HcC1w9Lo75imq-Q4Ymg-JUBvvXQHCSAA';
 const DEFAULT_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const DEFAULT_RATE_MAX_ATTEMPTS = 10;
 const DEFAULT_RATE_WINDOW_MS = 15 * 60 * 1000;
@@ -1544,7 +1575,7 @@ export class Admin {
     const nowMs = this.#now().getTime();
     const auditNow = new Date(nowMs);
     const ip = ctx.ip ?? 'unknown';
-    const ipKey = `login-ip:${ip}`;
+    const ipKey = `login-ip:${rateIpKey(ip)}`;
     const blockedForMs = this.#rateBlockedFor(ipKey, nowMs);
     if (blockedForMs > 0) {
       this.#auditBestEffort(
@@ -1589,7 +1620,7 @@ export class Admin {
       typeof usernameRaw === 'string' && usernameRaw.trim() !== ''
         ? usernameRaw.trim().toLowerCase()
         : this.#ownerUsername;
-    const pairKey = `login:${ip}:${username.slice(0, 64)}`;
+    const pairKey = `login:${rateIpKey(ip)}:${username.slice(0, 64)}`;
     const pairBlockedForMs = this.#rateBlockedFor(pairKey, nowMs);
     if (pairBlockedForMs > 0) {
       this.#auditBestEffort(
@@ -1619,8 +1650,10 @@ export class Admin {
       return this.#error(ctx, 'invalid_credentials', MESSAGES.invalid_credentials);
     }
     const user = this.#readUserByName(username);
-    const valid =
-      user?.disabled_at === null && (await verifyAdminPassword(password, user.password_hash));
+    const activeUser = user?.disabled_at === null ? user : undefined;
+    const passwordHash = activeUser?.password_hash ?? DUMMY_PASSWORD_HASH;
+    const passwordMatches = await verifyAdminPassword(password, passwordHash);
+    const valid = activeUser !== undefined && passwordMatches;
     if (!valid) {
       this.#recordRateFailure(pairKey, nowMs);
       this.#recordRateFailure(ipKey, nowMs);
@@ -1634,16 +1667,34 @@ export class Admin {
       );
       return this.#error(ctx, 'invalid_credentials', MESSAGES.invalid_credentials);
     }
+    if (needsAdminPasswordRehash(activeUser.password_hash)) {
+      try {
+        const upgraded = await hashAdminPassword(password);
+        this.#db
+          .prepare('UPDATE _angarika_admin_users SET password_hash = ? WHERE id = ?')
+          .run(upgraded, activeUser.id);
+      } catch {
+        // Перехеширование — оптимизация: вход уже подтверждён текущим хешем.
+      }
+    }
     // Успех сбрасывает только пару «IP + логин»: общий лимит по IP остаётся,
     // иначе вход своим аккаунтом обнулял бы защиту перебора чужого.
     this.#rateEntries.delete(pairKey);
-    this.#auditBestEffort(auditNow, user.id, 'session.login', ctx.requestId, 'ok', undefined, {
-      username,
-      mfa: user.totp_enabled_at !== null,
-    });
+    this.#auditBestEffort(
+      auditNow,
+      activeUser.id,
+      'session.login',
+      ctx.requestId,
+      'ok',
+      undefined,
+      {
+        username,
+        mfa: activeUser.totp_enabled_at !== null,
+      },
+    );
 
-    if (user.totp_enabled_at !== null) {
-      const challenge = this.#createMfaChallenge(nowMs, user.id);
+    if (activeUser.totp_enabled_at !== null) {
+      const challenge = this.#createMfaChallenge(nowMs, activeUser.id);
       const view: AdminMfaChallenge = {
         authenticated: false,
         mfaRequired: true,
@@ -1653,7 +1704,7 @@ export class Admin {
       return this.#success(ctx, view);
     }
 
-    const { session, headers } = this.#createSession(ctx, nowMs, user.id);
+    const { session, headers } = this.#createSession(ctx, nowMs, activeUser.id);
     return this.#success(ctx, session, headers);
   }
 
@@ -2201,12 +2252,24 @@ export class Admin {
   }
 
   #recordRateFailure(key: string, nowMs: number): void {
+    if (this.#rateEntries.size >= RATE_SWEEP_THRESHOLD) this.#sweepRateEntries(nowMs);
     const current = this.#rateEntries.get(key);
     if (current === undefined || current.resetAt <= nowMs) {
       this.#rateEntries.set(key, { count: 1, resetAt: nowMs + this.#rateWindowMs });
       return;
     }
     current.count += 1;
+  }
+
+  #sweepRateEntries(nowMs: number): void {
+    for (const [key, entry] of this.#rateEntries) {
+      if (entry.resetAt <= nowMs) this.#rateEntries.delete(key);
+    }
+    while (this.#rateEntries.size >= MAX_RATE_ENTRIES) {
+      const oldest = this.#rateEntries.keys().next().value;
+      if (oldest === undefined) break;
+      this.#rateEntries.delete(oldest);
+    }
   }
 
   #audit(

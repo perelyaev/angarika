@@ -278,6 +278,7 @@ async function handleRequest(
   securityHeaders: boolean,
   health: HealthOptions | undefined,
   origin: string,
+  shutdownSignal?: AbortSignal,
 ): Promise<void> {
   const method = incoming.method ?? 'GET';
 
@@ -320,6 +321,7 @@ async function handleRequest(
       headers: toHeaders(incoming),
       ...(body !== null && body.length > 0 ? { body } : {}),
       duplex: 'half',
+      ...(shutdownSignal === undefined ? {} : { signal: shutdownSignal }),
     });
   } catch {
     writeBadRequest(outgoing, incoming);
@@ -383,6 +385,7 @@ class FastRequest implements RequestLike {
   readonly ip: string;
   readonly host: string | null;
   readonly pathname: string;
+  readonly signal?: AbortSignal;
 
   readonly #rawHeaders: IncomingHttpHeaders;
   readonly #body: Buffer | null;
@@ -395,6 +398,7 @@ class FastRequest implements RequestLike {
     host: string | null,
     url: string,
     pathname: string,
+    signal?: AbortSignal,
   ) {
     this.#rawHeaders = incoming.headers;
     this.#body = body;
@@ -404,6 +408,7 @@ class FastRequest implements RequestLike {
     // Путь уже канонизирован тем же URL-парсером, что и в rich-режиме:
     // dot-сегменты и закодированные формы не расходятся между режимами.
     this.pathname = pathname;
+    if (signal !== undefined) this.signal = signal;
     this.method = incoming.method ?? 'GET';
   }
 
@@ -451,6 +456,7 @@ async function handleRequestFast(
   securityHeaders: boolean,
   health: HealthOptions | undefined,
   origin: string,
+  shutdownSignal?: AbortSignal,
 ): Promise<void> {
   const method = incoming.method ?? 'GET';
 
@@ -482,7 +488,15 @@ async function handleRequestFast(
   }
 
   const raw = await app.handle(
-    new FastRequest(incoming, bodyResult.body, ip, hostResult.host, target.url, target.pathname),
+    new FastRequest(
+      incoming,
+      bodyResult.body,
+      ip,
+      hostResult.host,
+      target.url,
+      target.pathname,
+      shutdownSignal,
+    ),
   );
 
   // Парсинг закончен, начинаем писать ответ.
@@ -973,6 +987,7 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
 
   let shuttingDown = false;
   let shutdownPromise: Promise<ShutdownResult> | null = null;
+  const shutdownAbort = new AbortController();
   const isShuttingDown = (): boolean => shuttingDown;
 
   const server = createServer({ maxHeaderSize: maxHeaderBytes }, (incoming, outgoing) => {
@@ -983,6 +998,11 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
 
     const onState = (state: SocketState): void => {
       if (connection) connection.state = state;
+      // После shutdown соединение, ставшее idle (в том числе после SSE,
+      // который закрылся по ctx.signal), больше не должно жить в keep-alive.
+      if (state === 'idle' && shuttingDown) {
+        incoming.socket.destroy();
+      }
     };
 
     // createServer не умеет ждать промисы: ошибка внутри обработчика стала бы
@@ -999,6 +1019,7 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
       securityHeaders,
       health,
       publicOrigin,
+      shutdownAbort.signal,
     )
       .catch(() => {
         if (outgoing.headersSent) {
@@ -1010,6 +1031,9 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
       })
       .finally(() => {
         if (connection) connection.state = 'idle';
+        // Ответ завершился уже во время shutdown (SSE закрылся по сигналу):
+        // закрываем keep-alive сокет, иначе дренаж ждёт таймаута.
+        if (shuttingDown) incoming.socket.destroy();
       });
   });
 
@@ -1128,6 +1152,8 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
   function shutdown(shutdownOptions: ShutdownOptions = {}): Promise<ShutdownResult> {
     if (shutdownPromise !== null) return shutdownPromise;
     shuttingDown = true;
+    // Хендлеры получают ctx.signal и могут завершить SSE/стрим до таймаута.
+    shutdownAbort.abort();
 
     const drained = new Promise<ShutdownResult>((resolve) => {
       let settled = false;
@@ -1164,7 +1190,9 @@ export function serve(app: App, options: ListenOptions = {}): ListenHandle {
       // единственное надёжное определение; остальным ответ уйдёт с
       // Connection: close и они доработают сами.
       for (const [socket, connection] of connections) {
-        if (connection.state === 'idle') socket.destroy();
+        if (connection.state === 'idle') {
+          socket.destroy();
+        }
       }
 
       const check = (): void => {

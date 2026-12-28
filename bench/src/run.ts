@@ -2,7 +2,10 @@ import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import autocannon from 'autocannon';
+
+const execFileAsync = promisify(execFile);
 
 interface Scenario {
   key: string;
@@ -93,7 +96,7 @@ function serverEntry(file: string): string {
 async function waitReady(url: string): Promise<void> {
   for (let attempt = 0; attempt < 300; attempt += 1) {
     try {
-      await fetch(url);
+      await fetch(url, { signal: AbortSignal.timeout(1_000) });
       return;
     } catch {
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -114,9 +117,13 @@ async function startServer(file: string, port: number, middleware: boolean): Pro
   // `taskset -c 1`, а сервер переносим на ядро из SERVER_CPUS.
   const cpus = process.env.SERVER_CPUS;
   if (cpus !== undefined && child.pid !== undefined) {
-    execFile('taskset', ['-p', '-c', cpus, String(child.pid)], () => {
-      /* если taskset недоступен (Windows) — просто меряем как есть */
-    });
+    if (process.platform !== 'linux') {
+      console.warn(
+        'SERVER_CPUS задан, но taskset доступен только на Linux — affinity не применена',
+      );
+    } else {
+      await execFileAsync('taskset', ['-p', '-c', cpus, String(child.pid)]);
+    }
   }
 
   try {
@@ -137,16 +144,21 @@ async function stopServer(child: ChildProcess): Promise<void> {
   const exited = await Promise.race([
     once(child, 'exit').then(() => true),
     new Promise<boolean>((resolve) => {
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         resolve(false);
       }, 3000);
+      timer.unref();
     }),
   ]);
 
   // На Windows SIGTERM не всегда добивает процесс — тогда taskkill по дереву.
   if (!exited && child.pid !== undefined) {
-    spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+    const killer = spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
+      stdio: 'ignore',
+    });
+    await once(killer, 'exit').catch(() => undefined);
     await once(child, 'exit').catch(() => undefined);
+    child.kill('SIGKILL');
   }
 }
 

@@ -578,36 +578,41 @@ export class PostgresQueue implements DeadLetterQueuePort {
     task: QueueTask,
   ): Promise<void> {
     const now = this.#clock();
+    const message = errorMessage(error);
 
     try {
+      // Перевод в DLQ — один оператор: DELETE и INSERT не могут разойтись
+      // с ack другого потребителя. Отдельные INSERT + DELETE оставляли
+      // «мёртвую» запись после успешного ack (гонка M-1).
+      const moved = await this.#db.query(
+        `WITH moved AS (
+           DELETE FROM queue_jobs
+           WHERE id = $1 AND reserved_by = $2 AND attempts >= max_attempts
+           RETURNING id, queue, name, payload, attempts
+         )
+         INSERT INTO queue_dead_letters (id, queue, name, payload, attempts, error, failed_at)
+         SELECT id, queue, name, payload, attempts, $3, $4 FROM moved
+         ON CONFLICT (id) DO NOTHING
+         RETURNING id`,
+        [job.id, this.#consumerId, message, now],
+      );
+      if (moved.rows.length > 0) return;
+
       const result = await this.#db.query(
-        `SELECT id, name, payload, attempts, max_attempts, last_error
+        `SELECT attempts
          FROM queue_jobs WHERE id = $1 AND reserved_by = $2`,
         [job.id, this.#consumerId],
       );
       const row = result.rows[0] as unknown as JobRow | undefined;
       if (row === undefined) return;
 
-      const message = errorMessage(error);
-      if (row.attempts >= row.max_attempts) {
-        await this.#db.query(
-          `INSERT INTO queue_dead_letters (id, queue, name, payload, attempts, error, failed_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO NOTHING`,
-          [row.id, this.#queue, row.name, row.payload, row.attempts, message, now],
-        );
-        await this.#db.query('DELETE FROM queue_jobs WHERE id = $1 AND reserved_by = $2', [
-          row.id,
-          this.#consumerId,
-        ]);
-      } else {
-        await this.#db.query(
-          `UPDATE queue_jobs
-           SET status = 'queued', reserved_until = NULL, reserved_by = NULL,
-               available_at = $1, last_error = $2, updated_at = $3
-           WHERE id = $4 AND reserved_by = $5`,
-          [now + backoffDelayMs(row.attempts), message, now, row.id, this.#consumerId],
-        );
-      }
+      await this.#db.query(
+        `UPDATE queue_jobs
+         SET status = 'queued', reserved_until = NULL, reserved_by = NULL,
+             available_at = $1, last_error = $2, updated_at = $3
+         WHERE id = $4 AND reserved_by = $5 AND attempts < max_attempts`,
+        [now + backoffDelayMs(row.attempts), message, now, job.id, this.#consumerId],
+      );
     } catch (failure) {
       this.#reportError(options, new QueueAckError('nack', task.id, failure), task);
     }
@@ -616,19 +621,19 @@ export class PostgresQueue implements DeadLetterQueuePort {
   async #claim(): Promise<readonly ClaimedJob[]> {
     const now = this.#clock();
     const db = this.#db;
+    // Истёкшие задачи с исчерпанными попытками переносим в DLQ одним
+    // оператором. Раньше INSERT и DELETE были разными запросами: ack успевал
+    // удалить задачу между ними, и в DLQ оставалась ложная запись.
     await db.query(
-      `INSERT INTO queue_dead_letters (id, queue, name, payload, attempts, error, failed_at)
-         SELECT id, queue, name, payload, attempts, 'visibility-timeout', $2
-         FROM queue_jobs
+      `WITH expired AS (
+         DELETE FROM queue_jobs
          WHERE queue = $1 AND status = 'reserved' AND reserved_until <= $2
            AND attempts >= max_attempts
-         ON CONFLICT (id) DO NOTHING`,
-      [this.#queue, now],
-    );
-    await db.query(
-      `DELETE FROM queue_jobs
-         WHERE queue = $1 AND status = 'reserved' AND reserved_until <= $2
-           AND attempts >= max_attempts`,
+         RETURNING id, queue, name, payload, attempts
+       )
+       INSERT INTO queue_dead_letters (id, queue, name, payload, attempts, error, failed_at)
+       SELECT id, queue, name, payload, attempts, 'visibility-timeout', $2 FROM expired
+       ON CONFLICT (id) DO NOTHING`,
       [this.#queue, now],
     );
     await db.query(

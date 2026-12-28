@@ -9,7 +9,7 @@ Express/Fastify/Nest/Next.
 | ------------- | -------------------------------------------------- |
 | Review target | tag `v3.19.0`, commit `757dfd1`                    |
 | Packages      | 27 (26 under `@angarika/*` + `create-angarika`)    |
-| Tests         | 291 passed, 5 skipped (296) in `pnpm verify`       |
+| Tests         | ≈1,325 across package suites; `pnpm verify` 291/5  |
 | CI            | ubuntu-latest + windows-latest, Node 24 and 26     |
 | Registry      | 27/27 `latest = 3.19.0`, 27/27 npm provenance      |
 | Review budget | 2–3 hours for the checklist, 1 day for a deep dive |
@@ -101,6 +101,8 @@ pnpm full-source
 
 This writes `docs/full-source.md` (excluded from git): every tracked source,
 test, manifest, workflow and build script, grouped by path with fenced code.
+It also writes `docs/full-source-parts/part-*.md` (~0.7–0.8 MB each) for
+channels that truncate large uploads.
 It is generated from the `v3.19.0` code and records both the release commit and
 the working-tree commit. The bundle intentionally excludes `docs/`, lockfiles,
 `dist`, `node_modules` and generated copies; this dossier remains the map for

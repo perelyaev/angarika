@@ -13,7 +13,7 @@
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,6 +34,9 @@ const DENY = [
 
 /** Файлы-исключения: публичный факт о приватном контуре без деталей. */
 const ALLOWED = new Set(['docs/migration-2.0.md']);
+// Генерируемые bundle'ы для внешнего ревью: они содержат исходники гейтов,
+// включая сами private-паттерны, поэтому не являются публичной документацией.
+const GENERATED = new Set(['full-source.md', 'backend-source.md']);
 
 const ROOT_FILES = ['README.md', 'README.ru.md', 'CHANGELOG.md', 'ROADMAP.md', 'llms.txt'];
 
@@ -54,6 +57,9 @@ const targets = [
   ...walk(join(ROOT, 'docs')),
   ...walk(join(ROOT, 'packages')),
 ].filter((path) => {
+  if (GENERATED.has(basename(path))) return false;
+  if (relative(ROOT, path).replaceAll('\\', '/').startsWith('docs/full-source-parts/'))
+    return false;
   try {
     return statSync(path).isFile();
   } catch {

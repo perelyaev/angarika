@@ -92,10 +92,12 @@ function measure(
           resolve();
         });
 
+        let local = 0;
         client.on('message', () => {
           received += 1;
+          local += 1;
           // На каждые K принятых — одно новое, чтобы окно не росло с K.
-          if (received % k === 0) client.send(payload);
+          if (local % k === 0) client.send(payload);
         });
 
         client.on('error', reject);

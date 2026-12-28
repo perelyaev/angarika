@@ -99,7 +99,7 @@ workspace-пакету (`sbom/*.cdx.json`, включая зависимости
 
 - **Создать/обновить:** [npmjs.com → Access Tokens](https://www.npmjs.com/settings/~/tokens).
   Нужен _Granular Access Token_ с **Read and write** на `@angarika/*` и
-  `create-angarika`; для серии из 18 пакетов включите bypass 2FA, иначе
+  `create-angarika`; для серии из 27 пакетов включите bypass 2FA, иначе
   каждый `publish` потребует OTP.
 - **Хранить:** в `~/.npmrc` строкой
   `//registry.npmjs.org/:_authToken=…` (файл вне git). В этом workspace токен

@@ -1,13 +1,15 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
 const SCHEME = 'scrypt';
-const SCHEME_VERSION = '1';
-const N = 16_384;
+const SCHEME_VERSION = '2';
+// OWASP: N=2^17, r=8, p=1 для scrypt. Версия 1 (N=2^14) остаётся
+// проверяемой; при успешном входе хеш перевыпускается.
+const N = 131_072;
 const R = 8;
 const P = 1;
 const KEY_LENGTH = 64;
 const SALT_LENGTH = 16;
-const MAX_MEMORY = 64 * 1024 * 1024;
+const MAX_MEMORY = 256 * 1024 * 1024;
 
 interface PasswordParts {
   readonly n: number;
@@ -80,11 +82,17 @@ export function isAdminPasswordHash(encoded: string): boolean {
   return typeof encoded === 'string' && parsePasswordHash(encoded) !== null;
 }
 
+/** Нужно ли перехешировать пароль после успешного входа (старая версия/параметры). */
+export function needsAdminPasswordRehash(encoded: string): boolean {
+  const parsed = parsePasswordHash(encoded);
+  return parsed === null || parsed.n < N || parsed.r !== R || parsed.p !== P;
+}
+
 function parsePasswordHash(encoded: string): PasswordParts | null {
   const parts = encoded.split('$');
   if (parts.length !== 7) return null;
   const [scheme, version, nText, rText, pText, saltText, hashText] = parts;
-  if (scheme !== SCHEME || version !== SCHEME_VERSION) return null;
+  if (scheme !== SCHEME || (version !== '1' && version !== SCHEME_VERSION)) return null;
   if (nText === undefined || rText === undefined || pText === undefined) return null;
   if (saltText === undefined || hashText === undefined) return null;
 

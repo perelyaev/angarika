@@ -96,6 +96,67 @@ describe('PostgresQueue: валидация', () => {
   });
 });
 
+describe('PostgresQueue: атомарный перевод в DLQ', () => {
+  it('ack между истечением visibility и claim не оставляет ложную DLQ-запись', async () => {
+    const name = nextQueue();
+    const clock = createClock();
+    const queue = createPostgresQueue(db, {
+      queue: name,
+      visibilityTimeoutMs: 1_000,
+      maxAttempts: 1,
+      pollIntervalMs: 10,
+      now: () => clock.now(),
+    });
+    opened.push(queue);
+    await queue.enqueue('slow', { value: 1 });
+
+    const now = clock.now();
+    await db.query(
+      `UPDATE queue_jobs
+       SET status = 'reserved', reserved_until = $1, reserved_by = 'slow', attempts = 1
+       WHERE queue = $2`,
+      [now + 10, name],
+    );
+    clock.advance(20);
+
+    let intervened = false;
+    const racing = {
+      query: async (
+        sql: string,
+        values?: unknown[],
+      ): Promise<{ rows: Record<string, unknown>[] }> => {
+        // Новый claim — один CTE; ack успевает до него. Старая реализация
+        // сначала вставляла DLQ, поэтому ack между INSERT и DELETE оставлял
+        // ложную запись.
+        if (!intervened && sql.includes('WITH expired AS')) {
+          intervened = true;
+          await db.query('DELETE FROM queue_jobs WHERE queue = $1', [name]);
+        }
+        return db.query(sql, values);
+      },
+      exec: (sql: string) => db.exec(sql),
+    };
+    const second = createPostgresQueue(racing, {
+      queue: name,
+      visibilityTimeoutMs: 1_000,
+      maxAttempts: 1,
+      pollIntervalMs: 10,
+      now: () => clock.now(),
+    });
+    opened.push(second);
+
+    const consumer = await second.openConsumer(() => {
+      throw new Error('истёкшая задача не должна доставляться после ack');
+    });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await consumer.stop();
+    await second.close();
+
+    expect(intervened).toBe(true);
+    expect(await queue.stats()).toMatchObject({ queued: 0, reserved: 0, dead: 0 });
+  });
+});
+
 async function waitFor(condition: () => boolean, timeoutMs = 3000): Promise<void> {
   const started = Date.now();
   while (!condition()) {

@@ -128,6 +128,40 @@ describe('shutdown()', () => {
     client.destroy();
   });
 
+  it('ctx.signal закрывает SSE до таймаута', async () => {
+    let aborted = false;
+    const app = createApp().get('/sse', (ctx) => {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode('data: tick\n\n'));
+          ctx.signal?.addEventListener(
+            'abort',
+            () => {
+              aborted = true;
+              controller.close();
+            },
+            { once: true },
+          );
+        },
+      });
+      return new Response(stream, { headers: { 'content-type': 'text/event-stream' } });
+    });
+
+    const handle = serve(app, { port: 0, host: '127.0.0.1', shutdownTimeout: 5_000 });
+    handles.push(handle);
+    await handle.ready();
+
+    const client = await RawClient.connect(handle.port);
+    client.request('GET', '/sse');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const started = Date.now();
+    await expect(handle.shutdown()).resolves.toBe('drained');
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(aborted).toBe(true);
+    client.destroy();
+  });
+
   it('повторный shutdown идемпотентен', async () => {
     const handle = serve(createApp(), { port: 0, host: '127.0.0.1' });
     handles.push(handle);

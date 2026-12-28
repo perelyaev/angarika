@@ -205,7 +205,7 @@ describe('serve()', () => {
     const app = createApp().get('/inspect', (ctx) => ({
       pathname: ctx.request.pathname ?? null,
       clone: typeof (ctx.request as { clone?: unknown }).clone,
-      stream: 'signal' in ctx.request,
+      stream: typeof (ctx.request as { clone?: unknown }).clone === 'function',
       instance: ctx.request instanceof Request,
     }));
 

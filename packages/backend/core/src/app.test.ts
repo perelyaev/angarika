@@ -615,8 +615,14 @@ describe('App', () => {
     const bad = await app.fetch(request('/u/%ZZ'));
     expect(bad.status).toBe(400);
 
+    const nul = await app.fetch(request('/u/a%00b'));
+    expect(nul.status).toBe(400);
+
     // Wildcard остаётся сырым: %2F не должен становиться границей сегмента.
     const wildcard = await app.fetch(request('/files/a%2Fb/c'));
     await expect(wildcard.json()).resolves.toEqual({ rest: 'a%2Fb/c' });
+
+    const wildcardNul = await app.fetch(request('/files/a%00b'));
+    expect(wildcardNul.status).toBe(400);
   });
 });

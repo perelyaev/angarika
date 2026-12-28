@@ -56,6 +56,7 @@ describe('логирование запросов', () => {
 
     expect(entries[0]?.level).toBe('warn');
     expect(entries[0]?.fields?.status).toBe(404);
+    expect(entries[0]?.fields?.stack).toBeUndefined();
     expect(entries[1]?.level).toBe('error');
     expect(entries[1]?.fields?.error).toBe('секрет');
     expect(typeof entries[1]?.fields?.stack).toBe('string');

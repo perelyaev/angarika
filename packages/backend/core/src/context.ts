@@ -166,6 +166,11 @@ export class Context {
     return this.request.host ?? null;
   }
 
+  /** Сигнал остановки сервера (если транспорт его передал). */
+  get signal(): AbortSignal | undefined {
+    return this.request.signal;
+  }
+
   get query(): URLSearchParams {
     return this.url.searchParams;
   }

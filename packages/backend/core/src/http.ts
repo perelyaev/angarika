@@ -23,6 +23,8 @@ export interface RequestLike {
   readonly host?: string | null;
   /** Готовый путь без query. Транспорт может отдать его, чтобы ядро не парсило URL. */
   readonly pathname?: string;
+  /** Отменяется при shutdown транспорта; хендлеры могут завершить стрим. */
+  readonly signal?: AbortSignal;
   readonly headers: HeadersLike;
   /** Перечислимые заголовки — нужны схемам headers и будущим интеграциям. */
   headersEntries?(): Iterable<readonly [string, string]>;

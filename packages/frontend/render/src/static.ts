@@ -42,7 +42,15 @@ export async function renderStaticPages(
   const results: StaticPageResult[] = [];
 
   for (const page of options.pages) {
-    if (isDynamicPath(page.path)) continue;
+    if (isDynamicPath(page.path)) {
+      if (options.strict === true) {
+        throw new PageBuildError(
+          `renderStaticPages: ${page.path}: динамический маршрут требует generateStaticParams`,
+        );
+      }
+      options.onSkip?.({ path: page.path, file: page.file, reason: 'dynamic' });
+      continue;
+    }
 
     const location = outputLocation(page.file, root, buildDir);
     const module = await loadPageModule(location.outputPath, page.file, cache);
@@ -146,9 +154,9 @@ interface OutputLocation {
 
 function outputLocation(file: string, root: string, buildDir: string): OutputLocation {
   const normalized = file.replaceAll('\\', '/');
-  const relativeSource = normalized.startsWith(`${rootName(root)}/`)
-    ? normalized.slice(rootName(root).length + 1)
-    : normalized;
+  const prefixes = [`${rootName(root)}/`, 'src/app/', 'app/'];
+  const prefix = prefixes.find((candidate) => normalized.startsWith(candidate));
+  const relativeSource = prefix === undefined ? normalized : normalized.slice(prefix.length);
   const relativeOutput = relativeSource.replace(/\.(?:tsx|ts|jsx|md)$/u, '.js');
 
   return { outputPath: resolve(buildDir, relativeOutput), relativeOutput };

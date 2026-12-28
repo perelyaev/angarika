@@ -187,8 +187,13 @@ export class RequestPipeline {
           requestId,
           channel: options.channel ?? 'http',
           ...(error instanceof Error
-            ? { error: error.message, stack: error.stack ?? null }
-            : { error: String(error), stack: null }),
+            ? {
+                error: error.message,
+                // Стек нужен только для 5xx: у штатного 404 он всегда
+                // указывает на new App и только шумит в логах.
+                ...(response.status >= 500 ? { stack: error.stack ?? null } : {}),
+              }
+            : { error: String(error) }),
         });
       }
 

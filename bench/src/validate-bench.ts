@@ -82,15 +82,20 @@ async function measure(
   body: string,
   iterations: number,
 ): Promise<{ p50: number; p99: number; status: number }> {
-  const input = request(path, body);
-
   const samples: number[] = [];
   let status = 0;
 
   for (let index = 0; index < iterations; index += 1) {
     const started = performance.now();
-    const response = await app.handle(input);
+    // Новый Request на итерацию: иначе кэш body в RequestLike превращает
+    // замер в «тёплый» путь и скрывает реальную стоимость разбора.
+    const response = await app.handle(request(path, body));
     samples.push(performance.now() - started);
+    if (status !== 0 && response.status !== status) {
+      throw new Error(
+        `validate-bench: статус меняется (${String(status)} → ${String(response.status)})`,
+      );
+    }
     status = response.status;
   }
 
@@ -127,9 +132,8 @@ console.log('| --- | ---: | ---: | ---: | ---: |');
 
 // Прогрев всех сценариев до замеров: иначе первый сценарий платит за JIT.
 for (const scenario of scenarios) {
-  const input = request(scenario.path, scenario.body);
   for (let index = 0; index < WARMUP; index += 1) {
-    await app.handle(input);
+    await app.handle(request(scenario.path, scenario.body));
   }
 }
 

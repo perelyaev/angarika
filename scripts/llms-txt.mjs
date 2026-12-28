@@ -76,7 +76,9 @@ function packageEntries() {
     }
   }
 
-  return entries.sort((left, right) => left.name.localeCompare(right.name));
+  return entries.sort((left, right) =>
+    left.name < right.name ? -1 : left.name > right.name ? 1 : 0,
+  );
 }
 
 const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');

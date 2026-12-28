@@ -1,7 +1,8 @@
 version: 2
 
 # Монорепа pnpm: корень + все workspace-пакеты (packages/*/*, apps/*, bench).
-# Dependabot не раскрывает glob'ы в directories, поэтому пути перечислены явно.
+# Dependabot поддерживает glob в directories с 2024; apps/ в репозитории нет,
+# поэтому путь не перечисляем.
 updates:
   - package-ecosystem: npm
     directories:
@@ -9,7 +10,6 @@ updates:
       - /packages/backend/*
       - /packages/frontend/*
       - /packages/tools/*
-      - /apps/*
       - /bench
     schedule:
       interval: weekly

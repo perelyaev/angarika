@@ -10,7 +10,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -41,6 +41,10 @@ const INCLUDED_EXTENSIONS = new Set([
   '.yaml',
   '.css',
   '.html',
+  '.md',
+  '.pem',
+  '.txt',
+  '.svg',
 ]);
 const EXCLUDED_PREFIXES = [
   'docs/',
@@ -68,7 +72,7 @@ const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: '
   .filter((file) => !EXCLUDED_FILES.has(file))
   .filter((file) => !EXCLUDED_PREFIXES.some((prefix) => file.startsWith(prefix)))
   .filter((file) => INCLUDED_EXTENSIONS.has(extensionOf(file)))
-  .sort((left, right) => left.localeCompare(right));
+  .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
 
 const files = tracked.map((file) => {
   const content = readFileSync(join(ROOT, file), 'utf8').replace(/\r\n/gu, '\n');
@@ -100,18 +104,52 @@ const header = `# Angarika ${VERSION} — полный исходный текс
 ${files.map((entry) => `- \`${entry.file}\``).join('\n')}
 `;
 
-const body = files
-  .map(({ file, content }) => {
-    const longest = Math.max(0, ...(content.match(/`+/gu) ?? []).map((run) => run.length));
-    const fence = '`'.repeat(Math.max(3, longest + 1));
-    const language = languageOf(file);
-    return `\n## \`${file}\`\n\n${fence}${language}\n${content.trimEnd()}\n${fence}\n`;
-  })
-  .join('');
+const sections = files.map(({ file, content }) => {
+  const longest = Math.max(0, ...(content.match(/`+/gu) ?? []).map((run) => run.length));
+  const fence = '`'.repeat(Math.max(3, longest + 1));
+  const language = languageOf(file);
+  return `\n## \`${file}\`\n\n${fence}${language}\n${content.trimEnd()}\n${fence}\n`;
+});
+const body = sections.join('');
+
+for (const entry of files) {
+  if (!body.includes(`## \`${entry.file}\``)) {
+    throw new Error(`full-source: секция ${entry.file} потерялась при сборке`);
+  }
+}
 
 writeFileSync(OUT, `${header}${body}`, 'utf8');
+
+// Крупные каналы передачи обрезают один файл; части режутся по границам
+// файлов, чтобы каждая оставалась самостоятельным markdown.
+const partsDir = join(dirname(OUT), 'full-source-parts');
+rmSync(partsDir, { recursive: true, force: true });
+mkdirSync(partsDir, { recursive: true });
+const chunks = [];
+let chunk = [];
+let chunkSize = 0;
+for (const section of sections) {
+  if (chunkSize > 0 && chunkSize + section.length > 700_000) {
+    chunks.push(chunk);
+    chunk = [];
+    chunkSize = 0;
+  }
+  chunk.push(section);
+  chunkSize += section.length;
+}
+if (chunk.length > 0) chunks.push(chunk);
+chunks.forEach((part, index) => {
+  const partHeader = `# Angarika ${VERSION} — полный исходный текст, часть ${String(index + 1)}/${String(chunks.length)}\n\nРелиз \`v${VERSION}\`, коммит \`${TAG_COMMIT.slice(0, 7)}\`. Содержание — в \`full-source.md\`.\n`;
+  writeFileSync(
+    join(partsDir, `part-${String(index + 1).padStart(2, '0')}.md`),
+    partHeader + part.join(''),
+    'utf8',
+  );
+});
 console.log(`full-source → ${relative(ROOT, OUT)}`);
-console.log(`файлов ${String(files.length)}, строк ${String(totalLines)}, коммит ${HEAD}`);
+console.log(
+  `файлов ${String(files.length)}, строк ${String(totalLines)}, частей ${String(chunks.length)}, коммит ${HEAD}`,
+);
 
 function extensionOf(file) {
   const index = file.lastIndexOf('.');
@@ -126,5 +164,8 @@ function languageOf(file) {
   if (extension === '.yml' || extension === '.yaml') return 'yaml';
   if (extension === '.css') return 'css';
   if (extension === '.html') return 'html';
+  if (extension === '.md') return 'markdown';
+  if (extension === '.pem' || extension === '.txt') return 'text';
+  if (extension === '.svg') return 'xml';
   return '';
 }

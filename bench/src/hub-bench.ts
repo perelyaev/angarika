@@ -125,6 +125,7 @@ for (const count of COUNTS) {
   }
 
   const message = 'x'.repeat(100);
+  const before = sockets.map((socket) => socket.sent);
   const samples = measure(hub, 'room', message);
   const p50 = percentile(samples, 0.5) * 1000;
   const p99 = percentile(samples, 0.99) * 1000;
@@ -132,4 +133,14 @@ for (const count of COUNTS) {
   console.log(
     `| 1000 + memory history | 100 B | ${p50.toFixed(1)} | ${p99.toFixed(1)} | ${Math.round(1_000_000 / p50).toLocaleString('en-US')} |`,
   );
+
+  const expected = ITERATIONS + WARMUP;
+  for (const [index, socket] of sockets.entries()) {
+    const delivered = socket.sent - (before[index] ?? 0);
+    if (delivered !== expected) {
+      throw new Error(
+        `history-доставка: ${socket.id} получил ${String(delivered)}, ожидалось ${String(expected)}`,
+      );
+    }
+  }
 }

@@ -160,7 +160,21 @@ describe('scanApp', () => {
       'docs/[[...slug]]/page.ts': 'export default function Optional() {}',
     });
     expect(optional.routes[0]?.path).toBe('/docs/*');
+    expect(optional.routes[0]?.catchAll).toBe('optional');
     expect(optional.routes[0]?.operationId).toBeUndefined();
+
+    const required = await scan({
+      'docs/[...slug]/page.ts': 'export default function Required() {}',
+    });
+    expect(required.routes[0]?.catchAll).toBe('required');
+  });
+
+  it.skipIf(process.platform === 'win32')('отвергает : и * в статическом сегменте', async () => {
+    const errors = await issues({
+      'docs/a:b/page.tsx': 'export default function Page() {}',
+      'docs/c*d/page.tsx': 'export default function Page() {}',
+    });
+    expect(errors.filter((error) => error.code === 'unsupported_segment')).toHaveLength(2);
   });
 
   it('ловит duplicate layout и отсутствующий root', async () => {

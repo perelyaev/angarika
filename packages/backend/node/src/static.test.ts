@@ -131,10 +131,10 @@ describe('serveStatic', () => {
     }
   });
 
-  it('traversal: null-байт — 404', async () => {
+  it('traversal: null-байт — 400', async () => {
     const response = await get('/assets/app.js%00.txt');
 
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(400);
   });
 
   it('MIME: json, css, неизвестное расширение', async () => {

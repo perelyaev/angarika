@@ -131,6 +131,16 @@ export interface RenderStaticPagesOptions {
   readonly dataTimeoutMs?: number;
   /** Диагностика layout-цепочки на страницу. */
   readonly debug?: (info: PageDebugInfo) => void;
+  /** Сообщать о пропущенных динамических маршрутах (по умолчанию пропуск беззвучен). */
+  readonly onSkip?: (info: StaticPageSkipInfo) => void;
+  /** Падать на динамическом маршруте вместо пропуска. */
+  readonly strict?: boolean;
+}
+
+export interface StaticPageSkipInfo {
+  readonly path: string;
+  readonly file: string;
+  readonly reason: 'dynamic';
 }
 
 /** Инъекция рендера: в проде — `renderToString`, в тестах — свой. */

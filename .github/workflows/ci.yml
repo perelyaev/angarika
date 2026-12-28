@@ -33,7 +33,9 @@ jobs:
 
       - name: Run pnpm verify
         shell: bash
-        run: pnpm verify 2>&1 | tee verify.log
+        run: |
+          set -o pipefail
+          pnpm verify 2>&1 | tee verify.log
 
       # Логи workflow-run анонимно недоступны; хвост verify.log уходит в
       # аннотацию check-run, которую видно через API и в UI.
@@ -41,4 +43,8 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          echo "::error title=verify failed::$(tail -n 40 verify.log | tr '\n' '|' | cut -c1-3500)"
+          if [ -f verify.log ]; then
+            echo "::error title=verify failed::$(tail -n 40 verify.log | tr '\n' '|' | cut -c1-3500)"
+          else
+            echo "::error title=verify failed::verify.log отсутствует — см. шаг install"
+          fi

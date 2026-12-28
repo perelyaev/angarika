@@ -72,18 +72,44 @@ function publish(name) {
   );
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * npm/Rekor иногда отвечает transient 409 («equivalent tlog entry»), хотя
+ * пакет уже принят. Проверяем registry после ошибки и повторяем с backoff,
+ * не превращая частично опубликованный релиз в ручной rerun.
+ */
+async function publishWithRetry(name) {
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    if (await isPublished(name, version)) {
+      console.log(`skip ${name}@${version}: уже опубликован`);
+      return false;
+    }
+
+    try {
+      console.log(`publish ${name}@${version} (provenance, попытка ${String(attempt)})`);
+      publish(name);
+      await waitForPublished(name, version);
+      return true;
+    } catch (error) {
+      // 409 от Rekor часто означает, что пакет уже принят: не публикуем повторно.
+      if (await isPublished(name, version).catch(() => false)) {
+        console.log(`ok ${name}@${version}: пакет уже в registry после ошибки`);
+        return true;
+      }
+      if (attempt === 4) throw error;
+      const delayMs = 1_000 * 2 ** (attempt - 1) + Math.floor(Math.random() * 500);
+      console.log(`retry ${name}@${version} через ${String(delayMs)} мс`);
+      await sleep(delayMs);
+    }
+  }
+  return false;
+}
+
 let published = 0;
 
 for (const name of PUBLISH_ORDER) {
-  if (await isPublished(name, version)) {
-    console.log(`skip ${name}@${version}: уже опубликован`);
-    continue;
-  }
-
-  console.log(`publish ${name}@${version} (provenance)`);
-  publish(name);
-  await waitForPublished(name, version);
-  published += 1;
+  if (await publishWithRetry(name)) published += 1;
 }
 
 console.log(

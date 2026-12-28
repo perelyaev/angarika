@@ -134,6 +134,30 @@ describe('buildPages', () => {
     expect(await response.text()).toContain('<p>777</p>');
   });
 
+  it('сортирует manifest по кодовым единицам, а не по locale', async () => {
+    tempRoot = await createTempProject('render-build-sort-');
+    const root = join(tempRoot, 'app');
+    const buildDir = join(tempRoot, '.angarika', 'pages');
+    const simple = 'export default function Page() { return <p>ok</p>; }\n';
+
+    await writeFileTree(root, {
+      'z/page.tsx': simple,
+      'ä/page.tsx': simple,
+    });
+
+    const manifest = await buildPages({
+      root,
+      buildDir,
+      pages: [
+        { route: '/ä', file: 'app/ä/page.tsx' },
+        { route: '/z', file: 'app/z/page.tsx' },
+      ],
+    });
+
+    // z (U+007A) < ä (U+00E4); localeCompare('sv')/('en') дают другой порядок.
+    expect(manifest.pages.map((page) => page.route)).toEqual(['/z', '/ä']);
+  });
+
   it('собирает layout и page.md: manifest kind/file, markdown-модуль без JSX', async () => {
     tempRoot = await createTempProject('render-build-md-');
     const root = join(tempRoot, 'app');

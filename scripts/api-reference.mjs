@@ -67,7 +67,9 @@ function render(lang) {
     lines.push(`| ${text.subpath} | ${text.runtime} | ${text.types} |`, '| --- | --- | --- |');
     const subpaths = [
       ...new Set([...Object.keys(entry ?? {}), ...Object.keys(types[name] ?? {})]),
-    ].sort((left, right) => (left === '.' ? -1 : right === '.' ? 1 : left.localeCompare(right)));
+    ].sort((left, right) =>
+      left === '.' ? -1 : right === '.' ? 1 : left < right ? -1 : left > right ? 1 : 0,
+    );
     for (const subpath of subpaths) {
       const values = entry?.[subpath] ?? [];
       const declared = types[name]?.[subpath] ?? [];

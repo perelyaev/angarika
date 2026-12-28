@@ -31,7 +31,7 @@ function serverEntry(): string {
 async function waitReady(url: string): Promise<void> {
   for (let attempt = 0; attempt < 300; attempt += 1) {
     try {
-      await fetch(url);
+      await fetch(url, { signal: AbortSignal.timeout(1_000) });
       return;
     } catch {
       await new Promise((resolve) => setTimeout(resolve, 100));

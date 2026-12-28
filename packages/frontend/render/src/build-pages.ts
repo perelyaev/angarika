@@ -9,6 +9,11 @@ import type { PageRoute } from './types.js';
 
 export const PAGE_MANIFEST_FILE = 'manifest.json';
 
+/** Сортировка по UTF-16 code units: результат не зависит от locale. */
+function compareCodeUnits(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
 type EsbuildModule = Pick<typeof import('esbuild'), 'build'>;
 
 export type LoadEsbuild = () => Promise<EsbuildModule>;
@@ -178,7 +183,7 @@ export async function buildPages(options: BuildPagesOptions): Promise<PageBuildM
     });
   }
 
-  entries.sort((left, right) => left.source.localeCompare(right.source));
+  entries.sort((left, right) => compareCodeUnits(left.source, right.source));
 
   const manifest: PageBuildManifest = {
     version: 1,
@@ -256,7 +261,7 @@ async function listSources(root: string, directory: string): Promise<SourceFile[
     throw error;
   }
 
-  for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
+  for (const entry of entries.sort((left, right) => compareCodeUnits(left.name, right.name))) {
     const path = join(directory, entry.name);
 
     if (entry.isDirectory()) {

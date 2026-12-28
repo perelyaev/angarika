@@ -83,6 +83,38 @@ describe('renderStaticPages', () => {
     ).rejects.toThrow(/не экспортирует/u);
   });
 
+  it('сообщает о динамических маршрутах и умеет падать strict', async () => {
+    const skipped: { path: string; file: string; reason: string }[] = [];
+    const results = await renderStaticPages({
+      root: join(tempRoot, 'app'),
+      buildDir,
+      pages: [{ path: '/users/:id', file: 'users/[id]/page.tsx' }],
+      onSkip: (info) => skipped.push(info),
+    });
+    expect(results).toEqual([]);
+    expect(skipped).toEqual([
+      { path: '/users/:id', file: 'users/[id]/page.tsx', reason: 'dynamic' },
+    ]);
+
+    await expect(
+      renderStaticPages({
+        root: join(tempRoot, 'app'),
+        buildDir,
+        pages: [{ path: '/users/:id', file: 'users/[id]/page.tsx' }],
+        strict: true,
+      }),
+    ).rejects.toThrow(/generateStaticParams/u);
+  });
+
+  it('срезает префикс src/app у файла', async () => {
+    const results = await renderStaticPages({
+      root: join(tempRoot, 'src', 'app'),
+      buildDir,
+      pages: [{ path: '/about', file: 'src/app/about/page.tsx' }],
+    });
+    expect(results[0]?.file).toBe('about/index.html');
+  });
+
   it('пишет файлы в outDir', async () => {
     const results = await renderStaticPages({
       root: join(tempRoot, 'app'),

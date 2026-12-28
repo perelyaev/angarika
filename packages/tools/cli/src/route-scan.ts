@@ -3,6 +3,10 @@ import { join, relative, sep } from 'node:path';
 import { operationIdOf } from '@angarika/core';
 
 export type RouteSource = 'convention' | 'override' | 'legacy';
+
+function compareCodeUnits(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
 
 export interface ScannedRoute {
@@ -72,7 +76,7 @@ async function walk(directory: string): Promise<string[]> {
   }
 
   const files: string[] = [];
-  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const entry of entries.sort((a, b) => compareCodeUnits(a.name, b.name))) {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) files.push(...(await walk(path)));
     else if (entry.isFile()) files.push(path);
@@ -403,7 +407,7 @@ export async function scanRoutes(projectRoot: string): Promise<ScanResult> {
 
   if (conflicts.length > 0) throw new RouteConflictError(conflicts);
 
-  rows.sort((a, b) => a.route.localeCompare(b.route) || a.method.localeCompare(b.method));
+  rows.sort((a, b) => compareCodeUnits(a.route, b.route) || compareCodeUnits(a.method, b.method));
 
   return { routes: rows, files };
 }

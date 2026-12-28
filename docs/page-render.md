@@ -271,6 +271,10 @@ const results = await renderStaticPages({
   buildDir: './.angarika/pages',
   pages,
   origin: 'https://angarika.ru', // URL для `data()`
+  // Для CI: падать, если остался динамический маршрут без generateStaticParams.
+  strict: true,
+  // Либо собрать список пропусков и решить в приложении:
+  // onSkip: ({ path, reason }) => console.warn(path, reason),
 });
 
 await writeStaticPages(results, './dist'); // /about → dist/about/index.html
@@ -280,13 +284,16 @@ await writeStaticPages(results, './dist'); // /about → dist/about/index.html
   по каталогам собранной страницы;
 - `data()` получает синтетический `Request` с `origin` и пустыми
   `params`/`query`;
-- динамические маршруты (`:id`, `*`) пропускаются: для них нужен
-  `generateStaticParams`, которого пока нет;
+- динамические маршруты (`:id`, `*`) по умолчанию пропускаются: для них нужен
+  `generateStaticParams`, которого пока нет. `strict: true` превращает пропуск
+  в `PageBuildError`, `onSkip` отдаёт `{ path, file, reason: 'dynamic' }`;
 - `/` → `index.html`, `/about` → `about/index.html`.
 - `data()` получает пустые `params`/`query` (динамики в SSG нет) и
   прерывается по `dataTimeoutMs`; `origin` обязателен как абсолютный URL;
 - `writeStaticPages` не пишет за пределы `outDir` — путь с `..` даёт
   `PageBuildError`.
+- `file` в `pages` — путь относительно `root` (`page.tsx`) или с префиксом
+  `src/app/`/`app/`; префикс срезается, чтобы `root` мог быть `src/app`.
 
 ## Сборка
 

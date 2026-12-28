@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync } from 'node:fs';
+import { scryptSync } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -47,6 +48,48 @@ beforeAll(async () => {
 });
 
 describe('учётные данные владельца', () => {
+  it('перехеширует scrypt v1 при успешном входе', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'angarika-admin-rehash-'));
+    const databasePath = join(dir, 'admin.sqlite');
+    const salt = Buffer.from('legacy-admin-salt');
+    const legacy = [
+      'scrypt',
+      '1',
+      '16384',
+      '8',
+      '1',
+      salt.toString('base64url'),
+      scryptSync(TEST_PASSWORD, salt, 64, {
+        N: 16_384,
+        r: 8,
+        p: 1,
+        maxmem: 64 * 1024 * 1024,
+      }).toString('base64url'),
+    ].join('$');
+    cleanup.push(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    const admin = createAdmin({ passwordHash: legacy, allowedOrigins: [ORIGIN], databasePath });
+    cleanup.push(() => {
+      admin.close();
+    });
+    const app = createApp().mount(createAdminFeature(), { admin });
+    await app.start();
+    cleanup.push(async () => {
+      await app.stop();
+    });
+
+    await expect(login(app)).resolves.toMatchObject({ session: { authenticated: true } });
+
+    const db = new DatabaseSync(databasePath);
+    const row = db
+      .prepare("SELECT password_hash FROM _angarika_admin_users WHERE username = 'owner'")
+      .get() as { readonly password_hash?: string } | undefined;
+    db.close();
+    expect(row?.password_hash?.startsWith('scrypt$2$131072$')).toBe(true);
+  });
+
   it('первый запуск переносит хеш из env в SQLite, дальше база — источник правды', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'angarika-admin-credentials-'));
     const databasePath = join(dir, 'admin.sqlite');
@@ -665,6 +708,40 @@ function simpleStringSchema(nonEmpty = false): SettingsSchema<string> {
 }
 
 describe('вход, сессия и cookies', () => {
+  it('несуществующий логин не отличается по времени от неверного пароля', async () => {
+    const { app } = await setup({ loginRateLimit: { maxAttempts: 100 } });
+    const sample = async (username: string, password: string): Promise<number> => {
+      const started = performance.now();
+      await app.fetch(
+        request('/api/session', {
+          method: 'POST',
+          origin: ORIGIN,
+          body: { username, password },
+        }),
+      );
+      return performance.now() - started;
+    };
+    const median = (values: number[]): number => {
+      const sorted = [...values].sort((left, right) => left - right);
+      return sorted[Math.floor(sorted.length / 2)] ?? 0;
+    };
+
+    await sample('owner', 'warming up');
+    const missing = median([
+      await sample('nobody', 'wrong password'),
+      await sample('nobody', 'wrong password'),
+      await sample('nobody', 'wrong password'),
+    ]);
+    const wrong = median([
+      await sample('owner', 'wrong password'),
+      await sample('owner', 'wrong password'),
+      await sample('owner', 'wrong password'),
+    ]);
+
+    expect(missing).toBeGreaterThan(1);
+    expect(Math.max(missing, wrong) / Math.min(missing, wrong)).toBeLessThan(6);
+  });
+
   it('без входа возвращает только анонимную сессию, а данные требуют cookie', async () => {
     const { app } = await setup();
 

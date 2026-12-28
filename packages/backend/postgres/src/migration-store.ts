@@ -126,6 +126,12 @@ export class PostgresMigrationStore implements MigrationStore {
 
     try {
       await client.query('BEGIN');
+      // Сериализуем миграции между инстансами: без advisory lock два
+      // blue-green инстанса читают пустую историю и применяют одну миграцию
+      // дважды. Ключ — namespace + имя таблицы журнала.
+      await client.query('SELECT pg_advisory_xact_lock(42, hashtext($1))', [
+        `angarika:migrations:${this.#table}`,
+      ]);
     } catch (error) {
       client.release?.(error instanceof Error ? error : undefined);
       throw error;
