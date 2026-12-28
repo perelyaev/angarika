@@ -93,4 +93,19 @@ describe('mountAppRouter', () => {
       }),
     ).rejects.toThrow(/не экспортирует GET/u);
   });
+
+  it('не выпускает путь за buildDir', async () => {
+    const dir = await project({ 'api/route.js': 'export const GET = () => new Response();\n' });
+    const app = createApp();
+
+    await expect(
+      mountAppRouter({
+        app,
+        root: dir,
+        buildDir: dir,
+        routes: [{ kind: 'route', method: 'GET', path: '/api', file: '../outside/route.ts' }],
+        loadModule: () => Promise.resolve({ GET: () => new Response() }),
+      }),
+    ).rejects.toThrow(/пределы buildDir/u);
+  });
 });

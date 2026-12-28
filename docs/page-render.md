@@ -198,10 +198,17 @@ await mountAppRouter({
 app.start(); // после mountAppRouter
 ```
 
-`route.ts` экспортирует HTTP-методы `(request, ctx) => Response|unknown`;
-`[[...slug]]` регистрируется и на родительский путь. Страницы обслуживает
-`createPageHandler`; API-маршруты всегда регистрируются раньше catch-all.
-Перед запуском нужен `angarika pages:build`.
+`route.ts` экспортирует HTTP-методы `(request: RequestLike, ctx: Context) =>
+Response|unknown`. `request` — `RequestLike` (в fast-режиме Node это не web
+`Request`): есть `text()`, `arrayBuffer()`, `headers`, но **нет** `json()`;
+используйте `ctx.body()` (JSON при `application/json`) или
+`JSON.parse(await request.text())`. Страницы обслуживает `createPageHandler`;
+API-маршруты всегда регистрируются раньше catch-all. Перед запуском нужен
+`angarika pages:build`.
+
+`catchAll` — IR-метаданные сканера. Runtime-семантика `*` в ядре — «остаток
+пути, в том числе пустой», поэтому `[...slug]` и `[[...slug]]` обслуживают и
+родительский путь; отдельная регистрация родителя для optional избыточна.
 
 ### Порт рендера
 

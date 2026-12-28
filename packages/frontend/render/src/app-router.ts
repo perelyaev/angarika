@@ -1,4 +1,4 @@
-import { relative, resolve } from 'node:path';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { App, Context, RequestLike, RouteMethod } from '@angarika/core';
 import { createPageHandler } from './handler.js';
@@ -65,7 +65,7 @@ export async function mountAppRouter(options: MountAppRouterOptions): Promise<vo
     };
     register(route.path);
     // [[...slug]] должен ловить и родительский путь без остатка.
-    if (route.catchAll === 'optional' && route.path.endsWith('/*')) {
+    if (route.catchAll === 'optional' && route.path !== '/*' && route.path.endsWith('/*')) {
       register(route.path.slice(0, -2));
     }
   }
@@ -92,7 +92,7 @@ function compiledPath(buildDir: string, file: string): string {
   const relativeFile = file.replaceAll('\\', '/').replace(/\.(?:tsx?|jsx?)$/u, '.js');
   const target = resolve(buildDir, relativeFile);
   const inside = relative(buildDir, target);
-  if (inside === '' || inside.startsWith('..') || inside.startsWith('/')) {
+  if (inside === '' || inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
     throw new TypeError(`mountAppRouter: ${file} ведёт за пределы buildDir`);
   }
   return target;

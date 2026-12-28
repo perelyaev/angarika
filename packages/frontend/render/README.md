@@ -239,5 +239,7 @@ const { routes } = await scanApp('src/app');
 await mountAppRouter({ app, root: 'src/app', buildDir: '.angarika/pages', routes });
 ```
 
-`route.ts` exports HTTP methods as `(request, ctx) => Response|unknown`; pages
-are mounted as one catch-all after API routes. Run `angarika pages:build` first.
+`route.ts` exports HTTP methods as `(request: RequestLike, ctx: Context) =>
+Response|unknown`. `RequestLike` has `text()`/`arrayBuffer()`/`headers` but no
+`json()`; use `ctx.body()` or `JSON.parse(await request.text())`. Pages are
+mounted as one catch-all after API routes. Run `angarika pages:build` first.
