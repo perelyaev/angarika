@@ -73,10 +73,23 @@ export class MemoryQueue implements QueuePort {
       return Promise.reject(new RangeError('Queue: delayMs должен быть >= 0'));
     }
 
-    try {
-      assertQueuePayloadBytes(JSON.stringify(payload), this.#maxPayloadBytes);
-    } catch (error) {
-      return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+    if (this.#maxPayloadBytes !== undefined) {
+      let serialized: unknown;
+      try {
+        serialized = JSON.stringify(payload);
+      } catch (error) {
+        return Promise.reject(
+          new TypeError('Queue: payload должен быть JSON-совместимым', { cause: error }),
+        );
+      }
+      if (typeof serialized !== 'string') {
+        return Promise.reject(new TypeError('Queue: payload должен быть JSON-совместимым'));
+      }
+      try {
+        assertQueuePayloadBytes(serialized, this.#maxPayloadBytes);
+      } catch (error) {
+        return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+      }
     }
 
     const id = `task-${String(++this.#id)}`;

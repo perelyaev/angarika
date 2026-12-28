@@ -133,6 +133,22 @@ describe('MemoryQueue', () => {
     await queue.close();
   });
 
+  it('без maxPayloadBytes принимает несериализуемый payload', async () => {
+    const queue = createMemoryQueue();
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+
+    await expect(queue.enqueue('cyclic', cyclic)).resolves.toEqual(expect.any(String));
+    await queue.close();
+  });
+
+  it('maxPayloadBytes отклоняет payload без JSON-представления', async () => {
+    const queue = createMemoryQueue({ maxPayloadBytes: 1024 });
+
+    await expect(queue.enqueue('undefined', undefined)).rejects.toThrow(/JSON/u);
+    await queue.close();
+  });
+
   it('id уникальны в пределах очереди', async () => {
     const queue = createMemoryQueue();
 
