@@ -9,6 +9,7 @@ import { isRecord } from './util.js';
 import { directoryExists, readJsonFile, type ProjectManifest } from './project.js';
 import { findProjectPackageManifest, importPackageModule } from './packages.js';
 import { scanRoutes } from './route-scan.js';
+import { scanApp } from '@angarika/approuter';
 
 export const RENDER_PACKAGE = '@angarika/render';
 export const DEFAULT_PAGES_ROOT = 'app';
@@ -28,6 +29,35 @@ export type PageBuildEntryLike = PageBuildEntry;
 export type PageBuildManifestLike = PageBuildManifest;
 
 type BuildPagesModule = BuildPagesApi;
+
+/** `app/` остаётся legacy; при его отсутствии берём целевую конвенцию `src/app`. */
+async function detectPagesRoot(projectDir: string): Promise<string> {
+  if (await directoryExists(join(projectDir, DEFAULT_PAGES_ROOT))) return DEFAULT_PAGES_ROOT;
+  if (await directoryExists(join(projectDir, 'src', 'app'))) return 'src/app';
+  return DEFAULT_PAGES_ROOT;
+}
+
+async function scanPages(
+  projectDir: string,
+  root: string,
+): Promise<readonly { readonly route: string; readonly file: string }[]> {
+  const normalized = root.replaceAll('\\', '/').replace(/\/+$/u, '');
+  if (normalized === 'src/app' || normalized.endsWith('/src/app')) {
+    try {
+      const scanned = await scanApp(resolve(projectDir, root));
+      return scanned.routes
+        .filter((route) => route.kind === 'page')
+        .map((route) => ({ route: route.path, file: route.file }));
+    } catch (error) {
+      throw new CliError(`pages:build: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  const scanned = await scanRoutes(projectDir);
+  return scanned.routes
+    .filter((row) => PAGE_FILE.test(row.file))
+    .map((row) => ({ route: row.route, file: row.file }));
+}
 
 /** Пакет объявлен в проекте (не просто найден выше по дереву). */
 export function projectDeclaresRenderPackage(manifest: Record<string, unknown>): boolean {
@@ -50,12 +80,9 @@ export async function buildProjectPages(
   options: PagesBuildOptions = {},
 ): Promise<PageBuildManifestLike> {
   const buildPagesModule = await loadBuildPagesModule(projectDir);
-  const root = options.root ?? DEFAULT_PAGES_ROOT;
+  const root = options.root ?? (await detectPagesRoot(projectDir));
   const buildDir = options.buildDir ?? DEFAULT_PAGES_BUILD_DIR;
-  const scanned = await scanRoutes(projectDir);
-  const pages = scanned.routes
-    .filter((row) => PAGE_FILE.test(row.file))
-    .map((row) => ({ route: row.route, file: row.file }));
+  const pages = await scanPages(projectDir, root);
 
   let result: unknown;
 
@@ -128,12 +155,9 @@ export async function watchProjectPages(
     );
   }
 
-  const root = options.root ?? DEFAULT_PAGES_ROOT;
+  const root = options.root ?? (await detectPagesRoot(projectDir));
   const buildDir = options.buildDir ?? DEFAULT_PAGES_BUILD_DIR;
-  const scanned = await scanRoutes(projectDir);
-  const pages = scanned.routes
-    .filter((row) => PAGE_FILE.test(row.file))
-    .map((row) => ({ route: row.route, file: row.file }));
+  const pages = await scanPages(projectDir, root);
 
   await buildPagesModule.watchPages({
     root: resolve(projectDir, root),

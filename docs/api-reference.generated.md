@@ -66,7 +66,7 @@
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `escapeHtml`, `html`, `raw`, `renderHtml` | `Html` |
+| `.` | `escapeHtml`, `html`, `raw`, `renderHtml`, `safeUrl` | `Html`, `SafeUrlOptions` |
 
 ## @angarika/hub
 

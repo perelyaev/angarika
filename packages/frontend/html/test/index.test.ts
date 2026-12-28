@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { escapeHtml, html, raw, renderHtml } from '../src/index.js';
+import { escapeHtml, html, raw, renderHtml, safeUrl } from '../src/index.js';
 
 describe('html', () => {
   it('экранирует интерполяции по умолчанию', () => {
@@ -54,5 +54,15 @@ describe('html', () => {
 
   it('escapeHtml покрывает спецсимволы', () => {
     expect(escapeHtml(`<&>"'`)).toBe('&lt;&amp;&gt;&quot;&#39;');
+  });
+
+  it('safeUrl разрешает http(s)/mailto и относительные, запрещает javascript/data', () => {
+    expect(safeUrl('https://example.com/a?b=1')).toBe('https://example.com/a?b=1');
+    expect(safeUrl('/docs')).toBe('/docs');
+    expect(safeUrl('mailto:user@example.com')).toBe('mailto:user@example.com');
+    expect(() => safeUrl('javascript:alert(1)')).toThrow(TypeError);
+    expect(() => safeUrl('data:text/html,x')).toThrow(TypeError);
+    expect(() => safeUrl('https://example.com/\u0000')).toThrow(TypeError);
+    expect(safeUrl('tel:+123', { protocols: ['tel:'] })).toBe('tel:+123');
   });
 });

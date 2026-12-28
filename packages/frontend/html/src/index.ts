@@ -13,6 +13,42 @@ export interface Html {
   readonly value: string;
 }
 
+const DEFAULT_SAFE_PROTOCOLS = ['http:', 'https:', 'mailto:'] as const;
+
+export interface SafeUrlOptions {
+  /** Дополнительные разрешённые схемы (например, `tel:`). */
+  readonly protocols?: readonly string[];
+}
+
+/**
+ * Проверяет URL перед вставкой в `href`/`src`. Относительные пути
+ * разрешаются от безопасного базового URL; `javascript:`, `data:` и
+ * управляющие символы отвергаются.
+ */
+export function safeUrl(value: string, options: SafeUrlOptions = {}): string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new TypeError('safeUrl: ожидается непустая строка');
+  }
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code <= 31 || code === 127) {
+      throw new TypeError('safeUrl: URL содержит управляющие символы');
+    }
+  }
+  const trimmed = value.trim();
+  let url: URL;
+  try {
+    url = new URL(trimmed, 'http://angarika.local');
+  } catch {
+    throw new TypeError(`safeUrl: невалидный URL ${JSON.stringify(value)}`);
+  }
+  const allowed = new Set([...DEFAULT_SAFE_PROTOCOLS, ...(options.protocols ?? [])]);
+  if (!allowed.has(url.protocol)) {
+    throw new TypeError(`safeUrl: схема ${url.protocol} запрещена`);
+  }
+  return trimmed;
+}
+
 /** Доверенный HTML-фрагмент: не экранируется при вставке. */
 export function raw(value: string): Html {
   if (typeof value !== 'string') {

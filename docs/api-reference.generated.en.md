@@ -66,7 +66,7 @@ hand; regenerate with `node scripts/api-reference.mjs --update`.
 
 | Subpath | Runtime | Types |
 | --- | --- | --- |
-| `.` | `escapeHtml`, `html`, `raw`, `renderHtml` | `Html` |
+| `.` | `escapeHtml`, `html`, `raw`, `renderHtml`, `safeUrl` | `Html`, `SafeUrlOptions` |
 
 ## @angarika/hub
 

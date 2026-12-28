@@ -120,7 +120,7 @@ CJS поддерживаются `module.exports = { app }`, `exports.config = .
 | `new`              | Создать проект через `create-angarika` (runtime-зависимость)                                |
 | `dev`              | `script "dev"` или `node --watch`; `--web` — ещё и Vite из `web/`                           |
 | `build`            | `script "build"` проекта или fallback `tsc -p tsconfig.json`                                |
-| `pages:build`      | `app/**/*.tsx` и `page.md` → `.angarika/pages` (`@angarika/render`)                         |
+| `pages:build`      | `app/` или `src/app/` → `.angarika/pages` (`@angarika/render`)                              |
 | `start`            | `script "start"` проекта или fallback `node dist/server.js`                                 |
 | `generate:client`  | Клиент из IR → `src/generated/client/` (`--out`, `--check`)                                 |
 | `generate:openapi` | OpenAPI 3.1 из IR → `openapi.json` (`--out`, `--check`)                                     |
@@ -738,12 +738,14 @@ angarika queue:work --dry-run            # проверить конфиг/па�
 ```bash
 angarika pages:build
 angarika pages:build --root app --build-dir .angarika/pages
+angarika pages:build --root src/app
 ```
 
-Собирает `.ts`/`.tsx` из `app/` в зеркальные `.js` (esbuild) и `page.md` в
+Собирает `.ts`/`.tsx` из `app/` (или `src/app/`, если `app/` нет) в зеркальные
+`.js` (esbuild) и `page.md` в
 модули `{ html, title? }` (`marked`), плюс `manifest.json` (версия, `kind`,
 `file`, SHA-256 файлов, общий hash). `kind` — `page`/`layout`/`markdown`/
-`module`; `file` — исходник относительно `app/`, `output` — собранный файл
+`module`; `file` — исходник относительно корня, `output` — собранный файл
 относительно buildDir. `layout.tsx` компилируется рядом с `page.js`, а
 конфликт `page.md` + `page.tsx` в одном каталоге валит сборку с обоими путями.
 
@@ -801,5 +803,5 @@ npm run pwa:check`. Офлайн-очередь уровня Б в рецепт 
 мутация без `page.tsx` даёт API-only роут (`app/webhooks/create.ts` →
 `POST /webhooks`); `route`-экспорт страницы задаёт путь и её мутациям.
 Полные правила: [route-conventions.md](./route-conventions.md).
-`pages:build --watch` — пересборка при изменениях `.ts`/`.tsx`/`.md` в `app/`;
+`pages:build --watch` — пересборка при изменениях `.ts`/`.tsx`/`.md` в корне;
 JSON lines `{event:'build'|'error'}`; остановка по SIGINT/SIGTERM.

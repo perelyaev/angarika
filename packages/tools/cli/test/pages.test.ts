@@ -90,6 +90,29 @@ describe('pages:build helper', () => {
     });
     expect(countBuiltPages(manifest.pages)).toBe(1);
   });
+
+  it('без app/ собирает src/app через approuter', async () => {
+    const directory = await createTempDir();
+    await writeFileIn(
+      directory,
+      'src/app/page.tsx',
+      'export default function Page() { return null; }\n',
+    );
+    await writeFileIn(
+      directory,
+      'src/app/docs/page.tsx',
+      'export default function Docs() { return null; }\n',
+    );
+    await writeFixturePackage(directory, '@angarika/render', {
+      'build-pages.js':
+        'export function buildPages(options) { return Promise.resolve({ hash: "h", pages: options.pages.map((page) => ({ ...page, source: page.file, output: page.file, kind: "page", hash: "e" })) }); }\n',
+    });
+
+    const manifest = await buildProjectPages(directory);
+
+    expect(manifest.pages.map((page) => page.route)).toEqual(['/', '/docs']);
+    expect(manifest.pages.map((page) => page.file)).toEqual(['page.tsx', 'docs/page.tsx']);
+  });
 });
 
 it('невалидный ответ build-pages — ошибка, не пустой manifest', async () => {

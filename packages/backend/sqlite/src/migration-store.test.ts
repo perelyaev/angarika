@@ -85,12 +85,14 @@ describe('SqliteMigrationStore', () => {
 
     const result = await store.transaction(async (driver) => {
       await driver.exec('CREATE TABLE demo (id INTEGER);');
+      expect(await driver.isApplied?.('001_demo')).toBe(false);
       await driver.record({
         id: '001_demo',
         checksum: 'abc',
         appliedAt: '2026-01-02T03:04:05.000Z',
         executionMs: 3,
       });
+      expect(await driver.isApplied?.('001_demo')).toBe(true);
       return 'ok';
     });
 

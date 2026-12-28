@@ -10,6 +10,25 @@ const P = 1;
 const KEY_LENGTH = 64;
 const SALT_LENGTH = 16;
 const MAX_MEMORY = 256 * 1024 * 1024;
+const MAX_CONCURRENT_SCRYPT = 2;
+
+// 2^17 scrypt — 128 MiB на операцию. Без ограничения распределённый флуд
+// логинов амплифицирует память/CPU; очередь держит не больше двух хешей.
+let activeScrypt = 0;
+const scryptWaiters: (() => void)[] = [];
+
+async function withScryptSlot<T>(work: () => Promise<T>): Promise<T> {
+  if (activeScrypt >= MAX_CONCURRENT_SCRYPT) {
+    await new Promise<void>((resolve) => scryptWaiters.push(resolve));
+  }
+  activeScrypt += 1;
+  try {
+    return await work();
+  } finally {
+    activeScrypt -= 1;
+    scryptWaiters.shift()?.();
+  }
+}
 
 interface PasswordParts {
   readonly n: number;
@@ -42,12 +61,14 @@ export async function hashAdminPassword(password: string): Promise<string> {
     throw new TypeError('hashAdminPassword: пароль должен быть непустой строкой');
   }
   const salt = randomBytes(SALT_LENGTH);
-  const derived = await scryptAsync(password, salt, KEY_LENGTH, {
-    N,
-    r: R,
-    p: P,
-    maxmem: MAX_MEMORY,
-  });
+  const derived = await withScryptSlot(() =>
+    scryptAsync(password, salt, KEY_LENGTH, {
+      N,
+      r: R,
+      p: P,
+      maxmem: MAX_MEMORY,
+    }),
+  );
   return [
     SCHEME,
     SCHEME_VERSION,
@@ -65,12 +86,14 @@ export async function verifyAdminPassword(password: string, encoded: string): Pr
   const parsed = parsePasswordHash(encoded);
   if (parsed === null) return false;
   try {
-    const derived = await scryptAsync(password, parsed.salt, parsed.hash.length, {
-      N: parsed.n,
-      r: parsed.r,
-      p: parsed.p,
-      maxmem: MAX_MEMORY,
-    });
+    const derived = await withScryptSlot(() =>
+      scryptAsync(password, parsed.salt, parsed.hash.length, {
+        N: parsed.n,
+        r: parsed.r,
+        p: parsed.p,
+        maxmem: MAX_MEMORY,
+      }),
+    );
     return derived.length === parsed.hash.length && timingSafeEqual(derived, parsed.hash);
   } catch {
     return false;

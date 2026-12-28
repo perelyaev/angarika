@@ -74,9 +74,16 @@ const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: '
   .filter((file) => INCLUDED_EXTENSIONS.has(extensionOf(file)))
   .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
 
-// Dossier — единственный docs-файл в bundle: без него ссылка в шапке ведёт
+// Dossier — единственные docs-файлы в bundle: без них ссылка в шапке ведёт
 // в пустоту для внешнего ревьюера.
-const files = [...tracked, 'docs/reviews/external-review-3.19.md'].map((file) => {
+const dossierFiles = execFileSync('git', ['ls-files', 'docs/reviews'], {
+  cwd: ROOT,
+  encoding: 'utf8',
+})
+  .split('\n')
+  .filter((file) => file.endsWith('.md'))
+  .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
+const files = [...tracked, ...dossierFiles].map((file) => {
   const content = readFileSync(join(ROOT, file), 'utf8').replace(/\r\n/gu, '\n');
   return { file, content };
 });

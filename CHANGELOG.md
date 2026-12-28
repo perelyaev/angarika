@@ -1,5 +1,24 @@
 # Changelog
 
+## [3.21.0] - 2026-12-28
+
+### feat
+
+- **cli**: `pages:build` автоматически собирает `src/app` через
+  `@angarika/approuter`, если legacy `app/` отсутствует; `--root src/app`
+  работает явно, приоритет `app/` сохраняется
+- **html**: `safeUrl(value, { protocols? })` — allowlist http/https/mailto и
+  относительных путей, запрет `javascript:`/`data:` и управляющих символов
+
+### fix
+
+- **admin**: scrypt-операции ограничены двумя конкурентными слотами (128 MiB
+  на попытку), чтобы распределённый флуд логинов не амплифицировал память
+- **sqlite**: `isApplied` внутри транзакции + тест; runner пропускает
+  миграцию, применённую другим процессом
+- **docs**: статус legacy `app/` vs целевого `src/app`, XFF all-trusted,
+  `pages:build` для `src/app`; full-source берёт dossier из git
+
 ## [3.20.0] - 2026-12-28
 
 ### fix

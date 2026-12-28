@@ -11,14 +11,15 @@ import {
 export function createPagesBuildCommand(): Command {
   return defineCommand({
     name: 'pages:build',
-    description: 'Собрать app/**/*.tsx и page.md в .angarika/pages через @angarika/render',
+    description:
+      'Собрать app/ или src/app/ *.tsx и page.md в .angarika/pages через @angarika/render',
     requiresConfig: true,
     options: [
       {
         name: 'root',
         flags: ['--root'],
         type: 'string',
-        description: 'Каталог приложения (по умолчанию app)',
+        description: 'Каталог приложения (по умолчанию app, если нет — src/app)',
         default: DEFAULT_PAGES_ROOT,
       },
       {
