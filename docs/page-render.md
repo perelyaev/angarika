@@ -285,6 +285,9 @@ Handler находит собранный модуль по `file` страни�
 - ISR-ключ — URL с query; другие заголовки не учитываются, поэтому ISR
   подходит только страницам без персонализации по `Accept-Language`/UA;
   вытеснение — FIFO, лимит `revalidateMaxEntries`; кэш только in-memory;
+- single-flight холодного рендера склеивает только запросы с одинаковыми
+  URL и заголовками; персонализированные (`Cookie`/`Authorization`) идут
+  напрямую;
 - если у страницы одновременно `cache: 'force-cache'` и `revalidate`,
   приоритет у ISR, `cacheMaxAge` не применяется;
 - дефолт — `no-store`; markdown-модуль экспортирует только `html`/`title`,

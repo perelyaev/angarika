@@ -264,6 +264,34 @@ describe('createPageHandler', () => {
     expect(await response.text()).toContain('42|a,b|x|yes');
   });
 
+  it('не смешивает параллельные персонализированные рендеры', async () => {
+    const [first, second] = await Promise.all([
+      handler(
+        new Request('http://localhost/products/1', {
+          headers: { cookie: 'user=A', 'x-test': 'A' },
+        }),
+      ),
+      handler(
+        new Request('http://localhost/products/1', {
+          headers: { cookie: 'user=B', 'x-test': 'B' },
+        }),
+      ),
+    ]);
+
+    await expect(first.text()).resolves.toContain('|A');
+    await expect(second.text()).resolves.toContain('|B');
+  });
+
+  it('не смешивает анонимные рендеры с разными заголовками', async () => {
+    const [first, second] = await Promise.all([
+      handler(new Request('http://localhost/products/2', { headers: { 'x-test': 'A' } })),
+      handler(new Request('http://localhost/products/2', { headers: { 'x-test': 'B' } })),
+    ]);
+
+    await expect(first.text()).resolves.toContain('|A');
+    await expect(second.text()).resolves.toContain('|B');
+  });
+
   it('принимает ctx-подобный объект с request', async () => {
     const response = await handler({
       request: new Request('http://localhost/products/7?q=y'),
@@ -353,8 +381,8 @@ describe('createPageHandler', () => {
     const body = await response.text();
 
     expect(response.status).toBe(500);
-    expect(body).toContain('Ошибка: boom');
-    expect(body).not.toContain('Внутренняя ошибка сервера');
+    expect(body).toContain('Ошибка: Внутренняя ошибка сервера');
+    expect(body).not.toContain('boom');
     expect(response.headers.get('cache-control')).toBe('no-store');
   });
 

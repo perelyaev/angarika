@@ -266,7 +266,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
 
       const layouts = await resolveLayouts(boundary.relative, buildDir);
       const safeError = new Error(
-        error instanceof Error ? error.message : 'Внутренняя ошибка сервера',
+        error instanceof PageBuildError ? error.message : 'Внутренняя ошибка сервера',
       );
       let element: ReactElement = createElement(module.default, {
         error: safeError,
@@ -284,7 +284,8 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
         html = defaultShell(html, 'Ошибка');
       }
       return htmlResponse(html, 'no-store', 500);
-    } catch {
+    } catch (boundaryError) {
+      safeOnError(options.onError, boundaryError, route);
       return undefined;
     }
   };
@@ -310,7 +311,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
     request: Request,
     params: Record<string, string>,
   ): ReturnType<typeof renderPage> => {
-    const key = request.url;
+    const key = singleFlightKey(request);
     const existing = inFlight.get(key);
     if (existing !== undefined) return existing;
     const pending = renderPage(route, pathname, request, params, true).finally(() => {
@@ -379,12 +380,14 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
         return htmlResponse(isr.html, isrCacheControl(isr.revalidate), 200, true);
       }
 
-      const rendered = await renderSingleFlight(
-        match.page,
-        normalized.pathname,
-        normalized.request,
-        match.params,
-      );
+      const rendered = bypassIsr
+        ? await renderPage(match.page, normalized.pathname, normalized.request, match.params, true)
+        : await renderSingleFlight(
+            match.page,
+            normalized.pathname,
+            normalized.request,
+            match.params,
+          );
 
       if (!bypassIsr && rendered.revalidate !== undefined && rendered.revalidate > 0) {
         storeIsr(cacheKey, rendered.html, rendered.revalidate);
@@ -501,8 +504,7 @@ async function resolveErrorBoundary(
 
 async function fileExists(path: string): Promise<boolean> {
   try {
-    await stat(path);
-    return true;
+    return (await stat(path)).isFile();
   } catch {
     return false;
   }
@@ -956,6 +958,13 @@ function pageRevalidate(module: PageModule): number | undefined {
 
 function isrCacheControl(revalidate: number): string {
   return `public, s-maxage=${String(revalidate)}, stale-while-revalidate=${String(revalidate)}`;
+}
+
+function singleFlightKey(request: Request): string {
+  const headers = [...request.headers]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([name, value]) => `${name}:${value}`);
+  return [request.url, ...headers].join('\n');
 }
 
 function cacheControl(mode: PageCacheMode | undefined, request: Request, maxAge: number): string {
