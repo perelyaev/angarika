@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, unlinkSync } from 'node:fs';
 import { mkdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -164,6 +164,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
   const revalidateRetryAfterMs = options.revalidateRetryAfterMs ?? 1_000;
   const revalidateDir =
     options.revalidateDir === undefined ? undefined : resolve(options.revalidateDir);
+  const diskOps = new Map<string, Promise<void>>();
 
   if (!Number.isInteger(cacheMaxAge) || cacheMaxAge < 0) {
     throw new TypeError(
@@ -312,7 +313,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
       const oldest = revalidateCache.keys().next().value;
       if (oldest !== undefined) {
         revalidateCache.delete(oldest);
-        if (revalidateDir !== undefined) removeIsrFile(revalidateDir, oldest);
+        if (revalidateDir !== undefined) removeIsrFile(revalidateDir, oldest, diskOps);
       }
     }
     const entry: IsrEntry = {
@@ -323,7 +324,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
       retryAt: 0,
     };
     revalidateCache.set(key, entry);
-    if (revalidateDir !== undefined) persistIsr(revalidateDir, key, entry);
+    if (revalidateDir !== undefined) persistIsr(revalidateDir, key, entry, diskOps);
   };
 
   const inFlight = new Map<string, ReturnType<typeof renderPage>>();
@@ -387,7 +388,9 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
             .then((updated) => {
               if (updated.revalidate === undefined || updated.revalidate <= 0) {
                 revalidateCache.delete(cacheKey);
-                if (revalidateDir !== undefined) removeIsrFile(revalidateDir, cacheKey);
+                if (revalidateDir !== undefined) {
+                  removeIsrFile(revalidateDir, cacheKey, diskOps);
+                }
                 return;
               }
               storeIsr(cacheKey, updated.html, updated.revalidate);
@@ -1001,8 +1004,19 @@ function hydrateIsr(dir: string, maxEntries: number, cache: Map<string, IsrEntry
         typeof parsed.html !== 'string' ||
         !Number.isInteger(parsed.revalidate) ||
         parsed.revalidate <= 0 ||
-        !Number.isFinite(parsed.storedAt)
+        !Number.isFinite(parsed.storedAt) ||
+        parsed.storedAt <= 0 ||
+        parsed.storedAt > Date.now() + 300_000
       ) {
+        continue;
+      }
+      if (file !== basename(isrFile(dir, parsed.key))) {
+        // Файл не соответствует хэшу ключа: не доверяем и удаляем.
+        try {
+          unlinkSync(join(dir, file));
+        } catch {
+          // best-effort
+        }
         continue;
       }
       entries.push({
@@ -1021,10 +1035,27 @@ function hydrateIsr(dir: string, maxEntries: number, cache: Map<string, IsrEntry
   }
 
   entries.sort((left, right) => left.entry.storedAt - right.entry.storedAt);
-  for (const item of entries.slice(-maxEntries)) cache.set(item.key, item.entry);
+  const kept = entries.slice(-maxEntries);
+  for (const item of kept) cache.set(item.key, item.entry);
+
+  const keepFiles = new Set(kept.map((item) => basename(isrFile(dir, item.key))));
+  for (const file of readdirSync(dir)) {
+    if (keepFiles.has(file)) continue;
+    if (!file.endsWith('.json') && !file.startsWith('.tmp-')) continue;
+    try {
+      unlinkSync(join(dir, file));
+    } catch {
+      // best-effort
+    }
+  }
 }
 
-function persistIsr(dir: string, key: string, entry: IsrEntry): void {
+function persistIsr(
+  dir: string,
+  key: string,
+  entry: IsrEntry,
+  queue: Map<string, Promise<void>>,
+): void {
   const file = isrFile(dir, key);
   const temporary = join(dir, `.tmp-${randomUUID()}`);
   const body = JSON.stringify({
@@ -1033,14 +1064,28 @@ function persistIsr(dir: string, key: string, entry: IsrEntry): void {
     revalidate: entry.revalidate,
     storedAt: entry.storedAt,
   } satisfies IsrDiskEntry);
-  void mkdir(dir, { recursive: true })
-    .then(() => writeFile(temporary, body, 'utf8'))
-    .then(() => rename(temporary, file))
-    .catch(() => undefined);
+  enqueueDisk(queue, key, () =>
+    mkdir(dir, { recursive: true })
+      .then(() => writeFile(temporary, body, 'utf8'))
+      .then(() => rename(temporary, file)),
+  );
 }
 
-function removeIsrFile(dir: string, key: string): void {
-  void unlink(isrFile(dir, key)).catch(() => undefined);
+function removeIsrFile(dir: string, key: string, queue: Map<string, Promise<void>>): void {
+  enqueueDisk(queue, key, () => unlink(isrFile(dir, key)).then(() => undefined));
+}
+
+function enqueueDisk(
+  queue: Map<string, Promise<void>>,
+  key: string,
+  operation: () => Promise<void>,
+): void {
+  const previous = queue.get(key) ?? Promise.resolve();
+  const next = previous.then(operation).catch(() => undefined);
+  queue.set(key, next);
+  void next.then(() => {
+    if (queue.get(key) === next) queue.delete(key);
+  });
 }
 
 function isrCacheControl(revalidate: number): string {

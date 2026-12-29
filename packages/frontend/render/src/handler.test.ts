@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '@angarika/core';
@@ -471,6 +471,34 @@ describe('createPageHandler', () => {
       await rm(cacheDir, { recursive: true, force: true });
     }
   }, 20_000);
+
+  it('дисковый ISR игнорирует файл с чужим именем', async () => {
+    const cacheDir = await mkdtemp(join(tmpdir(), 'angarika-isr-evil-'));
+    try {
+      await writeFile(
+        join(cacheDir, 'evil.json'),
+        JSON.stringify({
+          key: 'http://localhost/isr?poison=1',
+          html: '<p>POISONED</p>',
+          revalidate: 600,
+          storedAt: Date.now(),
+        }),
+        'utf8',
+      );
+      const isolated = createPageHandler({
+        root: join(tempRoot, 'app'),
+        buildDir,
+        pages: PAGES,
+        revalidateDir: cacheDir,
+      });
+
+      const body = await (await isolated(new Request('http://localhost/isr?poison=1'))).text();
+      expect(body).not.toContain('POISONED');
+      expect(body).toContain('calls=');
+    } finally {
+      await rm(cacheDir, { recursive: true, force: true });
+    }
+  });
 
   it('не отдаёт public при Cookie/Authorization', async () => {
     const cookie = await handler(
