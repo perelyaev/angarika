@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.26.0] - 2026-12-29
+
+### feat
+
+- **render**: `error.tsx` — ближайший к странице error boundary: получает
+  `{ error, reset }`, рендерится в layout-цепочке с `500`/`no-store`;
+  ошибки boundary не ломают fallback на текстовый 500
+- ISR: single-flight для холодного рендера и backoff после неудачного
+  фонового обновления (`revalidateRetryAfterMs`)
+
+### docs
+
+- `error.tsx`, ограничения `loading.tsx` (streaming нет), ISR single-flight
+  и backoff
+
 ## [3.25.0] - 2026-12-29
 
 ### feat

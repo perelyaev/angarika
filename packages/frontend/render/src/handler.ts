@@ -2,7 +2,7 @@ import { stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { HttpError, type RequestLike, type SchemaIssues } from '@angarika/core';
-import { createElement, type ComponentType, type ReactElement } from 'react';
+import { createElement, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import { PageBuildError } from './errors.js';
 import { createReactRenderer } from './renderer.js';
 import type {
@@ -12,6 +12,7 @@ import type {
   PageCacheMode,
   PageDataContext,
   PageDebugInfo,
+  PageErrorProps,
   PageHandler,
   PageHandlerInput,
   PageLayoutModule,
@@ -81,6 +82,11 @@ interface IsrEntry {
   readonly revalidate: number;
   readonly storedAt: number;
   refreshing: boolean;
+  retryAt: number;
+}
+
+interface PageErrorModule {
+  readonly default: (props: PageErrorProps) => ReactNode;
 }
 
 interface ValidatedContext {
@@ -153,6 +159,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
   const moduleCache = new Map<string, CachedModule>();
   const revalidateCache = new Map<string, IsrEntry>();
   const revalidateMaxEntries = options.revalidateMaxEntries ?? 500;
+  const revalidateRetryAfterMs = options.revalidateRetryAfterMs ?? 1_000;
 
   if (!Number.isInteger(cacheMaxAge) || cacheMaxAge < 0) {
     throw new TypeError(
@@ -169,6 +176,12 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
   if (!Number.isInteger(revalidateMaxEntries) || revalidateMaxEntries < 1) {
     throw new TypeError(
       `createPageHandler: revalidateMaxEntries должен быть целым >= 1, получено ${String(revalidateMaxEntries)}`,
+    );
+  }
+
+  if (!Number.isInteger(revalidateRetryAfterMs) || revalidateRetryAfterMs < 0) {
+    throw new TypeError(
+      `createPageHandler: revalidateRetryAfterMs должен быть целым >= 0, получено ${String(revalidateRetryAfterMs)}`,
     );
   }
 
@@ -233,19 +246,87 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
     };
   };
 
+  const renderErrorPage = async (
+    route: PageRoute,
+    pathname: string,
+    error: unknown,
+  ): Promise<Response | undefined> => {
+    try {
+      const location = pageLocation(route, root, buildDir);
+      const boundary = await resolveErrorBoundary(location.relativeOutput, buildDir);
+      if (boundary === undefined) return undefined;
+
+      const module = (await importModule(
+        boundary.outputPath,
+        boundary.relative,
+        'страница',
+        moduleCache,
+      )) as unknown as PageErrorModule;
+      if (typeof module.default !== 'function') return undefined;
+
+      const layouts = await resolveLayouts(boundary.relative, buildDir);
+      const safeError = new Error(
+        error instanceof Error ? error.message : 'Внутренняя ошибка сервера',
+      );
+      let element: ReactElement = createElement(module.default, {
+        error: safeError,
+        reset: () => undefined,
+      });
+      element = await wrapInLayouts(element, layouts, pathname, moduleCache);
+
+      let html = await render(element);
+      const htmlTags = countHtmlTags(html);
+      if (layouts[0]?.relative === ROOT_LAYOUT) {
+        if (htmlTags > 1) return undefined;
+        html = withDoctype(html, htmlTags);
+      } else {
+        if (htmlTags > 0) return undefined;
+        html = defaultShell(html, 'Ошибка');
+      }
+      return htmlResponse(html, 'no-store', 500);
+    } catch {
+      return undefined;
+    }
+  };
+
   const storeIsr = (key: string, html: string, revalidate: number): void => {
     if (revalidateCache.size >= revalidateMaxEntries && !revalidateCache.has(key)) {
       const oldest = revalidateCache.keys().next().value;
       if (oldest !== undefined) revalidateCache.delete(oldest);
     }
-    revalidateCache.set(key, { html, revalidate, storedAt: Date.now(), refreshing: false });
+    revalidateCache.set(key, {
+      html,
+      revalidate,
+      storedAt: Date.now(),
+      refreshing: false,
+      retryAt: 0,
+    });
+  };
+
+  const inFlight = new Map<string, ReturnType<typeof renderPage>>();
+  const renderSingleFlight = (
+    route: PageRoute,
+    pathname: string,
+    request: Request,
+    params: Record<string, string>,
+  ): ReturnType<typeof renderPage> => {
+    const key = request.url;
+    const existing = inFlight.get(key);
+    if (existing !== undefined) return existing;
+    const pending = renderPage(route, pathname, request, params, true).finally(() => {
+      inFlight.delete(key);
+    });
+    inFlight.set(key, pending);
+    return pending;
   };
 
   return async function pageHandler(input: PageHandlerInput): Promise<Response> {
     let page: PageRoute | undefined;
+    let errorPathname = '';
 
     try {
       const normalized = normalizeInput(input);
+      errorPathname = normalized.pathname;
       const match = matchPage(pages, normalized.pathname);
 
       // 404 — только когда страницы нет в IR. Если страница есть, но сборки
@@ -277,9 +358,9 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
 
       if (isr !== undefined) {
         const age = Date.now() - isr.storedAt;
-        if (age >= isr.revalidate * 1000 && !isr.refreshing) {
+        if (age >= isr.revalidate * 1000 && !isr.refreshing && Date.now() >= isr.retryAt) {
           isr.refreshing = true;
-          void renderPage(match.page, normalized.pathname, normalized.request, match.params, true)
+          void renderSingleFlight(match.page, normalized.pathname, normalized.request, match.params)
             .then((updated) => {
               if (updated.revalidate === undefined || updated.revalidate <= 0) {
                 revalidateCache.delete(cacheKey);
@@ -288,6 +369,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
               storeIsr(cacheKey, updated.html, updated.revalidate);
             })
             .catch((error: unknown) => {
+              isr.retryAt = Date.now() + revalidateRetryAfterMs;
               safeOnError(options.onError, error, match.page);
             })
             .finally(() => {
@@ -297,12 +379,11 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
         return htmlResponse(isr.html, isrCacheControl(isr.revalidate), 200, true);
       }
 
-      const rendered = await renderPage(
+      const rendered = await renderSingleFlight(
         match.page,
         normalized.pathname,
         normalized.request,
         match.params,
-        true,
       );
 
       if (!bypassIsr && rendered.revalidate !== undefined && rendered.revalidate > 0) {
@@ -332,6 +413,11 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
       }
 
       if (page !== undefined) safeOnError(options.onError, error, page);
+
+      if (page !== undefined) {
+        const fallback = await renderErrorPage(page, errorPathname, error);
+        if (fallback !== undefined) return fallback;
+      }
 
       if (error instanceof PageBuildError) {
         return textResponse(500, error.message);
@@ -395,6 +481,22 @@ async function resolveLayouts(
   }
 
   return layouts;
+}
+
+/** Ближайший `error.js` от каталога страницы к корню. */
+async function resolveErrorBoundary(
+  relativeOutput: string,
+  buildDir: string,
+): Promise<ResolvedLayout | undefined> {
+  const directory = dirname(relativeOutput).replaceAll(sep, '/');
+  const segments = directory === '.' || directory === '' ? [] : directory.split('/');
+
+  for (let depth = segments.length; depth >= 0; depth -= 1) {
+    const relative = [...segments.slice(0, depth), 'error.js'].join('/');
+    const outputPath = resolve(buildDir, relative);
+    if (await fileExists(outputPath)) return { relative, outputPath };
+  }
+  return undefined;
 }
 
 async function fileExists(path: string): Promise<boolean> {

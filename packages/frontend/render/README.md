@@ -225,8 +225,9 @@ Build rules:
 
 ISR is opt-in: `export const revalidate = 60` caches the HTML in memory and
 serves stale-while-revalidate; `Cookie`/`Authorization` bypass it.
-No hydration/client bundle, no streaming/Suspense, no `loading.tsx`/`error.tsx`,
-layout data, RSC or Server Actions.
+`error.tsx` is supported as a nearest error boundary; `loading.tsx` is not
+(no streaming). No hydration/client bundle, no Suspense, layout data, RSC or
+Server Actions.
 Layouts are markup-only chains. One React render per request; data caching is
 `data()`'s responsibility.
 

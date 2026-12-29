@@ -852,6 +852,7 @@
         "PageCacheMode",
         "PageDataContext",
         "PageDebugInfo",
+        "PageErrorProps",
         "PageHandler",
         "PageHandlerContext",
         "PageHandlerInput",
@@ -962,7 +963,7 @@
     "@angarika/islands": "0b22a488944ee7a628ac3d948cc9df6bf55e9ce3dcb7852f97cd039adb37c8c6",
     "@angarika/pwa": "d733efbfb24fbe6db86e245e2d1e06460a142aa45272528ff85186e6511a039f",
     "@angarika/react": "42d9939bd5a57201686730110cf6c1d45531c4fbb4f0f31378d50881fe4ff054",
-    "@angarika/render": "f8d789a906c0d4884ee77b233c521d826114ce09a7796d9fb9fb98f7ab58bd45",
+    "@angarika/render": "d47b7ba6e65465973982c0e92164f37b88337775abcea51116686ba8c583cf73",
     "@angarika/ui": "e720ba3e3e0532fd9a52e77a9cd0e20c26ddcb3828d2633341d01042123950fe",
     "@angarika/approuter": "4a489ec293821d4991d17471e1396ec4faa5d8817945330df24935ccae95864f",
     "@angarika/cli": "0a7ebcfdcc5cad8516fd6a84c190bea22ec287f7c486227f663c6e9abdfcec7c"

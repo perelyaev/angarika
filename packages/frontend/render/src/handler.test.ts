@@ -16,6 +16,7 @@ const PAGES: readonly PageRoute[] = [
   { route: '/timeout', file: 'app/timeout/page.tsx' },
   { route: '/plain', file: 'app/plain/page.tsx' },
   { route: '/isr', file: 'app/isr/page.tsx' },
+  { route: '/boom', file: 'app/boom/page.tsx' },
   { route: '/missing', file: 'app/missing/page.tsx' },
   { route: '/bad-props', file: 'app/bad-props/page.tsx' },
 ];
@@ -106,6 +107,24 @@ export async function data() {
 
 export default function Page(props) {
   return createElement('p', null, 'calls=' + props.calls);
+}
+`;
+
+const BOOM_PAGE = `
+export default function Page() {
+  return null;
+}
+
+export async function data() {
+  throw new Error('boom');
+}
+`;
+
+const BOOM_ERROR = `
+import { createElement } from 'react';
+
+export default function ErrorPage(props) {
+  return createElement('p', null, 'Ошибка: ' + props.error.message);
 }
 `;
 
@@ -211,6 +230,8 @@ describe('createPageHandler', () => {
       'query/page.js': QUERY_PAGE,
       'cached/page.js': CACHED_PAGE,
       'isr/page.js': ISR_PAGE,
+      'boom/page.js': BOOM_PAGE,
+      'boom/error.js': BOOM_ERROR,
       'xss/page.js': XSS_PAGE,
       'error/page.js': ERROR_PAGE,
       'error-500/page.js': ERROR_500_PAGE,
@@ -327,6 +348,16 @@ describe('createPageHandler', () => {
     expect(errors).toHaveLength(1);
   });
 
+  it('рендерит ближайший error.tsx при падении data', async () => {
+    const response = await handler(new Request('http://localhost/boom'));
+    const body = await response.text();
+
+    expect(response.status).toBe(500);
+    expect(body).toContain('Ошибка: boom');
+    expect(body).not.toContain('Внутренняя ошибка сервера');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
   it('экранирует XSS-текст из data', async () => {
     const name = encodeURIComponent('<script>alert(1)</script>');
     const response = await handler(new Request(`http://localhost/xss?name=${name}`));
@@ -365,6 +396,12 @@ describe('createPageHandler', () => {
       if (refreshed.includes('calls=2')) break;
     }
     expect(refreshed).toContain('calls=2');
+
+    const personalized = await handler(
+      new Request('http://localhost/isr', { headers: { cookie: 'sid=1' } }),
+    );
+    expect(await personalized.text()).toContain('calls=3');
+    expect(personalized.headers.get('cache-control')).toBe('no-store');
   }, 20_000);
 
   it('не отдаёт public при Cookie/Authorization', async () => {

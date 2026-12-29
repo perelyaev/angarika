@@ -72,6 +72,12 @@ export interface PageLayoutProps {
   readonly pathname: string;
 }
 
+/** Props `error.tsx`: минимальный Error без стека и reset-заглушка. */
+export interface PageErrorProps {
+  readonly error: Error;
+  readonly reset: () => void;
+}
+
 /** Минимальная форма собранного layout-модуля. */
 export interface PageLayoutModule {
   readonly default: (props: PageLayoutProps) => ReactNode;
@@ -203,6 +209,8 @@ export interface CreatePageHandlerOptions {
   readonly cacheMaxAge?: number;
   /** Максимум записей ISR-кэша в памяти; по умолчанию 500. */
   readonly revalidateMaxEntries?: number;
+  /** Пауза после неудачного фонового обновления ISR, мс; по умолчанию 1000. */
+  readonly revalidateRetryAfterMs?: number;
   /**
    * Страница для 404: рендерится в своей layout-цепочке с status 404, когда
    * маршрута нет в `pages`. Обычно `{ route: '/404', file: 'app/404/page.tsx' }`.

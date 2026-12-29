@@ -16,6 +16,7 @@ export type {
   PageCacheMode,
   PageDataContext,
   PageDebugInfo,
+  PageErrorProps,
   PageHandler,
   PageHandlerContext,
   PageHandlerInput,
