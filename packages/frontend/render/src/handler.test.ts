@@ -1,3 +1,5 @@
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '@angarika/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -430,6 +432,44 @@ describe('createPageHandler', () => {
     );
     expect(await personalized.text()).toContain('calls=3');
     expect(personalized.headers.get('cache-control')).toBe('no-store');
+  }, 20_000);
+
+  it('дисковый ISR переживает новый handler', async () => {
+    const cacheDir = await mkdtemp(join(tmpdir(), 'angarika-isr-'));
+    try {
+      const firstHandler = createPageHandler({
+        root: join(tempRoot, 'app'),
+        buildDir,
+        pages: PAGES,
+        revalidateDir: cacheDir,
+      });
+      const first = await firstHandler(new Request('http://localhost/isr?disk=1'));
+      const firstBody = await first.text();
+
+      let files: string[] = [];
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        files = await readdir(cacheDir);
+        if (files.some((file) => file.endsWith('.json'))) break;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      const cacheFile = files.find((file) => file.endsWith('.json'));
+      if (cacheFile === undefined) throw new Error('дисковый ISR не записал файл');
+      const persisted = JSON.parse(await readFile(join(cacheDir, cacheFile), 'utf8')) as {
+        html: string;
+      };
+      expect(persisted.html).toContain('calls=');
+
+      const secondHandler = createPageHandler({
+        root: join(tempRoot, 'app'),
+        buildDir,
+        pages: PAGES,
+        revalidateDir: cacheDir,
+      });
+      const second = await secondHandler(new Request('http://localhost/isr?disk=1'));
+      expect(await second.text()).toBe(firstBody);
+    } finally {
+      await rm(cacheDir, { recursive: true, force: true });
+    }
   }, 20_000);
 
   it('не отдаёт public при Cookie/Authorization', async () => {

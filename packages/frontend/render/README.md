@@ -225,6 +225,7 @@ Build rules:
 
 ISR is opt-in: `export const revalidate = 60` caches the HTML in memory and
 serves stale-while-revalidate; `Cookie`/`Authorization` bypass it.
+`revalidateDir` persists the cache to disk and hydrates it on handler start.
 `error.tsx` is supported as a nearest error boundary; `loading.tsx` is not
 (no streaming). No hydration/client bundle, no Suspense, layout data, RSC or
 Server Actions.

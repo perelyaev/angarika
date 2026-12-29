@@ -211,6 +211,8 @@ export interface CreatePageHandlerOptions {
   readonly revalidateMaxEntries?: number;
   /** Пауза после неудачного фонового обновления ISR, мс; по умолчанию 1000. */
   readonly revalidateRetryAfterMs?: number;
+  /** Каталог для дискового ISR; без него кэш только in-memory. */
+  readonly revalidateDir?: string;
   /**
    * Страница для 404: рендерится в своей layout-цепочке с status 404, когда
    * маршрута нет в `pages`. Обычно `{ route: '/404', file: 'app/404/page.tsx' }`.

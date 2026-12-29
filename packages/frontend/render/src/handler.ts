@@ -1,5 +1,7 @@
-import { stat } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { HttpError, type RequestLike, type SchemaIssues } from '@angarika/core';
 import { createElement, type ComponentType, type ReactElement, type ReactNode } from 'react';
@@ -160,6 +162,8 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
   const revalidateCache = new Map<string, IsrEntry>();
   const revalidateMaxEntries = options.revalidateMaxEntries ?? 500;
   const revalidateRetryAfterMs = options.revalidateRetryAfterMs ?? 1_000;
+  const revalidateDir =
+    options.revalidateDir === undefined ? undefined : resolve(options.revalidateDir);
 
   if (!Number.isInteger(cacheMaxAge) || cacheMaxAge < 0) {
     throw new TypeError(
@@ -183,6 +187,19 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
     throw new TypeError(
       `createPageHandler: revalidateRetryAfterMs должен быть целым >= 0, получено ${String(revalidateRetryAfterMs)}`,
     );
+  }
+
+  if (options.revalidateDir?.trim() === '') {
+    throw new TypeError('createPageHandler: revalidateDir не должен быть пустым');
+  }
+
+  if (revalidateDir !== undefined) {
+    try {
+      mkdirSync(revalidateDir, { recursive: true });
+      hydrateIsr(revalidateDir, revalidateMaxEntries, revalidateCache);
+    } catch {
+      // Дисковый кэш best-effort: ошибка чтения не должна ломать handler.
+    }
   }
 
   /**
@@ -293,15 +310,20 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
   const storeIsr = (key: string, html: string, revalidate: number): void => {
     if (revalidateCache.size >= revalidateMaxEntries && !revalidateCache.has(key)) {
       const oldest = revalidateCache.keys().next().value;
-      if (oldest !== undefined) revalidateCache.delete(oldest);
+      if (oldest !== undefined) {
+        revalidateCache.delete(oldest);
+        if (revalidateDir !== undefined) removeIsrFile(revalidateDir, oldest);
+      }
     }
-    revalidateCache.set(key, {
+    const entry: IsrEntry = {
       html,
       revalidate,
       storedAt: Date.now(),
       refreshing: false,
       retryAt: 0,
-    });
+    };
+    revalidateCache.set(key, entry);
+    if (revalidateDir !== undefined) persistIsr(revalidateDir, key, entry);
   };
 
   const inFlight = new Map<string, ReturnType<typeof renderPage>>();
@@ -365,6 +387,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
             .then((updated) => {
               if (updated.revalidate === undefined || updated.revalidate <= 0) {
                 revalidateCache.delete(cacheKey);
+                if (revalidateDir !== undefined) removeIsrFile(revalidateDir, cacheKey);
                 return;
               }
               storeIsr(cacheKey, updated.html, updated.revalidate);
@@ -954,6 +977,70 @@ function pageRevalidate(module: PageModule): number | undefined {
     throw new PageBuildError(`page revalidate должен быть целым >= 0, получено ${String(value)}`);
   }
   return value > 0 ? value : undefined;
+}
+
+interface IsrDiskEntry {
+  readonly key: string;
+  readonly html: string;
+  readonly revalidate: number;
+  readonly storedAt: number;
+}
+
+function isrFile(dir: string, key: string): string {
+  return join(dir, `${createHash('sha256').update(key).digest('hex')}.json`);
+}
+
+function hydrateIsr(dir: string, maxEntries: number, cache: Map<string, IsrEntry>): void {
+  const entries: { key: string; entry: IsrEntry }[] = [];
+  for (const file of readdirSync(dir)) {
+    if (!file.endsWith('.json')) continue;
+    try {
+      const parsed = JSON.parse(readFileSync(join(dir, file), 'utf8')) as IsrDiskEntry;
+      if (
+        typeof parsed.key !== 'string' ||
+        typeof parsed.html !== 'string' ||
+        !Number.isInteger(parsed.revalidate) ||
+        parsed.revalidate <= 0 ||
+        !Number.isFinite(parsed.storedAt)
+      ) {
+        continue;
+      }
+      entries.push({
+        key: parsed.key,
+        entry: {
+          html: parsed.html,
+          revalidate: parsed.revalidate,
+          storedAt: parsed.storedAt,
+          refreshing: false,
+          retryAt: 0,
+        },
+      });
+    } catch {
+      // Битый файл кэша не должен мешать старту.
+    }
+  }
+
+  entries.sort((left, right) => left.entry.storedAt - right.entry.storedAt);
+  for (const item of entries.slice(-maxEntries)) cache.set(item.key, item.entry);
+}
+
+function persistIsr(dir: string, key: string, entry: IsrEntry): void {
+  const file = isrFile(dir, key);
+  const temporary = join(dir, `.tmp-${randomUUID()}`);
+  const body = JSON.stringify({
+    key,
+    html: entry.html,
+    revalidate: entry.revalidate,
+    storedAt: entry.storedAt,
+  } satisfies IsrDiskEntry);
+  void mkdir(dir, { recursive: true })
+    .then(() => writeFile(temporary, body, 'utf8'))
+    .then(() => rename(temporary, file))
+    .catch(() => undefined);
+}
+
+function removeIsrFile(dir: string, key: string): void {
+  void unlink(isrFile(dir, key)).catch(() => undefined);
 }
 
 function isrCacheControl(revalidate: number): string {

@@ -178,6 +178,7 @@ const pageHandler = createPageHandler({
   dataTimeoutMs: 10_000,
   cacheMaxAge: 60,
   revalidateMaxEntries: 500, // ISR-кэш в памяти
+  revalidateDir: '.angarika/isr', // переживает рестарт
 });
 
 app.get('/*', pageHandler); // после API-роутов
@@ -288,6 +289,10 @@ Handler находит собранный модуль по `file` страни�
 - single-flight холодного рендера склеивает только запросы с одинаковыми
   URL и заголовками; персонализированные (`Cookie`/`Authorization`) идут
   напрямую;
+- `revalidateDir` включает дисковый ISR: HTML пишется атомарно
+  (`tmp` → `rename`) и гидратируется при создании handler; ошибки диска
+  не ломают ответы (best-effort). Каталог должен быть локальным и не
+  разделяться между разными приложениями без общего ключа;
 - если у страницы одновременно `cache: 'force-cache'` и `revalidate`,
   приоритет у ISR, `cacheMaxAge` не применяется;
 - дефолт — `no-store`; markdown-модуль экспортирует только `html`/`title`,
