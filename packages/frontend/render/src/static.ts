@@ -42,6 +42,7 @@ export async function renderStaticPages(
   const dataTimeoutMs = options.dataTimeoutMs ?? DEFAULT_DATA_TIMEOUT_MS;
   const cache = new Map<string, Record<string, unknown>>();
   const results: StaticPageResult[] = [];
+  const seenPaths = new Set<string>();
 
   for (const page of options.pages) {
     const location = outputLocation(page.file, root, buildDir);
@@ -61,7 +62,7 @@ export async function renderStaticPages(
 
       let paramsList: unknown;
       try {
-        paramsList = await runGenerateStaticParams(generate, dataTimeoutMs);
+        paramsList = await runGenerateStaticParams(generate, dataTimeoutMs, page.path);
       } catch (error) {
         if (error instanceof PageBuildError) throw error;
         throw new PageBuildError(
@@ -84,6 +85,7 @@ export async function renderStaticPages(
       const layouts = await resolveLayouts(location.relativeOutput, buildDir);
       for (const params of validated) {
         const pathname = expandDynamicPath(page.path, params);
+        assertUniquePath(seenPaths, pathname);
         results.push(
           await renderStaticPage({
             page,
@@ -104,6 +106,7 @@ export async function renderStaticPages(
     }
 
     const layouts = await resolveLayouts(location.relativeOutput, buildDir);
+    assertUniquePath(seenPaths, page.path);
     results.push(
       await renderStaticPage({
         page,
@@ -151,7 +154,7 @@ async function renderStaticPage(options: RenderStaticPageOptions): Promise<Stati
     layouts: layouts.map((layout) => layout.relative),
   });
 
-  const request = new Request(new URL(encodeURI(pathname), options.origin));
+  const request = new Request(new URL(pathname, options.origin));
   let element = markdown
     ? createElement('div', { dangerouslySetInnerHTML: { __html: module.html } })
     : await reactPageElement(module, request, dataTimeoutMs, params);
@@ -185,6 +188,7 @@ async function renderStaticPage(options: RenderStaticPageOptions): Promise<Stati
 async function runGenerateStaticParams(
   generate: () => readonly Record<string, string>[] | Promise<readonly Record<string, string>[]>,
   timeoutMs: number,
+  pathname: string,
 ): Promise<unknown> {
   const pending = Promise.resolve().then(() => generate());
   pending.catch(() => undefined);
@@ -195,7 +199,9 @@ async function runGenerateStaticParams(
   const timeout = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
       reject(
-        new PageBuildError(`generateStaticParams() не завершилась за ${String(timeoutMs)} мс`),
+        new PageBuildError(
+          `renderStaticPages: ${pathname}: generateStaticParams() не завершилась за ${String(timeoutMs)} мс`,
+        ),
       );
     }, timeoutMs);
   });
@@ -242,7 +248,7 @@ function expandDynamicPath(template: string, params: Record<string, string>): st
           `renderStaticPages: ${template}: параметр ${name} отсутствует или небезопасен`,
         );
       }
-      parts.push(value);
+      parts.push(encodeSegment(value));
       continue;
     }
     if (segment === '*') {
@@ -257,7 +263,7 @@ function expandDynamicPath(template: string, params: Record<string, string>): st
             `renderStaticPages: ${template}: wildcard содержит небезопасный сегмент`,
           );
         }
-        parts.push(...pieces);
+        parts.push(...pieces.map(encodeSegment));
       }
       continue;
     }
@@ -268,7 +274,32 @@ function expandDynamicPath(template: string, params: Record<string, string>): st
 }
 
 function isSafeSegment(value: string): boolean {
-  return value !== '' && value !== '.' && value !== '..' && !/[/\\\0]/u.test(value);
+  return (
+    value !== '' &&
+    value !== '.' &&
+    value !== '..' &&
+    !/[/\\]/u.test(value) &&
+    !hasControlChars(value)
+  );
+}
+
+function encodeSegment(value: string): string {
+  return encodeURIComponent(value).replaceAll('*', '%2A');
+}
+
+function hasControlChars(value: string): boolean {
+  for (const char of value) {
+    const code = char.codePointAt(0);
+    if (code !== undefined && (code < 0x20 || code === 0x7f)) return true;
+  }
+  return false;
+}
+
+function assertUniquePath(seen: Set<string>, pathname: string): void {
+  if (seen.has(pathname)) {
+    throw new PageBuildError(`renderStaticPages: дубликат пути ${pathname}`);
+  }
+  seen.add(pathname);
 }
 
 function errorMessage(error: unknown): string {

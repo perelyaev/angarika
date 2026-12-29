@@ -67,6 +67,20 @@ export function generateStaticParams() {
 export default function Page() { return createElement('p', null, 'catch'); }
 `;
 
+const QUERY_PARAM_PAGE = `
+export function generateStaticParams() {
+  return [{ id: 'a?b' }, { id: 'a#b' }, { id: 'a*b' }];
+}
+export default function Page() { return null; }
+`;
+
+const DUPLICATE_PAGE = `
+export function generateStaticParams() {
+  return [{ id: '1' }, { id: '1' }];
+}
+export default function Page() { return null; }
+`;
+
 describe('renderStaticPages', () => {
   let tempRoot = '';
   let buildDir = '';
@@ -85,6 +99,8 @@ describe('renderStaticPages', () => {
       'posts/[id]/page.js': POST_PAGE,
       'bad/[id]/page.js': BAD_PARAMS_PAGE,
       'files2/[...slug]/page.js': CATCH_ALL_PAGE,
+      'q/[id]/page.js': QUERY_PARAM_PAGE,
+      'dup/[id]/page.js': DUPLICATE_PAGE,
     });
   });
 
@@ -178,6 +194,31 @@ describe('renderStaticPages', () => {
       'files2/a/b/index.html',
       'files2/index.html',
     ]);
+  });
+
+  it('кодирует ?/# в динамических сегментах', async () => {
+    const results = await renderStaticPages({
+      root: join(tempRoot, 'app'),
+      buildDir,
+      pages: [{ path: '/q/:id', file: 'q/[id]/page.tsx' }],
+    });
+
+    expect(results.map((result) => result.path)).toEqual(['/q/a%3Fb', '/q/a%23b', '/q/a%2Ab']);
+    expect(results.map((result) => result.file)).toEqual([
+      'q/a%3Fb/index.html',
+      'q/a%23b/index.html',
+      'q/a%2Ab/index.html',
+    ]);
+  });
+
+  it('отклоняет дубликаты путей из generateStaticParams', async () => {
+    await expect(
+      renderStaticPages({
+        root: join(tempRoot, 'app'),
+        buildDir,
+        pages: [{ path: '/dup/:id', file: 'dup/[id]/page.tsx' }],
+      }),
+    ).rejects.toThrow(/дубликат пути/u);
   });
 
   it('срезает префикс src/app у файла', async () => {

@@ -317,7 +317,7 @@ export function generateStaticParams() {
   return [{ id: '1' }, { id: '2' }];
 }
 
-export function data({ params }: PageDataContext) {
+export async function data({ params }: PageDataContext) {
   return { post: await loadPost(params.id) };
 }
 ```
@@ -325,7 +325,9 @@ export function data({ params }: PageDataContext) {
 `generateStaticParams` возвращает массив объектов со строковыми значениями:
 `{ id: '1' }` для `:id`, `{ '*': 'a/b' }` для `*`. Значения с `/`, `\\`,
 `..`, `.` или `\0` отклоняются `PageBuildError`; пустой wildcard даёт
-родительский путь.
+родительский путь. Динамические сегменты кодируются (`a?b` → `a%3Fb`,
+`a*b` → `a%2Ab`), дубликаты итоговых путей — `PageBuildError`, а генератор
+ограничен тем же `dataTimeoutMs`, что и `data()`.
 
 - модули берутся из `buildDir` (их собрал `pages:build`), layout-цепочка —
   по каталогам собранной страницы;

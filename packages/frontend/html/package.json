@@ -1,6 +1,6 @@
 {
   "name": "@angarika/html",
-  "version": "3.23.0",
+  "version": "3.24.0",
   "private": false,
   "description": "HTML-рендерер Angarika без фреймворка: html``, raw() и экранирование по умолчанию",
   "license": "MIT",

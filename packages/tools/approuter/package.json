@@ -1,6 +1,6 @@
 {
   "name": "@angarika/approuter",
-  "version": "3.23.0",
+  "version": "3.24.0",
   "private": false,
   "description": "Сканер src/app для Angarika: page/layout/route в канонический IR, ошибки конвенции",
   "license": "MIT",
@@ -29,7 +29,7 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@angarika/core": "^3.23.0"
+    "@angarika/core": "^3.24.0"
   },
   "devDependencies": {
     "@angarika/core": "workspace:^",
