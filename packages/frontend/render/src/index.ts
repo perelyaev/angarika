@@ -12,6 +12,8 @@ export {
   notFound,
   PageBuildError,
   redirect,
+  isNotFoundError,
+  isRedirectError,
   NotFoundError,
   RedirectError,
   type RedirectStatus,

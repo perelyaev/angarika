@@ -490,14 +490,18 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
 
       if (isNotFoundError(error)) {
         if (options.notFound !== undefined && errorRequest !== undefined) {
-          const rendered = await renderPage(
-            options.notFound,
-            errorPathname,
-            errorRequest,
-            {},
-            false,
-          );
-          return htmlResponse(rendered.html, 'no-store', 404);
+          try {
+            const rendered = await renderPage(
+              options.notFound,
+              errorPathname,
+              errorRequest,
+              {},
+              false,
+            );
+            return htmlResponse(rendered.html, 'no-store', 404);
+          } catch (fallbackError) {
+            safeOnError(options.onError, fallbackError, options.notFound);
+          }
         }
         const rendered = await renderNotFoundPage(errorPathname);
         return rendered ?? textResponse(404, 'Страница не найдена');

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '@angarika/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createPageHandler } from './index.js';
+import { createPageHandler, isRedirectError, redirect, RedirectError } from './index.js';
 import type { PageRoute } from './types.js';
 import { cleanupTempProject, createTempProject, writeFileTree } from './test-support.fixture.js';
 
@@ -364,6 +364,17 @@ describe('createPageHandler', () => {
     expect(response.status).toBe(308);
     expect(response.headers.get('location')).toBe('/target');
     expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('redirect кодирует не-ASCII Location и требует валидный status', () => {
+    try {
+      redirect('/привет?q=мир');
+      throw new Error('redirect не бросил');
+    } catch (error) {
+      expect(error).toBeInstanceOf(RedirectError);
+      expect((error as RedirectError).location).toContain('%D0');
+    }
+    expect(isRedirectError({ name: 'RedirectError', location: '/x' })).toBe(false);
   });
 
   it('отдаёт 400 без внутренностей при ошибке validate', async () => {

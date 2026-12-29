@@ -59,8 +59,10 @@ export async function data({ params }: PageDataContext) {
   динамические метаданные (таймаут `dataTimeoutMs`). Значения попадают в
   `PageLayoutProps.metadata`, а без root layout — в `<title>`/`<meta name="description">`;
 - `notFound()` из `data()`/рендера отдаёт 404 через root `not-found.tsx`;
-  `redirect(location, status?)` — 3xx (`303`/`307`/`308`) с `Location`;
-  оба работают в SSR-страницах, не в статической генерации;
+  `redirect(location, status?)` — 3xx (`303`/`307`/`308`, по умолчанию `307`)
+  с `Location`; location кодируется, control-символы отклоняются;
+  это **open redirect** — не подставляйте недоверенный ввод; оба работают в
+  SSR-страницах, не в статической генерации;
 - `route` — override пути, уже поддержан `route-scan`.
 
 `PageDataContext`:

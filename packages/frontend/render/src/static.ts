@@ -1,7 +1,7 @@
 import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { createElement, type ComponentType, type ReactElement } from 'react';
-import { PageBuildError } from './errors.js';
+import { isNotFoundError, isRedirectError, PageBuildError } from './errors.js';
 import { resolveMetadata } from './metadata.js';
 import { createReactRenderer } from './renderer.js';
 import type {
@@ -162,7 +162,18 @@ async function renderStaticPage(options: RenderStaticPageOptions): Promise<Stati
   if (markdown) {
     element = createElement('div', { dangerouslySetInnerHTML: { __html: module.html } });
   } else {
-    const rendered = await reactPageElement(module, request, dataTimeoutMs, params);
+    let rendered;
+    try {
+      rendered = await reactPageElement(module, request, dataTimeoutMs, params);
+    } catch (error) {
+      if (isNotFoundError(error) || isRedirectError(error)) {
+        throw new PageBuildError(
+          `renderStaticPages: ${pathname}: notFound()/redirect() не поддерживаются в SSG`,
+          { cause: error },
+        );
+      }
+      throw error;
+    }
     element = rendered.element;
     metadata = rendered.metadata;
   }
