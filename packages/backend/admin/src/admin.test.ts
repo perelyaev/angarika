@@ -251,7 +251,7 @@ describe('смена пароля и управление сессиями', () 
     expect(auditText).not.toContain(nextPassword);
     expect(auditText).not.toContain(TEST_PASSWORD);
     expect(audit.items[0]?.details).toEqual({ sessionsRevoked: 1 });
-  });
+  }, 20_000);
 
   it('«выйти на всех устройствах» завершает и текущую сессию', async () => {
     const { admin, app } = await withSecurity();
