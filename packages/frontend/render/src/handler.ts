@@ -294,7 +294,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
               isr.refreshing = false;
             });
         }
-        return htmlResponse(isr.html, isrCacheControl(isr.revalidate));
+        return htmlResponse(isr.html, isrCacheControl(isr.revalidate), 200, true);
       }
 
       const rendered = await renderPage(
@@ -307,12 +307,14 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
 
       if (!bypassIsr && rendered.revalidate !== undefined && rendered.revalidate > 0) {
         storeIsr(cacheKey, rendered.html, rendered.revalidate);
-        return htmlResponse(rendered.html, isrCacheControl(rendered.revalidate));
+        return htmlResponse(rendered.html, isrCacheControl(rendered.revalidate), 200, true);
       }
 
       return htmlResponse(
         rendered.html,
         cacheControl(rendered.cache, normalized.request, cacheMaxAge),
+        200,
+        rendered.cache === 'force-cache',
       );
     } catch (error) {
       if (error instanceof PageValidationError) {
@@ -866,12 +868,18 @@ function cacheControl(mode: PageCacheMode | undefined, request: Request, maxAge:
   return `public, max-age=${String(maxAge)}`;
 }
 
-function htmlResponse(html: string, cacheControlValue: string, status = 200): Response {
+function htmlResponse(
+  html: string,
+  cacheControlValue: string,
+  status = 200,
+  vary = false,
+): Response {
   return new Response(html, {
     status,
     headers: {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': cacheControlValue,
+      ...(vary ? { vary: 'Cookie, Authorization' } : {}),
     },
   });
 }

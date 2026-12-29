@@ -278,7 +278,12 @@ Handler находит собранный модуль по `file` страни�
 - `export const revalidate = 60` включает ISR: свежий ответ отдаётся из
   памяти, после истечения — stale-ответ плюс фоновое обновление
   (`stale-while-revalidate`); запросы с `Cookie`/`Authorization` всегда
-  рендерятся заново;
+  рендерятся заново, ответы получают `Vary: Cookie, Authorization`;
+- ISR-ключ — URL с query; другие заголовки не учитываются, поэтому ISR
+  подходит только страницам без персонализации по `Accept-Language`/UA;
+  вытеснение — FIFO, лимит `revalidateMaxEntries`; кэш только in-memory;
+- если у страницы одновременно `cache: 'force-cache'` и `revalidate`,
+  приоритет у ISR, `cacheMaxAge` не применяется;
 - дефолт — `no-store`; markdown-модуль экспортирует только `html`/`title`,
   поэтому всегда отдаётся с `no-store`.
 

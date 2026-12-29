@@ -342,12 +342,14 @@ describe('createPageHandler', () => {
 
     expect(plain.headers.get('cache-control')).toBe('no-store');
     expect(cached.headers.get('cache-control')).toBe('public, max-age=120');
+    expect(cached.headers.get('vary')).toBe('Cookie, Authorization');
   });
 
   it('ISR: свежий кэш и stale-while-revalidate', async () => {
     const first = await handler(new Request('http://localhost/isr'));
     expect(await first.text()).toContain('calls=1');
     expect(first.headers.get('cache-control')).toBe('public, s-maxage=1, stale-while-revalidate=1');
+    expect(first.headers.get('vary')).toBe('Cookie, Authorization');
 
     const second = await handler(new Request('http://localhost/isr'));
     expect(await second.text()).toContain('calls=1');
