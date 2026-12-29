@@ -269,6 +269,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
         html,
         metadata.title ?? title ?? pageName(pathname),
         metadata.description,
+        metadata.robots,
       );
     }
 
@@ -621,13 +622,14 @@ function withDoctype(html: string, htmlTags: number): string {
 }
 
 /** Минимальная оболочка, если корневого layout нет: doctype + escaped title. */
-function defaultShell(body: string, title: string, description?: string): string {
+function defaultShell(body: string, title: string, description?: string, robots?: string): string {
   return (
     '<!doctype html>\n<html><head><meta charset="utf-8">' +
     `<title>${escapeHtml(title)}</title>` +
     (description === undefined
       ? ''
       : `<meta name="description" content="${escapeHtml(description)}">`) +
+    (robots === undefined ? '' : `<meta name="robots" content="${escapeHtml(robots)}">`) +
     `</head><body>${body}</body></html>`
   );
 }

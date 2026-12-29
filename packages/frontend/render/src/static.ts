@@ -172,7 +172,7 @@ async function renderStaticPage(options: RenderStaticPageOptions): Promise<Stati
     const props: PageLayoutProps = {
       children: element,
       pathname,
-      ...(Object.keys(metadata).length === 0 ? {} : { metadata }),
+      metadata,
     };
     element = createElement(layoutModule.default as ComponentType<PageLayoutProps>, props);
   }
@@ -191,7 +191,12 @@ async function renderStaticPage(options: RenderStaticPageOptions): Promise<Stati
     if (htmlTags > 0) {
       throw new PageBuildError(`renderStaticPages: ${pathname}: <html> без корневого layout`);
     }
-    html = defaultShell(html, metadata.title ?? title ?? pageName(pathname), metadata.description);
+    html = defaultShell(
+      html,
+      metadata.title ?? title ?? pageName(pathname),
+      metadata.description,
+      metadata.robots,
+    );
   }
 
   return { path: pathname, file: outputFile(pathname), html };
@@ -557,13 +562,14 @@ function withDoctype(html: string, htmlTags: number): string {
   return `<!doctype html>\n${html}`;
 }
 
-function defaultShell(body: string, title: string, description?: string): string {
+function defaultShell(body: string, title: string, description?: string, robots?: string): string {
   return (
     '<!doctype html>\n<html><head><meta charset="utf-8">' +
     `<title>${escapeHtml(title)}</title>` +
     (description === undefined
       ? ''
       : `<meta name="description" content="${escapeHtml(description)}">`) +
+    (robots === undefined ? '' : `<meta name="robots" content="${escapeHtml(robots)}">`) +
     `</head><body>${body}</body></html>`
   );
 }
