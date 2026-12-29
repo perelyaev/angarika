@@ -477,7 +477,7 @@ describe('createPageHandler', () => {
       const second = await secondHandler(new Request('http://localhost/isr?disk=1'));
       expect(await second.text()).toBe(firstBody);
     } finally {
-      await rm(cacheDir, { recursive: true, force: true });
+      await rm(cacheDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
     }
   }, 20_000);
 
@@ -505,7 +505,7 @@ describe('createPageHandler', () => {
       expect(body).not.toContain('POISONED');
       expect(body).toContain('calls=');
     } finally {
-      await rm(cacheDir, { recursive: true, force: true });
+      await rm(cacheDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
     }
   });
 
