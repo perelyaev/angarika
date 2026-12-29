@@ -1,0 +1,43 @@
+name: Configure Trusted Publisher
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Configure npm trust for all packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          npm install -g npm@12.2.3
+          npm --version
+          for pkg in \
+            @angarika/admin @angarika/approuter @angarika/auth @angarika/blocks \
+            @angarika/cli @angarika/client @angarika/console @angarika/core \
+            @angarika/db @angarika/html @angarika/hub @angarika/islands \
+            @angarika/mail @angarika/mcp @angarika/node @angarika/openapi \
+            @angarika/postgres @angarika/pwa @angarika/react @angarika/redis \
+            @angarika/render @angarika/settings @angarika/sqlite \
+            @angarika/testing @angarika/ui @angarika/websocket create-angarika; do
+            echo "::group::${pkg}"
+            npm trust github "${pkg}" \
+              --file publish.yml \
+              --repo perelyaev/angarika \
+              --allow-publish \
+              --yes
+            echo "::endgroup::"
+          done
