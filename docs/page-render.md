@@ -37,6 +37,17 @@ export async function data(ctx: PageDataContext) {
 export const cache = 'force-cache'; // или 'no-store' (дефолт)
 ```
 
+```ts
+import { notFound, redirect } from '@angarika/render';
+
+export async function data({ params }: PageDataContext) {
+  const product = await loadProduct(params.id);
+  if (product === null) notFound();
+  if (product.movedTo !== undefined) redirect(product.movedTo, 308);
+  return { product };
+}
+```
+
 - `default` — React-компонент, получает props из `data()` и рендерит
   **фрагмент**: документ (`<!doctype html>/<html>/<head>/<body>`) принадлежит
   корневому layout;
@@ -47,6 +58,9 @@ export const cache = 'force-cache'; // или 'no-store' (дефолт)
 - `metadata` — `{ title?, description?, robots? }`; `generateMetadata(ctx)` —
   динамические метаданные (таймаут `dataTimeoutMs`). Значения попадают в
   `PageLayoutProps.metadata`, а без root layout — в `<title>`/`<meta name="description">`;
+- `notFound()` из `data()`/рендера отдаёт 404 через root `not-found.tsx`;
+  `redirect(location, status?)` — 3xx (`303`/`307`/`308`) с `Location`;
+  оба работают в SSR-страницах, не в статической генерации;
 - `route` — override пути, уже поддержан `route-scan`.
 
 `PageDataContext`:

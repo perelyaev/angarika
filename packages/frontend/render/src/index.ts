@@ -8,7 +8,14 @@ export {
 export { createReactRenderer } from './renderer.js';
 export { renderStaticPages, writeStaticPages } from './static.js';
 export { normalizeSearchText } from './search.js';
-export { PageBuildError } from './errors.js';
+export {
+  notFound,
+  PageBuildError,
+  redirect,
+  NotFoundError,
+  RedirectError,
+  type RedirectStatus,
+} from './errors.js';
 export type {
   CreatePageHandlerOptions,
   LoadedPageModule,

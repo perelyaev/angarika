@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.30.0] - 2026-12-29
+
+### feat
+
+- **render**: `notFound()` и `redirect(location, 303|307|308)` для
+  control-flow из `data()`/рендера: 404 через root `not-found.tsx` и
+  3xx с `Location`; проверки устойчивы к копиям пакета, location валидируется
+
+### docs
+
+- notFound/redirect в page-render, README и docs-site
+
 ## [3.29.0] - 2026-12-29
 
 ### feat

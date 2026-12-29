@@ -135,7 +135,7 @@
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `PageBuildError`, `createPageHandler`, `createReactRenderer`, `mountAppRouter`, `normalizeSearchText`, `renderStaticPages`, `writeStaticPages` | `AppRouteHandler`, `AppRouteLike`, `CreatePageHandlerOptions`, `LoadedPageModule`, `MarkdownPageModule`, `MountAppRouterOptions`, `PageCacheMode`, `PageDataContext`, `PageDebugInfo`, `PageErrorProps`, `PageHandler`, `PageHandlerContext`, `PageHandlerInput`, `PageHandlerResult`, `PageLayoutModule`, `PageLayoutProps`, `PageMetadata`, `PageModule`, `PageNotFoundProps`, `PageRender`, `PageRenderer`, `PageRoute`, `PageSourceRoute`, `PageValidation`, `RenderStaticPagesOptions`, `StaticPageResult`, `StaticPageSkipInfo` |
+| `.` | `NotFoundError`, `PageBuildError`, `RedirectError`, `createPageHandler`, `createReactRenderer`, `mountAppRouter`, `normalizeSearchText`, `notFound`, `redirect`, `renderStaticPages`, `writeStaticPages` | `AppRouteHandler`, `AppRouteLike`, `CreatePageHandlerOptions`, `LoadedPageModule`, `MarkdownPageModule`, `MountAppRouterOptions`, `PageCacheMode`, `PageDataContext`, `PageDebugInfo`, `PageErrorProps`, `PageHandler`, `PageHandlerContext`, `PageHandlerInput`, `PageHandlerResult`, `PageLayoutModule`, `PageLayoutProps`, `PageMetadata`, `PageModule`, `PageNotFoundProps`, `PageRender`, `PageRenderer`, `PageRoute`, `PageSourceRoute`, `PageValidation`, `RedirectStatus`, `RenderStaticPagesOptions`, `StaticPageResult`, `StaticPageSkipInfo` |
 | `./build-pages` | `PAGE_MANIFEST_FILE`, `buildPages`, `renderMarkdown`, `watchPages` | `BuildPagesApi`, `BuildPagesOptions`, `LoadEsbuild`, `PageBuildEntry`, `PageBuildKind`, `PageBuildManifest`, `WatchPagesOptions` |
 
 ## @angarika/settings

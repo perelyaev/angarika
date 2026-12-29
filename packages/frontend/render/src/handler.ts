@@ -5,7 +5,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { pathToFileURL } from 'node:url';
 import { HttpError, type RequestLike, type SchemaIssues } from '@angarika/core';
 import { createElement, type ComponentType, type ReactElement, type ReactNode } from 'react';
-import { PageBuildError } from './errors.js';
+import { isNotFoundError, isRedirectError, PageBuildError } from './errors.js';
 import { resolveMetadata } from './metadata.js';
 import { createReactRenderer } from './renderer.js';
 import type {
@@ -396,10 +396,12 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
   return async function pageHandler(input: PageHandlerInput): Promise<Response> {
     let page: PageRoute | undefined;
     let errorPathname = '';
+    let errorRequest: Request | undefined;
 
     try {
       const normalized = normalizeInput(input);
       errorPathname = normalized.pathname;
+      errorRequest = normalized.request;
       const match = matchPage(pages, normalized.pathname);
 
       // 404 — только когда страницы нет в IR. Если страница есть, но сборки
@@ -479,6 +481,28 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
         rendered.cache === 'force-cache',
       );
     } catch (error) {
+      if (isRedirectError(error)) {
+        return new Response(null, {
+          status: error.status,
+          headers: { location: error.location, 'cache-control': 'no-store' },
+        });
+      }
+
+      if (isNotFoundError(error)) {
+        if (options.notFound !== undefined && errorRequest !== undefined) {
+          const rendered = await renderPage(
+            options.notFound,
+            errorPathname,
+            errorRequest,
+            {},
+            false,
+          );
+          return htmlResponse(rendered.html, 'no-store', 404);
+        }
+        const rendered = await renderNotFoundPage(errorPathname);
+        return rendered ?? textResponse(404, 'Страница не найдена');
+      }
+
       if (error instanceof PageValidationError) {
         return validationResponse(error.issues);
       }

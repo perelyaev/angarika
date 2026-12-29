@@ -233,6 +233,8 @@ A root `not-found.tsx` renders unknown paths with status 404; `notFound`
 option wins when set.
 Pages may export `metadata`/`generateMetadata`; the result is passed to layouts
 as `metadata` and used by the default shell (`<title>`, description).
+`notFound()` and `redirect(location, status?)` from `@angarika/render` provide
+404/3xx control flow from `data()` or render.
 Layouts are markup-only chains. One React render per request; data caching is
 `data()`'s responsibility.
 

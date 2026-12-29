@@ -21,6 +21,8 @@ const PAGES: readonly PageRoute[] = [
   { route: '/boom', file: 'app/boom/page.tsx' },
   { route: '/meta', file: 'app/meta/page.tsx' },
   { route: '/meta/:id', file: 'app/meta/[id]/page.tsx' },
+  { route: '/nf', file: 'app/nf/page.tsx' },
+  { route: '/redir', file: 'app/redir/page.tsx' },
   { route: '/missing', file: 'app/missing/page.tsx' },
   { route: '/bad-props', file: 'app/bad-props/page.tsx' },
 ];
@@ -152,6 +154,18 @@ export async function generateMetadata({ params }) {
 export default function Page() { return null; }
 `;
 
+const NF_PAGE = `
+import { notFound } from '@angarika/render';
+export async function data() { notFound(); }
+export default function Page() { return null; }
+`;
+
+const REDIR_PAGE = `
+import { redirect } from '@angarika/render';
+export async function data() { redirect('/target', 308); }
+export default function Page() { return null; }
+`;
+
 const XSS_PAGE = `
 import { createElement } from 'react';
 
@@ -259,6 +273,8 @@ describe('createPageHandler', () => {
       'not-found.js': NOT_FOUND_PAGE,
       'meta/page.js': META_PAGE,
       'meta/[id]/page.js': GEN_META_PAGE,
+      'nf/page.js': NF_PAGE,
+      'redir/page.js': REDIR_PAGE,
       'xss/page.js': XSS_PAGE,
       'error/page.js': ERROR_PAGE,
       'error-500/page.js': ERROR_500_PAGE,
@@ -334,6 +350,20 @@ describe('createPageHandler', () => {
     expect(response.status).toBe(404);
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(await response.text()).toContain('NF:/unknown');
+  });
+
+  it('notFound() из data отдаёт 404-страницу', async () => {
+    const response = await handler(new Request('http://localhost/nf'));
+    expect(response.status).toBe(404);
+    expect(await response.text()).toContain('NF:/nf');
+  });
+
+  it('redirect() из data отдаёт 3xx с Location', async () => {
+    const response = await handler(new Request('http://localhost/redir'));
+
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe('/target');
+    expect(response.headers.get('cache-control')).toBe('no-store');
   });
 
   it('отдаёт 400 без внутренностей при ошибке validate', async () => {
