@@ -223,8 +223,10 @@ Build rules:
 
 ## Boundaries
 
-No hydration/client bundle, no streaming/Suspense, no ISR/revalidate,
-`loading.tsx`/`error.tsx`, layout data, RSC or Server Actions.
+ISR is opt-in: `export const revalidate = 60` caches the HTML in memory and
+serves stale-while-revalidate; `Cookie`/`Authorization` bypass it.
+No hydration/client bundle, no streaming/Suspense, no `loading.tsx`/`error.tsx`,
+layout data, RSC or Server Actions.
 Layouts are markup-only chains. One React render per request; data caching is
 `data()`'s responsibility.
 

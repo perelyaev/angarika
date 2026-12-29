@@ -43,7 +43,7 @@ export const cache = 'force-cache'; // или 'no-store' (дефолт)
 - `data(ctx)` — серверная загрузка до рендера; возвращает **props**, не
   ReactNode;
 - `validate` — Standard Schema для сырых `params`/`query`;
-- `cache` — только `no-store`/`force-cache`; `revalidate` вне MVP;
+- `cache` — только `no-store`/`force-cache`; `revalidate` — ISR в секундах;
 - `route` — override пути, уже поддержан `route-scan`.
 
 `PageDataContext`:
@@ -174,6 +174,7 @@ const pageHandler = createPageHandler({
   notFound: { route: '/404', file: 'app/404/page.tsx' }, // кастомная 404
   dataTimeoutMs: 10_000,
   cacheMaxAge: 60,
+  revalidateMaxEntries: 500, // ISR-кэш в памяти
 });
 
 app.get('/*', pageHandler); // после API-роутов
@@ -274,8 +275,12 @@ Handler находит собранный модуль по `file` страни�
 - `cache: 'force-cache'` → `Cache-Control: public, max-age=<cacheMaxAge>`;
 - запрос с `Cookie` или `Authorization` → `private, no-store` (public не
   выдаётся даже при `force-cache`);
-- дефолт — `no-store`; серверного кэша страниц нет; markdown-модуль экспортирует
-  только `html`/`title`, поэтому всегда отдаётся с `no-store`.
+- `export const revalidate = 60` включает ISR: свежий ответ отдаётся из
+  памяти, после истечения — stale-ответ плюс фоновое обновление
+  (`stale-while-revalidate`); запросы с `Cookie`/`Authorization` всегда
+  рендерятся заново;
+- дефолт — `no-store`; markdown-модуль экспортирует только `html`/`title`,
+  поэтому всегда отдаётся с `no-store`.
 
 ### Таймаут
 
@@ -402,7 +407,7 @@ const manifest = await buildPages({
 
 - только SSR HTML, без hydration/client bundle;
 - без streaming/Suspense;
-- без ISR/`revalidate`;
+- без дискового/распределённого ISR — только in-memory;
 - layouts — только разметка, без `loading`/`error`/template и layout-данных;
 - без MDX и frontmatter;
 - без RSC/Server Actions;

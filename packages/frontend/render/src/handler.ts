@@ -76,6 +76,13 @@ interface CachedModule {
   readonly module: Record<string, unknown>;
 }
 
+interface IsrEntry {
+  readonly html: string;
+  readonly revalidate: number;
+  readonly storedAt: number;
+  refreshing: boolean;
+}
+
 interface ValidatedContext {
   readonly params: Record<string, string>;
   readonly query: Record<string, string | string[]>;
@@ -144,6 +151,8 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
     (options.render === undefined ? createReactRenderer() : { render: options.render });
   const render = (element: ReactElement): string | Promise<string> => renderer.render(element);
   const moduleCache = new Map<string, CachedModule>();
+  const revalidateCache = new Map<string, IsrEntry>();
+  const revalidateMaxEntries = options.revalidateMaxEntries ?? 500;
 
   if (!Number.isInteger(cacheMaxAge) || cacheMaxAge < 0) {
     throw new TypeError(
@@ -154,6 +163,12 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
   if (dataTimeoutMs !== Infinity && (!Number.isFinite(dataTimeoutMs) || dataTimeoutMs <= 0)) {
     throw new TypeError(
       `createPageHandler: dataTimeoutMs должен быть > 0 или Infinity, получено ${String(dataTimeoutMs)}`,
+    );
+  }
+
+  if (!Number.isInteger(revalidateMaxEntries) || revalidateMaxEntries < 1) {
+    throw new TypeError(
+      `createPageHandler: revalidateMaxEntries должен быть целым >= 1, получено ${String(revalidateMaxEntries)}`,
     );
   }
 
@@ -168,12 +183,17 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
     request: Request,
     params: Record<string, string>,
     allowCache: boolean,
-  ): Promise<{ readonly html: string; readonly cache?: PageCacheMode }> => {
+  ): Promise<{
+    readonly html: string;
+    readonly cache?: PageCacheMode;
+    readonly revalidate?: number;
+  }> => {
     const location = pageLocation(route, root, buildDir);
     const module = await loadPageModule(location.outputPath, route.file, moduleCache);
     const layouts = await resolveLayouts(location.relativeOutput, buildDir);
     const markdown = isMarkdownModule(module);
     const title = markdown ? markdownTitle(module) : undefined;
+    const revalidate = markdown ? undefined : pageRevalidate(module);
 
     safeDebug(options.debug, {
       pathname,
@@ -206,7 +226,19 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
 
     const cache = allowCache && !markdown ? module.cache : undefined;
 
-    return cache === undefined ? { html } : { html, cache };
+    return {
+      html,
+      ...(cache === undefined ? {} : { cache }),
+      ...(revalidate === undefined ? {} : { revalidate }),
+    };
+  };
+
+  const storeIsr = (key: string, html: string, revalidate: number): void => {
+    if (revalidateCache.size >= revalidateMaxEntries && !revalidateCache.has(key)) {
+      const oldest = revalidateCache.keys().next().value;
+      if (oldest !== undefined) revalidateCache.delete(oldest);
+    }
+    revalidateCache.set(key, { html, revalidate, storedAt: Date.now(), refreshing: false });
   };
 
   return async function pageHandler(input: PageHandlerInput): Promise<Response> {
@@ -238,6 +270,33 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
       }
 
       page = match.page;
+      const cacheKey = normalized.request.url;
+      const bypassIsr =
+        normalized.request.headers.has('cookie') || normalized.request.headers.has('authorization');
+      const isr = bypassIsr ? undefined : revalidateCache.get(cacheKey);
+
+      if (isr !== undefined) {
+        const age = Date.now() - isr.storedAt;
+        if (age >= isr.revalidate * 1000 && !isr.refreshing) {
+          isr.refreshing = true;
+          void renderPage(match.page, normalized.pathname, normalized.request, match.params, true)
+            .then((updated) => {
+              if (updated.revalidate === undefined || updated.revalidate <= 0) {
+                revalidateCache.delete(cacheKey);
+                return;
+              }
+              storeIsr(cacheKey, updated.html, updated.revalidate);
+            })
+            .catch((error: unknown) => {
+              safeOnError(options.onError, error, match.page);
+            })
+            .finally(() => {
+              isr.refreshing = false;
+            });
+        }
+        return htmlResponse(isr.html, isrCacheControl(isr.revalidate));
+      }
+
       const rendered = await renderPage(
         match.page,
         normalized.pathname,
@@ -245,6 +304,11 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
         match.params,
         true,
       );
+
+      if (!bypassIsr && rendered.revalidate !== undefined && rendered.revalidate > 0) {
+        storeIsr(cacheKey, rendered.html, rendered.revalidate);
+        return htmlResponse(rendered.html, isrCacheControl(rendered.revalidate));
+      }
 
       return htmlResponse(
         rendered.html,
@@ -775,6 +839,19 @@ async function importModule(
   cache.set(outputPath, { mtimeMs: stats.mtimeMs, size: stats.size, module: imported });
 
   return imported;
+}
+
+function pageRevalidate(module: PageModule): number | undefined {
+  const value = module.revalidate;
+  if (value === undefined) return undefined;
+  if (!Number.isInteger(value) || value < 0) {
+    throw new PageBuildError(`page revalidate должен быть целым >= 0, получено ${String(value)}`);
+  }
+  return value > 0 ? value : undefined;
+}
+
+function isrCacheControl(revalidate: number): string {
+  return `public, s-maxage=${String(revalidate)}, stale-while-revalidate=${String(revalidate)}`;
 }
 
 function cacheControl(mode: PageCacheMode | undefined, request: Request, maxAge: number): string {

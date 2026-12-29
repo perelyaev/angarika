@@ -48,6 +48,11 @@ export interface PageModule {
   /** `force-cache` включает публичный Cache-Control, `no-store` — дефолт. */
   readonly cache?: PageCacheMode;
   /**
+   * ISR: сколько секунд ответ считается свежим. `0`/отсутствие — без ISR.
+   * После истечения handler отдаёт stale-ответ и обновляет его в фоне.
+   */
+  readonly revalidate?: number;
+  /**
    * SSG: конкретные значения параметров для динамического маршрута.
    * Каждый элемент — `{ id: '1' }` для `:id` или `{ '*': 'a/b' }` для `*`.
    */
@@ -196,6 +201,8 @@ export interface CreatePageHandlerOptions {
   readonly dataTimeoutMs?: number;
   /** max-age для `force-cache`, секунды. */
   readonly cacheMaxAge?: number;
+  /** Максимум записей ISR-кэша в памяти; по умолчанию 500. */
+  readonly revalidateMaxEntries?: number;
   /**
    * Страница для 404: рендерится в своей layout-цепочке с status 404, когда
    * маршрута нет в `pages`. Обычно `{ route: '/404', file: 'app/404/page.tsx' }`.

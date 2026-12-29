@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.25.0] - 2026-12-29
+
+### feat
+
+- **render**: ISR через `export const revalidate = N` — page-handler кэширует
+  HTML в памяти, отдаёт свежий ответ, после истечения — stale и фоновое
+  обновление (`stale-while-revalidate`); запросы с `Cookie`/`Authorization`
+  обходят кэш; `revalidateMaxEntries` ограничивает память (по умолчанию 500)
+
+### docs
+
+- ISR в `page-render.md`, README render и docs-site; ограничения — только
+  in-memory, без дискового/распределённого кэша
+
 ## [3.24.0] - 2026-12-29
 
 ### feat

@@ -15,6 +15,7 @@ const PAGES: readonly PageRoute[] = [
   { route: '/error-500', file: 'app/error-500/page.tsx' },
   { route: '/timeout', file: 'app/timeout/page.tsx' },
   { route: '/plain', file: 'app/plain/page.tsx' },
+  { route: '/isr', file: 'app/isr/page.tsx' },
   { route: '/missing', file: 'app/missing/page.tsx' },
   { route: '/bad-props', file: 'app/bad-props/page.tsx' },
 ];
@@ -89,6 +90,23 @@ export default function Page() {
 }
 
 export const cache = 'force-cache';
+`;
+
+const ISR_PAGE = `
+import { createElement } from 'react';
+
+let calls = 0;
+
+export const revalidate = 1;
+
+export async function data() {
+  calls += 1;
+  return { calls };
+}
+
+export default function Page(props) {
+  return createElement('p', null, 'calls=' + props.calls);
+}
 `;
 
 const XSS_PAGE = `
@@ -192,6 +210,7 @@ describe('createPageHandler', () => {
       'validated/[id]/page.js': VALIDATED_PAGE,
       'query/page.js': QUERY_PAGE,
       'cached/page.js': CACHED_PAGE,
+      'isr/page.js': ISR_PAGE,
       'xss/page.js': XSS_PAGE,
       'error/page.js': ERROR_PAGE,
       'error-500/page.js': ERROR_500_PAGE,
@@ -324,6 +343,27 @@ describe('createPageHandler', () => {
     expect(plain.headers.get('cache-control')).toBe('no-store');
     expect(cached.headers.get('cache-control')).toBe('public, max-age=120');
   });
+
+  it('ISR: свежий кэш и stale-while-revalidate', async () => {
+    const first = await handler(new Request('http://localhost/isr'));
+    expect(await first.text()).toContain('calls=1');
+    expect(first.headers.get('cache-control')).toBe('public, s-maxage=1, stale-while-revalidate=1');
+
+    const second = await handler(new Request('http://localhost/isr'));
+    expect(await second.text()).toContain('calls=1');
+
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    const stale = await handler(new Request('http://localhost/isr'));
+    expect(await stale.text()).toContain('calls=1');
+
+    let refreshed = '';
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      refreshed = await (await handler(new Request('http://localhost/isr'))).text();
+      if (refreshed.includes('calls=2')) break;
+    }
+    expect(refreshed).toContain('calls=2');
+  }, 20_000);
 
   it('не отдаёт public при Cookie/Authorization', async () => {
     const cookie = await handler(

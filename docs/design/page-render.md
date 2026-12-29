@@ -30,7 +30,7 @@ export const cache = 'no-store'; // или 'force-cache'
 - `data(ctx)` — серверная загрузка, вызывается до рендера;
 - `validate` — схема `params/query` (Standard Schema), опционально;
 - `route` — override пути (уже поддержан сканером);
-- `cache` — только `no-store`/`force-cache`; `revalidate` вне тикета.
+- `cache` — `no-store`/`force-cache`; `revalidate` — ISR в памяти.
 
 `PageDataContext`: `{ params, query, headers, request, signal }`. Никакого
 `window`/`document`; SSR-контракт.
@@ -72,7 +72,7 @@ app.get('/*', handler); // после API-роутов
 
 - только SSR HTML, без hydration/client bundle;
 - без streaming/Suspense (P2);
-- без ISR/`revalidate`;
+- без дискового/распределённого ISR — только in-memory;
 - без вложенных layout/loading/error-файлов;
 - без RSC/Server Actions;
 - один React-рендер на запрос; кэш данных — ответственность `data`.
