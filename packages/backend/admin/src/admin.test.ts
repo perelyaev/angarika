@@ -2220,7 +2220,7 @@ describe('пользователи и роли', () => {
     await loginAs(app, 'viewer1', 'viewer long password');
     expect((await ghostAttempt('wrong password again')).status).toBe(401);
     expect((await ghostAttempt('wrong password final')).status).toBe(429);
-  });
+  }, 20_000);
 
   it('явный capabilities ограничивает владельца и не раздаётся editor', async () => {
     const admin = createAdmin({

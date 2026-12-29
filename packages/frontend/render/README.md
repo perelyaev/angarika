@@ -184,7 +184,8 @@ const results = await renderStaticPages({
 await writeStaticPages(results, './dist');
 ```
 
-Dynamic routes (`:id`, `*`) are skipped until `generateStaticParams` exists.
+Dynamic routes (`:id`, `*`) expand through `generateStaticParams`; without it
+they are skipped (`onSkip`) or fail in `strict` mode.
 
 ## Build
 
@@ -222,8 +223,8 @@ Build rules:
 
 ## Boundaries
 
-No hydration/client bundle, no streaming/Suspense, no `generateStaticParams`,
-ISR/revalidate, `loading.tsx`/`error.tsx`, layout data, RSC or Server Actions.
+No hydration/client bundle, no streaming/Suspense, no ISR/revalidate,
+`loading.tsx`/`error.tsx`, layout data, RSC or Server Actions.
 Layouts are markup-only chains. One React render per request; data caching is
 `data()`'s responsibility.
 

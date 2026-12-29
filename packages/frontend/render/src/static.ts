@@ -10,6 +10,8 @@ import type {
   PageLayoutModule,
   PageLayoutProps,
   PageModule,
+  PageRenderer,
+  PageSourceRoute,
   RenderStaticPagesOptions,
   StaticPageResult,
 } from './types.js';
@@ -24,8 +26,8 @@ const BUILD_HINT = 'запустите сборку страниц: angarika pag
  *
  * Модули берутся из `buildDir` (их собрал `pages:build`), layout-цепочка — по
  * каталогам собранной страницы, `data()` получает синтетический `Request`.
- * Динамические маршруты (`:id`, `*`) пропускаются: для них нужен
- * `generateStaticParams`, которого пока нет.
+ * Динамические маршруты (`:id`, `*`) раскрываются через `generateStaticParams`;
+ * без него они пропускаются (`onSkip`) или падают при `strict`.
  */
 export async function renderStaticPages(
   options: RenderStaticPagesOptions,
@@ -42,62 +44,235 @@ export async function renderStaticPages(
   const results: StaticPageResult[] = [];
 
   for (const page of options.pages) {
+    const location = outputLocation(page.file, root, buildDir);
+    const module = await loadPageModule(location.outputPath, page.file, cache);
+
     if (isDynamicPath(page.path)) {
-      if (options.strict === true) {
+      const generate = (module as PageModule).generateStaticParams;
+      if (typeof generate !== 'function') {
+        if (options.strict === true) {
+          throw new PageBuildError(
+            `renderStaticPages: ${page.path}: динамический маршрут требует generateStaticParams`,
+          );
+        }
+        options.onSkip?.({ path: page.path, file: page.file, reason: 'dynamic' });
+        continue;
+      }
+
+      let paramsList: unknown;
+      try {
+        paramsList = await runGenerateStaticParams(generate, dataTimeoutMs);
+      } catch (error) {
+        if (error instanceof PageBuildError) throw error;
         throw new PageBuildError(
-          `renderStaticPages: ${page.path}: динамический маршрут требует generateStaticParams`,
+          `renderStaticPages: ${page.path}: generateStaticParams упала: ${errorMessage(error)}`,
+          { cause: error },
         );
       }
-      options.onSkip?.({ path: page.path, file: page.file, reason: 'dynamic' });
+
+      const validated = validateStaticParams(paramsList, page.path);
+      if (validated.length === 0) {
+        if (options.strict === true) {
+          throw new PageBuildError(
+            `renderStaticPages: ${page.path}: generateStaticParams вернула пустой список`,
+          );
+        }
+        options.onSkip?.({ path: page.path, file: page.file, reason: 'empty' });
+        continue;
+      }
+
+      const layouts = await resolveLayouts(location.relativeOutput, buildDir);
+      for (const params of validated) {
+        const pathname = expandDynamicPath(page.path, params);
+        results.push(
+          await renderStaticPage({
+            page,
+            pathname,
+            params,
+            module,
+            location,
+            layouts,
+            renderer,
+            dataTimeoutMs,
+            origin,
+            cache,
+            debug: options.debug,
+          }),
+        );
+      }
       continue;
     }
 
-    const location = outputLocation(page.file, root, buildDir);
-    const module = await loadPageModule(location.outputPath, page.file, cache);
     const layouts = await resolveLayouts(location.relativeOutput, buildDir);
-    const markdown = isMarkdownModule(module);
-    const title = markdown ? markdownTitle(module) : undefined;
-
-    options.debug?.({
-      pathname: page.path,
-      page: page.file,
-      markdown,
-      ...(title === undefined ? {} : { title }),
-      layouts: layouts.map((layout) => layout.relative),
-    });
-
-    const request = new Request(new URL(encodeURI(page.path), origin));
-    let element = markdown
-      ? createElement('div', { dangerouslySetInnerHTML: { __html: module.html } })
-      : await reactPageElement(module, request, dataTimeoutMs);
-
-    for (const layout of [...layouts].reverse()) {
-      const layoutModule = await loadLayoutModule(layout.outputPath, layout.relative, cache);
-      const props: PageLayoutProps = { children: element, pathname: page.path };
-      element = createElement(layoutModule.default as ComponentType<PageLayoutProps>, props);
-    }
-
-    let html = await renderer.render(element);
-    const htmlTags = countHtmlTags(html);
-
-    if (layouts[0]?.relative === ROOT_LAYOUT) {
-      if (htmlTags > 1) {
-        throw new PageBuildError(
-          `renderStaticPages: ${page.path}: layout вернул <html> внутри обёртки`,
-        );
-      }
-      html = withDoctype(html, htmlTags);
-    } else {
-      if (htmlTags > 0) {
-        throw new PageBuildError(`renderStaticPages: ${page.path}: <html> без корневого layout`);
-      }
-      html = defaultShell(html, title ?? pageName(page.path));
-    }
-
-    results.push({ path: page.path, file: outputFile(page.path), html });
+    results.push(
+      await renderStaticPage({
+        page,
+        pathname: page.path,
+        params: {},
+        module,
+        location,
+        layouts,
+        renderer,
+        dataTimeoutMs,
+        origin,
+        cache,
+        debug: options.debug,
+      }),
+    );
   }
 
   return results;
+}
+
+interface RenderStaticPageOptions {
+  readonly page: PageSourceRoute;
+  readonly pathname: string;
+  readonly params: Record<string, string>;
+  readonly module: LoadedPageModule;
+  readonly location: OutputLocation;
+  readonly layouts: readonly ResolvedLayout[];
+  readonly renderer: PageRenderer;
+  readonly dataTimeoutMs: number;
+  readonly origin: string;
+  readonly cache: Map<string, Record<string, unknown>>;
+  readonly debug: RenderStaticPagesOptions['debug'];
+}
+
+async function renderStaticPage(options: RenderStaticPageOptions): Promise<StaticPageResult> {
+  const { page, pathname, params, module, layouts, renderer, dataTimeoutMs, cache } = options;
+  const markdown = isMarkdownModule(module);
+  const title = markdown ? markdownTitle(module) : undefined;
+
+  options.debug?.({
+    pathname,
+    page: page.file,
+    markdown,
+    ...(title === undefined ? {} : { title }),
+    layouts: layouts.map((layout) => layout.relative),
+  });
+
+  const request = new Request(new URL(encodeURI(pathname), options.origin));
+  let element = markdown
+    ? createElement('div', { dangerouslySetInnerHTML: { __html: module.html } })
+    : await reactPageElement(module, request, dataTimeoutMs, params);
+
+  for (const layout of [...layouts].reverse()) {
+    const layoutModule = await loadLayoutModule(layout.outputPath, layout.relative, cache);
+    const props: PageLayoutProps = { children: element, pathname };
+    element = createElement(layoutModule.default as ComponentType<PageLayoutProps>, props);
+  }
+
+  let html = await renderer.render(element);
+  const htmlTags = countHtmlTags(html);
+
+  if (layouts[0]?.relative === ROOT_LAYOUT) {
+    if (htmlTags > 1) {
+      throw new PageBuildError(
+        `renderStaticPages: ${pathname}: layout вернул <html> внутри обёртки`,
+      );
+    }
+    html = withDoctype(html, htmlTags);
+  } else {
+    if (htmlTags > 0) {
+      throw new PageBuildError(`renderStaticPages: ${pathname}: <html> без корневого layout`);
+    }
+    html = defaultShell(html, title ?? pageName(pathname));
+  }
+
+  return { path: pathname, file: outputFile(pathname), html };
+}
+
+async function runGenerateStaticParams(
+  generate: () => readonly Record<string, string>[] | Promise<readonly Record<string, string>[]>,
+  timeoutMs: number,
+): Promise<unknown> {
+  const pending = Promise.resolve().then(() => generate());
+  pending.catch(() => undefined);
+
+  if (timeoutMs === Infinity) return pending;
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(
+        new PageBuildError(`generateStaticParams() не завершилась за ${String(timeoutMs)} мс`),
+      );
+    }, timeoutMs);
+  });
+
+  return Promise.race([pending, timeout]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
+  });
+}
+
+function validateStaticParams(value: unknown, pathname: string): readonly Record<string, string>[] {
+  if (!Array.isArray(value)) {
+    throw new PageBuildError(
+      `renderStaticPages: ${pathname}: generateStaticParams должна вернуть массив`,
+    );
+  }
+
+  return value.map((entry, index) => {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      throw new PageBuildError(
+        `renderStaticPages: ${pathname}: generateStaticParams[${String(index)}] должен быть объектом`,
+      );
+    }
+    const params: Record<string, string> = {};
+    for (const [key, item] of Object.entries(entry as Record<string, unknown>)) {
+      if (typeof item !== 'string') {
+        throw new PageBuildError(
+          `renderStaticPages: ${pathname}: параметр ${key} должен быть строкой`,
+        );
+      }
+      params[key] = item;
+    }
+    return params;
+  });
+}
+
+function expandDynamicPath(template: string, params: Record<string, string>): string {
+  const parts: string[] = [];
+  for (const segment of template.split('/')) {
+    if (segment.startsWith(':')) {
+      const name = segment.slice(1);
+      const value = params[name];
+      if (value === undefined || !isSafeSegment(value)) {
+        throw new PageBuildError(
+          `renderStaticPages: ${template}: параметр ${name} отсутствует или небезопасен`,
+        );
+      }
+      parts.push(value);
+      continue;
+    }
+    if (segment === '*') {
+      const value = params['*'];
+      if (value === undefined) {
+        throw new PageBuildError(`renderStaticPages: ${template}: для wildcard нужен параметр '*'`);
+      }
+      if (value !== '') {
+        const pieces = value.split('/');
+        if (!pieces.every(isSafeSegment)) {
+          throw new PageBuildError(
+            `renderStaticPages: ${template}: wildcard содержит небезопасный сегмент`,
+          );
+        }
+        parts.push(...pieces);
+      }
+      continue;
+    }
+    parts.push(segment);
+  }
+
+  return `/${parts.filter((part) => part !== '').join('/')}`;
+}
+
+function isSafeSegment(value: string): boolean {
+  return value !== '' && value !== '.' && value !== '..' && !/[/\\\0]/u.test(value);
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 /** Пишет результат SSG в `outDir`; возвращает записанные файлы. */
@@ -261,10 +436,11 @@ async function reactPageElement(
   module: LoadedPageModule,
   request: Request,
   dataTimeoutMs: number,
+  params: Record<string, string>,
 ): Promise<ReactElement> {
   const pageModule = module as PageModule;
   const context: PageDataContext = {
-    params: {},
+    params,
     query: {},
     headers: new Headers(request.headers),
     request,

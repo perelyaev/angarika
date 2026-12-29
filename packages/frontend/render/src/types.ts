@@ -47,6 +47,12 @@ export interface PageModule {
   readonly validate?: PageValidation;
   /** `force-cache` включает публичный Cache-Control, `no-store` — дефолт. */
   readonly cache?: PageCacheMode;
+  /**
+   * SSG: конкретные значения параметров для динамического маршрута.
+   * Каждый элемент — `{ id: '1' }` для `:id` или `{ '*': 'a/b' }` для `*`.
+   */
+  readonly generateStaticParams?: () =>
+    readonly Record<string, string>[] | Promise<readonly Record<string, string>[]>;
 }
 
 /**
@@ -140,7 +146,7 @@ export interface RenderStaticPagesOptions {
 export interface StaticPageSkipInfo {
   readonly path: string;
   readonly file: string;
-  readonly reason: 'dynamic';
+  readonly reason: 'dynamic' | 'empty';
 }
 
 /** Инъекция рендера: в проде — `renderToString`, в тестах — свой. */

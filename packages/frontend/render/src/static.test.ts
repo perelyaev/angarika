@@ -36,6 +36,37 @@ const MARKDOWN_PAGE = `export const html = '<h1>Docs</h1><p>hello</p>';\nexport 
 
 const BROKEN_PAGE = `export const nothing = 1;\n`;
 
+const POST_PAGE = `
+import { createElement } from 'react';
+
+export function generateStaticParams() {
+  return [{ id: '1' }, { id: 'two' }];
+}
+
+export function data(context) {
+  return { id: context.params.id };
+}
+
+export default function Post(props) {
+  return createElement('article', null, props.id);
+}
+`;
+
+const BAD_PARAMS_PAGE = `
+export function generateStaticParams() {
+  return [{ id: '..' }];
+}
+export default function Page() { return null; }
+`;
+
+const CATCH_ALL_PAGE = `
+import { createElement } from 'react';
+export function generateStaticParams() {
+  return [{ '*': 'a/b' }, { '*': '' }];
+}
+export default function Page() { return createElement('p', null, 'catch'); }
+`;
+
 describe('renderStaticPages', () => {
   let tempRoot = '';
   let buildDir = '';
@@ -51,6 +82,9 @@ describe('renderStaticPages', () => {
       'users/[id]/page.js': `export default function User() { return null; }\n`,
       'files/[...slug]/page.js': `export default function Files() { return null; }\n`,
       'broken/page.js': BROKEN_PAGE,
+      'posts/[id]/page.js': POST_PAGE,
+      'bad/[id]/page.js': BAD_PARAMS_PAGE,
+      'files2/[...slug]/page.js': CATCH_ALL_PAGE,
     });
   });
 
@@ -104,6 +138,46 @@ describe('renderStaticPages', () => {
         strict: true,
       }),
     ).rejects.toThrow(/generateStaticParams/u);
+  });
+
+  it('раскрывает generateStaticParams и передаёт params в data()', async () => {
+    const results = await renderStaticPages({
+      root: join(tempRoot, 'app'),
+      buildDir,
+      pages: [{ path: '/posts/:id', file: 'posts/[id]/page.tsx' }],
+    });
+
+    expect(results.map((result) => result.path)).toEqual(['/posts/1', '/posts/two']);
+    expect(results.map((result) => result.file)).toEqual([
+      'posts/1/index.html',
+      'posts/two/index.html',
+    ]);
+    expect(results[0]?.html).toContain('<article>1</article>');
+    expect(results[1]?.html).toContain('<article>two</article>');
+  });
+
+  it('отклоняет небезопасные params из generateStaticParams', async () => {
+    await expect(
+      renderStaticPages({
+        root: join(tempRoot, 'app'),
+        buildDir,
+        pages: [{ path: '/bad/:id', file: 'bad/[id]/page.tsx' }],
+      }),
+    ).rejects.toThrow(/небезопасен/u);
+  });
+
+  it('раскрывает wildcard generateStaticParams, включая пустой остаток', async () => {
+    const results = await renderStaticPages({
+      root: join(tempRoot, 'app'),
+      buildDir,
+      pages: [{ path: '/files2/*', file: 'files2/[...slug]/page.tsx' }],
+    });
+
+    expect(results.map((result) => result.path)).toEqual(['/files2/a/b', '/files2']);
+    expect(results.map((result) => result.file)).toEqual([
+      'files2/a/b/index.html',
+      'files2/index.html',
+    ]);
   });
 
   it('срезает префикс src/app у файла', async () => {

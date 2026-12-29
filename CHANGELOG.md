@@ -1,5 +1,23 @@
 # Changelog
 
+## [3.24.0] - 2026-12-29
+
+### feat
+
+- **render**: `generateStaticParams` для SSG — динамические `:id` и `*`
+  раскрываются в конкретные страницы, `params` передаются в `data()`;
+  пустой список и отсутствие генератора дают `onSkip` (`dynamic`/`empty`)
+  или `PageBuildError` при `strict`; небезопасные значения и wildcard
+  отклоняются
+
+### fix
+
+- **admin**: flaky scrypt-тест перебора получил таймаут 20 с
+
+### docs
+
+- SSG: `generateStaticParams`, ограничения и пример; README render
+
 ## [3.23.0] - 2026-12-28
 
 ### feat

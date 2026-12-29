@@ -72,7 +72,7 @@ app.get('/*', handler); // после API-роутов
 
 - только SSR HTML, без hydration/client bundle;
 - без streaming/Suspense (P2);
-- без `generateStaticParams`/ISR/`revalidate`;
+- без ISR/`revalidate`;
 - без вложенных layout/loading/error-файлов;
 - без RSC/Server Actions;
 - один React-рендер на запрос; кэш данных — ответственность `data`.

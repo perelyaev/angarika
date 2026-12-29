@@ -311,16 +311,33 @@ const results = await renderStaticPages({
 await writeStaticPages(results, './dist'); // /about → dist/about/index.html
 ```
 
+```ts
+// app/posts/[id]/page.tsx
+export function generateStaticParams() {
+  return [{ id: '1' }, { id: '2' }];
+}
+
+export function data({ params }: PageDataContext) {
+  return { post: await loadPost(params.id) };
+}
+```
+
+`generateStaticParams` возвращает массив объектов со строковыми значениями:
+`{ id: '1' }` для `:id`, `{ '*': 'a/b' }` для `*`. Значения с `/`, `\\`,
+`..`, `.` или `\0` отклоняются `PageBuildError`; пустой wildcard даёт
+родительский путь.
+
 - модули берутся из `buildDir` (их собрал `pages:build`), layout-цепочка —
   по каталогам собранной страницы;
-- `data()` получает синтетический `Request` с `origin` и пустыми
-  `params`/`query`;
-- динамические маршруты (`:id`, `*`) по умолчанию пропускаются: для них нужен
-  `generateStaticParams`, которого пока нет. `strict: true` превращает пропуск
-  в `PageBuildError`, `onSkip` отдаёт `{ path, file, reason: 'dynamic' }`;
+- `data()` получает синтетический `Request` с `origin`, `params` раскрытого
+  маршрута и пустой `query`;
+- динамические маршруты (`:id`, `*`) раскрываются через
+  `generateStaticParams` из собранного модуля страницы; `data()` получает
+  конкретные `params`. Без генератора маршрут пропускается
+  (`onSkip({ reason: 'dynamic' })`), пустой список — `reason: 'empty'`;
+  `strict: true` превращает оба случая в `PageBuildError`;
 - `/` → `index.html`, `/about` → `about/index.html`.
-- `data()` получает пустые `params`/`query` (динамики в SSG нет) и
-  прерывается по `dataTimeoutMs`; `origin` по умолчанию
+- `data()` прерывается по `dataTimeoutMs`; `origin` по умолчанию
   `http://localhost`, если задан — обязан быть абсолютным URL;
 - `writeStaticPages` не пишет за пределы `outDir` — путь с `..` даёт
   `PageBuildError`.
@@ -383,7 +400,7 @@ const manifest = await buildPages({
 
 - только SSR HTML, без hydration/client bundle;
 - без streaming/Suspense;
-- без `generateStaticParams`/ISR/`revalidate`;
+- без ISR/`revalidate`;
 - layouts — только разметка, без `loading`/`error`/template и layout-данных;
 - без MDX и frontmatter;
 - без RSC/Server Actions;
