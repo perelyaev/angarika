@@ -15,6 +15,7 @@ import type {
   PageDataContext,
   PageDebugInfo,
   PageErrorProps,
+  PageNotFoundProps,
   PageHandler,
   PageHandlerInput,
   PageLayoutModule,
@@ -89,6 +90,10 @@ interface IsrEntry {
 
 interface PageErrorModule {
   readonly default: (props: PageErrorProps) => ReactNode;
+}
+
+interface PageNotFoundModule {
+  readonly default: (props: PageNotFoundProps) => ReactNode;
 }
 
 interface ValidatedContext {
@@ -308,6 +313,37 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
     }
   };
 
+  const renderNotFoundPage = async (pathname: string): Promise<Response | undefined> => {
+    try {
+      const outputPath = resolve(buildDir, 'not-found.js');
+      if (!(await fileExists(outputPath))) return undefined;
+      const module = (await importModule(
+        outputPath,
+        'not-found.js',
+        'страница',
+        moduleCache,
+      )) as unknown as PageNotFoundModule;
+      if (typeof module.default !== 'function') return undefined;
+
+      const layouts = await resolveLayouts('not-found.js', buildDir);
+      let element: ReactElement = createElement(module.default, { pathname });
+      element = await wrapInLayouts(element, layouts, pathname, moduleCache);
+
+      let html = await render(element);
+      const htmlTags = countHtmlTags(html);
+      if (layouts[0]?.relative === ROOT_LAYOUT) {
+        if (htmlTags > 1) return undefined;
+        html = withDoctype(html, htmlTags);
+      } else {
+        if (htmlTags > 0) return undefined;
+        html = defaultShell(html, 'Страница не найдена');
+      }
+      return htmlResponse(html, 'no-store', 404);
+    } catch {
+      return undefined;
+    }
+  };
+
   const storeIsr = (key: string, html: string, revalidate: number): void => {
     if (revalidateCache.size >= revalidateMaxEntries && !revalidateCache.has(key)) {
       const oldest = revalidateCache.keys().next().value;
@@ -358,7 +394,10 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
       if (match === null) {
         const notFound = options.notFound;
 
-        if (notFound === undefined) return textResponse(404, 'Страница не найдена');
+        if (notFound === undefined) {
+          const rendered = await renderNotFoundPage(normalized.pathname);
+          return rendered ?? textResponse(404, 'Страница не найдена');
+        }
 
         page = notFound;
         // notFound рендерится напрямую, без повторного поиска по `pages`:

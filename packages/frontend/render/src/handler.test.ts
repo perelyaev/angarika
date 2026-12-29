@@ -130,6 +130,14 @@ export default function ErrorPage(props) {
 }
 `;
 
+const NOT_FOUND_PAGE = `
+import { createElement } from 'react';
+
+export default function NotFound(props) {
+  return createElement('p', null, 'NF:' + props.pathname);
+}
+`;
+
 const XSS_PAGE = `
 import { createElement } from 'react';
 
@@ -234,6 +242,7 @@ describe('createPageHandler', () => {
       'isr/page.js': ISR_PAGE,
       'boom/page.js': BOOM_PAGE,
       'boom/error.js': BOOM_ERROR,
+      'not-found.js': NOT_FOUND_PAGE,
       'xss/page.js': XSS_PAGE,
       'error/page.js': ERROR_PAGE,
       'error-500/page.js': ERROR_500_PAGE,
@@ -308,7 +317,7 @@ describe('createPageHandler', () => {
 
     expect(response.status).toBe(404);
     expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(await response.text()).toContain('Страница не найдена');
+    expect(await response.text()).toContain('NF:/unknown');
   });
 
   it('отдаёт 400 без внутренностей при ошибке validate', async () => {

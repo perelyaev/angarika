@@ -17,6 +17,7 @@ export type {
   PageDataContext,
   PageDebugInfo,
   PageErrorProps,
+  PageNotFoundProps,
   PageHandler,
   PageHandlerContext,
   PageHandlerInput,

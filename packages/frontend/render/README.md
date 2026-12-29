@@ -229,6 +229,8 @@ serves stale-while-revalidate; `Cookie`/`Authorization` bypass it.
 `error.tsx` is supported as a nearest error boundary; `loading.tsx` is not
 (no streaming). No hydration/client bundle, no Suspense, layout data, RSC or
 Server Actions.
+A root `not-found.tsx` renders unknown paths with status 404; `notFound`
+option wins when set.
 Layouts are markup-only chains. One React render per request; data caching is
 `data()`'s responsibility.
 

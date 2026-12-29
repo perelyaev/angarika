@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.28.0] - 2026-12-29
+
+### feat
+
+- **render**: корневой `not-found.tsx` — 404-страница по умолчанию для
+  путей вне IR: `{ pathname }`, root layout, `404`/`no-store`; опция
+  `notFound` имеет приоритет
+
+### docs
+
+- `not-found.tsx` в page-render, README и docs-site
+
 ## [3.27.0] - 2026-12-29
 
 ### feat

@@ -79,6 +79,9 @@ app/docs/getting-started/page.tsx   # страница
 - `error.tsx` — ближайший к странице error boundary: при ошибке рендера
   получает `{ error, reset }`, оборачивается в layout-цепочку и отдаётся с
   `500`/`no-store`; `reset` — заглушка, новый запрос рендерит заново;
+- корневой `not-found.tsx` — 404-страница по умолчанию для путей вне IR:
+  получает `{ pathname }`, рендерится в root layout с `404`/`no-store`;
+  опция `notFound` имеет приоритет;
 - build компилирует `layout.tsx` в зеркальный `layout.js` рядом с `page.js`;
 - **корневой layout владеет документом**: возвращает `<html>`, `<head>`,
   `<body>`; handler добавляет `<!doctype html>`, потому что React не умеет

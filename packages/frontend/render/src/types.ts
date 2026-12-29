@@ -78,6 +78,11 @@ export interface PageErrorProps {
   readonly reset: () => void;
 }
 
+/** Props корневого `not-found.tsx`. */
+export interface PageNotFoundProps {
+  readonly pathname: string;
+}
+
 /** Минимальная форма собранного layout-модуля. */
 export interface PageLayoutModule {
   readonly default: (props: PageLayoutProps) => ReactNode;
