@@ -44,6 +44,9 @@ export const cache = 'force-cache'; // или 'no-store' (дефолт)
   ReactNode;
 - `validate` — Standard Schema для сырых `params`/`query`;
 - `cache` — только `no-store`/`force-cache`; `revalidate` — ISR в секундах;
+- `metadata` — `{ title?, description?, robots? }`; `generateMetadata(ctx)` —
+  динамические метаданные (таймаут `dataTimeoutMs`). Значения попадают в
+  `PageLayoutProps.metadata`, а без root layout — в `<title>`/`<meta name="description">`;
 - `route` — override пути, уже поддержан `route-scan`.
 
 `PageDataContext`:

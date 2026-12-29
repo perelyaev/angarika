@@ -2,6 +2,7 @@ import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { createElement, type ComponentType, type ReactElement } from 'react';
 import { PageBuildError } from './errors.js';
+import { resolveMetadata } from './metadata.js';
 import { createReactRenderer } from './renderer.js';
 import type {
   LoadedPageModule,
@@ -9,6 +10,7 @@ import type {
   PageDataContext,
   PageLayoutModule,
   PageLayoutProps,
+  PageMetadata,
   PageModule,
   PageRenderer,
   PageSourceRoute,
@@ -155,13 +157,23 @@ async function renderStaticPage(options: RenderStaticPageOptions): Promise<Stati
   });
 
   const request = new Request(new URL(pathname, options.origin));
-  let element = markdown
-    ? createElement('div', { dangerouslySetInnerHTML: { __html: module.html } })
-    : await reactPageElement(module, request, dataTimeoutMs, params);
+  let element: ReactElement;
+  let metadata: PageMetadata = {};
+  if (markdown) {
+    element = createElement('div', { dangerouslySetInnerHTML: { __html: module.html } });
+  } else {
+    const rendered = await reactPageElement(module, request, dataTimeoutMs, params);
+    element = rendered.element;
+    metadata = rendered.metadata;
+  }
 
   for (const layout of [...layouts].reverse()) {
     const layoutModule = await loadLayoutModule(layout.outputPath, layout.relative, cache);
-    const props: PageLayoutProps = { children: element, pathname };
+    const props: PageLayoutProps = {
+      children: element,
+      pathname,
+      ...(Object.keys(metadata).length === 0 ? {} : { metadata }),
+    };
     element = createElement(layoutModule.default as ComponentType<PageLayoutProps>, props);
   }
 
@@ -179,7 +191,7 @@ async function renderStaticPage(options: RenderStaticPageOptions): Promise<Stati
     if (htmlTags > 0) {
       throw new PageBuildError(`renderStaticPages: ${pathname}: <html> без корневого layout`);
     }
-    html = defaultShell(html, title ?? pageName(pathname));
+    html = defaultShell(html, metadata.title ?? title ?? pageName(pathname), metadata.description);
   }
 
   return { path: pathname, file: outputFile(pathname), html };
@@ -468,7 +480,7 @@ async function reactPageElement(
   request: Request,
   dataTimeoutMs: number,
   params: Record<string, string>,
-): Promise<ReactElement> {
+): Promise<{ readonly element: ReactElement; readonly metadata: PageMetadata }> {
   const pageModule = module as PageModule;
   const context: PageDataContext = {
     params,
@@ -479,6 +491,7 @@ async function reactPageElement(
   };
   const props =
     pageModule.data === undefined ? {} : await runData(pageModule.data, context, dataTimeoutMs);
+  const metadata = await resolveMetadata(pageModule, context, dataTimeoutMs);
 
   if (
     props !== undefined &&
@@ -487,10 +500,13 @@ async function reactPageElement(
     throw new TypeError('page data() должна вернуть объект props');
   }
 
-  return createElement(
-    pageModule.default as ComponentType<Record<string, unknown>>,
-    (props ?? {}) as Record<string, unknown>,
-  );
+  return {
+    element: createElement(
+      pageModule.default as ComponentType<Record<string, unknown>>,
+      (props ?? {}) as Record<string, unknown>,
+    ),
+    metadata,
+  };
 }
 
 /** `data()` с таймаутом: зависшая загрузка не подвешивает SSG. */
@@ -541,10 +557,14 @@ function withDoctype(html: string, htmlTags: number): string {
   return `<!doctype html>\n${html}`;
 }
 
-function defaultShell(body: string, title: string): string {
+function defaultShell(body: string, title: string, description?: string): string {
   return (
     '<!doctype html>\n<html><head><meta charset="utf-8">' +
-    `<title>${escapeHtml(title)}</title></head><body>${body}</body></html>`
+    `<title>${escapeHtml(title)}</title>` +
+    (description === undefined
+      ? ''
+      : `<meta name="description" content="${escapeHtml(description)}">`) +
+    `</head><body>${body}</body></html>`
   );
 }
 

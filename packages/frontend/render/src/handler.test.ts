@@ -19,6 +19,8 @@ const PAGES: readonly PageRoute[] = [
   { route: '/plain', file: 'app/plain/page.tsx' },
   { route: '/isr', file: 'app/isr/page.tsx' },
   { route: '/boom', file: 'app/boom/page.tsx' },
+  { route: '/meta', file: 'app/meta/page.tsx' },
+  { route: '/meta/:id', file: 'app/meta/[id]/page.tsx' },
   { route: '/missing', file: 'app/missing/page.tsx' },
   { route: '/bad-props', file: 'app/bad-props/page.tsx' },
 ];
@@ -138,6 +140,18 @@ export default function NotFound(props) {
 }
 `;
 
+const META_PAGE = `
+export const metadata = { title: 'Meta title', description: 'Meta desc' };
+export default function Page() { return null; }
+`;
+
+const GEN_META_PAGE = `
+export async function generateMetadata({ params }) {
+  return { title: 'M ' + params.id };
+}
+export default function Page() { return null; }
+`;
+
 const XSS_PAGE = `
 import { createElement } from 'react';
 
@@ -243,6 +257,8 @@ describe('createPageHandler', () => {
       'boom/page.js': BOOM_PAGE,
       'boom/error.js': BOOM_ERROR,
       'not-found.js': NOT_FOUND_PAGE,
+      'meta/page.js': META_PAGE,
+      'meta/[id]/page.js': GEN_META_PAGE,
       'xss/page.js': XSS_PAGE,
       'error/page.js': ERROR_PAGE,
       'error-500/page.js': ERROR_500_PAGE,
@@ -404,6 +420,15 @@ describe('createPageHandler', () => {
 
     expect(body).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(body).not.toContain('<script>');
+  });
+
+  it('отдаёт metadata и generateMetadata в default shell', async () => {
+    const staticBody = await (await handler(new Request('http://localhost/meta'))).text();
+    expect(staticBody).toContain('<title>Meta title</title>');
+    expect(staticBody).toContain('<meta name="description" content="Meta desc">');
+
+    const dynamicBody = await (await handler(new Request('http://localhost/meta/42'))).text();
+    expect(dynamicBody).toContain('<title>M 42</title>');
   });
 
   it('ставит no-store по умолчанию и public для force-cache', async () => {

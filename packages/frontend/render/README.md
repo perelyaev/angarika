@@ -231,6 +231,8 @@ serves stale-while-revalidate; `Cookie`/`Authorization` bypass it.
 Server Actions.
 A root `not-found.tsx` renders unknown paths with status 404; `notFound`
 option wins when set.
+Pages may export `metadata`/`generateMetadata`; the result is passed to layouts
+as `metadata` and used by the default shell (`<title>`, description).
 Layouts are markup-only chains. One React render per request; data caching is
 `data()`'s responsibility.
 

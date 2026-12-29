@@ -24,6 +24,7 @@ export type {
   PageHandlerResult,
   PageLayoutModule,
   PageLayoutProps,
+  PageMetadata,
   PageModule,
   PageRender,
   PageRenderer,

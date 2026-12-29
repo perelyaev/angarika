@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.29.0] - 2026-12-29
+
+### feat
+
+- **render**: `metadata`/`generateMetadata` для страниц: `title`,
+  `description`, `robots`; результат приходит в `PageLayoutProps.metadata`,
+  а без root layout используется в `<title>`/`<meta name="description">`;
+  `generateMetadata` ограничен `dataTimeoutMs` и работает в SSR и SSG
+
+### docs
+
+- metadata в page-render, README и docs-site
+
 ## [3.28.0] - 2026-12-29
 
 ### feat

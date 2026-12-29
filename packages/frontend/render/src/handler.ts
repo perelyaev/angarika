@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { HttpError, type RequestLike, type SchemaIssues } from '@angarika/core';
 import { createElement, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import { PageBuildError } from './errors.js';
+import { resolveMetadata } from './metadata.js';
 import { createReactRenderer } from './renderer.js';
 import type {
   CreatePageHandlerOptions,
@@ -20,6 +21,7 @@ import type {
   PageHandlerInput,
   PageLayoutModule,
   PageLayoutProps,
+  PageMetadata,
   PageModule,
   PageRenderer,
   PageRoute,
@@ -241,11 +243,17 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
 
     // Markdown — доверенный HTML из репозитория: sanitizer для
     // пользовательского контента остаётся отдельным тикетом.
-    let element = markdown
-      ? createElement('div', { dangerouslySetInnerHTML: { __html: module.html } })
-      : await reactPageElement(module, request, params, dataTimeoutMs);
+    let element: ReactElement;
+    let metadata: PageMetadata = {};
+    if (markdown) {
+      element = createElement('div', { dangerouslySetInnerHTML: { __html: module.html } });
+    } else {
+      const rendered = await reactPageElement(module, request, params, dataTimeoutMs);
+      element = rendered.element;
+      metadata = rendered.metadata;
+    }
 
-    element = await wrapInLayouts(element, layouts, pathname, moduleCache);
+    element = await wrapInLayouts(element, layouts, pathname, moduleCache, metadata);
 
     let html = await render(element);
     const htmlTags = countHtmlTags(html);
@@ -257,7 +265,11 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
       html = withDoctype(html, htmlTags);
     } else {
       if (htmlTags > 0) throw new PageBuildError(NESTED_HTML_WITHOUT_ROOT);
-      html = defaultShell(html, title ?? pageName(pathname));
+      html = defaultShell(
+        html,
+        metadata.title ?? title ?? pageName(pathname),
+        metadata.description,
+      );
     }
 
     const cache = allowCache && !markdown ? module.cache : undefined;
@@ -501,12 +513,20 @@ async function reactPageElement(
   request: Request,
   params: Record<string, string>,
   dataTimeoutMs: number,
-): Promise<ReactElement> {
+): Promise<{ readonly element: ReactElement; readonly metadata: PageMetadata }> {
   const pageModule = module as PageModule;
   const context = await buildContext(request, params, pageModule.validate);
   const props = await loadProps(pageModule, context, dataTimeoutMs, request.signal);
+  const metadata = await resolveMetadata(
+    pageModule,
+    { ...context, signal: request.signal },
+    dataTimeoutMs,
+  );
 
-  return createElement(pageModule.default as ComponentType<Record<string, unknown>>, props);
+  return {
+    element: createElement(pageModule.default as ComponentType<Record<string, unknown>>, props),
+    metadata,
+  };
 }
 
 /**
@@ -518,6 +538,7 @@ async function wrapInLayouts(
   layouts: readonly ResolvedLayout[],
   pathname: string,
   cache: Map<string, CachedModule>,
+  metadata?: PageMetadata,
 ): Promise<ReactElement> {
   let element = page;
 
@@ -526,7 +547,11 @@ async function wrapInLayouts(
     if (layout === undefined) continue;
 
     const module = await loadLayoutModule(layout, cache);
-    const props: PageLayoutProps = { children: element, pathname };
+    const props: PageLayoutProps = {
+      children: element,
+      pathname,
+      ...(metadata === undefined ? {} : { metadata }),
+    };
     element = createElement(module.default as ComponentType<PageLayoutProps>, props);
   }
 
@@ -596,10 +621,14 @@ function withDoctype(html: string, htmlTags: number): string {
 }
 
 /** Минимальная оболочка, если корневого layout нет: doctype + escaped title. */
-function defaultShell(body: string, title: string): string {
+function defaultShell(body: string, title: string, description?: string): string {
   return (
     '<!doctype html>\n<html><head><meta charset="utf-8">' +
-    `<title>${escapeHtml(title)}</title></head><body>${body}</body></html>`
+    `<title>${escapeHtml(title)}</title>` +
+    (description === undefined
+      ? ''
+      : `<meta name="description" content="${escapeHtml(description)}">`) +
+    `</head><body>${body}</body></html>`
   );
 }
 

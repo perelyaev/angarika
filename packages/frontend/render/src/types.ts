@@ -58,6 +58,16 @@ export interface PageModule {
    */
   readonly generateStaticParams?: () =>
     readonly Record<string, string>[] | Promise<readonly Record<string, string>[]>;
+  /** Статические метаданные страницы. */
+  readonly metadata?: PageMetadata;
+  /** Динамические метаданные; вызываются после контекста params/query. */
+  readonly generateMetadata?: (context: PageDataContext) => PageMetadata | Promise<PageMetadata>;
+}
+
+export interface PageMetadata {
+  readonly title?: string;
+  readonly description?: string;
+  readonly robots?: string;
 }
 
 /**
@@ -70,6 +80,7 @@ export interface PageModule {
 export interface PageLayoutProps {
   readonly children?: ReactNode;
   readonly pathname: string;
+  readonly metadata?: PageMetadata;
 }
 
 /** Props `error.tsx`: минимальный Error без стека и reset-заглушка. */
