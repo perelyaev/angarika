@@ -70,6 +70,20 @@ interface PreviewResult {
   readonly expiresAt: string;
 }
 
+interface PagePublication {
+  readonly id: number;
+  readonly createdAt: string;
+  readonly createdBy: string;
+  readonly note?: string;
+  readonly contentRevisionId: number;
+  readonly blocksRevisionId: number;
+}
+
+type PageListState =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'error'; readonly message: string }
+  | { readonly kind: 'ready'; readonly items: readonly PagePublication[] };
+
 type PanelState =
   | { readonly kind: 'loading' }
   | { readonly kind: 'error'; readonly message: string }
@@ -89,6 +103,7 @@ interface Notice {
 }
 
 const HISTORY_LIMIT = 20;
+const PAGE_HISTORY_LIMIT = 10;
 
 export function ContentPanel({
   client,
@@ -98,7 +113,16 @@ export function ContentPanel({
 }: ContentPanelProps): JSX.Element {
   const [state, setState] = useState<PanelState>({ kind: 'loading' });
   const [busy, setBusy] = useState<
-    'save' | 'publish' | 'preview' | 'page' | 'rollback' | 'cancel' | null
+    | 'save'
+    | 'publish'
+    | 'preview'
+    | 'page'
+    | 'rollback'
+    | 'cancel'
+    | 'pagePublish'
+    | 'pageList'
+    | 'pageRollback'
+    | null
   >(null);
   const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -106,6 +130,9 @@ export function ContentPanel({
   const [publishAt, setPublishAt] = useState('');
   const [rollbackCandidate, setRollbackCandidate] = useState<number | null>(null);
   const [compareRevisionId, setCompareRevisionId] = useState<number | null>(null);
+  const [pageState, setPageState] = useState<PageListState>({ kind: 'idle' });
+  const [pageRollback, setPageRollback] = useState<number | null>(null);
+  const pageListCommand = panel.page?.list;
 
   const load = useCallback(async (): Promise<void> => {
     setState({ kind: 'loading' });
@@ -113,6 +140,7 @@ export function ContentPanel({
     setNotice(null);
     setRollbackCandidate(null);
     setCompareRevisionId(null);
+    setPageRollback(null);
     try {
       const [content, history] = await Promise.all([
         client.runCommand<SiteContentState>(panel.commands.read, {}),
@@ -128,6 +156,19 @@ export function ContentPanel({
         savedForm: form,
         history,
       });
+      if (pageListCommand !== undefined) {
+        try {
+          const items = await client.runCommand<readonly PagePublication[]>(pageListCommand, {
+            limit: PAGE_HISTORY_LIMIT,
+          });
+          setPageState({ kind: 'ready', items });
+        } catch {
+          setPageState({
+            kind: 'error',
+            message: 'История публикаций страницы недоступна.',
+          });
+        }
+      }
     } catch (error) {
       if (isSessionError(error)) {
         onSessionExpired();
@@ -135,7 +176,14 @@ export function ContentPanel({
       }
       setState({ kind: 'error', message: errorMessage(error) });
     }
-  }, [client, onSessionExpired, panel.commands.history, panel.commands.read, panel.fields]);
+  }, [
+    client,
+    onSessionExpired,
+    pageListCommand,
+    panel.commands.history,
+    panel.commands.read,
+    panel.fields,
+  ]);
 
   useEffect(() => {
     void load();
@@ -404,6 +452,77 @@ export function ContentPanel({
     }
   }
 
+  async function refreshPageList(): Promise<void> {
+    const command = panel.page?.list;
+    if (command === undefined) return;
+    setBusy('pageList');
+    try {
+      const items = await client.runCommand<readonly PagePublication[]>(command, {
+        limit: PAGE_HISTORY_LIMIT,
+      });
+      setPageState({ kind: 'ready', items });
+    } catch (error) {
+      setPageState({ kind: 'error', message: errorMessage(error) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handlePagePublish(): Promise<void> {
+    const page = panel.page;
+    if (busy !== null || page === undefined || state.kind !== 'ready') return;
+    setBusy('pagePublish');
+    setNotice(null);
+    setFieldErrors({});
+    try {
+      if (JSON.stringify(state.form) !== JSON.stringify(state.savedForm)) {
+        const saved = await saveDraftFromForm(state);
+        if (saved === null) return;
+      }
+      const note = comment.trim();
+      const result = await client.runCommand<{ readonly publication: PagePublication }>(
+        page.publish,
+        note === '' ? {} : { note },
+      );
+      await refreshPageList();
+      const history = await refreshHistory();
+      if (history !== null) {
+        setState((previous) => (previous.kind === 'ready' ? { ...previous, history } : previous));
+      }
+      setNotice({
+        variant: 'success',
+        title: 'Страница опубликована',
+        message: `Публикация #${String(result.publication.id)}: тексты и секции вышли вместе.`,
+      });
+    } catch (error) {
+      handleError(error);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handlePageRollback(): Promise<void> {
+    const page = panel.page;
+    if (busy !== null || page === undefined || pageRollback === null) return;
+    const publicationId = pageRollback;
+    setBusy('pageRollback');
+    setNotice(null);
+    try {
+      await client.runCommand(page.rollback, { publicationId });
+      await load();
+      setPageRollback(null);
+      setNotice({
+        variant: 'success',
+        title: 'Страница откатена',
+        message: `Тексты и секции возвращены к публикации #${String(publicationId)}.`,
+      });
+    } catch (error) {
+      handleError(error);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function handleRollback(): Promise<void> {
     if (busy !== null || state.kind !== 'ready' || rollbackCandidate === null) return;
     const snapshot = state;
@@ -595,6 +714,122 @@ export function ContentPanel({
           </form>
         </CardContent>
       </Card>
+
+      {panel.page !== undefined && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Публикация страницы</CardTitle>
+            <CardDescription>
+              Тексты и секции выходят вместе; откат возвращает оба слоя к выбранной паре ревизий.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="console-stack">
+            <div className="console-actions">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => void handlePagePublish()}
+                disabled={working}
+              >
+                {busy === 'pagePublish' ? 'Публикация…' : 'Опубликовать страницу'}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void refreshPageList()}
+                disabled={working}
+              >
+                {busy === 'pageList' ? 'Загрузка…' : 'Обновить список'}
+              </Button>
+            </div>
+            {pageState.kind === 'error' && (
+              <Alert variant="error">
+                <AlertTitle>История публикаций недоступна</AlertTitle>
+                <AlertDescription>{pageState.message}</AlertDescription>
+              </Alert>
+            )}
+            {pageState.kind === 'ready' && pageState.items.length === 0 && (
+              <p className="console-help">
+                Страница ещё не публиковалась целиком — кнопка опубликует тексты вместе с секциями.
+              </p>
+            )}
+            {pageState.kind === 'ready' && pageState.items.length > 0 && (
+              <div className="console-table-wrap">
+                <table className="console-table">
+                  <thead>
+                    <tr>
+                      <th>Публикация</th>
+                      <th>Когда</th>
+                      <th>Кто</th>
+                      <th>Ревизии</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pageState.items.map((item) => (
+                      <tr key={item.id}>
+                        <td>
+                          #{item.id}
+                          {item.note === undefined ? null : (
+                            <div className="console-help">{item.note}</div>
+                          )}
+                        </td>
+                        <td>{formatDateTime(item.createdAt)}</td>
+                        <td>{item.createdBy}</td>
+                        <td className="console-help">
+                          тексты #{item.contentRevisionId}, секции #{item.blocksRevisionId}
+                        </td>
+                        <td>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setPageRollback(item.id);
+                            }}
+                            disabled={working}
+                          >
+                            Откатить
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {pageRollback !== null && (
+              <Alert variant="warning">
+                <AlertTitle>Откатить страницу к публикации #{String(pageRollback)}?</AlertTitle>
+                <AlertDescription>
+                  Тексты и секции вернутся к этой паре ревизий. Черновики заменятся; несохранённые
+                  правки пропадут.
+                </AlertDescription>
+                <div className="console-alert-actions">
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => void handlePageRollback()}
+                    disabled={working}
+                  >
+                    {busy === 'pageRollback' ? 'Откат…' : 'Откатить'}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setPageRollback(null);
+                    }}
+                    disabled={working}
+                  >
+                    Отмена
+                  </Button>
+                </div>
+              </Alert>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

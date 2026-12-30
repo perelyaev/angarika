@@ -250,6 +250,15 @@ export interface AdminContentPanelDescriptor {
   readonly previewUrl?: string;
   /** Команда цельного предпросмотра страницы (все слои сразу). */
   readonly pagePreviewCommand?: string;
+  /**
+   * Публикация страницы целиком: тексты и секции одной парой ревизий.
+   * `list` возвращает историю, `rollback` принимает `{ publicationId }`.
+   */
+  readonly page?: {
+    readonly publish: string;
+    readonly list: string;
+    readonly rollback: string;
+  };
 }
 
 export interface AdminBlockFieldOption {

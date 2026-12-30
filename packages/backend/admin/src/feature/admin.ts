@@ -660,6 +660,15 @@ export class Admin {
     if (panel.kind === 'content' && panel.pagePreviewCommand?.trim() === '') {
       throw new TypeError(`Admin: content-панель ${panel.id}: пустая pagePreviewCommand`);
     }
+    if (panel.kind === 'content' && panel.page !== undefined) {
+      for (const commandId of [panel.page.publish, panel.page.list, panel.page.rollback]) {
+        if (commandId.trim() === '') {
+          throw new TypeError(
+            `Admin: content-панель ${panel.id}: пустая команда публикации страницы`,
+          );
+        }
+      }
+    }
     if (panel.kind === 'users') {
       if (panel.roles.length === 0) {
         throw new TypeError(`Admin: users-панель ${panel.id}: пустой список ролей`);
@@ -2507,6 +2516,9 @@ function panelCommandIds(panel: AdminPanelDescriptor): readonly string[] {
         panel.commands.history,
         panel.commands.preview,
         ...(panel.pagePreviewCommand === undefined ? [] : [panel.pagePreviewCommand]),
+        ...(panel.page === undefined
+          ? []
+          : [panel.page.publish, panel.page.list, panel.page.rollback]),
       ];
     case 'media':
       return [panel.commands.list, panel.commands.upload, panel.commands.delete];

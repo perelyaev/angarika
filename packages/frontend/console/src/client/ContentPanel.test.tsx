@@ -73,6 +73,15 @@ interface Revision {
   isScheduled: boolean;
 }
 
+interface PagePublication {
+  readonly id: number;
+  readonly createdAt: string;
+  readonly createdBy: string;
+  readonly note?: string;
+  readonly contentRevisionId: number;
+  readonly blocksRevisionId: number;
+}
+
 interface FakeContentBackend {
   readonly client: AdminClient;
   readonly requests: { id: string; body: Record<string, unknown> }[];
@@ -100,6 +109,8 @@ function createContentBackend(): FakeContentBackend {
   };
   const requests: { id: string; body: Record<string, unknown> }[] = [];
   let nextRevisionId = 1;
+  let nextPublicationId = 1;
+  const pagePublications: PagePublication[] = [];
   const at = '2026-12-23T12:00:00.000Z';
 
   const ok = (data: unknown): Response =>
@@ -142,6 +153,26 @@ function createContentBackend(): FakeContentBackend {
     requests.push({ id, body });
 
     if (id === 'content.read') return ok(snapshot());
+    if (id === 'site.publications') return ok([...pagePublications]);
+    if (id === 'site.publish') {
+      const note = typeof body.note === 'string' ? body.note : undefined;
+      const publication: PagePublication = {
+        id: nextPublicationId,
+        createdAt: at,
+        createdBy: 'owner',
+        ...(note === undefined ? {} : { note }),
+        contentRevisionId: state.published.revisionId ?? 0,
+        blocksRevisionId: nextPublicationId,
+      };
+      nextPublicationId += 1;
+      pagePublications.unshift(publication);
+      return ok({ publication });
+    }
+    if (id === 'site.rollback') {
+      const target = pagePublications[0];
+      if (target === undefined) return fail(404, 'not_found', 'Публикация не найдена');
+      return ok({ publication: target });
+    }
     if (id === 'content.history') return ok(state.revisions.map((revision) => ({ ...revision })));
     if (id === 'content.preview') {
       return ok({ token: 'preview-token', expiresAt: '2026-12-23T12:15:00.000Z' });
@@ -313,6 +344,32 @@ describe('ContentPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Сравнить' }));
     expect(await screen.findByText('Изменения при откате к ревизии #1')).toBeTruthy();
     expect(screen.getByText('Эта ревизия совпадает с опубликованной версией')).toBeTruthy();
+  });
+
+  it('публикует страницу целиком через page-команды', async () => {
+    const backend = createContentBackend();
+    render(
+      <ContentPanel
+        client={backend.client}
+        panel={{
+          ...panel,
+          page: {
+            publish: 'site.publish',
+            list: 'site.publications',
+            rollback: 'site.rollback',
+          },
+        }}
+        onSessionExpired={() => undefined}
+      />,
+    );
+
+    expect(await screen.findByText('Публикация страницы')).toBeTruthy();
+    expect(screen.getByText(/Страница ещё не публиковалась целиком/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Опубликовать страницу' }));
+    expect(await screen.findByText(/Публикация #1: тексты и секции вышли вместе/)).toBeTruthy();
+    expect(backend.requests.filter((request) => request.id === 'site.publish')).toHaveLength(1);
+    expect(await screen.findByText('#1')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Откатить' })).toBeTruthy();
   });
 
   it('показывает ошибку обязательного поля и откатывает старую ревизию через подтверждение', async () => {
