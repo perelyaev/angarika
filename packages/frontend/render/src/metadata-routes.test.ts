@@ -49,4 +49,14 @@ describe('metadata routes', () => {
       /управляющие/u,
     );
   });
+
+  it('ограничивает размер sitemap', () => {
+    const many = Array.from({ length: 50_001 }, (_, index) => ({
+      url: `https://example.com/${String(index)}`,
+    }));
+    expect(() => renderSitemap(many)).toThrow(/50 000/u);
+    expect(() => renderSitemap([{ url: `https://example.com/${'a'.repeat(2_050)}` }])).toThrow(
+      /2048/u,
+    );
+  });
 });

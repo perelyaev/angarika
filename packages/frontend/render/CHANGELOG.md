@@ -1,5 +1,11 @@
 # @angarika/render
 
+## 3.36.1
+
+### Patch Changes
+
+- `sitemap.ts`: лимиты спецификации — 50 000 URL на файл и 2048 байт на `<loc>`.
+
 ## 3.36.0
 
 ### Minor Changes

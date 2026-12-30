@@ -257,7 +257,8 @@ export default () => ({
 
 `<loc>` обязан быть абсолютным `http(s)` URL; control-символы в robots
 запрещены. Ответы отдаются с `Cache-Control: public, max-age=0,
-must-revalidate`; отключить маршруты — `metadataRoutes: false`.
+must-revalidate`; отключить маршруты — `metadataRoutes: false`. Лимиты:
+50 000 URL на файл и 2048 байт на `<loc>`.
 
 `route.ts` экспортирует HTTP-методы `(request: RequestLike, ctx: Context) =>
 Response|unknown`. `request` — `RequestLike` (в fast-режиме Node это не web

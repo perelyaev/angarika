@@ -68,6 +68,9 @@ function robotsRules(value: Robots['rules']): RobotsRule[] {
 }
 
 export function renderSitemap(entries: Sitemap): string {
+  if (entries.length > 50_000) {
+    throw new PageBuildError('sitemap: максимум 50 000 URL на файл');
+  }
   const lines = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
@@ -80,6 +83,9 @@ export function renderSitemap(entries: Sitemap): string {
     const entry = raw as SitemapEntry;
     if (typeof entry.url !== 'string' || entry.url.trim() === '') {
       throw new PageBuildError('sitemap: url должен быть непустой строкой');
+    }
+    if (Buffer.byteLength(entry.url, 'utf8') > 2_048) {
+      throw new PageBuildError('sitemap: url длиннее 2048 байт');
     }
     let parsed: URL;
     try {

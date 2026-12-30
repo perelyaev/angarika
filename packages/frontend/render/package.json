@@ -1,6 +1,6 @@
 {
   "name": "@angarika/render",
-  "version": "3.36.0",
+  "version": "3.36.1",
   "private": false,
   "description": "SSR-рендер страниц Angarika: createPageHandler, layouts, markdown и сборка app/ через esbuild/marked",
   "license": "MIT",
