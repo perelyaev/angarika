@@ -33,6 +33,13 @@ import '@angarika/ui/ui.css';
 | Separator                | `Separator`                                                                                                                    |
 | Skeleton                 | `Skeleton`                                                                                                                     |
 | Spinner                  | `Spinner`                                                                                                                      |
+| Table                    | `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableHead`, `TableCell`, `TableCaption`                       |
+| Tabs                     | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent`                                                                               |
+| Checkbox / Switch        | `Checkbox`, `Switch`                                                                                                           |
+| Avatar                   | `Avatar`, `AvatarImage`, `AvatarFallback`                                                                                      |
+| Progress                 | `Progress`                                                                                                                     |
+| Tooltip                  | `Tooltip`, `TooltipTrigger`, `TooltipContent`                                                                                  |
+| Sheet                    | `Sheet`, `SheetTrigger`, `SheetContent`, `SheetHeader`, `SheetTitle`, `SheetDescription`, `SheetFooter`, `SheetClose`          |
 | Dialog                   | `Dialog`, `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogClose`  |
 | DropdownMenu             | `DropdownMenu`, `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem`, `DropdownMenuLabel`, `DropdownMenuSeparator` |
 | Toast                    | `ToastProvider`, `useToast`, `ToastOptions`                                                                                    |

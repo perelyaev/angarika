@@ -10,7 +10,8 @@ runtime-зависимостей (только React).
 - `index.ts` — barrel-экспорт;
 - компоненты — `button`, `input`, `textarea`, `label`, `card`, `badge`,
   `alert`, `separator`, `skeleton`, `spinner`, `dialog`, `dropdown`, `toast`,
-  `form`;
+  `form`, `table`, `tabs`, `checkbox`, `switch`, `avatar`, `progress`,
+  `tooltip`, `sheet`;
 - `cn.ts` — склейка классов.
 
 ## Использование

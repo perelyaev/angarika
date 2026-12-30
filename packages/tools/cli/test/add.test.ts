@@ -279,16 +279,18 @@ describe('add ui', () => {
     expect(result.code).toBe(0);
     expect(result.stderr).toBe('');
     expect(result.stdout).toContain('added ui →');
-    expect(result.stdout).toContain('18 файлов');
+    expect(result.stdout).toContain('26 файлов');
 
     const files = await readdir(join(directory, 'web', 'src', 'components', 'ui'));
     expect(files.sort()).toEqual(
       [
         'README.md',
         'alert.tsx',
+        'avatar.tsx',
         'badge.tsx',
         'button.tsx',
         'card.tsx',
+        'checkbox.tsx',
         'cn.ts',
         'dialog.tsx',
         'dropdown.tsx',
@@ -296,11 +298,17 @@ describe('add ui', () => {
         'index.ts',
         'input.tsx',
         'label.tsx',
+        'progress.tsx',
         'separator.tsx',
+        'sheet.tsx',
         'skeleton.tsx',
         'spinner.tsx',
+        'switch.tsx',
+        'table.tsx',
+        'tabs.tsx',
         'textarea.tsx',
         'toast.tsx',
+        'tooltip.tsx',
         'ui.css',
       ].sort(),
     );
@@ -368,7 +376,7 @@ describe('add ui', () => {
     expect(payload.command).toBe('add');
     expect(payload.target).toBe('ui');
     expect(payload.dryRun).toBe(true);
-    expect(payload.files).toHaveLength(18);
+    expect(payload.files).toHaveLength(26);
     expect(payload.files.every((file) => file.action === 'create')).toBe(true);
     expect(await pathExists(directory, join('web', 'src', 'components', 'ui', 'button.tsx'))).toBe(
       false,

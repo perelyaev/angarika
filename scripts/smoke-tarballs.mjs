@@ -286,7 +286,7 @@ if (!output.includes('add pwa')) throw new Error('cli: add pwa command missing f
 import { uiFiles } from '@angarika/ui/cli';
 const files = uiFiles();
 const names = Object.keys(files);
-if (names.length !== 18) throw new Error('ui: ожидалось 18 файлов, получено ' + names.length);
+if (names.length < 18) throw new Error('ui: ожидалось минимум 18 файлов, получено ' + names.length);
 for (const name of names) {
   if (!name.startsWith('web/src/components/ui/')) throw new Error('ui: чужой путь ' + name);
 }

@@ -26,6 +26,41 @@ export { Separator, type SeparatorProps } from './separator.js';
 export { Skeleton, type SkeletonProps } from './skeleton.js';
 export { Spinner, type SpinnerProps } from './spinner.js';
 export {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './table.js';
+export {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  type TabsContentProps,
+  type TabsProps,
+  type TabsTriggerProps,
+} from './tabs.js';
+export { Checkbox, type CheckboxProps } from './checkbox.js';
+export { Switch, type SwitchProps } from './switch.js';
+export { Avatar, AvatarFallback, AvatarImage, type AvatarImageProps } from './avatar.js';
+export { Progress, type ProgressProps } from './progress.js';
+export { Tooltip, TooltipContent, TooltipTrigger } from './tooltip.js';
+export {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+  type SheetProps,
+} from './sheet.js';
+export {
   Dialog,
   DialogClose,
   DialogContent,
