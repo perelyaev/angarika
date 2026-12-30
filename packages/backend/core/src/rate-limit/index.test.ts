@@ -150,6 +150,37 @@ describe('MemoryRateLimit', () => {
       allowed: false,
     });
   });
+
+  it('fail-closed переполнения виден и через peek, и снимается по окну', async () => {
+    let now = 1_000;
+    const limiter = createMemoryRateLimit({
+      maxKeys: 1,
+      protectBlocked: true,
+      now: () => now,
+    });
+    await limiter.consume('blocked', { limit: 1, windowMs: 1_000 });
+    await limiter.consume('blocked', { limit: 1, windowMs: 1_000 });
+    await expect(limiter.consume('flood', { limit: 1, windowMs: 1_000 })).resolves.toMatchObject({
+      allowed: false,
+    });
+
+    // Ключа flood нет в Map, но peek обязан вернуть отказ: иначе обход через
+    // «проверить, потом зайти с верным паролем».
+    await expect(limiter.peek('flood', { limit: 1, windowMs: 1_000 })).resolves.toEqual({
+      allowed: false,
+      remaining: 0,
+      resetAt: 2_000,
+    });
+
+    now = 2_001;
+    await expect(limiter.peek('flood', { limit: 1, windowMs: 1_000 })).resolves.toMatchObject({
+      allowed: true,
+      remaining: 1,
+    });
+    await expect(limiter.consume('flood', { limit: 1, windowMs: 1_000 })).resolves.toMatchObject({
+      allowed: true,
+    });
+  });
 });
 
 describe('rateLimit middleware', () => {

@@ -2361,7 +2361,9 @@ export class Admin {
       windowMs: this.#rateWindowMs,
     });
     if (result.allowed) return 0;
-    return Math.max(0, result.resetAt - this.#now().getTime());
+    // Минимум 1 мс: у порта могут быть свои часы (Redis TIME, внешний stub),
+    // и «заблокировано, но resetAt в прошлом» не должно открывать вход.
+    return Math.max(1, result.resetAt - this.#now().getTime());
   }
 
   /** Неудачная попытка: счётчик ключа растёт, отказ не сбрасывает окно. */

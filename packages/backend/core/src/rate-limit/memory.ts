@@ -31,6 +31,8 @@ export class MemoryRateLimit implements RateLimitPort {
   readonly #protectBlocked: boolean;
   readonly #now: () => number;
   #calls = 0;
+  /** До какого времени новые ключи получают fail-closed отказ (protectBlocked). */
+  #overflowUntil = 0;
   #sweepCursor: Iterator<[string, Bucket]> | null = null;
 
   constructor(options: MemoryRateLimitOptions = {}) {
@@ -60,12 +62,13 @@ export class MemoryRateLimit implements RateLimitPort {
     let bucket = this.#buckets.get(key);
 
     if (bucket === undefined) {
-      const overflow = this.#makeRoom();
+      const overflow = this.#makeRoom(now);
       if (overflow) {
+        this.#overflowUntil = Math.max(this.#overflowUntil, now + options.windowMs);
         return Promise.resolve({
           allowed: false,
           remaining: 0,
-          resetAt: now + options.windowMs,
+          resetAt: this.#overflowUntil,
         });
       }
       bucket = { count: 0, limit: options.limit, resetAt: now + options.windowMs };
@@ -113,6 +116,15 @@ export class MemoryRateLimit implements RateLimitPort {
     if (invalid !== null) return Promise.reject(invalid);
 
     const now = this.#now();
+    if (now < this.#overflowUntil) {
+      // Все ключи были заблокированы: проверка нового ключа не должна
+      // выглядеть «чистой», иначе fail-closed обходился бы через peek.
+      return Promise.resolve({
+        allowed: false,
+        remaining: 0,
+        resetAt: this.#overflowUntil,
+      });
+    }
     const bucket = this.#buckets.get(key);
     if (bucket === undefined || now >= bucket.resetAt) {
       // Чтение не создаёт bucket: иначе «проверка» сама раздувала бы Map.
@@ -167,12 +179,19 @@ export class MemoryRateLimit implements RateLimitPort {
    * Не делает sweep: O(n) на каждый новый ключ — усилитель под атакой;
    * каденс-sweep уже выполняется в consume.
    */
-  #makeRoom(): boolean {
+  #makeRoom(now: number): boolean {
     if (this.#buckets.size < this.#maxKeys) return false;
     if (!this.#protectBlocked) {
       const oldest = this.#buckets.keys().next().value;
       if (oldest !== undefined) this.#buckets.delete(oldest);
       return false;
+    }
+    // Истёкшее окно — уже не блокировка: его можно освободить первым.
+    for (const [candidate, bucket] of this.#buckets) {
+      if (now >= bucket.resetAt) {
+        this.#buckets.delete(candidate);
+        return false;
+      }
     }
     // Заблокированные ключи не вытесняем: иначе флуд новыми ключами снимал
     // бы выставленную блокировку. Если все заблокированы — fail-closed.

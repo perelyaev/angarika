@@ -294,6 +294,22 @@ describe('контракт: защита от перебора', () => {
     expect(calls).toEqual([]);
   });
 
+  it('блокировка с resetAt в прошлом не открывает вход (свои часы у порта)', async () => {
+    const limiter: RateLimitPort = {
+      consume: () => Promise.resolve({ allowed: true, remaining: 0, resetAt: Date.now() }),
+      // Redis TIME или внешний сервис могут отдать resetAt раньше локальных
+      // часов; это не повод пускать запрос к scrypt.
+      peek: () => Promise.resolve({ allowed: false, remaining: 0, resetAt: Date.now() - 60_000 }),
+      reset: () => Promise.resolve(),
+    };
+    const { app } = await start({ rateLimiter: limiter });
+    const response = await app.fetch(
+      call('/api/session', { method: 'POST', origin: ORIGIN, body: { password: PASSWORD } }),
+    );
+    await expectError(response, 429, 'rate_limited');
+    expect(Number(response.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
+  });
+
   it('429 несёт Retry-After, код rate_limited и не выдаёт cookie', async () => {
     let now = new Date('2026-12-23T12:00:00.000Z');
     const { app } = await start({
