@@ -45,7 +45,7 @@
     "esbuild": ">=0.20 <1",
     "react": ">=18.2 <20",
     "react-dom": ">=18.2 <20",
-    "@angarika/core": "^3.34.0"
+    "@angarika/core": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

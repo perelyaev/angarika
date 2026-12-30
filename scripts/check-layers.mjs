@@ -191,7 +191,7 @@ for (const pkg of packages) {
     errors.push(`${name}: @angarika/core должен быть peerDependency, а не dependency`);
   }
   if (CORE_BOUND.has(name)) {
-    if (peers['@angarika/core'] !== CORE_RANGE) {
+    if (peers['@angarika/core'] !== CORE_RANGE && peers['@angarika/core'] !== 'workspace:^') {
       errors.push(`${name}: peerDependencies['@angarika/core'] должен быть ${CORE_RANGE}`);
     }
     if (manifest.peerDependenciesMeta?.['@angarika/core']?.optional === true) {
@@ -202,7 +202,7 @@ for (const pkg of packages) {
     }
   }
   if (name === '@angarika/db') {
-    if (peers['@angarika/core'] !== CORE_RANGE) {
+    if (peers['@angarika/core'] !== CORE_RANGE && peers['@angarika/core'] !== 'workspace:^') {
       errors.push(`${name}: peerDependencies['@angarika/core'] должен быть ${CORE_RANGE}`);
     }
     if (manifest.peerDependenciesMeta?.['@angarika/core']?.optional !== true) {

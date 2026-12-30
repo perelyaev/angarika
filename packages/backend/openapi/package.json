@@ -25,7 +25,7 @@
   },
   "dependencies": {},
   "peerDependencies": {
-    "@angarika/core": "^3.34.0"
+    "@angarika/core": "workspace:^"
   },
   "devDependencies": {
     "ajv": "^8.17.1",

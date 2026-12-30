@@ -30,7 +30,7 @@
   },
   "dependencies": {},
   "peerDependencies": {
-    "@angarika/core": "^3.34.0"
+    "@angarika/core": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

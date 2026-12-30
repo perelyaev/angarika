@@ -29,7 +29,7 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@angarika/core": "^3.34.0"
+    "@angarika/core": "workspace:^"
   },
   "devDependencies": {
     "@angarika/core": "workspace:^",

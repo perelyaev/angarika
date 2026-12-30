@@ -34,7 +34,7 @@
   },
   "dependencies": {},
   "peerDependencies": {
-    "@angarika/core": "^3.34.0"
+    "@angarika/core": "workspace:^"
   },
   "peerDependenciesMeta": {
     "@angarika/core": {
