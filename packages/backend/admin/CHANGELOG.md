@@ -4,6 +4,5 @@
 
 ### Minor Changes
 
-- Публикация целых страниц из консоли: `AdminContentPanelDescriptor.page`
-  (`publish`/`list`/`rollback`), парные ревизии и карточка управления в
-  `@angarika/console`.
+- `AdminContentPanelDescriptor.page` (`publish`/`list`/`rollback`):
+  контракт публикации страницы целиком и валидация command id в wiring.
