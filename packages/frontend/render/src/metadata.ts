@@ -20,6 +20,18 @@ export function normalizeMetadata(value: unknown): PageMetadata {
   return metadata;
 }
 
+/** Позднее значение перекрывает раннее (root layout → leaf → page). */
+export function mergeMetadata(...values: readonly (PageMetadata | undefined)[]): PageMetadata {
+  const result: { title?: string; description?: string; robots?: string } = {};
+  for (const value of values) {
+    if (value === undefined) continue;
+    if (value.title !== undefined) result.title = value.title;
+    if (value.description !== undefined) result.description = value.description;
+    if (value.robots !== undefined) result.robots = value.robots;
+  }
+  return result;
+}
+
 export async function resolveMetadata(
   module: PageModule,
   context: PageDataContext,

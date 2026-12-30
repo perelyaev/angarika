@@ -982,7 +982,7 @@
     "@angarika/islands": "0b22a488944ee7a628ac3d948cc9df6bf55e9ce3dcb7852f97cd039adb37c8c6",
     "@angarika/pwa": "d733efbfb24fbe6db86e245e2d1e06460a142aa45272528ff85186e6511a039f",
     "@angarika/react": "42d9939bd5a57201686730110cf6c1d45531c4fbb4f0f31378d50881fe4ff054",
-    "@angarika/render": "44c54edf0b6341f72aee26911ddbd0b43c56873806805ae7312db26f96a8f38d",
+    "@angarika/render": "68f03c3ca7a0e9302fa0963b091b259a77e617728acd8ed50677319d394809dc",
     "@angarika/ui": "e720ba3e3e0532fd9a52e77a9cd0e20c26ddcb3828d2633341d01042123950fe",
     "@angarika/approuter": "4a489ec293821d4991d17471e1396ec4faa5d8817945330df24935ccae95864f",
     "@angarika/cli": "0a7ebcfdcc5cad8516fd6a84c190bea22ec287f7c486227f663c6e9abdfcec7c"

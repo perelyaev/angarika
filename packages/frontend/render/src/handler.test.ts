@@ -515,6 +515,30 @@ describe('createPageHandler', () => {
     expect(dynamicBody).toContain('<title>M 42</title>');
   });
 
+  it('layout metadata задаёт defaults, page metadata перекрывает', async () => {
+    const dir = await mkdtemp(join(tempRoot, 'layout-meta-'));
+    await writeFileTree(dir, {
+      'layout-meta/layout.js':
+        "import { createElement } from 'react';" +
+        "export const metadata = { title: 'Layout T', description: 'Layout D' };" +
+        "export default function Layout({ children }) { return createElement('div', null, children); }\n",
+      'layout-meta/page.js':
+        "import { createElement } from 'react';" +
+        "export const metadata = { title: 'Page T' };" +
+        "export default function Page() { return createElement('p', null, 'page'); }\n",
+    });
+
+    const layoutHandler = createPageHandler({
+      root: join(tempRoot, 'app'),
+      buildDir: dir,
+      pages: [{ route: '/layout-meta', file: 'layout-meta/page.js' }],
+    });
+    const body = await (await layoutHandler(new Request('http://localhost/layout-meta'))).text();
+
+    expect(body).toContain('<title>Page T</title>');
+    expect(body).toContain('<meta name="description" content="Layout D">');
+  });
+
   it('ставит no-store по умолчанию и public для force-cache', async () => {
     const plain = await handler(new Request('http://localhost/plain'));
     const cached = await handler(new Request('http://localhost/cached'));

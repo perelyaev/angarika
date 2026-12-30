@@ -14,7 +14,7 @@ import {
 import * as ReactRuntime from 'react';
 import * as ReactDOMServer from 'react-dom/server';
 import { isNotFoundError, isRedirectError, PageBuildError } from './errors.js';
-import { resolveMetadata } from './metadata.js';
+import { mergeMetadata, normalizeMetadata, resolveMetadata } from './metadata.js';
 import { createReactRenderer } from './renderer.js';
 import { registerIsr } from './isr.js';
 import type {
@@ -265,6 +265,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
       metadata = rendered.metadata;
     }
 
+    metadata = mergeMetadata(await resolveLayoutMetadata(layouts, moduleCache), metadata);
     element = await wrapInLayouts(element, layouts, pathname, moduleCache, metadata);
 
     let html = await render(element);
@@ -330,7 +331,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
       request,
       signal: request.signal,
     };
-    const metadata = await resolveMetadata(module, context, dataTimeoutMs);
+    let metadata = await resolveMetadata(module, context, dataTimeoutMs);
 
     const dataPromise: Promise<Record<string, unknown>> = Promise.resolve()
       .then(() =>
@@ -376,6 +377,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
     };
 
     let element: ReactElement = createElement(Suspense, { fallback }, createElement(StreamedPage));
+    metadata = mergeMetadata(await resolveLayoutMetadata(layouts, moduleCache), metadata);
     element = await wrapInLayouts(element, layouts, pathname, moduleCache, metadata);
     if (layouts[0]?.relative !== ROOT_LAYOUT) {
       element = htmlShellElement(
@@ -1235,6 +1237,18 @@ async function loadLayoutModule(
   }
 
   return imported as unknown as PageLayoutModule;
+}
+
+async function resolveLayoutMetadata(
+  layouts: readonly ResolvedLayout[],
+  cache: Map<string, CachedModule>,
+): Promise<PageMetadata> {
+  let metadata: PageMetadata = {};
+  for (const layout of layouts) {
+    const module = await loadLayoutModule(layout, cache);
+    metadata = mergeMetadata(metadata, normalizeMetadata(module.metadata));
+  }
+  return metadata;
 }
 
 async function importModule(

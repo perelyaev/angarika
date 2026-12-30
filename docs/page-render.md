@@ -58,6 +58,8 @@ export async function data({ params }: PageDataContext) {
 - `metadata` — `{ title?, description?, robots? }`; `generateMetadata(ctx)` —
   динамические метаданные (таймаут `dataTimeoutMs`). Значения попадают в
   `PageLayoutProps.metadata`, а без root layout — в `<title>`/`<meta name="description">`;
+- `layout.tsx` может экспортировать `metadata`: это defaults для страниц
+  (root → leaf), `metadata`/`generateMetadata` страницы перекрывает их;
 - `notFound()` из `data()`/рендера отдаёт 404 через root `not-found.tsx`;
   `redirect(location, status?)` — 3xx (`303`/`307`/`308`, по умолчанию `307`)
   с `Location`; location кодируется, control-символы отклоняются;

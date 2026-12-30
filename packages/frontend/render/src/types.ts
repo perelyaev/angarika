@@ -99,6 +99,8 @@ export interface PageNotFoundProps {
 /** Минимальная форма собранного layout-модуля. */
 export interface PageLayoutModule {
   readonly default: (props: PageLayoutProps) => ReactNode;
+  /** Метаданные по умолчанию для страниц под этим layout. */
+  readonly metadata?: PageMetadata;
 }
 
 /**

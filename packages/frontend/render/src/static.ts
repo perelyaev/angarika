@@ -2,7 +2,7 @@ import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { createElement, type ComponentType, type ReactElement } from 'react';
 import { isNotFoundError, isRedirectError, PageBuildError } from './errors.js';
-import { resolveMetadata } from './metadata.js';
+import { mergeMetadata, normalizeMetadata, resolveMetadata } from './metadata.js';
 import { createReactRenderer } from './renderer.js';
 import type {
   LoadedPageModule,
@@ -177,6 +177,8 @@ async function renderStaticPage(options: RenderStaticPageOptions): Promise<Stati
     element = rendered.element;
     metadata = rendered.metadata;
   }
+
+  metadata = mergeMetadata(await resolveLayoutMetadata(layouts, cache), metadata);
 
   for (const layout of [...layouts].reverse()) {
     const layoutModule = await loadLayoutModule(layout.outputPath, layout.relative, cache);
@@ -461,6 +463,18 @@ async function loadLayoutModule(
   }
 
   return imported as unknown as PageLayoutModule;
+}
+
+async function resolveLayoutMetadata(
+  layouts: readonly { readonly outputPath: string; readonly relative: string }[],
+  cache: Map<string, Record<string, unknown>>,
+): Promise<PageMetadata> {
+  let metadata: PageMetadata = {};
+  for (const layout of layouts) {
+    const module = await loadLayoutModule(layout.outputPath, layout.relative, cache);
+    metadata = mergeMetadata(metadata, normalizeMetadata(module.metadata));
+  }
+  return metadata;
 }
 
 async function importModule(
