@@ -461,6 +461,8 @@ export interface AdminAuditEvent {
   readonly id: number;
   readonly at: string;
   readonly actorId: string;
+  /** Логин актора на момент записи: id может указывать на удалённого пользователя. */
+  readonly actorUsername?: string;
   readonly commandId: string;
   readonly requestId: string;
   readonly result: 'ok' | 'error';

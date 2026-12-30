@@ -113,7 +113,7 @@ describe('учётные данные владельца', () => {
     };
     migrated.close();
     expect(credentialRow?.password_hash).toBe(passwordHash);
-    expect(version.user_version).toBe(5);
+    expect(version.user_version).toBe(6);
 
     // Перезапуск без env-хеша: пароль берётся из базы.
     const second = createAdmin({ allowedOrigins: [ORIGIN], databasePath });
@@ -501,10 +501,10 @@ describe('миграция схемы', () => {
       readonly user_version?: number;
     };
     checked.close();
-    expect(version.user_version).toBe(5);
+    expect(version.user_version).toBe(6);
   });
 
-  it('переносит владельца, 2FA и резервные коды из базы v2 и доезжает до v5', () => {
+  it('переносит владельца, 2FA и резервные коды из базы v2 и доезжает до v6', () => {
     const dir = mkdtempSync(join(tmpdir(), 'angarika-admin-migrate-v2-'));
     const databasePath = join(dir, 'admin.sqlite');
     cleanup.push(() => {
@@ -579,7 +579,7 @@ describe('миграция схемы', () => {
     const recovery = checked.prepare('SELECT user_id FROM _angarika_admin_recovery_codes').get() as
       { readonly user_id?: string } | undefined;
     checked.close();
-    expect(version.user_version).toBe(5);
+    expect(version.user_version).toBe(6);
     expect(columns.map((column) => column.name)).toContain('totp_last_used_step');
     expect(recovery?.user_id).toBe('owner');
   });
@@ -1111,6 +1111,7 @@ describe('команды, CSRF и аудит', () => {
     expect(audit.items).toHaveLength(1);
     expect(audit.items[0]).toMatchObject({
       actorId: 'owner',
+      actorUsername: 'owner',
       commandId: 'notes.add',
       result: 'ok',
       details: { fields: ['text'] },
@@ -1407,6 +1408,7 @@ describe('AdminResource: журнал аудита', () => {
     expect(auditPanel.fields.map((field) => field.name)).toEqual([
       'at',
       'actorId',
+      'actorUsername',
       'commandId',
       'result',
       'errorCode',
@@ -2058,6 +2060,10 @@ describe('пользователи и роли', () => {
       }),
     );
     expect(canWrite.status).toBe(200);
+    const editorAudit = admin
+      .listAudit({ commandId: 'notes.write' })
+      .items.find((item) => item.actorId === editor.id);
+    expect(editorAudit?.actorUsername).toBe('editor');
 
     const cannotCreateUser = await app.fetch(
       request('/api/commands/users.create', {

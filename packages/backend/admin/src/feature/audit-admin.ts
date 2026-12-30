@@ -275,6 +275,7 @@ export function registerAuditAdmin(admin: Admin, options: AuditAdminOptions = {}
     fields: [
       { name: 'at', label: 'Время', type: 'datetime' },
       { name: 'actorId', label: 'Актор', type: 'code' },
+      { name: 'actorUsername', label: 'Пользователь', type: 'code' },
       { name: 'commandId', label: 'Команда', type: 'code' },
       {
         name: 'result',

@@ -165,9 +165,10 @@ import { registerAuditAdmin } from '@angarika/admin/feature';
 registerAuditAdmin(admin);
 ```
 
-Ресурс `audit` требует `audit.read`, отдаёт `at`, `actorId`, `commandId`,
-`result` (badge с подписями «успех»/«ошибка»), `errorCode`, `requestId`,
-`details` и фильтры `result` (select) и `commandId` (точное совпадение).
+Ресурс `audit` требует `audit.read`, отдаёт `at`, `actorId`, `actorUsername`
+(логин на момент записи), `commandId`, `result` (badge с подписями
+«успех»/«ошибка»), `errorCode`, `requestId`, `details` и фильтры `result`
+(select) и `commandId` (точное совпадение).
 Страницы идут по `nextCursor`; новые записи первыми. `admin.listAudit({ limit,
 before, result?, commandId? })` остаётся низкоуровневым доступом для тестов и
 будущих экранов. Консоль рисует такой ресурс универсальной таблицей с
@@ -221,8 +222,11 @@ URL вида `/preview?token=…&blocks=…`, а публичный сервер
 - SQLite-таблицы `_angarika_admin_sessions` и `_angarika_admin_audit` живут в
   `databasePath` (по умолчанию `:memory:`). Аудит пишется для каждой
   мутирующей команды: успех и отказ по capability, CSRF, валидации, конфликту
-  или internal error. Поля: `at`, `actorId`, `commandId`, `requestId`,
-  `result`, `errorCode?`, `details?`. `admin.listAudit({ limit?, before? })`
+  или internal error. Поля: `at`, `actorId`, `actorUsername?`, `commandId`,
+  `requestId`, `result`, `errorCode?`, `details?`. Логин пишется в событие,
+  поэтому журнал читается и после удаления учётки; для анонимных попыток
+  (неудачный вход) `actorUsername` отсутствует. Схема БД v6 добавляет колонку
+  аддитивно. `admin.listAudit({ limit?, before? })`
   отдаёт новые записи первыми (limit 1–100, по умолчанию 50), поддерживает
   фильтры `result`/`commandId`; журнал доступен как `AdminResource` `audit`.
 - `createAdminFeature()` владеет только lifecycle/маршрутами; `admin.close()`

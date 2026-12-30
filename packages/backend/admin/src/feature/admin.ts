@@ -143,6 +143,7 @@ interface AuditRow {
   readonly id: number;
   readonly at: string;
   readonly actor_id: string;
+  readonly actor_username: string | null;
   readonly command_id: string;
   readonly request_id: string;
   readonly result: string;
@@ -258,7 +259,7 @@ const DEFAULT_PASSWORD_MIN_LENGTH = 10;
 const MAX_PASSWORD_LENGTH = 1024;
 /** Как часто проверять пределы журнала при записи, не на каждом событии. */
 const AUDIT_PRUNE_EVERY = 50;
-const ADMIN_SCHEMA_VERSION = 5;
+const ADMIN_SCHEMA_VERSION = 6;
 const DEFAULT_OWNER_USERNAME = 'owner';
 const ROLE_CAPABILITIES: Readonly<Record<string, readonly string[]>> = {
   editor: [
@@ -495,8 +496,8 @@ export class Admin {
     );
     this.#stmtAuditInsert = this.#db.prepare(
       `INSERT INTO _angarika_admin_audit
-        (at, actor_id, command_id, request_id, result, error_code, details_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        (at, actor_id, actor_username, command_id, request_id, result, error_code, details_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     );
 
     this.registerPanel({
@@ -801,7 +802,7 @@ export class Admin {
     }
     const rows = this.#db
       .prepare(
-        `SELECT id, at, actor_id, command_id, request_id, result, error_code, details_json
+        `SELECT id, at, actor_id, actor_username, command_id, request_id, result, error_code, details_json
            FROM _angarika_admin_audit
            ${where.length === 0 ? '' : `WHERE ${where.join(' AND ')}`}
            ORDER BY id DESC LIMIT ?`,
@@ -1281,7 +1282,7 @@ export class Admin {
     }
     const rows = this.#db
       .prepare(
-        `SELECT id, at, actor_id, command_id, request_id, result, error_code, details_json
+        `SELECT id, at, actor_id, actor_username, command_id, request_id, result, error_code, details_json
            FROM _angarika_admin_audit
            ${where.length === 0 ? '' : `WHERE ${where.join(' AND ')}`}
            ORDER BY id ASC LIMIT ?`,
@@ -1508,6 +1509,7 @@ export class Admin {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         at TEXT NOT NULL,
         actor_id TEXT NOT NULL,
+        actor_username TEXT,
         command_id TEXT NOT NULL,
         request_id TEXT NOT NULL,
         result TEXT NOT NULL CHECK(result IN ('ok', 'error')),
@@ -1609,6 +1611,14 @@ export class Admin {
       // последний успешно принятый шаг времени.
       this.#transaction(() => {
         ensureColumn(this.#db, '_angarika_admin_users', 'totp_last_used_step', 'INTEGER');
+        this.#db.exec('PRAGMA user_version = 5');
+      });
+    }
+    if (version < 6) {
+      // v6: в аудите храним логин актора: id может остаться у удалённой учётки,
+      // журнал должен читаться через год без джойнов.
+      this.#transaction(() => {
+        ensureColumn(this.#db, '_angarika_admin_audit', 'actor_username', 'TEXT');
         this.#db.exec(`PRAGMA user_version = ${String(ADMIN_SCHEMA_VERSION)}`);
       });
     }
@@ -2391,6 +2401,7 @@ export class Admin {
     this.#stmtAuditInsert.run(
       now.toISOString(),
       actorId,
+      this.#auditActorUsername(actorId),
       commandId,
       requestId,
       result,
@@ -2404,6 +2415,19 @@ export class Admin {
       this.pruneAudit();
     } catch {
       // Сбой фоновой очистки не должен отменять уже записанное событие.
+    }
+  }
+
+  /** Логин для журнала: id остаётся, даже если учётку потом удалят. */
+  #auditActorUsername(actorId: string): string | null {
+    if (actorId === '' || actorId === 'anonymous') return null;
+    try {
+      const row = this.#db
+        .prepare('SELECT username FROM _angarika_admin_users WHERE id = ?')
+        .get(actorId) as { readonly username?: string } | undefined;
+      return row?.username ?? null;
+    } catch {
+      return null;
     }
   }
 
@@ -2621,6 +2645,7 @@ function mapAuditRow(row: AuditRow): AdminAuditEvent {
     id: row.id,
     at: row.at,
     actorId: row.actor_id,
+    ...(row.actor_username === null ? {} : { actorUsername: row.actor_username }),
     commandId: row.command_id,
     requestId: row.request_id,
     result: row.result === 'ok' ? 'ok' : 'error',
