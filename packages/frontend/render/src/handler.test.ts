@@ -32,6 +32,7 @@ const PAGES: readonly PageRoute[] = [
   { route: '/redir', file: 'app/redir/page.tsx' },
   { route: '/isr-tag', file: 'app/isr-tag/page.tsx' },
   { route: '/stream', file: 'app/stream/page.tsx' },
+  { route: '/stream-redir', file: 'app/stream-redir/page.tsx' },
   { route: '/missing', file: 'app/missing/page.tsx' },
   { route: '/bad-props', file: 'app/bad-props/page.tsx' },
 ];
@@ -198,6 +199,12 @@ import { createElement } from 'react';
 export default function Loading() { return createElement('p', null, 'LOADING'); }
 `;
 
+const STREAM_REDIRECT_PAGE = `
+import { redirect } from '@angarika/render';
+export async function data() { redirect('/target'); }
+export default function Page() { return null; }
+`;
+
 const XSS_PAGE = `
 import { createElement } from 'react';
 
@@ -310,6 +317,7 @@ describe('createPageHandler', () => {
       'isr-tag/page.js': ISR_TAG_PAGE,
       'stream/page.js': STREAM_PAGE,
       'stream/loading.js': STREAM_LOADING,
+      'stream-redir/page.js': STREAM_REDIRECT_PAGE,
       'xss/page.js': XSS_PAGE,
       'error/page.js': ERROR_PAGE,
       'error-500/page.js': ERROR_500_PAGE,
@@ -574,6 +582,20 @@ describe('createPageHandler', () => {
     const body = await response.text();
     expect(body).toContain('LOADING');
     expect(body).toContain('STREAM DATA');
+  });
+
+  it('streaming переживает redirect() из data без unhandled rejection', async () => {
+    const streamHandler = createPageHandler({
+      root: join(tempRoot, 'app'),
+      buildDir,
+      pages: PAGES,
+      streaming: true,
+      onError: () => undefined,
+    });
+
+    const response = await streamHandler(new Request('http://localhost/stream-redir'));
+    expect(response.status).toBe(200);
+    await response.text();
   });
 
   it('дисковый ISR переживает новый handler', async () => {

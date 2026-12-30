@@ -7,12 +7,12 @@ import { HttpError, type RequestLike, type SchemaIssues } from '@angarika/core';
 import {
   createElement,
   Suspense,
-  use,
   type ComponentType,
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { renderToReadableStream } from 'react-dom/server';
+import * as ReactRuntime from 'react';
+import * as ReactDOMServer from 'react-dom/server';
 import { isNotFoundError, isRedirectError, PageBuildError } from './errors.js';
 import { resolveMetadata } from './metadata.js';
 import { createReactRenderer } from './renderer.js';
@@ -307,6 +307,20 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
     const module = await loadPageModule(location.outputPath, route.file, moduleCache);
     if (isMarkdownModule(module)) return undefined;
 
+    const usePromise = (ReactRuntime as unknown as { use?: (promise: Promise<unknown>) => unknown })
+      .use;
+    const renderToReadableStream = (
+      ReactDOMServer as unknown as {
+        renderToReadableStream?: (
+          element: ReactElement,
+          options?: { signal?: AbortSignal; onError?: (error: unknown) => void },
+        ) => Promise<ReadableStream<Uint8Array>>;
+      }
+    ).renderToReadableStream;
+    if (typeof usePromise !== 'function' || typeof renderToReadableStream !== 'function') {
+      throw new PageBuildError('Streaming SSR требует React 19 и react-dom/server 19');
+    }
+
     const layouts = await resolveLayouts(location.relativeOutput, buildDir);
     const loadingLayout = await resolveLoading(location.relativeOutput, buildDir);
     const context: PageDataContext = {
@@ -333,6 +347,9 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
         }
         return (props ?? {}) as Record<string, unknown>;
       });
+    // React навешивает обработчик только при первом рендере: до этого
+    // отклонение dataPromise не должно ронять процесс.
+    dataPromise.catch(() => undefined);
 
     let loadingModule: ComponentType | undefined;
     if (loadingLayout !== undefined) {
@@ -354,7 +371,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
         : createElement(loadingModule, {});
 
     const StreamedPage = (): ReactElement => {
-      const props = use(dataPromise);
+      const props = usePromise(dataPromise) as Record<string, unknown>;
       return createElement(module.default as ComponentType<Record<string, unknown>>, props);
     };
 
@@ -370,6 +387,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
     }
 
     const stream = await renderToReadableStream(element, {
+      signal: request.signal,
       onError(error: unknown) {
         safeOnError(options.onError, error, route);
       },
