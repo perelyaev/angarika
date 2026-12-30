@@ -21,7 +21,7 @@ class FakeWindowRedis {
   eval = (...args: unknown[]): Promise<unknown> => this.handle(...args);
 
   handle(...args: unknown[]): Promise<unknown> {
-    const script = String(args[0] ?? '');
+    const script = typeof args[0] === 'string' ? args[0] : '';
     const call = args.slice(1);
     let key: string;
     let windowMs: number;
