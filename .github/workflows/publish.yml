@@ -102,14 +102,4 @@ jobs:
 
       # Trusted Publisher: OIDC/provenance without a long-lived token.
       - name: Publish with provenance (OIDC)
-        id: oidc
-        continue-on-error: true
         run: node scripts/publish-ci.mjs
-
-      # Fallback for registries without Trusted Publisher configured. The
-      # token is not present in the OIDC path above.
-      - name: Publish with provenance (token fallback)
-        if: steps.oidc.outcome == 'failure'
-        run: node scripts/publish-ci.mjs
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

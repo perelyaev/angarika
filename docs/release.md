@@ -75,8 +75,8 @@ create-angarika → cli` (весь `PUBLISH_ORDER`). Адаптер React еде
    (версии, `VERSION`, golden, CHANGELOG) и запушьте его с тегом `v3.1.0`.
 1. В настройках пакета на npmjs.com добавьте **Trusted Publisher**:
    GitHub, репозиторий `perelyaev/angarika`, workflow `publish.yml`.
-   Либо заведите секрет `NPM_TOKEN` (granular, publish на `@angarika/*` и
-   `create-angarika`) — workflow использует его как fallback.
+   Сделайте это для **всех** пакетов `PUBLISH_ORDER`; workflow публикует
+   только по OIDC и не использует долгоживущий `NPM_TOKEN`.
 2. Создайте GitHub Release для этого тега (или запустите workflow `Publish`
    вручную на теге).
    Он ставит зависимости, прогоняет `pnpm verify` и вызывает
