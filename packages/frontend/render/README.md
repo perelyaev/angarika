@@ -255,3 +255,5 @@ await mountAppRouter({ app, root: 'src/app', buildDir: '.angarika/pages', routes
 Response|unknown`. `RequestLike` has `text()`/`arrayBuffer()`/`headers` but no
 `json()`; use `ctx.body()` or `JSON.parse(await request.text())`. Pages are
 mounted as one catch-all after API routes. Run `angarika pages:build` first.
+`middleware.ts` at the root is mounted before routes (`middleware: false`
+disables it).

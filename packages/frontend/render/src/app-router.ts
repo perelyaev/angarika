@@ -1,6 +1,7 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { App, Context, RequestLike, RouteMethod } from '@angarika/core';
+import { stat } from 'node:fs/promises';
+import type { App, Context, Middleware, RequestLike, RouteMethod } from '@angarika/core';
 import { createPageHandler } from './handler.js';
 import type { CreatePageHandlerOptions, PageRoute } from './types.js';
 
@@ -27,6 +28,8 @@ export interface MountAppRouterOptions {
   readonly pageOptions?: Omit<CreatePageHandlerOptions, 'root' | 'buildDir' | 'pages'>;
   /** Загрузчик собранного модуля; по умолчанию — динамический import. */
   readonly loadModule?: (path: string) => Promise<Record<string, unknown>>;
+  /** Загружать `<root>/middleware.ts` перед маршрутами; по умолчанию true. */
+  readonly middleware?: boolean;
 }
 
 /**
@@ -43,6 +46,17 @@ export async function mountAppRouter(options: MountAppRouterOptions): Promise<vo
   const pages: PageRoute[] = options.routes
     .filter((route) => route.kind === 'page')
     .map((route) => ({ route: route.path, file: route.file }));
+
+  if (options.middleware !== false) {
+    const middlewarePath = compiledPath(buildDir, 'middleware.ts');
+    if (await isFile(middlewarePath)) {
+      const module = await (options.loadModule ?? loadModule)(middlewarePath);
+      if (typeof module.default !== 'function') {
+        throw new TypeError('mountAppRouter: middleware.js не экспортирует default');
+      }
+      options.app.use(module.default as Middleware);
+    }
+  }
 
   for (const route of options.routes) {
     if (route.kind !== 'route') continue;
@@ -80,6 +94,14 @@ export async function mountAppRouter(options: MountAppRouterOptions): Promise<vo
         ...options.pageOptions,
       }),
     );
+  }
+}
+
+async function isFile(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile();
+  } catch {
+    return false;
   }
 }
 

@@ -94,6 +94,36 @@ describe('mountAppRouter', () => {
     ).rejects.toThrow(/не экспортирует GET/u);
   });
 
+  it('монтирует middleware.ts перед маршрутами', async () => {
+    const dir = await project({ 'middleware.js': 'export default function () {}\n' });
+    const app = createApp();
+
+    await mountAppRouter({
+      app,
+      root: dir,
+      buildDir: dir,
+      routes: [{ kind: 'route', method: 'GET', path: '/api', file: 'api/route.ts' }],
+      loadModule: (path) =>
+        Promise.resolve(
+          path.endsWith('middleware.js')
+            ? {
+                default: (
+                  ctx: { setResponseHeader(name: string, value: string): void },
+                  next: () => Promise<void>,
+                ) => {
+                  ctx.setResponseHeader('x-middleware', '1');
+                  return next();
+                },
+              }
+            : { GET: () => new Response('ok') },
+        ),
+    });
+
+    const response = await app.fetch(new Request('http://localhost/api'));
+    expect(response.headers.get('x-middleware')).toBe('1');
+    expect(await response.text()).toBe('ok');
+  });
+
   it('не выпускает путь за buildDir', async () => {
     const dir = await project({ 'api/route.js': 'export const GET = () => new Response();\n' });
     const app = createApp();

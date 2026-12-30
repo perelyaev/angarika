@@ -225,6 +225,9 @@ await mountAppRouter({
 app.start(); // после mountAppRouter
 ```
 
+`<root>/middleware.ts` с `export default (ctx, next) => …` монтируется
+`mountAppRouter` до маршрутов; отключить — `middleware: false`.
+
 `route.ts` экспортирует HTTP-методы `(request: RequestLike, ctx: Context) =>
 Response|unknown`. `request` — `RequestLike` (в fast-режиме Node это не web
 `Request`): есть `text()`, `arrayBuffer()`, `headers`, но **нет** `json()`;

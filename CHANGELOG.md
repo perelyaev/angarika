@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.32.0] - 2026-12-30
+
+### feat
+
+- **render**: file-based `middleware.ts` в корне `src/app` — `mountAppRouter`
+  монтирует `default(ctx, next)` до API-маршрутов и страниц; отключается
+  опцией `middleware: false`
+
+### docs
+
+- middleware в page-render, README и docs-site
+
 ## [3.31.0] - 2026-12-30
 
 ### feat
