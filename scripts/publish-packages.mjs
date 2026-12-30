@@ -56,6 +56,16 @@ function publish(name, version) {
   );
 }
 
+function tag(name, version) {
+  const value = `${name}@${version}`;
+  try {
+    execFileSync('git', ['tag', value], { cwd: ROOT, stdio: 'ignore' });
+  } catch {
+    return;
+  }
+  execFileSync('git', ['push', 'origin', value], { cwd: ROOT, stdio: 'inherit' });
+}
+
 let published = 0;
 for (const name of PUBLISH_ORDER) {
   const version = manifestVersion(name);
@@ -69,6 +79,7 @@ for (const name of PUBLISH_ORDER) {
   console.log(`publish ${name}@${version} (pnpm/OIDC)`);
   publish(name, version);
   await waitForPublished(name, version);
+  tag(name, version);
   published += 1;
 }
 
