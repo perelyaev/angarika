@@ -35,6 +35,12 @@ export function createPagesBuildCommand(): Command {
         type: 'boolean',
         description: 'Пересобирать страницы при изменениях app/ до SIGINT',
       },
+      {
+        name: 'no-client',
+        flags: ['--no-client'],
+        type: 'boolean',
+        description: "Не собирать клиентский граф ('use client')",
+      },
     ],
     run: async (context) => {
       const config = requireConfig(context);
@@ -44,6 +50,7 @@ export function createPagesBuildCommand(): Command {
         typeof context.options['build-dir'] === 'string'
           ? context.options['build-dir']
           : DEFAULT_PAGES_BUILD_DIR;
+      const clientDir = context.options['no-client'] === true ? null : undefined;
 
       if (context.options.watch === true) {
         await watchProjectPages(
@@ -74,7 +81,11 @@ export function createPagesBuildCommand(): Command {
         return 0;
       }
 
-      const manifest = await buildProjectPages(config.dir, { root, buildDir });
+      const manifest = await buildProjectPages(config.dir, {
+        root,
+        buildDir,
+        ...(clientDir === null ? { clientDir: null } : {}),
+      });
       const pages = manifest.pages;
 
       if (context.io.json) {
@@ -89,6 +100,11 @@ export function createPagesBuildCommand(): Command {
 
       context.io.out(`собрано страниц: ${String(countBuiltPages(pages))}`);
       context.io.out(`build: ${buildDir}`);
+      if (manifest.client !== undefined) {
+        context.io.out(
+          `client: ${manifest.client.clientDir} (${String(manifest.client.modules.length)})`,
+        );
+      }
 
       context.io.out(`hash: ${manifest.hash}`);
 

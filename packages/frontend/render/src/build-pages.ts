@@ -43,6 +43,11 @@ export interface BuildPagesOptions {
   readonly clean?: boolean;
   /** Инъекция esbuild для тестов; по умолчанию `import('esbuild')`. */
   readonly loadEsbuild?: LoadEsbuild;
+  /**
+   * Куда писать клиентский граф (`'use client'`). Необязателен: бандл
+   * собирается только когда он нужен проекту.
+   */
+  readonly clientDir?: string;
 }
 
 export interface PageBuildEntry {
@@ -58,6 +63,31 @@ export interface PageBuildEntry {
   readonly hash: string;
   /** Маршрут из route-scan, если страница передана в `pages`. */
   readonly route?: string;
+  /** Модуль помечен `'use client'`: его место рендерит клиентский граф. */
+  readonly client?: true;
+}
+
+/**
+ * Запись клиентского графа (срез 1 из ADR 0012).
+ *
+ * `id` — путь исходника относительно `root` без расширения; он попадает в
+ * разметку как `data-client-module`, поэтому должен быть стабильным между
+ * сборками.
+ */
+export interface ClientModuleEntry {
+  readonly id: string;
+  /** Исходник относительно корня проекта. */
+  readonly source: string;
+  /** Бандл относительно `clientDir`. */
+  readonly output: string;
+}
+
+export interface ClientBuildSummary {
+  /** Куда писать бандлы клиентского графа. */
+  readonly clientDir: string;
+  readonly modules: readonly ClientModuleEntry[];
+  /** SHA-256 всех бандлов: ключ для URL и кеша. */
+  readonly hash: string;
 }
 
 export interface PageBuildManifest {
@@ -69,6 +99,8 @@ export interface PageBuildManifest {
   /** SHA-256 всех output/hash: один идентификатор сборки. */
   readonly hash: string;
   readonly pages: readonly PageBuildEntry[];
+  /** Клиентский граф; отсутствует, если `'use client'` нигде не найден. */
+  readonly client?: ClientBuildSummary;
 }
 
 interface SourceFile {
@@ -77,11 +109,26 @@ interface SourceFile {
   /** Путь относительно `root` в posix-форме (`docs/page.md`). */
   readonly relative: string;
   readonly kind: PageBuildKind;
+  /** В файле есть директива `'use client'` в прологе. */
+  readonly client: boolean;
 }
 
 const TS_EXTENSIONS = /\.(?:tsx|ts)$/u;
 const PAGE_MARKDOWN_FILE = 'page.md';
 const IGNORED_DIRECTORIES = new Set(['node_modules', '.git', '.angarika', 'dist']);
+
+/**
+ * `'use client'` в прологе модуля.
+ *
+ * Учитываются только комментарии и `'use server'` до директивы: строка
+ * внутри кода или упоминание в комментарии не делает модуль клиентским.
+ */
+const USE_CLIENT_DIRECTIVE =
+  /^\s*(?:(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/|['"]use server['"];?\s*)\s*)*['"]use client['"]/u;
+
+export function hasUseClientDirective(source: string): boolean {
+  return USE_CLIENT_DIRECTIVE.test(source);
+}
 
 /**
  * Компилирует `app/` в зеркальные `.js` под buildDir.
@@ -163,6 +210,14 @@ export async function buildPages(options: BuildPagesOptions): Promise<PageBuildM
     await writeFile(outputPath, markdownModule(page, source), 'utf8');
   }
 
+  const clientDir = options.clientDir === undefined ? undefined : resolve(options.clientDir);
+  const clientSources = sources.filter((source) => source.client);
+  let client: ClientBuildSummary | undefined;
+
+  if (clientDir !== undefined && clientSources.length > 0) {
+    client = await buildClientGraph(clientSources, clientDir, root, projectBase, options);
+  }
+
   const routeBySource = routeIndex(options.pages ?? [], projectBase);
   const entries: PageBuildEntry[] = [];
 
@@ -180,6 +235,7 @@ export async function buildPages(options: BuildPagesOptions): Promise<PageBuildM
       kind: source.kind,
       hash,
       ...(route === undefined ? {} : { route }),
+      ...(source.client ? { client: true as const } : {}),
     });
   }
 
@@ -193,6 +249,7 @@ export async function buildPages(options: BuildPagesOptions): Promise<PageBuildM
       .update(entries.map((entry) => `${entry.output}:${entry.hash}`).join('\n'))
       .digest('hex'),
     pages: entries,
+    ...(client === undefined ? {} : { client }),
   };
 
   await writeFile(
@@ -202,6 +259,97 @@ export async function buildPages(options: BuildPagesOptions): Promise<PageBuildM
   );
 
   return manifest;
+}
+
+/**
+ * Клиентский граф: каждый `'use client'`-модуль — отдельный бандл для браузера.
+ *
+ * `bundle: true`, чтобы клиентский код не зависел от серверных импортов;
+ * `react`/`react-dom` остаются внешними (их подключает приложение), а
+ * `format: 'esm'` даёт совместимость с `<script type="module">`.
+ */
+async function buildClientGraph(
+  sources: readonly SourceFile[],
+  clientDir: string,
+  root: string,
+  projectBase: string,
+  options: BuildPagesOptions,
+): Promise<ClientBuildSummary> {
+  if (isWithin(root, clientDir) || isWithin(clientDir, root)) {
+    throw new PageBuildError(
+      `buildPages: clientDir (${clientDir}) не должен совпадать с root, ` +
+        'находиться внутри него или содержать его — это удалит исходники',
+    );
+  }
+
+  let esbuild: EsbuildModule;
+
+  try {
+    esbuild = await (options.loadEsbuild ?? defaultLoadEsbuild)();
+  } catch (error) {
+    if (error instanceof PageBuildError) throw error;
+    throw new PageBuildError(
+      'esbuild недоступен: установите его в проекте (npm i -D esbuild) — ' +
+        'без него клиентский граф не собрать',
+      { cause: error },
+    );
+  }
+
+  await rm(clientDir, { recursive: true, force: true });
+  await mkdir(clientDir, { recursive: true });
+
+  try {
+    await esbuild.build({
+      entryPoints: sources.map((source) => source.path),
+      outdir: clientDir,
+      outbase: root,
+      entryNames: '[dir]/[name]',
+      bundle: true,
+      format: 'esm',
+      platform: 'browser',
+      target: 'es2022',
+      jsx: 'automatic',
+      jsxImportSource: 'react',
+      external: ['react', 'react-dom', 'react/jsx-runtime', 'react-dom/client'],
+      sourcemap: false,
+      logLevel: 'silent',
+      absWorkingDir: projectBase,
+    });
+  } catch (error) {
+    throw new PageBuildError(
+      `esbuild не смог собрать клиентский граф: ${describeEsbuildError(error)}`,
+      { cause: error },
+    );
+  }
+
+  const modules: ClientModuleEntry[] = [];
+
+  for (const source of sources) {
+    const output = source.relative.replace(/\.(?:tsx|ts)$/u, '.js');
+    modules.push({
+      id: clientModuleId(source.relative),
+      source: relative(projectBase, source.path).replaceAll(sep, '/'),
+      output,
+    });
+  }
+
+  modules.sort((left, right) => compareCodeUnits(left.id, right.id));
+  const hashes: string[] = [];
+
+  for (const entry of modules) {
+    hashes.push(`${entry.id}:${await hashFile(resolve(clientDir, entry.output))}`);
+  }
+
+  return {
+    clientDir: relative(projectBase, clientDir).replaceAll(sep, '/'),
+    modules,
+    hash: createHash('sha256').update(hashes.join('\n')).digest('hex'),
+  };
+}
+
+/** Стабильный id клиентского модуля: путь относительно `app/` без расширения. */
+export function clientModuleId(relativeSource: string): string {
+  return relativeSource.replace(/\.(?:tsx|ts)$/u, '');
 }
 
 async function defaultLoadEsbuild(): Promise<EsbuildModule> {
@@ -250,6 +398,14 @@ function markdownModule(page: MarkdownPage, source: SourceFile): string {
   return `${lines.join('\n')}\n`;
 }
 
+async function isClientModule(path: string): Promise<boolean> {
+  try {
+    return hasUseClientDirective(await readFile(path, 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
 async function listSources(root: string, directory: string): Promise<SourceFile[]> {
   const files: SourceFile[] = [];
 
@@ -275,7 +431,9 @@ async function listSources(root: string, directory: string): Promise<SourceFile[
     const kind = kindOf(entry.name);
     if (kind === null) continue;
 
-    files.push({ path, relative: relative(root, path).replaceAll(sep, '/'), kind });
+    const relativePath = relative(root, path).replaceAll(sep, '/');
+    const client = kind !== 'markdown' && (await isClientModule(path));
+    files.push({ path, relative: relativePath, kind, client });
   }
 
   return files;

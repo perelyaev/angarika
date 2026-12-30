@@ -1,5 +1,14 @@
 # @angarika/render
 
+## 4.2.0
+
+### Minor Changes
+
+- Клиентская граница (ADR 0012, срез 1): модули с `'use client'` в прологе
+  получают отдельный ESM-бандл. `buildPages` принимает `clientDir` и возвращает
+  `manifest.client` со списком модулей и хешем; `angarika pages:build` пишет
+  клиентский граф в `public/client` и поддерживает `--no-client`.
+
 ## 4.1.0
 
 ### Minor Changes

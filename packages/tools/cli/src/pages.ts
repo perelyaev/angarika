@@ -14,6 +14,7 @@ import { scanApp } from '@angarika/approuter';
 export const RENDER_PACKAGE = '@angarika/render';
 export const DEFAULT_PAGES_ROOT = 'app';
 export const DEFAULT_PAGES_BUILD_DIR = '.angarika/pages';
+export const DEFAULT_CLIENT_DIR = 'public/client';
 
 const PAGE_FILE = /(?:^|\/)(?:page\.(?:tsx|ts|md)|[^/]+\.page\.(?:tsx|ts))$/u;
 
@@ -22,6 +23,11 @@ export interface PagesBuildOptions {
   readonly root?: string;
   /** Каталог сборки относительно проекта; по умолчанию `.angarika/pages`. */
   readonly buildDir?: string;
+  /**
+   * Куда писать клиентский граф (`'use client'`); по умолчанию `public/client`.
+   * `null` отключает сборку клиента.
+   */
+  readonly clientDir?: string | null;
 }
 
 export type PageBuildEntryLike = PageBuildEntry;
@@ -83,6 +89,7 @@ export async function buildProjectPages(
   const root = options.root ?? (await detectPagesRoot(projectDir));
   const buildDir = options.buildDir ?? DEFAULT_PAGES_BUILD_DIR;
   const pages = await scanPages(projectDir, root);
+  const clientDir = options.clientDir === null ? null : (options.clientDir ?? DEFAULT_CLIENT_DIR);
 
   let result: unknown;
 
@@ -91,6 +98,7 @@ export async function buildProjectPages(
       root: resolve(projectDir, root),
       buildDir: resolve(projectDir, buildDir),
       pages,
+      ...(clientDir === null ? {} : { clientDir: resolve(projectDir, clientDir) }),
     });
   } catch (error) {
     throw new CliError(`pages:build: ${error instanceof Error ? error.message : String(error)}`);

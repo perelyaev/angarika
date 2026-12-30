@@ -511,6 +511,26 @@ const manifest = await buildPages({
 `route-scan` видит `page.md` как GET-страницу каталога (для конфликт-детекта и
 `pages:build`), но markdown не читает `route`/`cache`/`tags` из текста.
 
+### Клиентский граф
+
+ADR 0012, срез 1: модуль с директивой `'use client'` в прологе считается
+клиентским и получает отдельный бандл для браузера.
+
+```bash
+angarika pages:build              # клиент → public/client
+angarika pages:build --no-client  # только серверный граф
+```
+
+- директива распознаётся только в прологе: комментарии и `'use server'` до неё
+  допустимы, строка внутри кода — нет;
+- бандл собирается с `bundle: true`, `format: 'esm'`, `platform: 'browser'`;
+  `react`/`react-dom` остаются внешними;
+- `manifest.client` содержит `clientDir`, `hash` и список модулей
+  `{ id, source, output }`; `id` — путь относительно `app/` без расширения, он
+  же попадает в разметку как `data-client-module`;
+- у записи страницы появляется `client: true`;
+- без клиентских модулей граф не создаётся, и `clientDir` не трогается.
+
 ## Коллизия страницы и API
 
 Страницы участвуют в конфликт-детекте `route-scan` (включая `page.md`), но
