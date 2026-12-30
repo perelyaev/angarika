@@ -21,6 +21,13 @@ import {
   Input,
   Label,
   Spinner,
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from '@angarika/ui';
 import type { AdminClient } from './api.js';
 import { isSessionError } from './api.js';
@@ -258,18 +265,18 @@ export function ResourcePanel({
 
         {state.kind === 'ready' && state.items.length > 0 && (
           <div className="console-table-wrap" role="region" aria-label={panel.title} tabIndex={0}>
-            <table className="console-table">
-              <caption className="console-sr-only">{panel.title}</caption>
-              <thead>
-                <tr>
+            <Table>
+              <TableCaption className="console-sr-only">{panel.title}</TableCaption>
+              <TableHeader>
+                <TableRow>
                   {panel.fields.map((field) => (
-                    <th key={field.name} scope="col" title={field.description}>
+                    <TableHead key={field.name} title={field.description}>
                       {field.label}
-                    </th>
+                    </TableHead>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {state.items.map((item, rowIndex) => {
                   const id = item.id;
                   const rowKey =
@@ -277,17 +284,17 @@ export function ResourcePanel({
                       ? String(id)
                       : String(rowIndex);
                   return (
-                    <tr key={rowKey}>
+                    <TableRow key={rowKey}>
                       {panel.fields.map((field) => (
-                        <td key={field.name}>
+                        <TableCell key={field.name}>
                           <AdminCell field={field} value={item[field.name]} />
-                        </td>
+                        </TableCell>
                       ))}
-                    </tr>
+                    </TableRow>
                   );
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
 

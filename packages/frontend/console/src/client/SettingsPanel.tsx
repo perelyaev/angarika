@@ -10,6 +10,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Checkbox,
   Input,
   Label,
   Spinner,
@@ -306,14 +307,13 @@ function SettingField({
     return (
       <div className="console-field">
         <label className="console-checkbox" htmlFor={id}>
-          <input
+          <Checkbox
             id={id}
-            type="checkbox"
             checked={value === true}
             disabled={disabled}
             aria-describedby={describedBy}
-            onChange={(event) => {
-              onChange(event.target.checked);
+            onCheckedChange={(checked) => {
+              onChange(checked);
             }}
           />
           <span>{field.label}</span>

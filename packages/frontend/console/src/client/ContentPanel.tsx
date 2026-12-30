@@ -14,6 +14,12 @@ import {
   Input,
   Label,
   Spinner,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
   Textarea,
 } from '@angarika/ui';
 import { AdminClientError, isSessionError, type AdminClient } from './api.js';
@@ -755,31 +761,31 @@ export function ContentPanel({
             )}
             {pageState.kind === 'ready' && pageState.items.length > 0 && (
               <div className="console-table-wrap">
-                <table className="console-table">
-                  <thead>
-                    <tr>
-                      <th>Публикация</th>
-                      <th>Когда</th>
-                      <th>Кто</th>
-                      <th>Ревизии</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Публикация</TableHead>
+                      <TableHead>Когда</TableHead>
+                      <TableHead>Кто</TableHead>
+                      <TableHead>Ревизии</TableHead>
+                      <TableHead />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {pageState.items.map((item) => (
-                      <tr key={item.id}>
-                        <td>
+                      <TableRow key={item.id}>
+                        <TableCell>
                           #{item.id}
                           {item.note === undefined ? null : (
                             <div className="console-help">{item.note}</div>
                           )}
-                        </td>
-                        <td>{formatDateTime(item.createdAt)}</td>
-                        <td>{item.createdBy}</td>
-                        <td className="console-help">
+                        </TableCell>
+                        <TableCell>{formatDateTime(item.createdAt)}</TableCell>
+                        <TableCell>{item.createdBy}</TableCell>
+                        <TableCell className="console-help">
                           тексты #{item.contentRevisionId}, секции #{item.blocksRevisionId}
-                        </td>
-                        <td>
+                        </TableCell>
+                        <TableCell>
                           <Button
                             type="button"
                             variant="outline"
@@ -791,11 +797,11 @@ export function ContentPanel({
                           >
                             Откатить
                           </Button>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )}
             {pageRollback !== null && (

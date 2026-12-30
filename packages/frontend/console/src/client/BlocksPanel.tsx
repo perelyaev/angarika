@@ -17,6 +17,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Checkbox,
   Input,
   Label,
   Spinner,
@@ -884,14 +885,13 @@ function BlockField({
       </Label>
       {field.kind === 'boolean' ? (
         <label className="console-checkbox" htmlFor={id}>
-          <input
+          <Checkbox
             id={id}
-            type="checkbox"
             checked={value === true}
             disabled={disabled}
             aria-describedby={describedBy}
-            onChange={(event) => {
-              onChange(event.target.checked);
+            onCheckedChange={(checked) => {
+              onChange(checked);
             }}
           />
           <span>{field.label}</span>
