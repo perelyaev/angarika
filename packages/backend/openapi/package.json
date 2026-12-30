@@ -28,9 +28,9 @@
     "@angarika/core": "workspace:^"
   },
   "devDependencies": {
-    "ajv": "^8.17.1",
+    "ajv": "^8.21.0",
     "typescript": "5.9.3",
-    "vitest": "3.2.4",
+    "vitest": "3.2.7",
     "@angarika/core": "workspace:^"
   },
   "repository": {
