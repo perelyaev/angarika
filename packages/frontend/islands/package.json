@@ -1,6 +1,6 @@
 {
   "name": "@angarika/islands",
-  "version": "3.32.0",
+  "version": "3.33.0",
   "private": false,
   "description": "Острова Angarika: разметка data-island на сервере и клиентский загрузчик по реестру",
   "license": "MIT",

@@ -19,7 +19,14 @@ describe('metadata routes', () => {
   });
 
   it('отклоняет невалидный priority', () => {
-    expect(() => renderSitemap([{ url: '/', priority: 2 }])).toThrow(/priority/u);
+    expect(() => renderSitemap([{ url: 'https://example.com/', priority: 2 }])).toThrow(
+      /priority/u,
+    );
+  });
+
+  it('отклоняет относительный URL и null-запись', () => {
+    expect(() => renderSitemap([{ url: '/docs' }])).toThrow(/абсолютн/u);
+    expect(() => renderSitemap([null as never])).toThrow(/объектом/u);
   });
 
   it('рендерит robots с несколькими правилами', () => {
@@ -35,5 +42,11 @@ describe('metadata routes', () => {
     expect(text).toContain('Disallow: /admin');
     expect(text).toContain('User-agent: GPTBot');
     expect(text).toContain('Sitemap: https://example.com/sitemap.xml');
+  });
+
+  it('запрещает CRLF в robots', () => {
+    expect(() => renderRobots({ rules: { userAgent: '*\nDisallow: /secret' } })).toThrow(
+      /управляющие/u,
+    );
   });
 });

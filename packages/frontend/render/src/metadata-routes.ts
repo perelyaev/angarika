@@ -42,6 +42,16 @@ function escapeXml(value: string): string {
     .replaceAll("'", '&apos;');
 }
 
+function assertNoControl(value: string, field: string): string {
+  for (const char of value) {
+    const code = char.codePointAt(0);
+    if (code !== undefined && (code < 0x20 || code === 0x7f)) {
+      throw new PageBuildError(`${field}: управляющие символы запрещены`);
+    }
+  }
+  return value;
+}
+
 function toArray(value: string | readonly string[] | undefined): string[] {
   if (value === undefined) return [];
   if (typeof value === 'string') return [value];
@@ -63,15 +73,32 @@ export function renderSitemap(entries: Sitemap): string {
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
   ];
 
-  for (const entry of entries) {
+  for (const raw of entries as readonly unknown[]) {
+    if (typeof raw !== 'object' || raw === null) {
+      throw new PageBuildError('sitemap: запись должна быть объектом');
+    }
+    const entry = raw as SitemapEntry;
     if (typeof entry.url !== 'string' || entry.url.trim() === '') {
       throw new PageBuildError('sitemap: url должен быть непустой строкой');
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(entry.url);
+    } catch {
+      throw new PageBuildError('sitemap: url должен быть абсолютным URL');
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new PageBuildError('sitemap: url должен быть http(s) URL');
     }
     lines.push('  <url>');
     lines.push(`    <loc>${escapeXml(entry.url)}</loc>`);
     if (entry.lastModified !== undefined) {
       const value =
-        entry.lastModified instanceof Date ? entry.lastModified.toISOString() : entry.lastModified;
+        entry.lastModified instanceof Date
+          ? Number.isNaN(entry.lastModified.getTime())
+            ? ''
+            : entry.lastModified.toISOString()
+          : entry.lastModified;
       if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) {
         throw new PageBuildError('sitemap: lastModified должен быть датой');
       }
@@ -102,21 +129,37 @@ export function renderSitemap(entries: Sitemap): string {
 }
 
 export function renderRobots(value: Robots): string {
+  const rawValue: unknown = value;
+  if (typeof rawValue !== 'object' || rawValue === null) {
+    throw new PageBuildError('robots: ожидается объект');
+  }
   const rules = robotsRules(value.rules);
   if (rules.length === 0) throw new PageBuildError('robots: rules не должен быть пустым');
 
   const lines: string[] = [];
-  for (const rule of rules) {
+  for (const rawRule of rules as readonly unknown[]) {
+    if (typeof rawRule !== 'object' || rawRule === null) {
+      throw new PageBuildError('robots: правило должно быть объектом');
+    }
+    const rule = rawRule as RobotsRule;
     if (typeof rule.userAgent !== 'string' || rule.userAgent.trim() === '') {
       throw new PageBuildError('robots: userAgent должен быть непустой строкой');
     }
-    lines.push(`User-agent: ${rule.userAgent}`);
-    for (const allow of toArray(rule.allow)) lines.push(`Allow: ${allow}`);
-    for (const disallow of toArray(rule.disallow)) lines.push(`Disallow: ${disallow}`);
+    lines.push(`User-agent: ${assertNoControl(rule.userAgent, 'robots: userAgent')}`);
+    for (const allow of toArray(rule.allow)) {
+      lines.push(`Allow: ${assertNoControl(allow, 'robots: allow')}`);
+    }
+    for (const disallow of toArray(rule.disallow)) {
+      lines.push(`Disallow: ${assertNoControl(disallow, 'robots: disallow')}`);
+    }
     lines.push('');
   }
-  for (const sitemap of toArray(value.sitemap)) lines.push(`Sitemap: ${sitemap}`);
-  if (value.host !== undefined) lines.push(`Host: ${value.host}`);
+  for (const sitemap of toArray(value.sitemap)) {
+    lines.push(`Sitemap: ${assertNoControl(sitemap, 'robots: sitemap')}`);
+  }
+  if (value.host !== undefined) {
+    lines.push(`Host: ${assertNoControl(value.host, 'robots: host')}`);
+  }
 
   return `${lines.join('\n').replace(/\n+$/u, '')}\n`;
 }
@@ -142,7 +185,10 @@ export function mountMetadataRoutes(
       const value: unknown = await handler();
       if (!Array.isArray(value)) throw new PageBuildError('sitemap(): ожидается массив');
       return new Response(renderSitemap(value as Sitemap), {
-        headers: { 'content-type': 'application/xml; charset=utf-8' },
+        headers: {
+          'content-type': 'application/xml; charset=utf-8',
+          'cache-control': 'public, max-age=0, must-revalidate',
+        },
       });
     });
   }
@@ -152,7 +198,10 @@ export function mountMetadataRoutes(
     app.get('/robots.txt', async () => {
       const value = (await handler()) as Robots;
       return new Response(renderRobots(value), {
-        headers: { 'content-type': 'text/plain; charset=utf-8' },
+        headers: {
+          'content-type': 'text/plain; charset=utf-8',
+          'cache-control': 'public, max-age=0, must-revalidate',
+        },
       });
     });
   }

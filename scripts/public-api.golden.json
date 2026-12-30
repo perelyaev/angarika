@@ -963,7 +963,7 @@
     "@angarika/admin": "da82a8b40b39c163ea38d9ad4f3ca8f051116032e7e532f48a47a2c6fbc141fd",
     "@angarika/auth": "3d98117361af50f75022c87978e409859ccb518f5f85e35fb2494eb74af0b3f6",
     "@angarika/client": "fb9fc3a2817b425fb333495cf6d3739b08af8f51d8905aae652fe342268b5423",
-    "@angarika/core": "ebcf135089231c90a4b84d78aff7ce52c4a8abeed6ddf3f090e3cfa619a2ddb9",
+    "@angarika/core": "c10644c28d8b9a95dccd0e4e0ff6d72eee1298c547b9430ddd6731a64e7c63cb",
     "@angarika/db": "9ada082acd4273a408263fc92f52a9893bff1b5ad0c65b7a1c15d870c21e56b4",
     "@angarika/hub": "d5fa76548a5989ebeede847d305b5ea9f6b8b4c453623c0258f9c680af385da3",
     "@angarika/mail": "766426dfe4f402d7848eb4392d544b33983ac58ee06d31a3051d03197be3993f",
@@ -982,7 +982,7 @@
     "@angarika/islands": "0b22a488944ee7a628ac3d948cc9df6bf55e9ce3dcb7852f97cd039adb37c8c6",
     "@angarika/pwa": "d733efbfb24fbe6db86e245e2d1e06460a142aa45272528ff85186e6511a039f",
     "@angarika/react": "42d9939bd5a57201686730110cf6c1d45531c4fbb4f0f31378d50881fe4ff054",
-    "@angarika/render": "88913ffd92dcfea8eecdecb3aa9afe22ef8b9a694234438436c91945ac37865a",
+    "@angarika/render": "23c195312ef9a137493d0c0be849df5805c14175ed888e818a0534a14dd454fd",
     "@angarika/ui": "e720ba3e3e0532fd9a52e77a9cd0e20c26ddcb3828d2633341d01042123950fe",
     "@angarika/approuter": "4a489ec293821d4991d17471e1396ec4faa5d8817945330df24935ccae95864f",
     "@angarika/cli": "0a7ebcfdcc5cad8516fd6a84c190bea22ec287f7c486227f663c6e9abdfcec7c"

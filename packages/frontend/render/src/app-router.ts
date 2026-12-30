@@ -31,6 +31,8 @@ export interface MountAppRouterOptions {
   readonly loadModule?: (path: string) => Promise<Record<string, unknown>>;
   /** Загружать `<root>/middleware.ts` перед маршрутами; по умолчанию true. */
   readonly middleware?: boolean;
+  /** Монтировать `sitemap.ts`/`robots.ts`; по умолчанию true. */
+  readonly metadataRoutes?: boolean;
 }
 
 /**
@@ -44,6 +46,9 @@ export interface MountAppRouterOptions {
 export async function mountAppRouter(options: MountAppRouterOptions): Promise<void> {
   if (options.middleware !== undefined && typeof options.middleware !== 'boolean') {
     throw new TypeError('mountAppRouter: middleware должен быть boolean');
+  }
+  if (options.metadataRoutes !== undefined && typeof options.metadataRoutes !== 'boolean') {
+    throw new TypeError('mountAppRouter: metadataRoutes должен быть boolean');
   }
   const root = resolve(options.root);
   const buildDir = resolve(options.buildDir);
@@ -62,24 +67,26 @@ export async function mountAppRouter(options: MountAppRouterOptions): Promise<vo
     }
   }
 
-  const sitemapPath = compiledPath(buildDir, 'sitemap.ts');
-  const robotsPath = compiledPath(buildDir, 'robots.ts');
-  const sitemap = (await isFile(sitemapPath))
-    ? await (options.loadModule ?? loadModule)(sitemapPath)
-    : undefined;
-  const robots = (await isFile(robotsPath))
-    ? await (options.loadModule ?? loadModule)(robotsPath)
-    : undefined;
-  if (sitemap !== undefined && typeof sitemap.default !== 'function') {
-    throw new TypeError('mountAppRouter: sitemap.js не экспортирует default');
+  if (options.metadataRoutes !== false) {
+    const sitemapPath = compiledPath(buildDir, 'sitemap.ts');
+    const robotsPath = compiledPath(buildDir, 'robots.ts');
+    const sitemap = (await isFile(sitemapPath))
+      ? await (options.loadModule ?? loadModule)(sitemapPath)
+      : undefined;
+    const robots = (await isFile(robotsPath))
+      ? await (options.loadModule ?? loadModule)(robotsPath)
+      : undefined;
+    if (sitemap !== undefined && typeof sitemap.default !== 'function') {
+      throw new TypeError('mountAppRouter: sitemap.js не экспортирует default');
+    }
+    if (robots !== undefined && typeof robots.default !== 'function') {
+      throw new TypeError('mountAppRouter: robots.js не экспортирует default');
+    }
+    mountMetadataRoutes(options.app, {
+      ...(sitemap === undefined ? {} : { sitemap }),
+      ...(robots === undefined ? {} : { robots }),
+    });
   }
-  if (robots !== undefined && typeof robots.default !== 'function') {
-    throw new TypeError('mountAppRouter: robots.js не экспортирует default');
-  }
-  mountMetadataRoutes(options.app, {
-    ...(sitemap === undefined ? {} : { sitemap }),
-    ...(robots === undefined ? {} : { robots }),
-  });
 
   for (const route of options.routes) {
     if (route.kind !== 'route') continue;

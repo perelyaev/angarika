@@ -245,6 +245,10 @@ export default () => ({
 });
 ```
 
+`<loc>` обязан быть абсолютным `http(s)` URL; control-символы в robots
+запрещены. Ответы отдаются с `Cache-Control: public, max-age=0,
+must-revalidate`; отключить маршруты — `metadataRoutes: false`.
+
 `route.ts` экспортирует HTTP-методы `(request: RequestLike, ctx: Context) =>
 Response|unknown`. `request` — `RequestLike` (в fast-режиме Node это не web
 `Request`): есть `text()`, `arrayBuffer()`, `headers`, но **нет** `json()`;
