@@ -20,6 +20,7 @@ interface AuditListQuery {
   readonly before?: number;
   readonly result?: 'ok' | 'error';
   readonly commandId?: string;
+  readonly actorUsername?: string;
 }
 
 interface AuditExportQuery {
@@ -27,6 +28,7 @@ interface AuditExportQuery {
   readonly until?: string;
   readonly commandId?: string;
   readonly result?: 'ok' | 'error';
+  readonly actorUsername?: string;
   readonly limit: number;
 }
 
@@ -92,6 +94,16 @@ const AUDIT_EXPORT_INPUT_SCHEMA: AdminSchema<AuditExportQuery> = {
         if (resultRaw === 'ok' || resultRaw === 'error') result = resultRaw;
         else issues.push({ path: ['result'], message: 'Значение: ok или error' });
       }
+      let actorUsername: string | undefined;
+      const actorRaw = raw.actorUsername;
+      if (actorRaw !== undefined && actorRaw !== '') {
+        if (typeof actorRaw === 'string' && actorRaw.trim().length <= 64) {
+          const trimmed = actorRaw.trim();
+          if (trimmed !== '') actorUsername = trimmed;
+        } else {
+          issues.push({ path: ['actorUsername'], message: 'Строка до 64 символов' });
+        }
+      }
       if (issues.length > 0) return { issues };
       return {
         value: {
@@ -100,6 +112,7 @@ const AUDIT_EXPORT_INPUT_SCHEMA: AdminSchema<AuditExportQuery> = {
           ...(until === undefined ? {} : { until }),
           ...(commandId === undefined ? {} : { commandId }),
           ...(result === undefined ? {} : { result }),
+          ...(actorUsername === undefined ? {} : { actorUsername }),
         },
       };
     },
@@ -187,6 +200,7 @@ const AUDIT_LIST_INPUT_SCHEMA: AdminSchema<AuditListQuery> = {
 
       let result: 'ok' | 'error' | undefined;
       let commandId: string | undefined;
+      let actorUsername: string | undefined;
       const filtersRaw = raw.filters;
       if (filtersRaw !== undefined) {
         if (!isPlainRecord(filtersRaw)) {
@@ -206,6 +220,18 @@ const AUDIT_LIST_INPUT_SCHEMA: AdminSchema<AuditListQuery> = {
               issues.push({ path: ['filters', 'commandId'], message: 'Строка до 120 символов' });
             }
           }
+          const actorRaw = filtersRaw.actorUsername;
+          if (actorRaw !== undefined && actorRaw !== '') {
+            if (typeof actorRaw === 'string' && actorRaw.trim().length <= 64) {
+              const trimmed = actorRaw.trim();
+              if (trimmed !== '') actorUsername = trimmed;
+            } else {
+              issues.push({
+                path: ['filters', 'actorUsername'],
+                message: 'Строка до 64 символов',
+              });
+            }
+          }
         }
       }
 
@@ -216,6 +242,7 @@ const AUDIT_LIST_INPUT_SCHEMA: AdminSchema<AuditListQuery> = {
           ...(before === undefined ? {} : { before }),
           ...(result === undefined ? {} : { result }),
           ...(commandId === undefined ? {} : { commandId }),
+          ...(actorUsername === undefined ? {} : { actorUsername }),
         },
       };
     },
@@ -240,6 +267,7 @@ export function registerAuditAdmin(admin: Admin, options: AuditAdminOptions = {}
           ...(query.until === undefined ? {} : { until: query.until }),
           ...(query.commandId === undefined ? {} : { commandId: query.commandId }),
           ...(query.result === undefined ? {} : { result: query.result }),
+          ...(query.actorUsername === undefined ? {} : { actorUsername: query.actorUsername }),
         }),
       }),
     }),
@@ -299,6 +327,7 @@ export function registerAuditAdmin(admin: Admin, options: AuditAdminOptions = {}
         ],
       },
       { name: 'commandId', label: 'Команда', type: 'text' },
+      { name: 'actorUsername', label: 'Пользователь', type: 'text' },
     ],
     list: {
       input: AUDIT_LIST_INPUT_SCHEMA,
@@ -308,6 +337,7 @@ export function registerAuditAdmin(admin: Admin, options: AuditAdminOptions = {}
           ...(query.before === undefined ? {} : { before: query.before }),
           ...(query.result === undefined ? {} : { result: query.result }),
           ...(query.commandId === undefined ? {} : { commandId: query.commandId }),
+          ...(query.actorUsername === undefined ? {} : { actorUsername: query.actorUsername }),
         });
         return {
           items: page.items,

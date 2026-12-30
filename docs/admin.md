@@ -168,9 +168,9 @@ registerAuditAdmin(admin);
 Ресурс `audit` требует `audit.read`, отдаёт `at`, `actorId`, `actorUsername`
 (логин на момент записи), `commandId`, `result` (badge с подписями
 «успех»/«ошибка»), `errorCode`, `requestId`, `details` и фильтры `result`
-(select) и `commandId` (точное совпадение).
+(select), `commandId` и `actorUsername` (точное совпадение по логину).
 Страницы идут по `nextCursor`; новые записи первыми. `admin.listAudit({ limit,
-before, result?, commandId? })` остаётся низкоуровневым доступом для тестов и
+before, result?, commandId?, actorUsername? })` остаётся низкоуровневым доступом для тестов и
 будущих экранов. Консоль рисует такой ресурс универсальной таблицей с
 серверной пагинацией и фильтрами — без доменных типов в UI.
 

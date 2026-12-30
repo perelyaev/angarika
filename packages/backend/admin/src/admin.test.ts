@@ -1420,7 +1420,11 @@ describe('AdminResource: журнал аудита', () => {
       valueLabels: { ok: 'успех', error: 'ошибка' },
       tones: { ok: 'success', error: 'danger' },
     });
-    expect(auditPanel.filters.map((filter) => filter.name)).toEqual(['result', 'commandId']);
+    expect(auditPanel.filters.map((filter) => filter.name)).toEqual([
+      'result',
+      'commandId',
+      'actorUsername',
+    ]);
 
     const anonymous = await app.fetch(
       request('/api/resources/audit/list', { method: 'POST', origin: ORIGIN, body: {} }),
@@ -1494,6 +1498,17 @@ describe('AdminResource: журнал аудита', () => {
     const additionsBody = await readJson<{ items: readonly AdminAuditEvent[] }>(additions);
     if (!additionsBody.ok) throw new Error('ожидался success-envelope');
     expect(additionsBody.data.items.map((item) => item.commandId)).toEqual(['notes.add']);
+
+    const byUser = await list({ filters: { actorUsername: 'owner', commandId: 'notes.add' } });
+    const byUserBody = await readJson<{ items: readonly AdminAuditEvent[] }>(byUser);
+    if (!byUserBody.ok) throw new Error('ожидался success-envelope');
+    expect(byUserBody.data.items.map((item) => item.actorUsername)).toEqual(['owner']);
+
+    const unknownUser = await list({ filters: { actorUsername: 'ghost' } });
+    await expect(readJson(unknownUser)).resolves.toMatchObject({
+      ok: true,
+      data: { items: [] },
+    });
 
     const empty = await list({ filters: { result: 'ok', commandId: 'notes.fail' } });
     await expect(readJson(empty)).resolves.toMatchObject({

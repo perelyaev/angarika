@@ -253,7 +253,7 @@ TOTP по RFC 6238 (SHA-1, 30 секунд, 6 цифр) без внешних з
 `createAdmin({ auditRetention: { maxAgeDays, maxRows } })` ограничивает журнал:
 очистка идёт на старте и раз в 50 записей; вручную — `admin.pruneAudit()`.
 `registerAuditAdmin(admin)` добавляет `audit.export` (фильтры `since`,
-`until`, `commandId`, `result`, `limit` до 5000) и `audit.prune`
+`until`, `commandId`, `result`, `actorUsername`, `limit` до 5000) и `audit.prune`
 (`danger: true`). Панель ресурса получает `exportCommand`/`pruneCommand`,
 поэтому консоль показывает «Скачать JSON» и «Удалить старые».
 В каждом событии хранится и `actorUsername` — логин на момент записи, поэтому

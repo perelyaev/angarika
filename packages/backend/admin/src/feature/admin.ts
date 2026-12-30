@@ -765,6 +765,7 @@ export class Admin {
       readonly before?: number;
       readonly result?: 'ok' | 'error';
       readonly commandId?: string;
+      readonly actorUsername?: string;
     } = {},
   ): AdminAuditPage {
     this.#assertOpen();
@@ -799,6 +800,10 @@ export class Admin {
     if (options.commandId !== undefined) {
       where.push('command_id = ?');
       values.push(options.commandId);
+    }
+    if (options.actorUsername !== undefined) {
+      where.push('actor_username = ?');
+      values.push(options.actorUsername);
     }
     const rows = this.#db
       .prepare(
@@ -1260,6 +1265,7 @@ export class Admin {
       readonly until?: string;
       readonly commandId?: string;
       readonly result?: 'ok' | 'error';
+      readonly actorUsername?: string;
       readonly limit?: number;
     } = {},
   ): readonly AdminAuditEvent[] {
@@ -1275,6 +1281,7 @@ export class Admin {
       ['at <= ?', options.until],
       ['command_id = ?', options.commandId],
       ['result = ?', options.result],
+      ['actor_username = ?', options.actorUsername],
     ] as const) {
       if (value === undefined) continue;
       where.push(name);
