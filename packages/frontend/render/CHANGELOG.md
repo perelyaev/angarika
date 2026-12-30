@@ -1,5 +1,14 @@
 # @angarika/render
 
+## 4.3.0
+
+### Minor Changes
+
+- Клиентская навигация (ADR 0012, срез 2): запрос с заголовком
+  `x-angarika-navigation: 1` получает JSON-фрагмент `{ pathname, html, title }`
+  вместо документа. Layout может экспортировать `data()` для свежих пропсов
+  при переходах. Ответы фрагмента — `no-store` с `Vary`.
+
 ## 4.2.0
 
 ### Minor Changes

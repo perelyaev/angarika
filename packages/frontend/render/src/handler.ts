@@ -14,6 +14,7 @@ import {
 import * as ReactRuntime from 'react';
 import * as ReactDOMServer from 'react-dom/server';
 import { isNotFoundError, isRedirectError, PageBuildError } from './errors.js';
+import { renderNavigationTree, type NavigationLayoutEntry } from './navigation.js';
 import { mergeMetadata, normalizeMetadata, resolveMetadata } from './metadata.js';
 import { createReactRenderer } from './renderer.js';
 import { registerIsr } from './isr.js';
@@ -106,6 +107,23 @@ interface PageErrorModule {
 
 interface PageNotFoundModule {
   readonly default: (props: PageNotFoundProps) => ReactNode;
+}
+
+/** Заголовок, которым клиент просит фрагмент вместо целого документа. */
+export const NAVIGATION_HEADER = 'x-angarika-navigation';
+
+function isNavigationRequest(request: Request): boolean {
+  if (request.method !== 'GET') return false;
+  if (request.headers.get(NAVIGATION_HEADER) !== '1') return false;
+  // Переход внутри сайта: чужой origin не получает разметку страницы.
+  const origin = request.headers.get('origin');
+  return origin === null || origin === new URL(request.url).origin;
+}
+
+/** `<title>` готового документа: metadata уже собрана при рендере. */
+function metadataTitle(html: string): string | undefined {
+  const match = /<title>([^<]*)<\/title>/u.exec(html);
+  return match?.[1];
 }
 
 interface ValidatedContext {
@@ -551,6 +569,65 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
   };
 
   /**
+   * Клиентская навигация (ADR 0012, срез 2): `GET` с `x-angarika-navigation`
+   * возвращает JSON `{ pathname, html, title, description, cache }` для
+   * частичного обновления документа.
+   *
+   * Ответ `no-store`: HTML-ISR кэшируется по полному URL и не умеет отдавать
+   * фрагмент; фрагмент пересобирается на каждый переход.
+   */
+  async function renderNavigation(
+    route: PageRoute,
+    pathname: string,
+    request: Request,
+    params: Record<string, string>,
+  ): Promise<Response | undefined> {
+    const location = pageLocation(route, root, buildDir);
+    const module = await loadPageModule(location.outputPath, route.file, moduleCache);
+    if (isMarkdownModule(module)) return undefined;
+
+    const rendered = await renderPage(route, pathname, request, params, false);
+    const layouts = await resolveLayouts(location.relativeOutput, buildDir);
+    const modules: NavigationLayoutEntry[] = [];
+
+    for (const layout of layouts) {
+      modules.push({ module: await loadLayoutModule(layout, moduleCache) });
+    }
+
+    const context = await buildContext(request, params, module.validate);
+    const props = await loadProps(module, context, dataTimeoutMs, request.signal);
+    const pageElement = createElement(
+      module.default as ComponentType<Record<string, unknown>>,
+      props,
+    );
+
+    const html = await renderNavigationTree(pageElement, modules, {
+      pathname,
+      context: { ...context, signal: request.signal },
+    });
+
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        data: {
+          pathname,
+          html,
+          title: metadataTitle(rendered.html) ?? pathname,
+          ...(rendered.revalidate === undefined ? {} : { revalidate: rendered.revalidate }),
+        },
+      }),
+      {
+        status: 200,
+        headers: {
+          'content-type': 'application/json; charset=utf-8',
+          'cache-control': 'no-store',
+          vary: 'x-angarika-navigation',
+        },
+      },
+    );
+  }
+
+  /**
    * Server action: POST с полем `$action` вызывает функцию из модуля страницы
    * до рендера. Успех без Response — 303 на тот же путь (PRG), чтобы форма
    * работала без клиентского JS.
@@ -652,6 +729,15 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
       }
 
       page = match.page;
+      if (isNavigationRequest(normalized.request)) {
+        const navigation = await renderNavigation(
+          match.page,
+          normalized.pathname,
+          normalized.request,
+          match.params,
+        );
+        if (navigation !== undefined) return navigation;
+      }
       if (normalized.request.method === 'POST') {
         const actionResponse = await runAction(
           match.page,

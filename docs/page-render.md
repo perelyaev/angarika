@@ -531,6 +531,31 @@ angarika pages:build --no-client  # только серверный граф
 - у записи страницы появляется `client: true`;
 - без клиентских модулей граф не создаётся, и `clientDir` не трогается.
 
+### Клиентская навигация
+
+Срез 2 ADR 0012: `GET` с заголовком `x-angarika-navigation: 1` возвращает
+не документ, а фрагмент для частичного обновления.
+
+```ts
+const response = await fetch('/about?tab=settings', {
+  headers: { 'x-angarika-navigation': '1' },
+});
+const { data } = await response.json();
+// data.pathname, data.html, data.title
+```
+
+- `data.html` — layout-цепочка вокруг страницы без `<!doctype>`; layout
+  получает `pathname` и пропсы своего `data()`;
+- `data.title` — `<title>` собранного документа (или `pathname`, если
+  заголовка нет);
+- ответ `no-store` и `Vary: x-angarika-navigation`: HTML-ISR кэширует полный
+  URL и не отдаёт фрагмент;
+- markdown-страницы фрагментом не отдаются — они приходят готовым HTML;
+- запрос с чужим `Origin` игнорируется и получает обычный документ.
+
+`layout.tsx` может экспортировать `data()` — только для навигации: в SSR
+layout по-прежнему разметочный.
+
 ## Коллизия страницы и API
 
 Страницы участвуют в конфликт-детекте `route-scan` (включая `page.md`), но

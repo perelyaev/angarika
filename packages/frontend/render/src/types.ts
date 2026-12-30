@@ -41,6 +41,20 @@ export interface PageActionContext extends PageDataContext {
 export type PageAction = (context: PageActionContext) => unknown;
 
 /**
+ * Запрос клиентской навигации (ADR 0012, срез 2).
+ *
+ * Используется и страницами, и layouts: в дереве RSC layout тоже загружает
+ * данные и должен видеть тот же контекст запроса, что и страница.
+ */
+export interface NavigationDataContext {
+  readonly params: Record<string, string>;
+  readonly query: Record<string, string | string[]>;
+  readonly headers: Headers;
+  readonly request: Request;
+  readonly signal: AbortSignal;
+}
+
+/**
  * Схемы страницы. Валидируются сырые `params`/`query` до `data`; body у
  * страницы нет. Output схемы попадает в `PageDataContext`.
  */
@@ -115,6 +129,11 @@ export interface PageLayoutModule {
   readonly default: (props: PageLayoutProps) => ReactNode;
   /** Метаданные по умолчанию для страниц под этим layout. */
   readonly metadata?: PageMetadata;
+  /**
+   * Данные layout для клиентской навигации: в SSR-layout данных нет, при
+   * навигации дерево собирается заново вместе с его пропсами.
+   */
+  readonly data?: (context: NavigationDataContext) => unknown;
 }
 
 /**

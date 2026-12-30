@@ -16,6 +16,12 @@ export {
   type MountAppRouterOptions,
 } from './app-router.js';
 export { createReactRenderer } from './renderer.js';
+export {
+  renderNavigationTree,
+  type NavigationLayoutEntry,
+  type NavigationTreeOptions,
+} from './navigation.js';
+export { NAVIGATION_HEADER } from './handler.js';
 export { renderStaticPages, writeStaticPages } from './static.js';
 export { normalizeSearchText } from './search.js';
 export {
