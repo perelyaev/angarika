@@ -3,8 +3,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { readCliManifest } from '../src/manifest.js';
-import { PWA_APP_REGISTRATION } from '@angarika/pwa/cli';
+import { PWA_APP_REGISTRATION, PWA_DEPENDENCY_RANGE } from '@angarika/pwa/cli';
 import { findRegisteredRoutes, patchAppRegistration } from '../src/app-patch.js';
 import {
   CLI_PACKAGE_DIR,
@@ -18,7 +17,12 @@ import {
 
 afterEach(removeTempDirs);
 
-const cliVersion = readCliManifest().version;
+/**
+ * Пакеты версионируются независимо (changesets): `@angarika/pwa` может быть
+ * на 3.34.0, когда CLI уже 3.35.0. Рецепт ссылается на диапазон pwa, поэтому
+ * проверяем именно его, а не версию самого CLI.
+ */
+const pwaRange = PWA_DEPENDENCY_RANGE;
 
 async function patchPwaApp(
   source: string,
@@ -128,7 +132,7 @@ describe('add pwa', () => {
       devDependencies?: Record<string, string>;
       scripts?: Record<string, string>;
     };
-    expect(manifest.dependencies?.['@angarika/pwa']).toBe(`^${cliVersion}`);
+    expect(manifest.dependencies?.['@angarika/pwa']).toBe(pwaRange);
     expect(manifest.scripts?.['pwa:check']).toBe('tsx scripts/pwa-check.ts');
     expect(manifest.scripts?.['deploy-check']).toBe('npm run doctor && npm run pwa:check');
     expect(manifest.devDependencies?.tsx).toBe('^4.23.15');
@@ -377,7 +381,7 @@ describe('add pwa', () => {
     expect(payload.files).toContainEqual({ path: 'src/pwa.ts', action: 'create' });
     expect(payload.files).toContainEqual({ path: 'pwa/icons/icon-512.png', action: 'create' });
     expect(payload.package.changed).toBe(true);
-    expect(payload.package.actions).toContain(`add dependency @angarika/pwa@^${cliVersion}`);
+    expect(payload.package.actions).toContain(`add dependency @angarika/pwa@${pwaRange}`);
     expect(payload.app.action).toBe('modify');
     expect(payload.next).toEqual(['npm install', 'npm run pwa:check']);
     expect(await readFileIn(directory, 'package.json')).toBe(packageBefore);
