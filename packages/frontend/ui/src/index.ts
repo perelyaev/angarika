@@ -72,6 +72,17 @@ export {
   type DialogProps,
 } from './dialog.js';
 export {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+  type AlertDialogProps,
+} from './alert-dialog.js';
+export {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,

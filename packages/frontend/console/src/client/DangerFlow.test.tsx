@@ -112,12 +112,12 @@ describe('подтверждение опасных команд', () => {
     await screen.findByText('content.publish');
     fireEvent.click(screen.getByRole('button', { name: 'Удалить старые' }));
 
-    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(await screen.findByRole('alertdialog')).toBeTruthy();
     expect(screen.getByText('Удаляет записи старше N дней')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
 
     await waitFor(() => {
-      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByRole('alertdialog')).toBeNull();
     });
     expect(backend.calls).not.toContain('audit.prune');
   });

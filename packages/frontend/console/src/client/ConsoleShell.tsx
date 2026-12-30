@@ -13,6 +13,12 @@ import type {
 } from '@angarika/admin';
 import {
   Alert,
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   AlertDescription,
   AlertTitle,
   Badge,
@@ -200,43 +206,39 @@ export function ConsoleShell({
         )}
       </main>
 
-      {pendingDanger !== null && (
-        <div
-          className="console-dialog"
-          role="dialog"
-          aria-modal="true"
-          aria-label={pendingDanger.title}
-        >
-          <Card className="console-dialog-card">
-            <CardHeader>
-              <CardTitle>{pendingDanger.title}</CardTitle>
-              <CardDescription>
-                {pendingDanger.description ?? 'Действие необратимо. Подтвердите выполнение.'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="console-actions">
-                <Button
-                  variant="destructive"
-                  onClick={() => {
-                    settleDanger(true);
-                  }}
-                >
-                  Подтвердить
-                </Button>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    settleDanger(false);
-                  }}
-                >
-                  Отмена
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+      <AlertDialog
+        open={pendingDanger !== null}
+        onOpenChange={(open) => {
+          if (!open) settleDanger(false);
+        }}
+      >
+        <AlertDialogContent aria-label={pendingDanger?.title ?? 'Подтверждение'}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{pendingDanger?.title ?? ''}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingDanger?.description ?? 'Действие необратимо. Подтвердите выполнение.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                settleDanger(true);
+              }}
+            >
+              Подтвердить
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                settleDanger(false);
+              }}
+            >
+              Отмена
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

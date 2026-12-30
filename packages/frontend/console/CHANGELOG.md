@@ -1,5 +1,12 @@
 # @angarika/console
 
+## 3.37.0
+
+### Minor Changes
+
+- `AlertDialog` на базе нативного `<dialog>` с `role="alertdialog"`;
+  подтверждение опасных действий консоли переведено на него.
+
 ## 3.36.0
 
 ### Minor Changes
