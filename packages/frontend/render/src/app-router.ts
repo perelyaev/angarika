@@ -41,6 +41,9 @@ export interface MountAppRouterOptions {
  * зарегистрированы раньше catch-all — функция делает это сама.
  */
 export async function mountAppRouter(options: MountAppRouterOptions): Promise<void> {
+  if (options.middleware !== undefined && typeof options.middleware !== 'boolean') {
+    throw new TypeError('mountAppRouter: middleware должен быть boolean');
+  }
   const root = resolve(options.root);
   const buildDir = resolve(options.buildDir);
   const pages: PageRoute[] = options.routes

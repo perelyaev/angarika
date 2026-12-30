@@ -225,8 +225,11 @@ await mountAppRouter({
 app.start(); // после mountAppRouter
 ```
 
-`<root>/middleware.ts` с `export default (ctx, next) => …` монтируется
-`mountAppRouter` до маршрутов; отключить — `middleware: false`.
+`<root>/middleware.ts` (внутри `src/app`, не в корне проекта) с
+`export default (ctx, next) => …` монтируется `mountAppRouter` до маршрутов;
+отключить — `middleware: false`. Возврат игнорируется: нужен `await next()`
+(иначе 204), `throw HttpError` или `ctx.setResponseHeader`; `return new
+Response(...)` не работает.
 
 `route.ts` экспортирует HTTP-методы `(request: RequestLike, ctx: Context) =>
 Response|unknown`. `request` — `RequestLike` (в fast-режиме Node это не web
