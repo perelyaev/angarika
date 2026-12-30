@@ -31,6 +31,10 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "release": "node scripts/release.mjs",
+    "changeset": "changeset",
+    "changeset:status": "changeset status",
+    "changeset:version": "changeset version",
+    "changeset:publish": "pnpm build && changeset publish",
     "review:release": "node scripts/release-review.mjs",
     "review:ai": "node scripts/release-ai-prompt.mjs",
     "llms": "node scripts/llms-txt.mjs",
@@ -38,6 +42,7 @@
     "check:private-leaks": "node scripts/check-private-leaks.mjs"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.2.0",
     "@eslint/js": "^10.0.1",
     "@stryker-mutator/core": "^10.2.0",
     "@stryker-mutator/vitest-runner": "^10.2.0",

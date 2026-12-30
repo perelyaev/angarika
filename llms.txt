@@ -45,6 +45,7 @@
 - [Quick start](https://github.com/perelyaev/angarika/blob/main/docs/quick-start.en.md): quick-start.en
 - [Redis: StoragePort, RateLimitPort и очередь](https://github.com/perelyaev/angarika/blob/main/docs/redis.md): redis
 - [Релиз 3.2.0: чек-лист](https://github.com/perelyaev/angarika/blob/main/docs/release-3.2.0.md): release-3.2.0
+- [Независимые версии пакетов](https://github.com/perelyaev/angarika/blob/main/docs/release-packages.md): release-packages
 - [Ревью перед релизом](https://github.com/perelyaev/angarika/blob/main/docs/release-review.md): release-review
 - [Релиз и scaffold](https://github.com/perelyaev/angarika/blob/main/docs/release.md): release
 - [request_id](https://github.com/perelyaev/angarika/blob/main/docs/request-id.md): request-id
