@@ -169,6 +169,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
   const render = (element: ReactElement): string | Promise<string> => renderer.render(element);
   const moduleCache = new Map<string, CachedModule>();
   const revalidateCache = new Map<string, IsrEntry>();
+  const isrGenerations = new Map<string, number>();
   const revalidateMaxEntries = options.revalidateMaxEntries ?? 500;
   const revalidateRetryAfterMs = options.revalidateRetryAfterMs ?? 1_000;
   const revalidateDir =
@@ -367,7 +368,9 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
     html: string,
     revalidate: number,
     tags: readonly string[],
+    generation: number,
   ): void => {
+    if ((isrGenerations.get(key) ?? 0) !== generation) return;
     if (revalidateCache.size >= revalidateMaxEntries && !revalidateCache.has(key)) {
       const oldest = revalidateCache.keys().next().value;
       if (oldest !== undefined) {
@@ -388,6 +391,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
   };
 
   const invalidateKey = (key: string): void => {
+    isrGenerations.set(key, (isrGenerations.get(key) ?? 0) + 1);
     revalidateCache.delete(key);
     if (revalidateDir !== undefined) removeIsrFile(revalidateDir, key, diskOps);
   };
@@ -464,6 +468,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
 
       page = match.page;
       const cacheKey = normalized.request.url;
+      const generationAtStart = isrGenerations.get(cacheKey) ?? 0;
       const bypassIsr =
         normalized.request.headers.has('cookie') || normalized.request.headers.has('authorization');
       const isr = bypassIsr ? undefined : revalidateCache.get(cacheKey);
@@ -481,7 +486,13 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
                 }
                 return;
               }
-              storeIsr(cacheKey, updated.html, updated.revalidate, updated.tags ?? []);
+              storeIsr(
+                cacheKey,
+                updated.html,
+                updated.revalidate,
+                updated.tags ?? [],
+                generationAtStart,
+              );
             })
             .catch((error: unknown) => {
               isr.retryAt = Date.now() + revalidateRetryAfterMs;
@@ -504,7 +515,13 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
           );
 
       if (!bypassIsr && rendered.revalidate !== undefined && rendered.revalidate > 0) {
-        storeIsr(cacheKey, rendered.html, rendered.revalidate, rendered.tags ?? []);
+        storeIsr(
+          cacheKey,
+          rendered.html,
+          rendered.revalidate,
+          rendered.tags ?? [],
+          generationAtStart,
+        );
         return htmlResponse(rendered.html, isrCacheControl(rendered.revalidate), 200, true);
       }
 
@@ -1115,14 +1132,19 @@ function pageRevalidate(module: PageModule): number | undefined {
 }
 
 function pageTags(module: PageModule): readonly string[] {
-  const tags = module.tags;
+  const tags: unknown = module.tags;
   if (tags === undefined) return [];
-  for (const tag of tags) {
+  if (!Array.isArray(tags)) {
+    throw new PageBuildError('page tags должен быть массивом непустых строк');
+  }
+  const result: string[] = [];
+  for (const tag of tags as unknown[]) {
     if (typeof tag !== 'string' || tag.trim() === '') {
       throw new PageBuildError('page tags должен быть массивом непустых строк');
     }
+    result.push(tag);
   }
-  return tags;
+  return result;
 }
 
 interface IsrDiskEntry {

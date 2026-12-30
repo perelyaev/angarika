@@ -17,13 +17,20 @@ function normalizePath(value: string): string {
   if (url.origin !== 'http://localhost' || url.pathname === '') {
     throw new TypeError('revalidatePath: path должен быть путём приложения');
   }
-  return url.pathname;
+  if (url.search !== '' || url.hash !== '') {
+    throw new TypeError('revalidatePath: path не должен содержать query/hash');
+  }
+  return url.pathname.replace(/\/+$/u, '') || '/';
 }
 
 /** Инвалидирует ISR-записи всех handler-ов в процессе. */
 export function revalidatePath(path: string, type: 'page' | 'layout' = 'page'): void {
+  const kind: string = type;
+  if (kind !== 'page' && kind !== 'layout') {
+    throw new TypeError('revalidatePath: type должен быть page или layout');
+  }
   const normalized = normalizePath(path);
-  for (const store of stores) store.invalidatePath(normalized, type);
+  for (const store of stores) store.invalidatePath(normalized, kind);
 }
 
 export function revalidateTag(tag: string): void {
