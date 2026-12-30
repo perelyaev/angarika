@@ -1,4 +1,5 @@
 export { createPageHandler } from './handler.js';
+export { revalidatePath, revalidateTag, type IsrInvalidator } from './isr.js';
 export {
   mountAppRouter,
   type AppRouteHandler,

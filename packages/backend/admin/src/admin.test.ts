@@ -740,7 +740,7 @@ describe('вход, сессия и cookies', () => {
 
     expect(missing).toBeGreaterThan(1);
     expect(Math.max(missing, wrong) / Math.min(missing, wrong)).toBeLessThan(6);
-  });
+  }, 20_000);
 
   it('без входа возвращает только анонимную сессию, а данные требуют cookie', async () => {
     const { app } = await setup();

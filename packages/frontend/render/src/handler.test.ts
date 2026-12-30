@@ -3,7 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '@angarika/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createPageHandler, isRedirectError, redirect, RedirectError } from './index.js';
+import {
+  createPageHandler,
+  isRedirectError,
+  redirect,
+  RedirectError,
+  revalidatePath,
+  revalidateTag,
+} from './index.js';
 import type { PageRoute } from './types.js';
 import { cleanupTempProject, createTempProject, writeFileTree } from './test-support.fixture.js';
 
@@ -23,6 +30,7 @@ const PAGES: readonly PageRoute[] = [
   { route: '/meta/:id', file: 'app/meta/[id]/page.tsx' },
   { route: '/nf', file: 'app/nf/page.tsx' },
   { route: '/redir', file: 'app/redir/page.tsx' },
+  { route: '/isr-tag', file: 'app/isr-tag/page.tsx' },
   { route: '/missing', file: 'app/missing/page.tsx' },
   { route: '/bad-props', file: 'app/bad-props/page.tsx' },
 ];
@@ -166,6 +174,15 @@ export async function data() { redirect('/target', 308); }
 export default function Page() { return null; }
 `;
 
+const ISR_TAG_PAGE = `
+import { createElement } from 'react';
+let calls = 0;
+export const revalidate = 60;
+export const tags = ['docs'];
+export async function data() { calls += 1; return { calls }; }
+export default function Page(props) { return createElement('p', null, 'TAG ' + props.calls); }
+`;
+
 const XSS_PAGE = `
 import { createElement } from 'react';
 
@@ -275,6 +292,7 @@ describe('createPageHandler', () => {
       'meta/[id]/page.js': GEN_META_PAGE,
       'nf/page.js': NF_PAGE,
       'redir/page.js': REDIR_PAGE,
+      'isr-tag/page.js': ISR_TAG_PAGE,
       'xss/page.js': XSS_PAGE,
       'error/page.js': ERROR_PAGE,
       'error-500/page.js': ERROR_500_PAGE,
@@ -508,6 +526,20 @@ describe('createPageHandler', () => {
     expect(await personalized.text()).toContain('calls=3');
     expect(personalized.headers.get('cache-control')).toBe('no-store');
   }, 20_000);
+
+  it('revalidatePath и revalidateTag сбрасывают ISR', async () => {
+    const first = await (await handler(new Request('http://localhost/isr-tag?q=1'))).text();
+    const cached = await (await handler(new Request('http://localhost/isr-tag?q=1'))).text();
+    expect(cached).toBe(first);
+
+    revalidatePath('/isr-tag');
+    const byPath = await (await handler(new Request('http://localhost/isr-tag?q=1'))).text();
+    expect(byPath).not.toBe(first);
+
+    revalidateTag('docs');
+    const byTag = await (await handler(new Request('http://localhost/isr-tag?q=1'))).text();
+    expect(byTag).not.toBe(byPath);
+  });
 
   it('дисковый ISR переживает новый handler', async () => {
     const cacheDir = await mkdtemp(join(tmpdir(), 'angarika-isr-'));

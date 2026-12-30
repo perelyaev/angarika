@@ -8,6 +8,7 @@ import { createElement, type ComponentType, type ReactElement, type ReactNode } 
 import { isNotFoundError, isRedirectError, PageBuildError } from './errors.js';
 import { resolveMetadata } from './metadata.js';
 import { createReactRenderer } from './renderer.js';
+import { registerIsr } from './isr.js';
 import type {
   CreatePageHandlerOptions,
   LoadedPageModule,
@@ -85,6 +86,7 @@ interface CachedModule {
 interface IsrEntry {
   readonly html: string;
   readonly revalidate: number;
+  readonly tags: readonly string[];
   readonly storedAt: number;
   refreshing: boolean;
   retryAt: number;
@@ -225,6 +227,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
     readonly html: string;
     readonly cache?: PageCacheMode;
     readonly revalidate?: number;
+    readonly tags?: readonly string[];
   }> => {
     const location = pageLocation(route, root, buildDir);
     const module = await loadPageModule(location.outputPath, route.file, moduleCache);
@@ -274,11 +277,13 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
     }
 
     const cache = allowCache && !markdown ? module.cache : undefined;
+    const tags = markdown ? [] : pageTags(module);
 
     return {
       html,
       ...(cache === undefined ? {} : { cache }),
       ...(revalidate === undefined ? {} : { revalidate }),
+      ...(tags.length === 0 ? {} : { tags }),
     };
   };
 
@@ -357,7 +362,12 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
     }
   };
 
-  const storeIsr = (key: string, html: string, revalidate: number): void => {
+  const storeIsr = (
+    key: string,
+    html: string,
+    revalidate: number,
+    tags: readonly string[],
+  ): void => {
     if (revalidateCache.size >= revalidateMaxEntries && !revalidateCache.has(key)) {
       const oldest = revalidateCache.keys().next().value;
       if (oldest !== undefined) {
@@ -368,6 +378,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
     const entry: IsrEntry = {
       html,
       revalidate,
+      tags,
       storedAt: Date.now(),
       refreshing: false,
       retryAt: 0,
@@ -375,6 +386,29 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
     revalidateCache.set(key, entry);
     if (revalidateDir !== undefined) persistIsr(revalidateDir, key, entry, diskOps);
   };
+
+  const invalidateKey = (key: string): void => {
+    revalidateCache.delete(key);
+    if (revalidateDir !== undefined) removeIsrFile(revalidateDir, key, diskOps);
+  };
+
+  registerIsr({
+    invalidatePath(path, type) {
+      for (const key of [...revalidateCache.keys()]) {
+        const pathname = new URL(key).pathname;
+        const matches =
+          type === 'layout'
+            ? pathname === path || pathname.startsWith(path === '/' ? '/' : `${path}/`)
+            : pathname === path;
+        if (matches) invalidateKey(key);
+      }
+    },
+    invalidateTag(tag) {
+      for (const [key, entry] of [...revalidateCache.entries()]) {
+        if (entry.tags.includes(tag)) invalidateKey(key);
+      }
+    },
+  });
 
   const inFlight = new Map<string, ReturnType<typeof renderPage>>();
   const renderSingleFlight = (
@@ -447,7 +481,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
                 }
                 return;
               }
-              storeIsr(cacheKey, updated.html, updated.revalidate);
+              storeIsr(cacheKey, updated.html, updated.revalidate, updated.tags ?? []);
             })
             .catch((error: unknown) => {
               isr.retryAt = Date.now() + revalidateRetryAfterMs;
@@ -470,7 +504,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
           );
 
       if (!bypassIsr && rendered.revalidate !== undefined && rendered.revalidate > 0) {
-        storeIsr(cacheKey, rendered.html, rendered.revalidate);
+        storeIsr(cacheKey, rendered.html, rendered.revalidate, rendered.tags ?? []);
         return htmlResponse(rendered.html, isrCacheControl(rendered.revalidate), 200, true);
       }
 
@@ -1080,11 +1114,23 @@ function pageRevalidate(module: PageModule): number | undefined {
   return value > 0 ? value : undefined;
 }
 
+function pageTags(module: PageModule): readonly string[] {
+  const tags = module.tags;
+  if (tags === undefined) return [];
+  for (const tag of tags) {
+    if (typeof tag !== 'string' || tag.trim() === '') {
+      throw new PageBuildError('page tags должен быть массивом непустых строк');
+    }
+  }
+  return tags;
+}
+
 interface IsrDiskEntry {
   readonly key: string;
   readonly html: string;
   readonly revalidate: number;
   readonly storedAt: number;
+  readonly tags?: readonly string[];
 }
 
 function isrFile(dir: string, key: string): string {
@@ -1122,6 +1168,9 @@ function hydrateIsr(dir: string, maxEntries: number, cache: Map<string, IsrEntry
         entry: {
           html: parsed.html,
           revalidate: parsed.revalidate,
+          tags: Array.isArray(parsed.tags)
+            ? parsed.tags.filter((tag): tag is string => typeof tag === 'string')
+            : [],
           storedAt: parsed.storedAt,
           refreshing: false,
           retryAt: 0,
@@ -1161,6 +1210,7 @@ function persistIsr(
     html: entry.html,
     revalidate: entry.revalidate,
     storedAt: entry.storedAt,
+    tags: entry.tags,
   } satisfies IsrDiskEntry);
   enqueueDisk(queue, key, () =>
     mkdir(dir, { recursive: true })

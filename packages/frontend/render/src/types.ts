@@ -62,6 +62,8 @@ export interface PageModule {
   readonly metadata?: PageMetadata;
   /** Динамические метаданные; вызываются после контекста params/query. */
   readonly generateMetadata?: (context: PageDataContext) => PageMetadata | Promise<PageMetadata>;
+  /** Теги ISR для `revalidateTag`. */
+  readonly tags?: readonly string[];
 }
 
 export interface PageMetadata {

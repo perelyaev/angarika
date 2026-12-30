@@ -328,6 +328,8 @@
         "notFound",
         "redirect",
         "renderStaticPages",
+        "revalidatePath",
+        "revalidateTag",
         "writeStaticPages"
       ],
       "./build-pages": [
@@ -852,6 +854,7 @@
         "AppRouteHandler",
         "AppRouteLike",
         "CreatePageHandlerOptions",
+        "IsrInvalidator",
         "LoadedPageModule",
         "MarkdownPageModule",
         "MountAppRouterOptions",
@@ -972,7 +975,7 @@
     "@angarika/islands": "0b22a488944ee7a628ac3d948cc9df6bf55e9ce3dcb7852f97cd039adb37c8c6",
     "@angarika/pwa": "d733efbfb24fbe6db86e245e2d1e06460a142aa45272528ff85186e6511a039f",
     "@angarika/react": "42d9939bd5a57201686730110cf6c1d45531c4fbb4f0f31378d50881fe4ff054",
-    "@angarika/render": "7f5a11186499494770b299c56aacbe59ed415dbbb255ba0b4a2f3bbc387f40b3",
+    "@angarika/render": "9a633b69ed0b9e0a0f6a44692b9ad899aa6873b5fd1b391261aed734d1112feb",
     "@angarika/ui": "e720ba3e3e0532fd9a52e77a9cd0e20c26ddcb3828d2633341d01042123950fe",
     "@angarika/approuter": "4a489ec293821d4991d17471e1396ec4faa5d8817945330df24935ccae95864f",
     "@angarika/cli": "0a7ebcfdcc5cad8516fd6a84c190bea22ec287f7c486227f663c6e9abdfcec7c"
