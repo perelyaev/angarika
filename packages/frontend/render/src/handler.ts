@@ -392,6 +392,9 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
       signal: request.signal,
       onError(error: unknown) {
         safeOnError(options.onError, error, route);
+        // Не отдаём текст исключения в HTML: React использует digest для
+        // клиентского восстановления, детали остаются только в onError.
+        return 'stream-error';
       },
     });
 

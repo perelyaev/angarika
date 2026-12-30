@@ -1,5 +1,12 @@
 # @angarika/render
 
+## 3.36.2
+
+### Patch Changes
+
+- Streaming SSR: ошибка `data()` после отправки shell отдаётся клиенту с digest
+  `stream-error`, текст исключения не попадает в production-HTML.
+
 ## 3.36.1
 
 ### Patch Changes

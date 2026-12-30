@@ -33,6 +33,7 @@ const PAGES: readonly PageRoute[] = [
   { route: '/isr-tag', file: 'app/isr-tag/page.tsx' },
   { route: '/stream', file: 'app/stream/page.tsx' },
   { route: '/stream-redir', file: 'app/stream-redir/page.tsx' },
+  { route: '/stream-fail', file: 'app/stream-fail/page.tsx' },
   { route: '/missing', file: 'app/missing/page.tsx' },
   { route: '/bad-props', file: 'app/bad-props/page.tsx' },
 ];
@@ -205,6 +206,11 @@ export async function data() { redirect('/target'); }
 export default function Page() { return null; }
 `;
 
+const STREAM_FAIL_PAGE = `
+export async function data() { throw new Error('SECRET-BOOM'); }
+export default function Page() { return null; }
+`;
+
 const XSS_PAGE = `
 import { createElement } from 'react';
 
@@ -318,6 +324,8 @@ describe('createPageHandler', () => {
       'stream/page.js': STREAM_PAGE,
       'stream/loading.js': STREAM_LOADING,
       'stream-redir/page.js': STREAM_REDIRECT_PAGE,
+      'stream-fail/page.js': STREAM_FAIL_PAGE,
+      'stream-fail/loading.js': STREAM_LOADING,
       'xss/page.js': XSS_PAGE,
       'error/page.js': ERROR_PAGE,
       'error-500/page.js': ERROR_500_PAGE,
@@ -620,6 +628,21 @@ describe('createPageHandler', () => {
     const response = await streamHandler(new Request('http://localhost/stream-redir'));
     expect(response.status).toBe(200);
     await response.text();
+  });
+
+  it('streaming показывает error fallback при падении data', async () => {
+    const streamHandler = createPageHandler({
+      root: join(tempRoot, 'app'),
+      buildDir,
+      pages: PAGES,
+      streaming: true,
+      onError: () => undefined,
+    });
+
+    const response = await streamHandler(new Request('http://localhost/stream-fail'));
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).toContain('stream-error');
   });
 
   it('дисковый ISR переживает новый handler', async () => {
