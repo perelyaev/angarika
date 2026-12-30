@@ -1324,9 +1324,14 @@ export class Admin {
     if (stored === null) return row;
     if (!isEncryptedTotpSecret(stored)) {
       if (this.#totpKey === undefined) return row;
-      this.#db
-        .prepare('UPDATE _angarika_admin_users SET totp_secret = ? WHERE id = ?')
-        .run(encryptTotpSecret(stored, this.#totpKey), row.id);
+      const result = this.#db
+        .prepare(
+          'UPDATE _angarika_admin_users SET totp_secret = ? WHERE id = ? AND totp_secret = ?',
+        )
+        .run(encryptTotpSecret(stored, this.#totpKey), row.id, stored);
+      // Между SELECT и UPDATE другой процесс мог выключить/перезаписать MFA:
+      // не воскрешаем старый секрет, а перечитываем строку.
+      if (result.changes === 0) return this.#readUser(row.id) ?? { ...row, totp_secret: null };
       return row;
     }
     if (this.#totpKey === undefined) {
