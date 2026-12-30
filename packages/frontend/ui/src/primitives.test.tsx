@@ -19,7 +19,7 @@ import {
 
 afterEach(cleanup);
 
-describe('shadcn-style primitives', () => {
+describe('UI primitives', () => {
   it('переключает Tabs по клику', () => {
     render(
       <Tabs defaultValue="a">

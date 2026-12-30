@@ -108,28 +108,28 @@ CJS поддерживаются `module.exports = { app }`, `exports.config = .
 
 ## Команды
 
-| Команда            | Что делает                                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------------- |
-| `help [command]`   | Справка по CLI или конкретной команде                                                       |
-| `about`            | Имя, версия, `contractVersion`, Node/платформа, ссылки                                      |
-| `route:list`       | IR приложения таблицей; `--json` — машинный формат                                          |
-| `make:route`       | Создать `src/routes/<name>.ts` по шаблону `register<Name>Route`                             |
-| `make:middleware`  | Создать `src/middleware/<name>.ts` по шаблону `<name>Middleware`                            |
-| `doctor`           | Диагностика проекта: Node, strict TS, app, версии, WS, генераторы                           |
-| `add`              | Добавить интеграцию: `add render` (React + `web/`), `add ui` (shadcn-компоненты), `add pwa` |
-| `new`              | Создать проект через `create-angarika` (runtime-зависимость)                                |
-| `dev`              | `script "dev"` или `node --watch`; `--web` — ещё и Vite из `web/`                           |
-| `build`            | `script "build"` проекта или fallback `tsc -p tsconfig.json`                                |
-| `pages:build`      | `app/` или `src/app/` → `.angarika/pages` (`@angarika/render`)                              |
-| `start`            | `script "start"` проекта или fallback `node dist/server.js`                                 |
-| `generate:client`  | Клиент из IR → `src/generated/client/` (`--out`, `--check`)                                 |
-| `generate:openapi` | OpenAPI 3.1 из IR → `openapi.json` (`--out`, `--check`)                                     |
-| `generate:mcp`     | MCP-инструменты из IR → `mcp-tools.json` (`--out`, `--check`)                               |
-| `db:migrate`       | Применить ожидающие SQL-миграции (`database` в конфиге)                                     |
-| `db:status`        | Applied/pending по каждому файлу; БД не изменяется                                          |
-| `db:rollback`      | Откатить последние миграции (`--steps N`, по умолчанию 1)                                   |
-| `db:seed`          | Выполнить `seeds/*.sql` из `database.seeds`                                                 |
-| `queue:work`       | Воркер durable-очереди (`@angarika/sqlite`); `--once`                                       |
+| Команда            | Что делает                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| `help [command]`   | Справка по CLI или конкретной команде                                                   |
+| `about`            | Имя, версия, `contractVersion`, Node/платформа, ссылки                                  |
+| `route:list`       | IR приложения таблицей; `--json` — машинный формат                                      |
+| `make:route`       | Создать `src/routes/<name>.ts` по шаблону `register<Name>Route`                         |
+| `make:middleware`  | Создать `src/middleware/<name>.ts` по шаблону `<name>Middleware`                        |
+| `doctor`           | Диагностика проекта: Node, strict TS, app, версии, WS, генераторы                       |
+| `add`              | Добавить интеграцию: `add render` (React + `web/`), `add ui` (UI-компоненты), `add pwa` |
+| `new`              | Создать проект через `create-angarika` (runtime-зависимость)                            |
+| `dev`              | `script "dev"` или `node --watch`; `--web` — ещё и Vite из `web/`                       |
+| `build`            | `script "build"` проекта или fallback `tsc -p tsconfig.json`                            |
+| `pages:build`      | `app/` или `src/app/` → `.angarika/pages` (`@angarika/render`)                          |
+| `start`            | `script "start"` проекта или fallback `node dist/server.js`                             |
+| `generate:client`  | Клиент из IR → `src/generated/client/` (`--out`, `--check`)                             |
+| `generate:openapi` | OpenAPI 3.1 из IR → `openapi.json` (`--out`, `--check`)                                 |
+| `generate:mcp`     | MCP-инструменты из IR → `mcp-tools.json` (`--out`, `--check`)                           |
+| `db:migrate`       | Применить ожидающие SQL-миграции (`database` в конфиге)                                 |
+| `db:status`        | Applied/pending по каждому файлу; БД не изменяется                                      |
+| `db:rollback`      | Откатить последние миграции (`--steps N`, по умолчанию 1)                               |
+| `db:seed`          | Выполнить `seeds/*.sql` из `database.seeds`                                             |
+| `queue:work`       | Воркер durable-очереди (`@angarika/sqlite`); `--once`                                   |
 
 ## Глобальные флаги
 
@@ -366,7 +366,7 @@ angarika add ui --force
 ```
 
 Добавляет в существующий `web/` (его создаёт `add render`) набор компонентов
-в стиле shadcn: исходники копируются в проект и принадлежат ему. Никаких
+Angarika UI: исходники копируются в проект и принадлежат ему. Никаких
 дополнительных зависимостей: только `react`, который уже есть в `web/`;
 стили — CSS-переменные, поведение — нативные HTML-элементы.
 

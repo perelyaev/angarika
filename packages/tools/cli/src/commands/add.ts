@@ -406,7 +406,7 @@ export function createAddCommand(): Command {
   return defineCommand({
     name: 'add',
     description:
-      'Добавить интеграцию в проект: add render (web/ + Vite + React), add ui (shadcn-компоненты) или add pwa',
+      'Добавить интеграцию в проект: add render (web/ + Vite + React), add ui (UI-компоненты) или add pwa',
     args: [
       {
         name: 'target',

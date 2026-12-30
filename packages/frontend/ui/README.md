@@ -49,7 +49,7 @@ import '@angarika/ui/ui.css';
 ## Копирование в проект
 
 Тот же набор можно скопировать командой `angarika add ui` в
-`web/src/components/ui` — модель shadcn: код принадлежит проекту и
+`web/src/components/ui` — copy-in модель: код принадлежит проекту и
 обновления не приходят сами. Подробности — `docs/ui.md`.
 
 ## SSR

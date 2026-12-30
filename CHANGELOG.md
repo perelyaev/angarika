@@ -542,7 +542,7 @@
 
 ### feat
 
-- **cli**: add ui recipe with dependency-free shadcn-style components (a155318)
+- **cli**: add ui recipe with dependency-free copy-in components (a155318)
 
 ### docs
 
