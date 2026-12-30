@@ -34,7 +34,7 @@
     "changeset": "changeset",
     "changeset:status": "changeset status",
     "changeset:version": "changeset version",
-    "changeset:publish": "pnpm build && changeset publish",
+    "changeset:publish": "node scripts/publish-packages.mjs",
     "review:release": "node scripts/release-review.mjs",
     "review:ai": "node scripts/release-ai-prompt.mjs",
     "llms": "node scripts/llms-txt.mjs",
