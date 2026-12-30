@@ -581,6 +581,24 @@ mountClientNavigation();
   по событию монтируйте islands/клиентские модули;
 - при ошибке или не-JSON ответе — обычная полная навигация.
 
+### RSC payload (experimental)
+
+`createPageHandler({ rsc: true })` добавляет выдачу Flight-payload:
+
+```http
+GET /about
+x-angarika-rsc: 1
+```
+
+- ответ `text/x-component`, `no-store`, `Vary: x-angarika-rsc`;
+- рендер идёт в отдельном worker'е с `--conditions react-server`; основной
+  процесс остаётся на обычном React (почему — ADR 0012, спайк 2026-12-31);
+- worker получает собранный модуль страницы, layout-модули, params/query,
+  URL и заголовки, вызывает `data()` и отдаёт поток байтами;
+- клиентский парсер — `react-server-dom-webpack/client` в клиентском бандле;
+- гидратация клиентских компонентов и клиентский router для Flight ещё не
+  входят: это следующий срез.
+
 ## Коллизия страницы и API
 
 Страницы участвуют в конфликт-детекте `route-scan` (включая `page.md`), но

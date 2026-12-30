@@ -277,4 +277,9 @@ export interface CreatePageHandlerOptions {
    * страницу после `data()`. Не сочетается с ISR (всегда `no-store`).
    */
   readonly streaming?: boolean;
+  /**
+   * Experimental RSC: `GET` с заголовком `x-angarika-rsc: 1` получает Flight
+   * payload из отдельного worker'а с условием `react-server`.
+   */
+  readonly rsc?: boolean;
 }

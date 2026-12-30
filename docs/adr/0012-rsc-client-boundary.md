@@ -90,6 +90,52 @@ markdown-пайплайном.
 4. Срез 3: навигация, `loading.tsx`, связка с actions.
 5. Отдельный пакет/экспорт помечается experimental до прохождения гейтов.
 
+## Спайк 2026-12-31: официальный Flight не встраивается в текущий процесс
+
+Проверены `react-server-dom-webpack@19.3.1` и `react@19.3.1`.
+
+`react-server-dom-webpack/server` требует **условия `react-server` на уровне
+процесса**:
+
+```
+Error: The React Server Writer cannot be used outside a react-server environment.
+You must configure Node.js using the `--conditions react-server` flag.
+```
+
+Прямой импорт `react-server-dom-webpack/server.node` не помогает: React
+проверяет, что сам пакет `react` резолвится с условием `react-server`, и
+падает с `The "react" package in this environment is not configured correctly`.
+
+Это несовместимо с текущим процессом:
+
+- `createPageHandler` использует `react-dom/server` для обычного SSR;
+- app-router, admin и тесты живут в том же процессе и резолвят клиентский
+  React;
+- включать `--conditions react-server` глобально нельзя — сломается
+  существующий SSR и весь клиентский React.
+
+### Вывод
+
+Flight нельзя добавить в `@angarika/render` как ещё одну ветку handler'а.
+Нужен отдельный процесс/поток с условием `react-server`, либо собственный
+транспорт без официального пакета.
+
+### Решение для среза 2
+
+1. RSC-рендер выносится в **worker_threads** с
+   `execArgv: ['--conditions=react-server']`.
+2. Worker получает сериализованный запрос (route, pathname, params, query,
+   headers, buildDir) и возвращает Flight-поток байтами.
+3. Основной процесс остаётся на обычном React и отдаёт поток как
+   `text/x-component`.
+4. Клиентский парсер (`react-server-dom-webpack/client.browser`) живёт в
+   клиентском бандле и не тянет серверные условия.
+5. До реализации worker'а RSC-экспорт не публикуется; текущая HTML-навигация
+   (4.3–4.5) остаётся поддерживаемой.
+
+Отдельный гейт: worker не должен импортировать `@angarika/core`/admin и не
+должен разделять `moduleCache` с основным процессом.
+
 ## Совместимость
 
 - 4.x без RSC остаётся полностью поддерживаемым.

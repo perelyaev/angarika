@@ -16,6 +16,8 @@ chains. No hydration, no client bundle, no streaming — the MVP is a single
   a client bundle or RSC.
 - **Client navigation**: `@angarika/render/client` swaps page fragments on
   same-origin links; no full reload, no React runtime.
+- **RSC payload (experimental)**: `createPageHandler({ rsc: true })` returns a
+  Flight stream from an isolated `react-server` worker.
 
 ## Install
 

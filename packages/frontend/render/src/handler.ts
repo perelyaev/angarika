@@ -16,6 +16,7 @@ import * as ReactDOMServer from 'react-dom/server';
 import { isNotFoundError, isRedirectError, PageBuildError } from './errors.js';
 import { renderNavigationTree, type NavigationLayoutEntry } from './navigation.js';
 import { NAVIGATION_HEADER } from './navigation-header.js';
+import { renderRscStream, RSC_HEADER } from './rsc.js';
 import { mergeMetadata, normalizeMetadata, resolveMetadata } from './metadata.js';
 import { createReactRenderer } from './renderer.js';
 import { registerIsr } from './isr.js';
@@ -728,6 +729,28 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
       }
 
       page = match.page;
+      if (options.rsc === true && normalized.request.headers.get(RSC_HEADER) === '1') {
+        const location = pageLocation(match.page, root, buildDir);
+        const layouts = await resolveLayouts(location.relativeOutput, buildDir);
+        const stream = await renderRscStream({
+          pageModulePath: location.outputPath,
+          layoutModulePaths: layouts.map((layout) => layout.outputPath),
+          pathname: normalized.pathname,
+          params: match.params,
+          query: queryRecord(new URL(normalized.request.url).searchParams),
+          url: normalized.request.url,
+          headers: Object.fromEntries(normalized.request.headers),
+          timeoutMs: dataTimeoutMs === Infinity ? 30_000 : dataTimeoutMs,
+        });
+        return new Response(stream, {
+          status: 200,
+          headers: {
+            'content-type': 'text/x-component; charset=utf-8',
+            'cache-control': 'no-store',
+            vary: RSC_HEADER,
+          },
+        });
+      }
       if (isNavigationRequest(normalized.request)) {
         const navigation = await renderNavigation(
           match.page,

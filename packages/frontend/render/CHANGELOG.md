@@ -1,5 +1,18 @@
 # @angarika/render
 
+## 4.6.0
+
+### Minor Changes
+
+- Экспериментальный RSC payload: `createPageHandler({ rsc: true })` и заголовок
+  `x-angarika-rsc: 1` отдают Flight-поток (`text/x-component`) из отдельного
+  worker'а с условием `react-server`. Основной SSR-процесс не меняется.
+
+### Patch Changes
+
+- Updated dependencies [c0efe4c]
+  - @angarika/core@3.35.0
+
 ## 4.5.0
 
 ### Minor Changes

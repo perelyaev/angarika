@@ -1,6 +1,6 @@
 {
   "name": "@angarika/render",
-  "version": "4.5.0",
+  "version": "4.6.0",
   "private": false,
   "description": "SSR-рендер страниц Angarika: createPageHandler, layouts, markdown и сборка app/ через esbuild/marked",
   "license": "MIT",
@@ -39,7 +39,8 @@
   },
   "dependencies": {
     "highlight.js": "11.13.0",
-    "marked": "18.4.4"
+    "marked": "18.4.4",
+    "react-server-dom-webpack": "19.3.1"
   },
   "peerDependenciesMeta": {
     "esbuild": {
@@ -47,12 +48,13 @@
     }
   },
   "peerDependencies": {
+    "@angarika/core": "workspace:^",
     "esbuild": ">=0.20 <1",
     "react": ">=19 <20",
-    "react-dom": ">=19 <20",
-    "@angarika/core": "workspace:^"
+    "react-dom": ">=19 <20"
   },
   "devDependencies": {
+    "@angarika/core": "workspace:^",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -61,8 +63,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "5.9.3",
-    "vitest": "3.2.7",
-    "@angarika/core": "workspace:^"
+    "vitest": "3.2.7"
   },
   "repository": {
     "type": "git",
