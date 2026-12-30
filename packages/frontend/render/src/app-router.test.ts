@@ -169,4 +169,35 @@ describe('mountAppRouter', () => {
       }),
     ).rejects.toThrow(/middleware\.js не экспортирует default/u);
   });
+
+  it('монтирует sitemap.xml и robots.txt', async () => {
+    const dir = await project({ 'sitemap.js': '', 'robots.js': '' });
+    const app = createApp();
+
+    await mountAppRouter({
+      app,
+      root: dir,
+      buildDir: dir,
+      routes: [],
+      loadModule: (path) =>
+        Promise.resolve(
+          path.endsWith('sitemap.js')
+            ? { default: () => [{ url: 'https://example.com/a', priority: 0.5 }] }
+            : {
+                default: () => ({
+                  rules: { userAgent: '*', disallow: '/admin' },
+                  sitemap: 'https://example.com/sitemap.xml',
+                }),
+              },
+        ),
+    });
+
+    const sitemap = await app.fetch(new Request('http://localhost/sitemap.xml'));
+    expect(sitemap.headers.get('content-type')).toContain('application/xml');
+    expect(await sitemap.text()).toContain('<loc>https://example.com/a</loc>');
+
+    const robots = await app.fetch(new Request('http://localhost/robots.txt'));
+    expect(robots.headers.get('content-type')).toContain('text/plain');
+    expect(await robots.text()).toContain('Disallow: /admin');
+  });
 });

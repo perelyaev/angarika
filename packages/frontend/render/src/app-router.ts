@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { stat } from 'node:fs/promises';
 import type { App, Context, Middleware, RequestLike, RouteMethod } from '@angarika/core';
 import { createPageHandler } from './handler.js';
+import { mountMetadataRoutes } from './metadata-routes.js';
 import type { CreatePageHandlerOptions, PageRoute } from './types.js';
 
 /** Минимальная форма маршрута из `@angarika/approuter`; без импорта tools-пакета. */
@@ -60,6 +61,25 @@ export async function mountAppRouter(options: MountAppRouterOptions): Promise<vo
       options.app.use(module.default as Middleware);
     }
   }
+
+  const sitemapPath = compiledPath(buildDir, 'sitemap.ts');
+  const robotsPath = compiledPath(buildDir, 'robots.ts');
+  const sitemap = (await isFile(sitemapPath))
+    ? await (options.loadModule ?? loadModule)(sitemapPath)
+    : undefined;
+  const robots = (await isFile(robotsPath))
+    ? await (options.loadModule ?? loadModule)(robotsPath)
+    : undefined;
+  if (sitemap !== undefined && typeof sitemap.default !== 'function') {
+    throw new TypeError('mountAppRouter: sitemap.js не экспортирует default');
+  }
+  if (robots !== undefined && typeof robots.default !== 'function') {
+    throw new TypeError('mountAppRouter: robots.js не экспортирует default');
+  }
+  mountMetadataRoutes(options.app, {
+    ...(sitemap === undefined ? {} : { sitemap }),
+    ...(robots === undefined ? {} : { robots }),
+  });
 
   for (const route of options.routes) {
     if (route.kind !== 'route') continue;

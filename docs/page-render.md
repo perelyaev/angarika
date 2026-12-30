@@ -231,6 +231,20 @@ app.start(); // после mountAppRouter
 (иначе 204), `throw HttpError` или `ctx.setResponseHeader`; `return new
 Response(...)` не работает.
 
+`<root>/sitemap.ts` и `<root>/robots.ts` монтируются как `/sitemap.xml` и
+`/robots.txt`:
+
+```ts
+// sitemap.ts
+export default () => [{ url: 'https://angarika.ru/', changeFrequency: 'weekly', priority: 1 }];
+
+// robots.ts
+export default () => ({
+  rules: { userAgent: '*', allow: '/', disallow: '/admin' },
+  sitemap: 'https://angarika.ru/sitemap.xml',
+});
+```
+
 `route.ts` экспортирует HTTP-методы `(request: RequestLike, ctx: Context) =>
 Response|unknown`. `request` — `RequestLike` (в fast-режиме Node это не web
 `Request`): есть `text()`, `arrayBuffer()`, `headers`, но **нет** `json()`;

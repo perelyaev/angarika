@@ -258,3 +258,4 @@ mounted as one catch-all after API routes. Run `angarika pages:build` first.
 `middleware.ts` at the root is mounted before routes (`middleware: false`
 disables it). It must live inside `src/app`; the return value is ignored —
 call `await next()` (otherwise 204), throw `HttpError`, or set response headers.
+`sitemap.ts` and `robots.ts` are mounted as `/sitemap.xml` and `/robots.txt`.

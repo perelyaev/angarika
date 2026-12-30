@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.33.0] - 2026-12-30
+
+### feat
+
+- **render**: file-based `sitemap.ts`/`robots.ts` — `mountAppRouter`
+  отдаёт `/sitemap.xml` и `/robots.txt`; типы `Sitemap`/`Robots`,
+  валидация и XML-escaping
+
+### docs
+
+- sitemap/robots в page-render, README и docs-site
+
 ## [3.32.0] - 2026-12-30
 
 ### feat

@@ -1,6 +1,15 @@
 export { createPageHandler } from './handler.js';
 export { revalidatePath, revalidateTag, type IsrInvalidator } from './isr.js';
 export {
+  mountMetadataRoutes,
+  renderRobots,
+  renderSitemap,
+  type Robots,
+  type RobotsRule,
+  type Sitemap,
+  type SitemapEntry,
+} from './metadata-routes.js';
+export {
   mountAppRouter,
   type AppRouteHandler,
   type AppRouteLike,
