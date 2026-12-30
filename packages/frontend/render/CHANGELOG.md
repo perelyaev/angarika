@@ -1,5 +1,14 @@
 # @angarika/render
 
+## 4.5.0
+
+### Minor Changes
+
+- Клиентская навигация: prefetch фрагментов на hover/focus, кеш на 50
+  записей, View Transitions (если поддерживаются), события
+  `angarika:navigate-start`/`angarika:navigate-end` и атрибут
+  `data-angarika-navigating`.
+
 ## 4.4.0
 
 ### Minor Changes

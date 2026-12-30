@@ -570,6 +570,12 @@ mountClientNavigation();
 - `data-angarika-nav="false"` — не перехватывать конкретную ссылку;
 - модификаторы (Ctrl/Cmd/Shift/Alt), `target`, `download`, внешние URL и
   ссылки на тот же путь игнорируются;
+- `prefetch` (по умолчанию) подгружает фрагмент на hover/focus ссылки и
+  переиспользует его; кеш ограничен 50 записями;
+- `viewTransition` (по умолчанию) оборачивает подмену в
+  `document.startViewTransition`, если браузер поддерживает;
+- события `angarika:navigate-start` / `angarika:navigate-end` и атрибут
+  `data-angarika-navigating` на `<html>` — для спиннера и CSS-переходов;
 - `popstate` восстанавливает фрагмент и сохранённую позицию скролла;
 - после подмены шлётся `angarika:navigate` с `{ pathname, title }` —
   по событию монтируйте islands/клиентские модули;

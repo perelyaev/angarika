@@ -21,6 +21,7 @@ describe('клиентская навигация', () => {
   let restoreUrl: string;
 
   beforeEach(() => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
     restoreUrl = window.location.href;
     document.body.innerHTML = '<main>old</main>';
     document.title = 'Old';
@@ -113,6 +114,92 @@ describe('клиентская навигация', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     } finally {
       navigation.destroy();
+    }
+  });
+
+  it('prefetch загружает фрагмент один раз и переиспользует его', async () => {
+    const fetchMock = vi.spyOn(window, 'fetch').mockResolvedValue(
+      jsonResponse({
+        ok: true,
+        data: { pathname: '/prefetch', html: '<main>prefetch</main>', title: 'P', document: false },
+      }),
+    );
+
+    const navigation = mountClientNavigation();
+    try {
+      const anchor = link('/prefetch');
+      anchor.dispatchEvent(new Event('pointerover', { bubbles: true }));
+      await vi.waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+      });
+
+      anchor.click();
+      await vi.waitFor(() => {
+        expect(document.body.textContent).toContain('prefetch');
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      navigation.destroy();
+    }
+  });
+
+  it('использует View Transition, если браузер её поддерживает', async () => {
+    vi.spyOn(window, 'fetch').mockResolvedValue(
+      jsonResponse({
+        ok: true,
+        data: { pathname: '/vt', html: '<main>vt</main>', title: 'VT', document: false },
+      }),
+    );
+
+    const startViewTransition = vi.fn((callback: () => void) => {
+      callback();
+      return { finished: Promise.resolve() };
+    });
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      value: startViewTransition,
+    });
+
+    const navigation = mountClientNavigation();
+    try {
+      link('/vt').click();
+      await vi.waitFor(() => {
+        expect(startViewTransition).toHaveBeenCalledTimes(1);
+      });
+    } finally {
+      navigation.destroy();
+      Reflect.deleteProperty(document, 'startViewTransition');
+    }
+  });
+
+  it('шлёт navigate-start и navigate-end', async () => {
+    vi.spyOn(window, 'fetch').mockResolvedValue(
+      jsonResponse({
+        ok: true,
+        data: { pathname: '/events', html: '<main>events</main>', title: 'E', document: false },
+      }),
+    );
+
+    const events: string[] = [];
+    const start = (): void => {
+      events.push('start');
+    };
+    const end = (): void => {
+      events.push('end');
+    };
+    window.addEventListener('angarika:navigate-start', start);
+    window.addEventListener('angarika:navigate-end', end);
+
+    const navigation = mountClientNavigation({ viewTransition: false });
+    try {
+      link('/events').click();
+      await vi.waitFor(() => {
+        expect(events).toEqual(['start', 'end']);
+      });
+    } finally {
+      navigation.destroy();
+      window.removeEventListener('angarika:navigate-start', start);
+      window.removeEventListener('angarika:navigate-end', end);
     }
   });
 

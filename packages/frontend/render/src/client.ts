@@ -18,6 +18,12 @@ export interface ClientNavigationOptions {
   readonly header?: string;
   /** Селектор ссылок; по умолчанию все `a[href]`. */
   readonly linkSelector?: string;
+  /** Предзагружать фрагмент при hover/focus ссылки; по умолчанию да. */
+  readonly prefetch?: boolean;
+  /** Использовать View Transitions, если браузер умеет; по умолчанию да. */
+  readonly viewTransition?: boolean;
+  /** Вызывается перед началом загрузки. */
+  readonly onStart?: (url: string) => void;
   /** Вызывается после успешной подмены. */
   readonly onNavigate?: (detail: NavigateDetail) => void;
   /** Ошибка загрузки/разбора; по умолчанию — полная навигация. */
@@ -39,9 +45,18 @@ interface NavigationPayload {
   };
 }
 
+interface NavigationResult {
+  readonly pathname: string;
+  readonly html: string;
+  readonly title: string;
+  readonly document: boolean;
+}
+
 interface HistoryState {
   readonly angarika: true;
 }
+
+const CACHE_LIMIT = 50;
 
 export function mountClientNavigation(
   options: ClientNavigationOptions = {},
@@ -52,34 +67,49 @@ export function mountClientNavigation(
 
   const header = options.header ?? NAVIGATION_HEADER;
   const linkSelector = options.linkSelector ?? 'a[href]';
+  const prefetchEnabled = options.prefetch !== false;
+  const viewTransitionEnabled = options.viewTransition !== false;
   const scrollPositions = new Map<string, number>();
+  const cache = new Map<string, NavigationResult>();
+  const inFlight = new Map<string, Promise<NavigationResult>>();
   let controller: AbortController | null = null;
   let disposed = false;
+
+  function eligibleUrl(target: EventTarget | null): string | null {
+    if (!(target instanceof Element)) return null;
+    const anchor = target.closest<HTMLAnchorElement>(linkSelector);
+    if (anchor === null) return null;
+    if (anchor.target !== '' && anchor.target !== '_self') return null;
+    if (anchor.hasAttribute('download')) return null;
+    if (anchor.dataset.angarikaNav === 'false') return null;
+
+    const href = anchor.getAttribute('href');
+    if (href === null || href === '' || href.startsWith('#')) return null;
+
+    const url = new URL(href, window.location.href);
+    if (url.origin !== window.location.origin) return null;
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    if (url.pathname === window.location.pathname && url.search === window.location.search) {
+      return null;
+    }
+    return url.href;
+  }
 
   function onClick(event: MouseEvent): void {
     if (event.defaultPrevented || event.button !== 0) return;
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    const anchor = target.closest<HTMLAnchorElement>(linkSelector);
-    if (anchor === null) return;
-    if (anchor.target !== '' && anchor.target !== '_self') return;
-    if (anchor.hasAttribute('download')) return;
-    if (anchor.dataset.angarikaNav === 'false') return;
-
-    const href = anchor.getAttribute('href');
-    if (href === null || href === '' || href.startsWith('#')) return;
-
-    const url = new URL(href, window.location.href);
-    if (url.origin !== window.location.origin) return;
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
-    if (url.pathname === window.location.pathname && url.search === window.location.search) {
-      return;
-    }
+    const url = eligibleUrl(event.target);
+    if (url === null) return;
 
     event.preventDefault();
-    void navigate(url.href, true);
+    void navigate(url, true);
+  }
+
+  function onPrefetch(event: Event): void {
+    if (!prefetchEnabled || disposed) return;
+    const url = eligibleUrl(event.target);
+    if (url !== null) void load(url).catch(() => undefined);
   }
 
   function onPopState(): void {
@@ -87,27 +117,23 @@ export function mountClientNavigation(
     void navigate(window.location.href, false);
   }
 
-  async function navigate(url: string, push: boolean): Promise<void> {
-    controller?.abort();
-    const current = new AbortController();
-    controller = current;
+  async function load(url: string): Promise<NavigationResult> {
+    const cached = cache.get(url);
+    if (cached !== undefined) return cached;
 
-    const from = window.location.pathname + window.location.search;
-    scrollPositions.set(from, window.scrollY);
-    document.documentElement.setAttribute('data-angarika-navigating', '');
+    const pending = inFlight.get(url);
+    if (pending !== undefined) return pending;
 
-    try {
+    const task = (async () => {
       const response = await window.fetch(url, {
         headers: { [header]: '1' },
         credentials: 'same-origin',
-        signal: current.signal,
       });
       if (
         !response.ok ||
         !(response.headers.get('content-type') ?? '').includes('application/json')
       ) {
-        window.location.assign(url);
-        return;
+        throw new Error(`Навигация: неожиданный ответ ${String(response.status)}`);
       }
 
       const payload = (await response.json()) as NavigationPayload;
@@ -119,25 +145,71 @@ export function mountClientNavigation(
         typeof data.html !== 'string' ||
         typeof data.title !== 'string'
       ) {
-        window.location.assign(url);
-        return;
+        throw new Error('Навигация: некорректный payload');
       }
 
-      applyContent(data.html, data.title, data.document === true);
-      if (push) {
-        window.history.pushState({ angarika: true } satisfies HistoryState, '', url);
+      const result: NavigationResult = {
+        pathname: data.pathname,
+        html: data.html,
+        title: data.title,
+        document: Boolean(data.document),
+      };
+      cache.set(url, result);
+      if (cache.size > CACHE_LIMIT) {
+        const oldest = cache.keys().next().value;
+        if (oldest !== undefined) cache.delete(oldest);
+      }
+      return result;
+    })().finally(() => {
+      inFlight.delete(url);
+    });
+
+    inFlight.set(url, task);
+    return task;
+  }
+
+  async function navigate(url: string, push: boolean): Promise<void> {
+    controller?.abort();
+    const current = new AbortController();
+    controller = current;
+
+    const from = window.location.pathname + window.location.search;
+    scrollPositions.set(from, window.scrollY);
+    document.documentElement.setAttribute('data-angarika-navigating', '');
+    options.onStart?.(url);
+    window.dispatchEvent(new CustomEvent('angarika:navigate-start', { detail: { url } }));
+
+    try {
+      const result = await load(url);
+      if (current.signal.aborted) return;
+
+      const commit = (): void => {
+        applyContent(result.html, result.title, result.document);
+        if (push) {
+          window.history.pushState({ angarika: true } satisfies HistoryState, '', url);
+        }
+        document.title = result.title;
+
+        const detail: NavigateDetail = { pathname: result.pathname, title: result.title };
+        window.dispatchEvent(new CustomEvent<NavigateDetail>('angarika:navigate', { detail }));
+        options.onNavigate?.(detail);
+
+        const saved = scrollPositions.get(new URL(url).pathname + new URL(url).search);
+        if (!push && saved !== undefined) window.scrollTo(0, saved);
+        else window.scrollTo(0, 0);
+      };
+
+      const transition =
+        viewTransitionEnabled && typeof document.startViewTransition === 'function'
+          ? document.startViewTransition.bind(document)
+          : undefined;
+      if (transition !== undefined) {
+        await transition(commit).finished;
+      } else {
+        commit();
       }
 
-      const detail: NavigateDetail = { pathname: data.pathname, title: data.title };
-      window.dispatchEvent(new CustomEvent<NavigateDetail>('angarika:navigate', { detail }));
-      options.onNavigate?.(detail);
-
-      const saved = scrollPositions.get(new URL(url).pathname + new URL(url).search);
-      if (!push && saved !== undefined) window.scrollTo(0, saved);
-      else window.scrollTo(0, 0);
-      // Некоторые окружения (и jsdom) пересоздают head при pushState —
-      // заголовок фиксируем после смены history.
-      document.title = data.title;
+      window.dispatchEvent(new CustomEvent('angarika:navigate-end', { detail: { url } }));
     } catch (error) {
       if (current.signal.aborted) return;
       options.onError?.(error, url);
@@ -156,7 +228,6 @@ export function mountClientNavigation(
     }
 
     const parsed = new DOMParser().parseFromString(html, 'text/html');
-
     const bodyClass = parsed.body.className;
     if (bodyClass !== '') document.body.className = bodyClass;
     document.body.replaceChildren(...[...parsed.body.childNodes]);
@@ -164,6 +235,10 @@ export function mountClientNavigation(
   }
 
   document.addEventListener('click', onClick);
+  if (prefetchEnabled) {
+    document.addEventListener('pointerover', onPrefetch);
+    document.addEventListener('focusin', onPrefetch);
+  }
   window.addEventListener('popstate', onPopState);
 
   // Текущая запись должна быть помечена, чтобы popstate после перезагрузки
@@ -182,6 +257,8 @@ export function mountClientNavigation(
       controller?.abort();
       controller = null;
       document.removeEventListener('click', onClick);
+      document.removeEventListener('pointerover', onPrefetch);
+      document.removeEventListener('focusin', onPrefetch);
       window.removeEventListener('popstate', onPopState);
       document.documentElement.removeAttribute('data-angarika-navigating');
     },
