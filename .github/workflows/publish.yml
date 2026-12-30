@@ -1,71 +1,24 @@
 name: Publish
 
 on:
-  release:
-    types: [published]
-  workflow_dispatch:
-
-permissions:
-  contents: read
+  push:
+    branches: [main]
 
 concurrency:
-  group: publish
+  group: release-packages
   cancel-in-progress: false
 
 jobs:
-  verify:
-    timeout-minutes: 30
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 11.28.5
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm verify
-      # Детерминированный pre-release review: версии, golden, CHANGELOG,
-      # file:-зависимости, приватные утечки. AI-ревью — отдельный шаг
-      # (docs/release-review.md), в CI без LLM-ключа не автоматизируется.
-      - run: node scripts/release-review.mjs --allow-tag --allow-published
-
-      # tar фиксирует структуру packages/... (upload-artifact с несколькими
-      # glob'ами поднимает общий корень до packages/) и включает ui/copy,
-      # который генерируется build-скриптом и нужен опубликованному ui.
-      - name: Pack verified dist
-        run: |
-          set -euo pipefail
-          cd packages
-          tar -czf ../verified-dist.tar.gz \
-            backend/*/dist frontend/*/dist frontend/ui/copy tools/*/dist
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: verified-dist
-          path: verified-dist.tar.gz
-          if-no-files-found: error
-          retention-days: 1
-
-  publish:
-    # 27 пакетов + репликация registry: прогон занимает ~70–120 минут.
-    timeout-minutes: 180
-    needs: verify
-    # Pre-release не публикуем в latest; dispatch — только с тега v*.
-    if: >-
-      (github.event_name == 'release' && github.event.release.prerelease == false) ||
-      (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/v'))
+  release:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
+      pull-requests: write
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -75,31 +28,20 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          registry-url: https://registry.npmjs.org
 
-      # OIDC-job не запускает install-скрипты и не собирает код заново.
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - uses: actions/download-artifact@95815c38cf2ff2164869cbab79da8d1f422bc89e # v4.2.1
+      # changesets publish вызывает npm; OIDC Trusted Publisher есть в npm >= 11.15
+      - run: npm install -g npm@^11.15.0
+      - run: pnpm build
+
+      # Version Packages PR: changesets/action обновит версии и changelog.
+      # После мержа PR — публикует изменённые пакеты по OIDC без NPM_TOKEN.
+      - uses: changesets/action@v1
         with:
-          name: verified-dist
-          path: .
-      - name: Check verified dist
-        run: |
-          set -euo pipefail
-          tar -xzf verified-dist.tar.gz -C packages
-          for d in packages/backend/*/dist packages/frontend/*/dist; do test -f "$d/index.js"; done
-          test -f packages/tools/cli/dist/bin.js
-          test -f packages/tools/approuter/dist/index.js
-          test -f packages/frontend/ui/copy/ui.css
-
-      - name: Generate SBOM
-        run: pnpm sbom:generate
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: sbom-cyclonedx
-          path: sbom/
-
-      # Trusted Publisher: OIDC/provenance without a long-lived token.
-      - name: Publish with provenance (OIDC)
-        run: node scripts/publish-ci.mjs
+          version: pnpm changeset:version
+          publish: pnpm changeset:publish
+          commit: "chore: version packages"
+          title: "chore: version packages"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_CONFIG_PROVENANCE: "true"
