@@ -1,5 +1,13 @@
 # @angarika/render
 
+## 4.4.0
+
+### Minor Changes
+
+- Клиентский runtime навигации `@angarika/render/client` (ADR 0012, срез 3):
+  перехват same-origin ссылок, подмена body/title по фрагменту, history,
+  popstate и восстановление скролла, событие `angarika:navigate`.
+
 ## 4.3.0
 
 ### Minor Changes

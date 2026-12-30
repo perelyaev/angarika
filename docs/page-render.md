@@ -556,6 +556,25 @@ const { data } = await response.json();
 `layout.tsx` может экспортировать `data()` — только для навигации: в SSR
 layout по-прежнему разметочный.
 
+Клиентский runtime подключается один раз на странице:
+
+```ts
+import { mountClientNavigation } from '@angarika/render/client';
+
+mountClientNavigation();
+```
+
+Он перехватывает обычные ссылки (`a[href]`), запрашивает фрагмент и
+обновляет `body`, `title` и `history`. Поддерживается:
+
+- `data-angarika-nav="false"` — не перехватывать конкретную ссылку;
+- модификаторы (Ctrl/Cmd/Shift/Alt), `target`, `download`, внешние URL и
+  ссылки на тот же путь игнорируются;
+- `popstate` восстанавливает фрагмент и сохранённую позицию скролла;
+- после подмены шлётся `angarika:navigate` с `{ pathname, title }` —
+  по событию монтируйте islands/клиентские модули;
+- при ошибке или не-JSON ответе — обычная полная навигация.
+
 ## Коллизия страницы и API
 
 Страницы участвуют в конфликт-детекте `route-scan` (включая `page.md`), но

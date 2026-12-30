@@ -15,6 +15,7 @@ import * as ReactRuntime from 'react';
 import * as ReactDOMServer from 'react-dom/server';
 import { isNotFoundError, isRedirectError, PageBuildError } from './errors.js';
 import { renderNavigationTree, type NavigationLayoutEntry } from './navigation.js';
+import { NAVIGATION_HEADER } from './navigation-header.js';
 import { mergeMetadata, normalizeMetadata, resolveMetadata } from './metadata.js';
 import { createReactRenderer } from './renderer.js';
 import { registerIsr } from './isr.js';
@@ -108,9 +109,6 @@ interface PageErrorModule {
 interface PageNotFoundModule {
   readonly default: (props: PageNotFoundProps) => ReactNode;
 }
-
-/** Заголовок, которым клиент просит фрагмент вместо целого документа. */
-export const NAVIGATION_HEADER = 'x-angarika-navigation';
 
 function isNavigationRequest(request: Request): boolean {
   if (request.method !== 'GET') return false;
@@ -613,6 +611,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
           pathname,
           html,
           title: metadataTitle(rendered.html) ?? pathname,
+          document: /^\s*<html[\s>]/iu.test(rendered.html),
           ...(rendered.revalidate === undefined ? {} : { revalidate: rendered.revalidate }),
         },
       }),

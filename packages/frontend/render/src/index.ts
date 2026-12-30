@@ -21,7 +21,7 @@ export {
   type NavigationLayoutEntry,
   type NavigationTreeOptions,
 } from './navigation.js';
-export { NAVIGATION_HEADER } from './handler.js';
+export { NAVIGATION_HEADER } from './navigation-header.js';
 export { renderStaticPages, writeStaticPages } from './static.js';
 export { normalizeSearchText } from './search.js';
 export {

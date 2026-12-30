@@ -14,6 +14,8 @@ chains. No hydration, no client bundle, no streaming — the MVP is a single
   optional peer.
 - **Server actions**: pages can export `actions`; plain POST forms work without
   a client bundle or RSC.
+- **Client navigation**: `@angarika/render/client` swaps page fragments on
+  same-origin links; no full reload, no React runtime.
 
 ## Install
 
