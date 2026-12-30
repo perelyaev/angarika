@@ -960,7 +960,7 @@
     }
   },
   "declarations": {
-    "@angarika/admin": "da82a8b40b39c163ea38d9ad4f3ca8f051116032e7e532f48a47a2c6fbc141fd",
+    "@angarika/admin": "c3ff69897fbc8a6e4e55e31f3b78778f1a40dfb6decd0ea3087f40999673fc16",
     "@angarika/auth": "3d98117361af50f75022c87978e409859ccb518f5f85e35fb2494eb74af0b3f6",
     "@angarika/client": "fb9fc3a2817b425fb333495cf6d3739b08af8f51d8905aae652fe342268b5423",
     "@angarika/core": "c10644c28d8b9a95dccd0e4e0ff6d72eee1298c547b9430ddd6731a64e7c63cb",

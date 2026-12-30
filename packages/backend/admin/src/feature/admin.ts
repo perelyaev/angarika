@@ -46,10 +46,13 @@ import {
 } from './password.js';
 import {
   buildOtpauthUrl,
+  decryptTotpSecret,
+  encryptTotpSecret,
   findTotpStep,
   generateRecoveryCodes,
   generateTotpSecret,
   hashRecoveryCode,
+  isEncryptedTotpSecret,
   verifyTotp,
 } from './totp.js';
 
@@ -116,6 +119,11 @@ export interface AdminOptions {
   readonly onError?: (error: unknown, requestId: string) => void;
   /** Минимальная длина нового пароля; по умолчанию 12. */
   readonly passwordPolicy?: { readonly minLength?: number };
+  /**
+   * Ключ AES-256-GCM для секретов TOTP: 32 байта в base64/base64url или hex.
+   * Без ключа секреты лежат в SQLite открытым текстом (как и раньше).
+   */
+  readonly totpSecretKey?: string | Uint8Array;
   /** Пределы хранения журнала аудита; очистка идёт на старте и при записи. */
   readonly auditRetention?: AdminAuditRetentionOptions;
 }
@@ -335,6 +343,7 @@ export class Admin {
   readonly #secureCookies: boolean;
   readonly #sessionTtlMs: number;
   readonly #passwordMinLength: number;
+  readonly #totpKey: Buffer | undefined;
   readonly #rateMaxAttempts: number;
   readonly #rateWindowMs: number;
   readonly #auditRetention: AdminAuditRetentionOptions | undefined;
@@ -442,6 +451,8 @@ export class Admin {
     this.#secureCookies = options.secureCookies !== false;
     this.#sessionTtlMs = sessionTtlMs;
     this.#passwordMinLength = passwordMinLength;
+    this.#totpKey =
+      options.totpSecretKey === undefined ? undefined : parseTotpKey(options.totpSecretKey);
     this.#rateMaxAttempts = rateMaxAttempts;
     this.#rateWindowMs = rateWindowMs;
     this.#auditRetention = auditRetention;
@@ -1095,7 +1106,7 @@ export class Admin {
       .prepare(
         'UPDATE _angarika_admin_users SET totp_secret = ?, totp_enabled_at = NULL WHERE id = ?',
       )
-      .run(secret, user.id);
+      .run(this.#protectTotpSecret(secret), user.id);
     return {
       secret,
       otpauthUrl: buildOtpauthUrl({
@@ -1283,23 +1294,61 @@ export class Admin {
   }
 
   #readUser(id: string): UserRow | undefined {
-    return this.#db
+    const row = this.#db
       .prepare(
         `SELECT id, username, password_hash, role, totp_secret, totp_enabled_at,
                 disabled_at, created_at, created_by
            FROM _angarika_admin_users WHERE id = ?`,
       )
       .get(id) as UserRow | undefined;
+    return row === undefined ? undefined : this.#openUser(row);
   }
 
   #readUserByName(username: string): UserRow | undefined {
-    return this.#db
+    const row = this.#db
       .prepare(
         `SELECT id, username, password_hash, role, totp_secret, totp_enabled_at,
                 disabled_at, created_at, created_by
            FROM _angarika_admin_users WHERE username = ?`,
       )
       .get(username) as UserRow | undefined;
+    return row === undefined ? undefined : this.#openUser(row);
+  }
+
+  /**
+   * Секрет TOTP хранится зашифрованным, если задан ключ. Открытый текст из
+   * старых баз шифруется лениво при первом чтении; без ключа всё как раньше.
+   */
+  #openUser(row: UserRow): UserRow {
+    const stored = row.totp_secret;
+    if (stored === null) return row;
+    if (!isEncryptedTotpSecret(stored)) {
+      if (this.#totpKey === undefined) return row;
+      this.#db
+        .prepare('UPDATE _angarika_admin_users SET totp_secret = ? WHERE id = ?')
+        .run(encryptTotpSecret(stored, this.#totpKey), row.id);
+      return row;
+    }
+    if (this.#totpKey === undefined) {
+      this.#reportError(
+        new Error('Admin: TOTP-секрет зашифрован, но totpSecretKey не задан'),
+        'totp-key',
+      );
+      return { ...row, totp_secret: null };
+    }
+    const plain = decryptTotpSecret(stored, this.#totpKey);
+    if (plain === null) {
+      this.#reportError(
+        new Error('Admin: не удалось расшифровать TOTP-секрет (ключ не тот?)'),
+        'totp-key',
+      );
+      return { ...row, totp_secret: null };
+    }
+    return { ...row, totp_secret: plain };
+  }
+
+  #protectTotpSecret(secret: string): string {
+    return this.#totpKey === undefined ? secret : encryptTotpSecret(secret, this.#totpKey);
   }
 
   #requireUser(actorId: string): UserRow {
@@ -2407,6 +2456,27 @@ function hashToken(token: string): string {
 
 function isAdminRole(value: string): value is AdminRole {
   return value === 'owner' || value === 'editor' || value === 'viewer';
+}
+
+/** 32 байта в base64/base64url или hex; иначе — понятная ошибка на старте. */
+function parseTotpKey(value: string | Uint8Array): Buffer {
+  if (value instanceof Uint8Array) {
+    const bytes = Buffer.from(value);
+    if (bytes.length !== 32) {
+      throw new TypeError('createAdmin: totpSecretKey должен быть 32 байта');
+    }
+    return bytes;
+  }
+  const text = value.trim();
+  const bytes = /^[0-9a-fA-F]{64}$/u.test(text)
+    ? Buffer.from(text, 'hex')
+    : Buffer.from(text.replaceAll('-', '+').replaceAll('_', '/'), 'base64');
+  if (bytes.length !== 32) {
+    throw new TypeError(
+      'createAdmin: totpSecretKey должен быть 32 байта в base64/base64url или hex',
+    );
+  }
+  return bytes;
 }
 
 /** Все id команд, на которые ссылается панель. */
