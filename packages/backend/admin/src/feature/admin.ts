@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { isIP } from 'node:net';
-import type { Context } from '@angarika/core';
+import { createMemoryRateLimit, type Context, type RateLimitPort } from '@angarika/core';
 import {
   ADMIN_API_VERSION,
   ADMIN_CSRF_HEADER,
@@ -109,6 +109,12 @@ export interface AdminOptions {
   /** Время жизни серверной сессии; по умолчанию 12 часов. */
   readonly sessionTtlMs?: number;
   readonly loginRateLimit?: AdminLoginRateLimitOptions;
+  /**
+   * Хранилище счётчиков перебора. По умолчанию bounded memory-лимитер,
+   * который не вытесняет заблокированные ключи; для нескольких инстансов
+   * передайте Redis-адаптер (`createRedisRateLimit`).
+   */
+  readonly rateLimiter?: RateLimitPort;
   /** Явный список capability владельца; по умолчанию — все объявленные команды/панели. */
   readonly capabilities?: readonly string[];
   readonly app?: AdminAppInfo;
@@ -195,11 +201,6 @@ type SessionLookup =
       readonly sessionId: string;
     };
 
-interface RateEntry {
-  count: number;
-  resetAt: number;
-}
-
 /** Ключ лимитера: IPv6 агрегируется до /64, иначе ротация адресов растит Map. */
 function rateIpKey(ip: string): string {
   if (isIP(ip) !== 6) return `ip:${ip}`;
@@ -241,7 +242,6 @@ function rateIpKey(ip: string): string {
 
 const DEFAULT_OWNER_ID = 'owner';
 const MAX_RATE_ENTRIES = 4_096;
-const RATE_SWEEP_THRESHOLD = 1_024;
 /**
  * Валидный scrypt-хеш для ветки «пользователя нет/он отключён».
  *
@@ -357,8 +357,7 @@ export class Admin {
   readonly #commands = new Map<string, AdminCommandDefinition<unknown>>();
   readonly #panels = new Map<string, AdminPanelDescriptor>();
   readonly #resources = new Map<string, AdminResourceDefinition>();
-  readonly #rateEntries = new Map<string, RateEntry>();
-  #rateOverflowUntil = 0;
+  readonly #rateLimiter: RateLimitPort;
   #auditWrites = 0;
   #closed = false;
 
@@ -456,6 +455,15 @@ export class Admin {
       options.totpSecretKey === undefined ? undefined : parseTotpKey(options.totpSecretKey);
     this.#rateMaxAttempts = rateMaxAttempts;
     this.#rateWindowMs = rateWindowMs;
+    // По умолчанию — bounded memory-лимитер с той же шкалой времени, что у
+    // admin (`now`): иначе детерминированные тесты не смогут сдвигать окно.
+    this.#rateLimiter =
+      options.rateLimiter ??
+      createMemoryRateLimit({
+        maxKeys: MAX_RATE_ENTRIES,
+        protectBlocked: true,
+        now: () => this.#now().getTime(),
+      });
     this.#auditRetention = auditRetention;
     this.#fixedCapabilities =
       options.capabilities === undefined ? undefined : [...options.capabilities];
@@ -1681,7 +1689,7 @@ export class Admin {
     const auditNow = new Date(nowMs);
     const ip = ctx.ip ?? 'unknown';
     const ipKey = `login-ip:${rateIpKey(ip)}`;
-    const blockedForMs = this.#rateBlockedFor(ipKey, nowMs);
+    const blockedForMs = await this.#rateBlockedFor(ipKey);
     if (blockedForMs > 0) {
       this.#auditBestEffort(
         auditNow,
@@ -1726,7 +1734,7 @@ export class Admin {
         ? usernameRaw.trim().toLowerCase()
         : this.#ownerUsername;
     const pairKey = `login:${rateIpKey(ip)}:${username.slice(0, 64)}`;
-    const pairBlockedForMs = this.#rateBlockedFor(pairKey, nowMs);
+    const pairBlockedForMs = await this.#rateBlockedFor(pairKey);
     if (pairBlockedForMs > 0) {
       this.#auditBestEffort(
         auditNow,
@@ -1742,8 +1750,8 @@ export class Admin {
       });
     }
     if (!USERNAME_PATTERN.test(username)) {
-      this.#recordRateFailure(pairKey, nowMs);
-      this.#recordRateFailure(ipKey, nowMs);
+      await this.#recordRateFailure(pairKey);
+      await this.#recordRateFailure(ipKey);
       this.#auditBestEffort(
         auditNow,
         'anonymous',
@@ -1760,8 +1768,8 @@ export class Admin {
     const passwordMatches = await verifyAdminPassword(password, passwordHash);
     const valid = activeUser !== undefined && passwordMatches;
     if (!valid) {
-      this.#recordRateFailure(pairKey, nowMs);
-      this.#recordRateFailure(ipKey, nowMs);
+      await this.#recordRateFailure(pairKey);
+      await this.#recordRateFailure(ipKey);
       this.#auditBestEffort(
         auditNow,
         'anonymous',
@@ -1784,7 +1792,7 @@ export class Admin {
     }
     // Успех сбрасывает только пару «IP + логин»: общий лимит по IP остаётся,
     // иначе вход своим аккаунтом обнулял бы защиту перебора чужого.
-    this.#rateEntries.delete(pairKey);
+    await this.#rateLimiter.reset(pairKey);
     this.#auditBestEffort(
       auditNow,
       activeUser.id,
@@ -1822,7 +1830,7 @@ export class Admin {
     const auditNow = new Date(nowMs);
     const mfaIp = ctx.ip ?? 'unknown';
     const ipKey = `mfa-ip:${mfaIp}`;
-    const blockedForMs = this.#rateBlockedFor(ipKey, nowMs);
+    const blockedForMs = await this.#rateBlockedFor(ipKey);
     if (blockedForMs > 0) {
       this.#auditBestEffort(
         auditNow,
@@ -1918,7 +1926,7 @@ export class Admin {
     }
     const secret = challengeUser.totp_secret;
     const attemptKey = `mfa:${mfaIp}:${challengeUser.id}`;
-    const attemptBlockedForMs = this.#rateBlockedFor(attemptKey, nowMs);
+    const attemptBlockedForMs = await this.#rateBlockedFor(attemptKey);
     if (attemptBlockedForMs > 0) {
       this.#auditBestEffort(
         auditNow,
@@ -1945,8 +1953,8 @@ export class Admin {
           'UPDATE _angarika_admin_mfa_challenges SET attempts = attempts + 1 WHERE token_hash = ?',
         )
         .run(tokenHash);
-      this.#recordRateFailure(attemptKey, nowMs);
-      this.#recordRateFailure(ipKey, nowMs);
+      await this.#recordRateFailure(attemptKey);
+      await this.#recordRateFailure(ipKey);
       this.#auditBestEffort(
         auditNow,
         challengeUser.id,
@@ -2346,52 +2354,22 @@ export class Admin {
     }`;
   }
 
-  #rateBlockedFor(key: string, nowMs: number): number {
-    const entry = this.#rateEntries.get(key);
-    if (entry === undefined) {
-      return this.#rateOverflowUntil > nowMs ? this.#rateOverflowUntil - nowMs : 0;
-    }
-    if (entry.resetAt <= nowMs) {
-      this.#rateEntries.delete(key);
-      return 0;
-    }
-    return entry.count >= this.#rateMaxAttempts ? entry.resetAt - nowMs : 0;
+  /** Сколько миллисекунд ключ ещё заблокирован; 0 — можно пробовать. */
+  async #rateBlockedFor(key: string): Promise<number> {
+    const result = await this.#rateLimiter.peek(key, {
+      limit: this.#rateMaxAttempts,
+      windowMs: this.#rateWindowMs,
+    });
+    if (result.allowed) return 0;
+    return Math.max(0, result.resetAt - this.#now().getTime());
   }
 
-  #recordRateFailure(key: string, nowMs: number): void {
-    if (this.#rateEntries.size >= RATE_SWEEP_THRESHOLD) this.#sweepRateEntries(nowMs);
-    const current = this.#rateEntries.get(key);
-    if (current === undefined || current.resetAt <= nowMs) {
-      // Не вытесняем активные блокировки: флуд новыми ключами не должен
-      // снимать уже выставленный лимит. Если все записи заблокированы,
-      // новые ключи получают общий fail-closed отказ на окно.
-      if (current === undefined && this.#rateEntries.size >= MAX_RATE_ENTRIES) {
-        this.#rateOverflowUntil = Math.max(this.#rateOverflowUntil, nowMs + this.#rateWindowMs);
-        return;
-      }
-      this.#rateEntries.set(key, { count: 1, resetAt: nowMs + this.#rateWindowMs });
-      return;
-    }
-    current.count += 1;
-  }
-
-  #sweepRateEntries(nowMs: number): void {
-    for (const [key, entry] of this.#rateEntries) {
-      if (entry.resetAt <= nowMs) this.#rateEntries.delete(key);
-    }
-    // Вытесняем только незаблокированные записи: активная блокировка не
-    // должна сниматься флудом новых ключей.
-    while (this.#rateEntries.size >= MAX_RATE_ENTRIES) {
-      let evicted = false;
-      for (const [key, entry] of this.#rateEntries) {
-        if (entry.count < this.#rateMaxAttempts) {
-          this.#rateEntries.delete(key);
-          evicted = true;
-          break;
-        }
-      }
-      if (!evicted) break;
-    }
+  /** Неудачная попытка: счётчик ключа растёт, отказ не сбрасывает окно. */
+  async #recordRateFailure(key: string): Promise<void> {
+    await this.#rateLimiter.consume(key, {
+      limit: this.#rateMaxAttempts,
+      windowMs: this.#rateWindowMs,
+    });
   }
 
   #audit(

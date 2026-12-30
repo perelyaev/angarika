@@ -70,6 +70,86 @@ describe('MemoryRateLimit', () => {
       allowed: true,
     });
   });
+
+  it('peek не расходует лимит и не создаёт ключ', async () => {
+    let now = 0;
+    const limiter = createMemoryRateLimit({ now: () => now });
+
+    await expect(limiter.peek('a', { limit: 2, windowMs: 1000 })).resolves.toEqual({
+      allowed: true,
+      remaining: 2,
+      resetAt: 1000,
+    });
+    expect(limiter.size).toBe(0);
+
+    await limiter.consume('a', { limit: 2, windowMs: 1000 });
+    await expect(limiter.peek('a', { limit: 2, windowMs: 1000 })).resolves.toMatchObject({
+      allowed: true,
+      remaining: 1,
+    });
+    // Три peek не съедают оставшийся лимит.
+    for (let index = 0; index < 3; index += 1) {
+      await limiter.peek('a', { limit: 2, windowMs: 1000 });
+    }
+    await expect(limiter.consume('a', { limit: 2, windowMs: 1000 })).resolves.toMatchObject({
+      allowed: true,
+      remaining: 0,
+    });
+    await expect(limiter.peek('a', { limit: 2, windowMs: 1000 })).resolves.toMatchObject({
+      allowed: false,
+      remaining: 0,
+    });
+
+    now = 1001;
+    await expect(limiter.peek('a', { limit: 2, windowMs: 1000 })).resolves.toMatchObject({
+      allowed: true,
+      remaining: 2,
+    });
+  });
+
+  it('reset снимает блокировку ключа', async () => {
+    const limiter = createMemoryRateLimit();
+    await limiter.consume('a', { limit: 1, windowMs: 60_000 });
+    await expect(limiter.consume('a', { limit: 1, windowMs: 60_000 })).resolves.toMatchObject({
+      allowed: false,
+    });
+    await limiter.reset('a');
+    await expect(limiter.consume('a', { limit: 1, windowMs: 60_000 })).resolves.toMatchObject({
+      allowed: true,
+    });
+  });
+
+  it('protectBlocked не вытесняет заблокированные ключи, а при переполнении даёт fail-closed', async () => {
+    const limiter = createMemoryRateLimit({ maxKeys: 2, protectBlocked: true });
+    await limiter.consume('blocked-1', { limit: 1, windowMs: 60_000 });
+    await limiter.consume('blocked-1', { limit: 1, windowMs: 60_000 });
+    await limiter.consume('blocked-2', { limit: 1, windowMs: 60_000 });
+    await limiter.consume('blocked-2', { limit: 1, windowMs: 60_000 });
+    expect(limiter.size).toBe(2);
+
+    // Флуд новым ключом не снимает блокировки: отказ, счётчик не растёт.
+    await expect(limiter.consume('flood', { limit: 1, windowMs: 60_000 })).resolves.toMatchObject({
+      allowed: false,
+    });
+    expect(limiter.size).toBe(2);
+    await expect(limiter.peek('blocked-1', { limit: 1, windowMs: 60_000 })).resolves.toMatchObject({
+      allowed: false,
+    });
+  });
+
+  it('protectBlocked вытесняет незаблокированный ключ', async () => {
+    const limiter = createMemoryRateLimit({ maxKeys: 2, protectBlocked: true });
+    await limiter.consume('active', { limit: 5, windowMs: 60_000 });
+    await limiter.consume('blocked', { limit: 1, windowMs: 60_000 });
+    await limiter.consume('blocked', { limit: 1, windowMs: 60_000 });
+    await expect(limiter.consume('new', { limit: 1, windowMs: 60_000 })).resolves.toMatchObject({
+      allowed: true,
+    });
+    expect(limiter.size).toBe(2);
+    await expect(limiter.peek('blocked', { limit: 1, windowMs: 60_000 })).resolves.toMatchObject({
+      allowed: false,
+    });
+  });
 });
 
 describe('rateLimit middleware', () => {

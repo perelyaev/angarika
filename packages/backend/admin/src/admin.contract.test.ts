@@ -14,7 +14,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { createApp, MemoryRateLimit, type App } from '@angarika/core';
+import { createApp, MemoryRateLimit, type App, type RateLimitPort } from '@angarika/core';
 import {
   ADMIN_API_VERSION,
   ADMIN_CSRF_HEADER,
@@ -268,6 +268,32 @@ describe('контракт: вход и сессия', () => {
 });
 
 describe('контракт: защита от перебора', () => {
+  it('принимает внешний RateLimitPort: блокировка из порта даёт 429 и Retry-After', async () => {
+    const calls: string[] = [];
+    const resetAt = Date.now() + 7_000;
+    const limiter: RateLimitPort = {
+      consume: () => {
+        calls.push('consume');
+        return Promise.resolve({ allowed: false, remaining: 0, resetAt });
+      },
+      peek: () => Promise.resolve({ allowed: false, remaining: 0, resetAt }),
+      reset: (key) => {
+        calls.push(`reset:${key}`);
+        return Promise.resolve();
+      },
+    };
+    const { app } = await start({ rateLimiter: limiter });
+    const response = await app.fetch(
+      call('/api/session', { method: 'POST', origin: ORIGIN, body: { password: PASSWORD } }),
+    );
+    await expectError(response, 429, 'rate_limited');
+    const retryAfter = Number(response.headers.get('retry-after'));
+    expect(retryAfter).toBeGreaterThan(0);
+    expect(retryAfter).toBeLessThanOrEqual(7);
+    // Заблокированный вход не доходит до проверки пароля и не сбрасывает ключ.
+    expect(calls).toEqual([]);
+  });
+
   it('429 несёт Retry-After, код rate_limited и не выдаёт cookie', async () => {
     let now = new Date('2026-12-23T12:00:00.000Z');
     const { app } = await start({

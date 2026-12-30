@@ -5,11 +5,18 @@ export interface MemoryRateLimitOptions {
   sweepEvery?: number;
   /** Верхняя граница числа ключей; при переполнении вытесняется самый старый. */
   maxKeys?: number;
+  /**
+   * Вытеснять только незаблокированные ключи (count < limit). Если все ключи
+   * заблокированы, новые получают отказ до конца окна: флуд ключами не должен
+   * снимать уже выставленную блокировку (fail-closed).
+   */
+  protectBlocked?: boolean;
   now?: () => number;
 }
 
 interface Bucket {
   count: number;
+  limit: number;
   resetAt: number;
 }
 
@@ -21,6 +28,7 @@ export class MemoryRateLimit implements RateLimitPort {
   readonly #buckets = new Map<string, Bucket>();
   readonly #sweepEvery: number;
   readonly #maxKeys: number;
+  readonly #protectBlocked: boolean;
   readonly #now: () => number;
   #calls = 0;
   #sweepCursor: Iterator<[string, Bucket]> | null = null;
@@ -28,6 +36,7 @@ export class MemoryRateLimit implements RateLimitPort {
   constructor(options: MemoryRateLimitOptions = {}) {
     const sweepEvery = options.sweepEvery ?? DEFAULT_SWEEP_EVERY;
     const maxKeys = options.maxKeys ?? DEFAULT_MAX_KEYS;
+    const protectBlocked = options.protectBlocked ?? false;
 
     if (!Number.isInteger(sweepEvery) || sweepEvery <= 0) {
       throw new RangeError('RateLimit: sweepEvery должен быть положительным целым');
@@ -38,27 +47,31 @@ export class MemoryRateLimit implements RateLimitPort {
 
     this.#sweepEvery = sweepEvery;
     this.#maxKeys = maxKeys;
+    this.#protectBlocked = protectBlocked;
     this.#now = options.now ?? Date.now;
   }
 
   consume(key: string, options: RateLimitOptions): Promise<RateLimitResult> {
     if (key === '') return Promise.reject(new RangeError('RateLimit: key не должен быть пустым'));
-    if (!Number.isInteger(options.limit) || options.limit <= 0) {
-      return Promise.reject(new RangeError('RateLimit: limit должен быть положительным целым'));
-    }
-    if (!Number.isFinite(options.windowMs) || options.windowMs <= 0) {
-      return Promise.reject(new RangeError('RateLimit: windowMs должен быть > 0'));
-    }
+    const invalid = validateOptions(options);
+    if (invalid !== null) return Promise.reject(invalid);
 
     const now = this.#now();
     let bucket = this.#buckets.get(key);
 
     if (bucket === undefined) {
-      this.#makeRoom();
-      bucket = { count: 0, resetAt: now + options.windowMs };
+      const overflow = this.#makeRoom();
+      if (overflow) {
+        return Promise.resolve({
+          allowed: false,
+          remaining: 0,
+          resetAt: now + options.windowMs,
+        });
+      }
+      bucket = { count: 0, limit: options.limit, resetAt: now + options.windowMs };
       this.#buckets.set(key, bucket);
     } else if (now >= bucket.resetAt) {
-      bucket = { count: 0, resetAt: now + options.windowMs };
+      bucket = { count: 0, limit: options.limit, resetAt: now + options.windowMs };
       this.#buckets.set(key, bucket);
     }
 
@@ -94,6 +107,35 @@ export class MemoryRateLimit implements RateLimitPort {
     return this.#buckets.size;
   }
 
+  peek(key: string, options: RateLimitOptions): Promise<RateLimitResult> {
+    if (key === '') return Promise.reject(new RangeError('RateLimit: key не должен быть пустым'));
+    const invalid = validateOptions(options);
+    if (invalid !== null) return Promise.reject(invalid);
+
+    const now = this.#now();
+    const bucket = this.#buckets.get(key);
+    if (bucket === undefined || now >= bucket.resetAt) {
+      // Чтение не создаёт bucket: иначе «проверка» сама раздувала бы Map.
+      return Promise.resolve({
+        allowed: true,
+        remaining: options.limit,
+        resetAt: now + options.windowMs,
+      });
+    }
+    const remaining = Math.max(0, bucket.limit - bucket.count);
+    return Promise.resolve({
+      allowed: bucket.count < bucket.limit,
+      remaining,
+      resetAt: bucket.resetAt,
+    });
+  }
+
+  reset(key: string): Promise<void> {
+    if (key === '') return Promise.reject(new RangeError('RateLimit: key не должен быть пустым'));
+    this.#buckets.delete(key);
+    return Promise.resolve();
+  }
+
   #sweep(now: number): number {
     let removed = 0;
 
@@ -125,14 +167,36 @@ export class MemoryRateLimit implements RateLimitPort {
    * Не делает sweep: O(n) на каждый новый ключ — усилитель под атакой;
    * каденс-sweep уже выполняется в consume.
    */
-  #makeRoom(): void {
-    if (this.#buckets.size < this.#maxKeys) return;
-
-    const oldest = this.#buckets.keys().next().value;
-    if (oldest !== undefined) this.#buckets.delete(oldest);
+  #makeRoom(): boolean {
+    if (this.#buckets.size < this.#maxKeys) return false;
+    if (!this.#protectBlocked) {
+      const oldest = this.#buckets.keys().next().value;
+      if (oldest !== undefined) this.#buckets.delete(oldest);
+      return false;
+    }
+    // Заблокированные ключи не вытесняем: иначе флуд новыми ключами снимал
+    // бы выставленную блокировку. Если все заблокированы — fail-closed.
+    for (const [candidate, bucket] of this.#buckets) {
+      if (bucket.count < bucket.limit) {
+        this.#buckets.delete(candidate);
+        return false;
+      }
+    }
+    return true;
   }
 }
 
 export function createMemoryRateLimit(options: MemoryRateLimitOptions = {}): MemoryRateLimit {
   return new MemoryRateLimit(options);
+}
+
+/** Общая валидация аргументов consume/peek: одна и та же ошибка на оба пути. */
+function validateOptions(options: RateLimitOptions): RangeError | null {
+  if (!Number.isInteger(options.limit) || options.limit <= 0) {
+    return new RangeError('RateLimit: limit должен быть положительным целым');
+  }
+  if (!Number.isFinite(options.windowMs) || options.windowMs <= 0) {
+    return new RangeError('RateLimit: windowMs должен быть > 0');
+  }
+  return null;
 }

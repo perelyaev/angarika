@@ -52,5 +52,14 @@ export interface RateLimitResult {
  * форму вызова. Реализация обязана быть атомарной по ключу.
  */
 export interface RateLimitPort {
+  /** Учитывает попытку: увеличивает счётчик, если лимит не исчерпан. */
   consume(key: string, options: RateLimitOptions): Promise<RateLimitResult>;
+  /**
+   * Текущее состояние ключа без учёта попытки: истёкшее окно считается
+   * чистым. Нужен для проверки блокировки перед дорогой работой (scrypt,
+   * TOTP) — consume там сжигал бы лимит на каждый запрос.
+   */
+  peek(key: string, options: RateLimitOptions): Promise<RateLimitResult>;
+  /** Сбрасывает окно ключа: успешный вход не должен оставлять счётчик неудач. */
+  reset(key: string): Promise<void>;
 }

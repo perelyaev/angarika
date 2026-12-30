@@ -14,6 +14,8 @@ interface RateLimitResult {
 
 interface RateLimitPort {
   consume(key: string, options: RateLimitOptions): Promise<RateLimitResult>;
+  peek(key: string, options: RateLimitOptions): Promise<RateLimitResult>;
+  reset(key: string): Promise<void>;
 }
 
 export interface RateLimitContractOptions {
@@ -105,6 +107,58 @@ export function describeRateLimitContract(title: string, options: RateLimitContr
       const port = await options.create();
 
       await expect(port.consume('', { limit: 1, windowMs: 1000 })).rejects.toThrow(RangeError);
+    });
+
+    it('peek показывает состояние и не расходует лимит', async () => {
+      const port = await options.create();
+
+      const fresh = await port.peek('peek', { limit: 2, windowMs: 60_000 });
+      expect(fresh).toMatchObject({ allowed: true, remaining: 2 });
+      await expect(port.peek('peek', { limit: 2, windowMs: 60_000 })).resolves.toMatchObject({
+        allowed: true,
+        remaining: 2,
+      });
+
+      await port.consume('peek', { limit: 2, windowMs: 60_000 });
+      const afterOne = await port.peek('peek', { limit: 2, windowMs: 60_000 });
+      expect(afterOne).toMatchObject({ allowed: true, remaining: 1 });
+
+      // Повторные peek не списывают оставшийся лимит.
+      for (let index = 0; index < 3; index += 1) {
+        await port.peek('peek', { limit: 2, windowMs: 60_000 });
+      }
+      await expect(port.consume('peek', { limit: 2, windowMs: 60_000 })).resolves.toMatchObject({
+        allowed: true,
+        remaining: 0,
+      });
+      await expect(port.peek('peek', { limit: 2, windowMs: 60_000 })).resolves.toMatchObject({
+        allowed: false,
+        remaining: 0,
+      });
+    });
+
+    it('peek и reset отклоняют невалидные аргументы', async () => {
+      const port = await options.create();
+
+      await expect(port.peek('', { limit: 1, windowMs: 1000 })).rejects.toThrow(RangeError);
+      await expect(port.peek('bad', { limit: 0, windowMs: 1000 })).rejects.toThrow(RangeError);
+      await expect(port.reset('')).rejects.toThrow(RangeError);
+    });
+
+    it('reset снимает блокировку ключа', async () => {
+      const port = await options.create();
+
+      await port.consume('reset-key', { limit: 1, windowMs: 60_000 });
+      await expect(
+        port.consume('reset-key', { limit: 1, windowMs: 60_000 }),
+      ).resolves.toMatchObject({ allowed: false });
+
+      await port.reset('reset-key');
+      await expect(
+        port.consume('reset-key', { limit: 1, windowMs: 60_000 }),
+      ).resolves.toMatchObject({ allowed: true });
+      // reset идемпотентен: повторный вызов на пустом ключе не падает.
+      await port.reset('reset-key');
     });
   });
 }

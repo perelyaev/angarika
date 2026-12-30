@@ -62,6 +62,33 @@ return {1, limit - count, reset}
 `;
 
 /**
+ * Чтение окна без инкремента. Истёкшее окно считается чистым и не создаёт
+ * ключ: «проверка» не должна продлевать TTL или наполнять Redis.
+ */
+export const RATE_LIMIT_PEEK_SCRIPT = `
+local time = redis.call('TIME')
+local now = tonumber(time[1] .. string.format('%03d', math.floor(tonumber(time[2]) / 1000)))
+local window = tonumber(ARGV[1])
+local limit = tonumber(ARGV[2])
+
+local values = redis.call('HMGET', KEYS[1], 'count', 'reset')
+local count = tonumber(values[1]) or 0
+local reset = tonumber(values[2])
+
+if reset == nil or now >= reset then
+  return {1, limit, now + window}
+end
+
+if count >= limit then
+  return {0, 0, reset}
+end
+return {1, limit - count, reset}
+`;
+
+/** Сброс окна (например, после успешного входа). */
+export const RATE_LIMIT_RESET_SCRIPT = `redis.call('DEL', KEYS[1]) return 1`;
+
+/**
  * Fixed-window rate limit в Redis.
  *
  * Один `EVAL` на запрос; отдельного `INCR`/`PEXPIRE`/`PTTL` нет. Окно живёт
@@ -86,18 +113,7 @@ export class RedisRateLimit implements RateLimitPort {
   }
 
   async consume(key: string, options: RateLimitOptions): Promise<RateLimitResult> {
-    if (key === '') throw new RangeError('RateLimit: key не должен быть пустым');
-    if (!Number.isSafeInteger(options.limit) || options.limit <= 0) {
-      throw new RangeError('RateLimit: limit должен быть положительным целым');
-    }
-    if (
-      !Number.isFinite(options.windowMs) ||
-      options.windowMs <= 0 ||
-      !Number.isSafeInteger(Math.ceil(options.windowMs)) ||
-      !Number.isSafeInteger(Date.now() + Math.ceil(options.windowMs))
-    ) {
-      throw new RangeError('RateLimit: windowMs должен быть > 0');
-    }
+    validateKeyAndOptions(key, options);
 
     const windowMs = Math.max(1, Math.ceil(options.windowMs));
     const raw = await runEvalScript(
@@ -108,22 +124,31 @@ export class RedisRateLimit implements RateLimitPort {
       this.#style,
     );
 
-    if (!Array.isArray(raw) || raw.length < 3) {
-      throw new TypeError('RedisRateLimit: EVAL вернул неожиданный результат');
-    }
-    const allowed = Number(raw[0]);
-    const remaining = Number(raw[1]);
-    const resetAt = Number(raw[2]);
+    return parseResult(raw, 'consume');
+  }
 
-    if (
-      !Number.isSafeInteger(allowed) ||
-      !Number.isSafeInteger(remaining) ||
-      !Number.isSafeInteger(resetAt)
-    ) {
-      throw new TypeError('RedisRateLimit: EVAL вернул нечисловые поля');
-    }
+  async peek(key: string, options: RateLimitOptions): Promise<RateLimitResult> {
+    validateKeyAndOptions(key, options);
+    const windowMs = Math.max(1, Math.ceil(options.windowMs));
+    const raw = await runEvalScript(
+      this.#client,
+      RATE_LIMIT_PEEK_SCRIPT,
+      [`${this.#prefix}${key}`],
+      [windowMs, options.limit],
+      this.#style,
+    );
+    return parseResult(raw, 'peek');
+  }
 
-    return { allowed: allowed === 1, remaining, resetAt };
+  async reset(key: string): Promise<void> {
+    if (key === '') throw new RangeError('RateLimit: key не должен быть пустым');
+    await runEvalScript(
+      this.#client,
+      RATE_LIMIT_RESET_SCRIPT,
+      [`${this.#prefix}${key}`],
+      [],
+      this.#style,
+    );
   }
 }
 
@@ -132,4 +157,36 @@ export function createRedisRateLimit(
   options: RedisRateLimitOptions = {},
 ): RedisRateLimit {
   return new RedisRateLimit(client, options);
+}
+
+function validateKeyAndOptions(key: string, options: RateLimitOptions): void {
+  if (key === '') throw new RangeError('RateLimit: key не должен быть пустым');
+  if (!Number.isSafeInteger(options.limit) || options.limit <= 0) {
+    throw new RangeError('RateLimit: limit должен быть положительным целым');
+  }
+  if (
+    !Number.isFinite(options.windowMs) ||
+    options.windowMs <= 0 ||
+    !Number.isSafeInteger(Math.ceil(options.windowMs)) ||
+    !Number.isSafeInteger(Date.now() + Math.ceil(options.windowMs))
+  ) {
+    throw new RangeError('RateLimit: windowMs должен быть > 0');
+  }
+}
+
+function parseResult(raw: unknown, operation: 'consume' | 'peek'): RateLimitResult {
+  if (!Array.isArray(raw) || raw.length < 3) {
+    throw new TypeError(`RedisRateLimit: ${operation} вернул неожиданный результат`);
+  }
+  const allowed = Number(raw[0]);
+  const remaining = Number(raw[1]);
+  const resetAt = Number(raw[2]);
+  if (
+    !Number.isSafeInteger(allowed) ||
+    !Number.isSafeInteger(remaining) ||
+    !Number.isSafeInteger(resetAt)
+  ) {
+    throw new TypeError(`RedisRateLimit: ${operation} вернул нечисловые поля`);
+  }
+  return { allowed: allowed === 1, remaining, resetAt };
 }

@@ -2,6 +2,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import Redis from 'ioredis-mock';
 import { describeRateLimitContract } from '@angarika/testing';
 import {
+  RATE_LIMIT_PEEK_SCRIPT,
+  RATE_LIMIT_RESET_SCRIPT,
   RATE_LIMIT_SCRIPT,
   RedisRateLimit,
   createRedisRateLimit,
@@ -19,6 +21,7 @@ class FakeWindowRedis {
   eval = (...args: unknown[]): Promise<unknown> => this.handle(...args);
 
   handle(...args: unknown[]): Promise<unknown> {
+    const script = String(args[0] ?? '');
     const call = args.slice(1);
     let key: string;
     let windowMs: number;
@@ -38,7 +41,19 @@ class FakeWindowRedis {
     }
 
     const now = Date.now();
+    if (script === RATE_LIMIT_RESET_SCRIPT) {
+      this.windows.delete(key);
+      return Promise.resolve(1);
+    }
     let bucket = this.windows.get(key);
+    if (script === RATE_LIMIT_PEEK_SCRIPT) {
+      if (bucket === undefined || now >= bucket.reset) {
+        return Promise.resolve([1, limit, now + windowMs]);
+      }
+      return bucket.count >= limit
+        ? Promise.resolve([0, 0, bucket.reset])
+        : Promise.resolve([1, limit - bucket.count, bucket.reset]);
+    }
     if (bucket === undefined || now >= bucket.reset) {
       bucket = { count: 0, reset: now + windowMs };
       this.windows.set(key, bucket);
@@ -63,9 +78,23 @@ redis.defineCommand('angarikaRateLimitEval', {
   numberOfKeys: 1,
   lua: RATE_LIMIT_SCRIPT,
 });
+redis.defineCommand('angarikaRateLimitPeek', {
+  numberOfKeys: 1,
+  lua: RATE_LIMIT_PEEK_SCRIPT,
+});
+redis.defineCommand('angarikaRateLimitReset', {
+  numberOfKeys: 1,
+  lua: RATE_LIMIT_RESET_SCRIPT,
+});
 const cachedEval = (
   redis as unknown as { angarikaRateLimitEval: CachedEval }
 ).angarikaRateLimitEval.bind(redis);
+const cachedPeek = (
+  redis as unknown as { angarikaRateLimitPeek: CachedEval }
+).angarikaRateLimitPeek.bind(redis);
+const cachedReset = (
+  redis as unknown as { angarikaRateLimitReset: CachedEval }
+).angarikaRateLimitReset.bind(redis);
 
 afterAll(() => {
   redis.disconnect();
@@ -79,8 +108,12 @@ function uniquePrefix(): string {
 
 const ioClient = {
   status: 'ready',
-  eval: (_script: string, ...args: unknown[]) => {
+  eval: (script: string, ...args: unknown[]) => {
     const key = String(args[1]);
+    if (script === RATE_LIMIT_PEEK_SCRIPT) {
+      return cachedPeek(key, ...(args.slice(2) as (string | number)[]));
+    }
+    if (script === RATE_LIMIT_RESET_SCRIPT) return cachedReset(key);
     return cachedEval(key, ...(args.slice(2) as (string | number)[]));
   },
 } as RedisRateLimitClient;
@@ -108,6 +141,28 @@ describe('RedisRateLimit: реальный Lua на ioredis-mock', () => {
     });
     await expect(limiter.consume('key', { limit: 1, windowMs: 60_000 })).resolves.toMatchObject({
       allowed: false,
+    });
+  });
+
+  it('Lua-peek читает окно без инкремента, reset его удаляет', async () => {
+    const limiter = new RedisRateLimit(ioClient, { prefix: uniquePrefix() });
+    await limiter.consume('peek-key', { limit: 2, windowMs: 60_000 });
+
+    const first = await limiter.peek('peek-key', { limit: 2, windowMs: 60_000 });
+    expect(first).toMatchObject({ allowed: true, remaining: 1 });
+    // Повторный peek не меняет счётчик: следующий consume даёт remaining 0.
+    await limiter.peek('peek-key', { limit: 2, windowMs: 60_000 });
+    await expect(
+      limiter.consume('peek-key', { limit: 2, windowMs: 60_000 }),
+    ).resolves.toMatchObject({ allowed: true, remaining: 0 });
+    await expect(limiter.peek('peek-key', { limit: 2, windowMs: 60_000 })).resolves.toMatchObject({
+      allowed: false,
+    });
+
+    await limiter.reset('peek-key');
+    await expect(limiter.peek('peek-key', { limit: 2, windowMs: 60_000 })).resolves.toMatchObject({
+      allowed: true,
+      remaining: 2,
     });
   });
 
