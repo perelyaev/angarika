@@ -372,6 +372,29 @@ describe('ContentPanel', () => {
     expect(screen.getByRole('button', { name: 'Откатить' })).toBeTruthy();
   });
 
+  it('в read-only режиме не даёт опубликовать страницу', async () => {
+    const backend = createContentBackend();
+    render(
+      <ContentPanel
+        client={backend.client}
+        panel={{
+          ...panel,
+          page: {
+            publish: 'site.publish',
+            list: 'site.publications',
+            rollback: 'site.rollback',
+          },
+        }}
+        onSessionExpired={() => undefined}
+        readOnly
+      />,
+    );
+
+    const publish = await screen.findByRole('button', { name: 'Опубликовать страницу' });
+    expect((publish as HTMLButtonElement).disabled).toBe(true);
+    expect(backend.requests.some((request) => request.id === 'site.publish')).toBe(false);
+  });
+
   it('показывает ошибку обязательного поля и откатывает старую ревизию через подтверждение', async () => {
     const backend = createContentBackend();
     render(

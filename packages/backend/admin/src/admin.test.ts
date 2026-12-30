@@ -2267,3 +2267,81 @@ describe('пользователи и роли', () => {
     expect(editor.id).toBe(editorSession.session.actor.id);
   });
 });
+
+describe('панель контента: публикация страницы', () => {
+  const panel = {
+    kind: 'content' as const,
+    id: 'content',
+    title: 'Лендинг',
+    model: 'home',
+    fields: [
+      {
+        key: 'heroLead',
+        label: 'Главный текст',
+        kind: 'text' as const,
+        required: true,
+        maxLength: 200,
+      },
+    ],
+    commands: {
+      read: 'content.read',
+      saveDraft: 'content.saveDraft',
+      publish: 'content.publish',
+      rollback: 'content.rollback',
+      history: 'content.history',
+      preview: 'content.preview',
+    },
+  };
+
+  it('отклоняет пустые команды публикации страницы на регистрации', () => {
+    const admin = createAdmin({
+      passwordHash,
+      allowedOrigins: [ORIGIN],
+      databasePath: ':memory:',
+    });
+    cleanup.push(() => {
+      admin.close();
+    });
+    expect(() =>
+      admin.registerPanel({
+        ...panel,
+        page: { publish: ' ', list: 'site.publications', rollback: 'site.rollback' },
+      }),
+    ).toThrow(/пустая команда публикации страницы/u);
+  });
+
+  it('включает команды публикации страницы в проверку связности', () => {
+    const admin = createAdmin({
+      passwordHash,
+      allowedOrigins: [ORIGIN],
+      databasePath: ':memory:',
+    });
+    cleanup.push(() => {
+      admin.close();
+    });
+    for (const id of [
+      'content.read',
+      'content.saveDraft',
+      'content.publish',
+      'content.rollback',
+      'content.history',
+      'content.preview',
+    ]) {
+      admin.registerCommand(
+        defineAdminCommand({
+          id,
+          title: id,
+          mutates: false,
+          run: () => null,
+        }),
+      );
+    }
+    admin.registerPanel({
+      ...panel,
+      page: { publish: 'site.publish', list: 'site.publications', rollback: 'site.rollback' },
+    });
+    expect(() => {
+      admin.assertCommandWiring();
+    }).toThrow(/site\.publish/u);
+  });
+});
