@@ -13,7 +13,7 @@ SSR HTML из `app/`: CLI собирает TSX через esbuild и `page.md` �
 цепочку `layout.tsx`. Гидратации, клиентского бандла, streaming и RSC нет —
 single-node MVP.
 
-- `react`/`react-dom` — только peer-зависимости (`>=18.2 <20`);
+- `react`/`react-dom` — только peer-зависимости (`>=19 <20`);
 - `dependencies` — `@angarika/core` (`HttpError`, типы запроса) и `marked`
   (только build-часть, runtime получает готовый HTML);
 - `esbuild` — optional peer, нужен только для сборки `.ts`/`.tsx`;

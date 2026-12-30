@@ -1,5 +1,12 @@
 # @angarika/cli
 
+## 3.34.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @angarika/ui@4.0.0
+
 ## 3.34.1
 
 ### Patch Changes

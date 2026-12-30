@@ -5,7 +5,7 @@ Server-side React rendering for Angarika pages: `app/**/page.tsx` and
 chains. No hydration, no client bundle, no streaming — the MVP is a single
 `renderToString` per request.
 
-- **Peer-only React**: `react` and `react-dom` (`>=18.2 <20`) are peers; the
+- **Peer-only React**: `react` and `react-dom` (`>=19 <20`) are peers; the
   backend never depends on them.
 - **Only `@angarika/core` and `marked` in `dependencies`**: `HttpError` and
   request types are shared, `marked` renders markdown at build time only.

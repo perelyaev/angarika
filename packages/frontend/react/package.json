@@ -1,6 +1,6 @@
 {
   "name": "@angarika/react",
-  "version": "3.34.0",
+  "version": "4.0.0",
   "private": false,
   "description": "React-адаптеры Angarika: провайдер клиента, useQuery и useMutation с AbortSignal",
   "license": "MIT",
@@ -28,7 +28,7 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "react": ">=18.2 <20"
+    "react": ">=19 <20"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",

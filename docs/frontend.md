@@ -19,7 +19,7 @@
   `packages/backend/*` и ни в `package.json` приложения-бэкенда; фронтенд —
   отдельный пакет `web/`.
 - **Ноль runtime-зависимостей, кроме peer.** У `@angarika/react` peer
-  `react >=18.2 <20`; поля `dependencies` у пакета нет.
+  `react >=19 <20`; поля `dependencies` у пакета нет.
 - **Отмена — часть контракта, а не опция.** Фетчеры и мутаторы получают
   `AbortSignal` из адаптера и обязаны прокинуть его в клиент.
 - **Жизненный цикл сокета — на адаптере.** `useSubscription` открывает
@@ -28,10 +28,10 @@
 
 ## Пакеты
 
-| Пакет             | Peer               | Экспорт                                                                                                    |
-| ----------------- | ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `@angarika/react` | `react >=18.2 <20` | `AngarikaProvider`, `useAngarika`, `useQuery`, `useMutation`, `useSubscription`                            |
-| `@angarika/ui`    | `react >=18.2 <20` | `Button`, `Input`, `Textarea`, `Label`, `Card`, `Badge`, `Alert`, `Separator`, `Skeleton`, `Spinner`, `cn` |
+| Пакет             | Peer             | Экспорт                                                                                                    |
+| ----------------- | ---------------- | ---------------------------------------------------------------------------------------------------------- |
+| `@angarika/react` | `react >=19 <20` | `AngarikaProvider`, `useAngarika`, `useQuery`, `useMutation`, `useSubscription`                            |
+| `@angarika/ui`    | `react >=19 <20` | `Button`, `Input`, `Textarea`, `Label`, `Card`, `Badge`, `Alert`, `Separator`, `Skeleton`, `Spinner`, `cn` |
 
 ## Отмена в сгенерированном клиенте
 

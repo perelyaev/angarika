@@ -3,7 +3,7 @@
 React adapters for Angarika: `AngarikaProvider`, `useQuery`, `useMutation`,
 `useSubscription`.
 
-- **Zero runtime dependencies** (only the `react` peer, `>=18.2 <20`).
+- **Zero runtime dependencies** (only the `react` peer, `>=19 <20`).
 - **Cancellation first**: every fetcher/mutator receives an `AbortSignal`;
   unmount, deps change, refetch and StrictMode remount abort the stale request.
 - **WS subscriptions**: `useSubscription` wraps the generated `connect<Name>`
