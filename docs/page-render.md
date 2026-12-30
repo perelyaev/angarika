@@ -206,6 +206,14 @@ const pageHandler = createPageHandler({
 app.get('/*', pageHandler); // после API-роутов
 ```
 
+### Streaming SSR
+
+`createPageHandler({ ..., streaming: true })` отдаёт layout-shell сразу, а
+страницу — после `data()`; fallback берётся из ближайшего `loading.tsx`
+(или `Загрузка…`). Требуется React 19; ответ всегда `no-store`, ISR не
+применяется. Ошибка `data()` после отправки shell уже не меняет статус —
+для критичных страниц оставляйте обычный (не streaming) режим.
+
 ### `src/app` runtime
 
 `mountAppRouter` регистрирует `route.ts` из собранного `buildDir` и монтирует

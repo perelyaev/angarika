@@ -4,7 +4,15 @@ import { mkdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { HttpError, type RequestLike, type SchemaIssues } from '@angarika/core';
-import { createElement, type ComponentType, type ReactElement, type ReactNode } from 'react';
+import {
+  createElement,
+  Suspense,
+  use,
+  type ComponentType,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { renderToReadableStream } from 'react-dom/server';
 import { isNotFoundError, isRedirectError, PageBuildError } from './errors.js';
 import { resolveMetadata } from './metadata.js';
 import { createReactRenderer } from './renderer.js';
@@ -288,6 +296,94 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
     };
   };
 
+  /** Streaming SSR: layout-шелл отдаётся сразу, страница — после data(). */
+  const renderStreamingPage = async (
+    route: PageRoute,
+    pathname: string,
+    request: Request,
+    params: Record<string, string>,
+  ): Promise<Response | undefined> => {
+    const location = pageLocation(route, root, buildDir);
+    const module = await loadPageModule(location.outputPath, route.file, moduleCache);
+    if (isMarkdownModule(module)) return undefined;
+
+    const layouts = await resolveLayouts(location.relativeOutput, buildDir);
+    const loadingLayout = await resolveLoading(location.relativeOutput, buildDir);
+    const context: PageDataContext = {
+      params,
+      query: {},
+      headers: new Headers(request.headers),
+      request,
+      signal: request.signal,
+    };
+    const metadata = await resolveMetadata(module, context, dataTimeoutMs);
+
+    const dataPromise: Promise<Record<string, unknown>> = Promise.resolve()
+      .then(() =>
+        module.data === undefined
+          ? {}
+          : runData(module.data, context, dataTimeoutMs, request.signal),
+      )
+      .then((props: unknown) => {
+        if (
+          props !== undefined &&
+          (typeof props !== 'object' || props === null || Array.isArray(props))
+        ) {
+          throw new TypeError('page data() должна вернуть объект props');
+        }
+        return (props ?? {}) as Record<string, unknown>;
+      });
+
+    let loadingModule: ComponentType | undefined;
+    if (loadingLayout !== undefined) {
+      const loaded = await importModule(
+        loadingLayout.outputPath,
+        loadingLayout.relative,
+        'loading',
+        moduleCache,
+      );
+      if (typeof loaded.default !== 'function') {
+        throw new PageBuildError(`loading.js (${loadingLayout.relative}) не экспортирует default`);
+      }
+      loadingModule = loaded.default as ComponentType;
+    }
+
+    const fallback =
+      loadingModule === undefined
+        ? createElement('div', null, 'Загрузка…')
+        : createElement(loadingModule, {});
+
+    const StreamedPage = (): ReactElement => {
+      const props = use(dataPromise);
+      return createElement(module.default as ComponentType<Record<string, unknown>>, props);
+    };
+
+    let element: ReactElement = createElement(Suspense, { fallback }, createElement(StreamedPage));
+    element = await wrapInLayouts(element, layouts, pathname, moduleCache, metadata);
+    if (layouts[0]?.relative !== ROOT_LAYOUT) {
+      element = htmlShellElement(
+        element,
+        metadata.title ?? pageName(pathname),
+        metadata.description,
+        metadata.robots,
+      );
+    }
+
+    const stream = await renderToReadableStream(element, {
+      onError(error: unknown) {
+        safeOnError(options.onError, error, route);
+      },
+    });
+
+    return new Response(stream, {
+      status: 200,
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'no-store',
+      },
+    });
+  };
+
   const renderErrorPage = async (
     route: PageRoute,
     pathname: string,
@@ -469,6 +565,15 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
       page = match.page;
       const cacheKey = normalized.request.url;
       const generationAtStart = isrGenerations.get(cacheKey) ?? 0;
+      if (options.streaming === true) {
+        const streamed = await renderStreamingPage(
+          match.page,
+          normalized.pathname,
+          normalized.request,
+          match.params,
+        );
+        if (streamed !== undefined) return streamed;
+      }
       const bypassIsr =
         normalized.request.headers.has('cookie') || normalized.request.headers.has('authorization');
       const isr = bypassIsr ? undefined : revalidateCache.get(cacheKey);
@@ -672,6 +777,21 @@ async function resolveErrorBoundary(
   return undefined;
 }
 
+async function resolveLoading(
+  relativeOutput: string,
+  buildDir: string,
+): Promise<ResolvedLayout | undefined> {
+  const directory = dirname(relativeOutput).replaceAll(sep, '/');
+  const segments = directory === '.' || directory === '' ? [] : directory.split('/');
+
+  for (let depth = segments.length; depth >= 0; depth -= 1) {
+    const relative = [...segments.slice(0, depth), 'loading.js'].join('/');
+    const outputPath = resolve(buildDir, relative);
+    if (await fileExists(outputPath)) return { relative, outputPath };
+  }
+  return undefined;
+}
+
 async function fileExists(path: string): Promise<boolean> {
   try {
     return (await stat(path)).isFile();
@@ -701,6 +821,29 @@ function withDoctype(html: string, htmlTags: number): string {
 }
 
 /** Минимальная оболочка, если корневого layout нет: doctype + escaped title. */
+function htmlShellElement(
+  body: ReactNode,
+  title: string,
+  description?: string,
+  robots?: string,
+): ReactElement {
+  return createElement(
+    'html',
+    null,
+    createElement(
+      'head',
+      null,
+      createElement('meta', { charSet: 'utf-8' }),
+      createElement('title', null, title),
+      description === undefined
+        ? null
+        : createElement('meta', { name: 'description', content: description }),
+      robots === undefined ? null : createElement('meta', { name: 'robots', content: robots }),
+    ),
+    createElement('body', null, body),
+  );
+}
+
 function defaultShell(body: string, title: string, description?: string, robots?: string): string {
   return (
     '<!doctype html>\n<html><head><meta charset="utf-8">' +
@@ -1079,10 +1222,10 @@ async function loadLayoutModule(
 async function importModule(
   outputPath: string,
   label: string,
-  what: 'страница' | 'layout',
+  what: 'страница' | 'layout' | 'loading',
   cache: Map<string, CachedModule>,
 ): Promise<Record<string, unknown>> {
-  const noun = what === 'layout' ? 'layout' : 'страница';
+  const noun = what === 'страница' ? 'страница' : what;
   let stats;
 
   try {

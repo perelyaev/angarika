@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.35.0] - 2026-12-30
+
+### feat
+
+- **render**: opt-in Streaming SSR (`streaming: true`) на React 19:
+  layout-shell отдаётся сразу, страница — после `data()`; fallback из
+  ближайшего `loading.tsx`; ответ всегда `no-store`
+
+### docs
+
+- streaming и `loading.tsx` в page-render, README и docs-site
+
 ## [3.34.0] - 2026-12-30
 
 ### feat

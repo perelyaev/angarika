@@ -31,6 +31,7 @@ const PAGES: readonly PageRoute[] = [
   { route: '/nf', file: 'app/nf/page.tsx' },
   { route: '/redir', file: 'app/redir/page.tsx' },
   { route: '/isr-tag', file: 'app/isr-tag/page.tsx' },
+  { route: '/stream', file: 'app/stream/page.tsx' },
   { route: '/missing', file: 'app/missing/page.tsx' },
   { route: '/bad-props', file: 'app/bad-props/page.tsx' },
 ];
@@ -183,6 +184,20 @@ export async function data() { calls += 1; return { calls }; }
 export default function Page(props) { return createElement('p', null, 'TAG ' + props.calls); }
 `;
 
+const STREAM_PAGE = `
+import { createElement } from 'react';
+export async function data() {
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  return { value: 'STREAM DATA' };
+}
+export default function Page({ value }) { return createElement('p', null, value); }
+`;
+
+const STREAM_LOADING = `
+import { createElement } from 'react';
+export default function Loading() { return createElement('p', null, 'LOADING'); }
+`;
+
 const XSS_PAGE = `
 import { createElement } from 'react';
 
@@ -293,6 +308,8 @@ describe('createPageHandler', () => {
       'nf/page.js': NF_PAGE,
       'redir/page.js': REDIR_PAGE,
       'isr-tag/page.js': ISR_TAG_PAGE,
+      'stream/page.js': STREAM_PAGE,
+      'stream/loading.js': STREAM_LOADING,
       'xss/page.js': XSS_PAGE,
       'error/page.js': ERROR_PAGE,
       'error-500/page.js': ERROR_500_PAGE,
@@ -539,6 +556,24 @@ describe('createPageHandler', () => {
     revalidateTag('docs');
     const byTag = await (await handler(new Request('http://localhost/isr-tag?q=1'))).text();
     expect(byTag).not.toBe(byPath);
+  });
+
+  it('streaming отдаёт loading и затем данные', async () => {
+    const streamHandler = createPageHandler({
+      root: join(tempRoot, 'app'),
+      buildDir,
+      pages: PAGES,
+      streaming: true,
+    });
+
+    const response = await streamHandler(new Request('http://localhost/stream'));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('text/html');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+
+    const body = await response.text();
+    expect(body).toContain('LOADING');
+    expect(body).toContain('STREAM DATA');
   });
 
   it('дисковый ISR переживает новый handler', async () => {

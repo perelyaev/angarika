@@ -237,4 +237,9 @@ export interface CreatePageHandlerOptions {
    * Без опции handler отвечает текущим текстовым 404.
    */
   readonly notFound?: PageRoute;
+  /**
+   * React Streaming SSR + `loading.tsx`: отдаёт shell с fallback и досылает
+   * страницу после `data()`. Не сочетается с ISR (всегда `no-store`).
+   */
+  readonly streaming?: boolean;
 }
