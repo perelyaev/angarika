@@ -30,6 +30,8 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      # changesets publish вызывает npm; OIDC Trusted Publisher есть в npm >= 11.15
+      - run: npm install -g npm@^11.15.0
       - run: pnpm build
 
       # Version Packages PR: changesets/action обновит версии и changelog.
