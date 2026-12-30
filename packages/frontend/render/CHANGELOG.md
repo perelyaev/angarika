@@ -1,5 +1,14 @@
 # @angarika/render
 
+## 4.1.0
+
+### Minor Changes
+
+- Server actions для страниц: `export const actions = { name(context) }` и
+  обычная POST-форма с полем `$action`. Handler вызывает действие до рендера,
+  проверяет origin/content-type, поддерживает собственный `Response` и `303`
+  (PRG) без клиентского JS и RSC.
+
 ## 4.0.0
 
 ### Major Changes

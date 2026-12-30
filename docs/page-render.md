@@ -368,6 +368,41 @@ Handler находит собранный модуль по `file` страни�
 `data()`. Sync-рендер не прерывается: CPU-bound цикл в компоненте блокирует
 процесс — осознанное ограничение MVP.
 
+### Server actions
+
+Страница может экспортировать `actions`: обычные формы работают без
+клиентского JS и без RSC.
+
+```tsx
+// app/feedback/page.tsx
+export const actions = {
+  async subscribe(context) {
+    const email = String(context.formData.get('email') ?? '');
+    if (!email.includes('@')) throw new HttpError(400, 'Нужен email');
+    await saveSubscriber(email);
+    revalidatePath('/feedback');
+  },
+};
+```
+
+```tsx
+<form method="post">
+  <input type="hidden" name="$action" value="subscribe" />
+  <input name="email" type="email" required />
+  <button type="submit">Подписаться</button>
+</form>
+```
+
+`POST` с полем `$action` загружает модуль страницы и вызывает функцию до
+рендера. Контекст — тот же, что у `data()`, плюс `formData`. Действие может
+вернуть `Response` (свой статус и тело), иначе handler отвечает `303` на тот
+же путь — форма переживает перезагрузку.
+
+Защиты: action принимается только с `POST` и только со своего `origin`
+(`origin`/`sec-fetch-site`), body — `application/x-www-form-urlencoded` или
+`multipart/form-data`. Неизвестное имя — `404`, отсутствие `$action` — `400`,
+чужой origin — `403`, другой content-type — `415`, markdown-страница — `405`.
+
 ## Статическая генерация (SSG)
 
 R3: `renderStaticPages` рендерит страницы из IR `@angarika/approuter` в
@@ -490,7 +525,7 @@ const manifest = await buildPages({
 - без дискового/распределённого ISR — только in-memory;
 - layouts — только разметка, без `loading`/`error`/template и layout-данных;
 - без MDX и frontmatter;
-- без RSC/Server Actions;
+- без RSC; server actions — через POST-формы;
 - один React-рендер на запрос; кэш данных — ответственность `data`;
 - заголовки безопасности остаются в транспорте/`@angarika/core`.
 

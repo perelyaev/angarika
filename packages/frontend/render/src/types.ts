@@ -28,6 +28,18 @@ export interface PageDataContext {
   readonly signal: AbortSignal;
 }
 
+/** Контекст server action: те же данные, что у `data()`, плюс форма. */
+export interface PageActionContext extends PageDataContext {
+  readonly formData: FormData;
+}
+
+/**
+ * Server action страницы. Прогрессивная форма шлёт POST с полем `$action`;
+ * handler вызывает функцию до рендера и отвечает 303 на тот же путь.
+ * Вернуть `Response` можно, чтобы управлять статусом и телом вручную.
+ */
+export type PageAction = (context: PageActionContext) => unknown;
+
 /**
  * Схемы страницы. Валидируются сырые `params`/`query` до `data`; body у
  * страницы нет. Output схемы попадает в `PageDataContext`.
@@ -64,6 +76,8 @@ export interface PageModule {
   readonly generateMetadata?: (context: PageDataContext) => PageMetadata | Promise<PageMetadata>;
   /** Теги ISR для `revalidateTag`. */
   readonly tags?: readonly string[];
+  /** Server actions: имя из поля `$action` → обработчик. */
+  readonly actions?: Readonly<Record<string, PageAction>>;
 }
 
 export interface PageMetadata {

@@ -12,6 +12,8 @@ chains. No hydration, no client bundle, no streaming — the MVP is a single
 - **Build is separate**: the runtime imports compiled ESM from
   `.angarika/pages`, never TSX or markdown. `build-pages` uses esbuild as an
   optional peer.
+- **Server actions**: pages can export `actions`; plain POST forms work without
+  a client bundle or RSC.
 
 ## Install
 

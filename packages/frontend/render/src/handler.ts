@@ -550,6 +550,72 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
     return pending;
   };
 
+  /**
+   * Server action: POST с полем `$action` вызывает функцию из модуля страницы
+   * до рендера. Успех без Response — 303 на тот же путь (PRG), чтобы форма
+   * работала без клиентского JS.
+   */
+  async function runAction(
+    route: PageRoute,
+    pathname: string,
+    request: Request,
+    params: Record<string, string>,
+  ): Promise<Response | undefined> {
+    if (request.method !== 'POST') return undefined;
+
+    const origin = request.headers.get('origin');
+    if (origin !== null && origin !== new URL(request.url).origin) {
+      throw new HttpError(403, 'Server action вызывается только со своего origin');
+    }
+    if (request.headers.get('sec-fetch-site') === 'cross-site') {
+      throw new HttpError(403, 'Server action вызывается только со своего origin');
+    }
+
+    const contentType = request.headers.get('content-type') ?? '';
+    if (
+      !contentType.includes('application/x-www-form-urlencoded') &&
+      !contentType.includes('multipart/form-data')
+    ) {
+      throw new HttpError(415, 'Server action принимает form-urlencoded или multipart/form-data');
+    }
+
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      throw new HttpError(400, 'Некорректная форма');
+    }
+
+    const name = formData.get('$action');
+    if (typeof name !== 'string' || name === '') {
+      throw new HttpError(400, 'Не указано поле $action');
+    }
+
+    const location = pageLocation(route, root, buildDir);
+    const module = await loadPageModule(location.outputPath, route.file, moduleCache);
+    if (isMarkdownModule(module)) {
+      throw new HttpError(405, 'Markdown-страница не поддерживает server actions');
+    }
+
+    const action = module.actions?.[name];
+    if (typeof action !== 'function') {
+      throw new HttpError(404, `Server action "${name}" не найдена`);
+    }
+
+    const context = await buildContext(request, params, module.validate);
+    const result = await action({ ...context, formData, signal: request.signal });
+    if (result instanceof Response) return result;
+
+    const url = new URL(request.url);
+    return new Response(null, {
+      status: 303,
+      headers: {
+        location: `${pathname}${url.search}`,
+        'cache-control': 'no-store',
+      },
+    });
+  }
+
   return async function pageHandler(input: PageHandlerInput): Promise<Response> {
     let page: PageRoute | undefined;
     let errorPathname = '';
@@ -586,6 +652,15 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
       }
 
       page = match.page;
+      if (normalized.request.method === 'POST') {
+        const actionResponse = await runAction(
+          match.page,
+          normalized.pathname,
+          normalized.request,
+          match.params,
+        );
+        if (actionResponse !== undefined) return actionResponse;
+      }
       const cacheKey = normalized.request.url;
       const generationAtStart = isrGenerations.get(cacheKey) ?? 0;
       if (options.streaming === true) {

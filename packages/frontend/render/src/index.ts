@@ -33,6 +33,8 @@ export type {
   LoadedPageModule,
   MarkdownPageModule,
   PageCacheMode,
+  PageAction,
+  PageActionContext,
   PageDataContext,
   PageDebugInfo,
   PageErrorProps,

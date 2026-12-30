@@ -34,6 +34,7 @@
 - [Metrics: Prometheus без зависимостей](https://github.com/perelyaev/angarika/blob/main/docs/metrics.md): metrics
 - [Миграция на Angarika 2.0](https://github.com/perelyaev/angarika/blob/main/docs/migration-2.0.md): migration-2.0
 - [Переход с 2.x на 3.0](https://github.com/perelyaev/angarika/blob/main/docs/migration-3.0.md): migration-3.0
+- [Переход на Angarika 4.0](https://github.com/perelyaev/angarika/blob/main/docs/migration-4.0.md): migration-4.0
 - [Миграции и сиды](https://github.com/perelyaev/angarika/blob/main/docs/migrations.md): migrations
 - [Mutation testing](https://github.com/perelyaev/angarika/blob/main/docs/mutation-testing.md): mutation-testing
 - [Рендер страниц `page.tsx` и `page.md`](https://github.com/perelyaev/angarika/blob/main/docs/page-render.md): page-render
