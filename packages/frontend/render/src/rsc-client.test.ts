@@ -90,5 +90,4 @@ describe('RSC-навигация', () => {
       navigation.destroy();
     }
   });
-
 });
