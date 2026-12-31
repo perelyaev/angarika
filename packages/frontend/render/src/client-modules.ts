@@ -1,0 +1,100 @@
+import { createElement, type ComponentType } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+
+export interface ClientModulesOptions {
+  /** id модуля → URL бандла из `manifest.client.modules`. */
+  readonly modules: Readonly<Record<string, string>> | ((id: string) => string | undefined);
+  /** Загрузчик для тестов/кастомных бандлов; по умолчанию динамический import. */
+  readonly loader?: (
+    url: string,
+  ) => Promise<{ readonly default: ComponentType<Record<string, unknown>> }>;
+  /** Где искать placeholders; по умолчанию `document`. */
+  readonly root?: ParentNode;
+  /** Перемонтировать после клиентской навигации; по умолчанию да. */
+  readonly remountOnNavigate?: boolean;
+  readonly onError?: (error: unknown, id: string) => void;
+}
+
+export interface ClientModulesHandle {
+  /** Смонтировать все ещё не смонтированные placeholders. */
+  readonly mount: () => Promise<void>;
+  readonly destroy: () => void;
+}
+
+const MODULE_SELECTOR = '[data-client-module]';
+
+/**
+ * Монтирует клиентские модули из клиентского графа (`'use client'`).
+ *
+ * Сервер отдаёт `<ClientModule id="…" props={…}>`; здесь бандл грузится по
+ * URL из `manifest.client`, props читаются из `data-client-props`, React
+ * рендерит компонент в placeholder. Гидратации нет: серверный fallback
+ * заменяется клиентским деревом.
+ */
+export function mountClientModules(options: ClientModulesOptions): ClientModulesHandle {
+  const container = options.root ?? document;
+  const remount = options.remountOnNavigate !== false;
+  const roots = new Map<Element, Root>();
+  const lifecycle: { disposed: boolean } = { disposed: false };
+
+  const isDisposed = (): boolean => lifecycle.disposed;
+
+  function resolveUrl(id: string): string | undefined {
+    return typeof options.modules === 'function' ? options.modules(id) : options.modules[id];
+  }
+
+  async function mount(): Promise<void> {
+    if (isDisposed()) return;
+
+    for (const element of container.querySelectorAll<HTMLElement>(MODULE_SELECTOR)) {
+      if (roots.has(element)) continue;
+      const id = element.dataset.clientModule;
+      if (id === undefined || id === '') continue;
+      const url = resolveUrl(id);
+      if (url === undefined) continue;
+
+      let props: Record<string, unknown> = {};
+      try {
+        const parsed: unknown = JSON.parse(element.dataset.clientProps ?? '{}');
+        if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+          props = parsed as Record<string, unknown>;
+        }
+      } catch {
+        props = {};
+      }
+
+      try {
+        const loader =
+          options.loader ??
+          ((moduleUrl: string) =>
+            import(/* @vite-ignore */ moduleUrl) as Promise<{
+              readonly default: ComponentType<Record<string, unknown>>;
+            }>);
+        const module = await loader(url);
+        if (isDisposed() || !element.isConnected) continue;
+        const root = createRoot(element);
+        roots.set(element, root);
+        root.render(createElement(module.default, props));
+      } catch (error) {
+        options.onError?.(error, id);
+      }
+    }
+  }
+
+  function onNavigate(): void {
+    void mount();
+  }
+
+  if (remount) window.addEventListener('angarika:navigate', onNavigate);
+
+  return {
+    mount,
+    destroy: () => {
+      lifecycle.disposed = true;
+      if (remount) window.removeEventListener('angarika:navigate', onNavigate);
+      for (const root of roots.values()) root.unmount();
+      roots.clear();
+    },
+  };
+}
+

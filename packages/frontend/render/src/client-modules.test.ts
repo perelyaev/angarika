@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+import { createElement } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mountClientModules } from './client-modules.js';
+
+afterEach(() => {
+  document.body.innerHTML = '';
+});
+
+function placeholder(id: string, props: Record<string, unknown>): void {
+  const node = document.createElement('div');
+  node.dataset.clientModule = id;
+  node.dataset.clientProps = JSON.stringify(props);
+  document.body.append(node);
+}
+
+describe('mountClientModules', () => {
+  it('монтирует компонент в placeholder с props', async () => {
+    placeholder('widgets/counter', { start: 2 });
+    const loader = vi.fn(() =>
+      Promise.resolve({
+        default: (props: Record<string, unknown>) =>
+          createElement('span', null, `client:${String(props.start)}`),
+      }),
+    );
+
+    const modules = mountClientModules({
+      modules: { 'widgets/counter': '/client/widgets/counter.js' },
+      loader,
+      remountOnNavigate: false,
+    });
+
+    try {
+      await modules.mount();
+      await vi.waitFor(() => {
+        expect(document.body.textContent).toContain('client:2');
+      });
+      expect(loader).toHaveBeenCalledWith('/client/widgets/counter.js');
+    } finally {
+      modules.destroy();
+    }
+  });
+
+  it('перемонтирует после angarika:navigate', async () => {
+    const loader = () =>
+      Promise.resolve({
+        default: (props: Record<string, unknown>) =>
+          createElement('span', null, `client:${String(props.page)}`),
+      });
+
+    const modules = mountClientModules({
+      modules: { page: '/client/page.js' },
+      loader,
+    });
+
+    try {
+      placeholder('page', { page: 'first' });
+      await modules.mount();
+      await vi.waitFor(() => {
+        expect(document.body.textContent).toContain('first');
+      });
+
+      document.body.innerHTML = '';
+      placeholder('page', { page: 'second' });
+      window.dispatchEvent(new CustomEvent('angarika:navigate'));
+
+      await vi.waitFor(() => {
+        expect(document.body.textContent).toContain('second');
+      });
+    } finally {
+      modules.destroy();
+    }
+  });
+
+  it('сообщает об ошибке загрузки и не падает', async () => {
+    placeholder('broken', {});
+    const onError = vi.fn();
+
+    const modules = mountClientModules({
+      modules: { broken: '/client/broken.js' },
+      loader: () => Promise.reject(new Error('404')),
+      onError,
+      remountOnNavigate: false,
+    });
+
+    try {
+      await modules.mount();
+      expect(onError).toHaveBeenCalledTimes(1);
+    } finally {
+      modules.destroy();
+    }
+  });
+});

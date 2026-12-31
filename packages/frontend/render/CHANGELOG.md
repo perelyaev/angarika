@@ -1,5 +1,14 @@
 # @angarika/render
 
+## 4.8.0
+
+### Minor Changes
+
+- Монтирование клиентских модулей: серверный `ClientModule` оставляет
+  placeholder, `@angarika/render/client-modules` загружает бандл из
+  `manifest.client` и рендерит компонент с props; после `angarika:navigate`
+  placeholders пересканируются.
+
 ## 4.7.0
 
 ### Minor Changes

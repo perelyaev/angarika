@@ -531,6 +531,33 @@ angarika pages:build --no-client  # только серверный граф
 - у записи страницы появляется `client: true`;
 - без клиентских модулей граф не создаётся, и `clientDir` не трогается.
 
+### Монтирование клиентских модулей
+
+Серверный `ClientModule` оставляет placeholder, клиентский
+`mountClientModules` загружает бандл из `manifest.client` и рендерит его:
+
+```tsx
+import { ClientModule } from '@angarika/render';
+
+<ClientModule id="widgets/counter" props={{ start: 3 }} fallback={<span>…</span>} />;
+```
+
+```ts
+import { mountClientModules } from '@angarika/render/client-modules';
+
+const modules = mountClientModules({
+  modules: Object.fromEntries(
+    manifest.client.modules.map((module) => [module.id, `/client/${module.output}`]),
+  ),
+});
+await modules.mount();
+```
+
+- id — `manifest.client.modules[].id`, props сериализуются в JSON;
+- бандл — ESM из клиентского графа; `react`/`react-dom` внешние;
+- после `angarika:navigate` список placeholders пересканируется;
+- гидратации нет: серверный fallback заменяется клиентским деревом.
+
 ### Клиентская навигация
 
 Срез 2 ADR 0012: `GET` с заголовком `x-angarika-navigation: 1` возвращает
