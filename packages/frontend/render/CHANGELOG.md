@@ -1,5 +1,12 @@
 # @angarika/render
 
+## 4.20.1
+
+### Patch Changes
+
+- Навигационный payload markdown-страницы сохраняет полный `<title>` из
+  документа (с суффиксом layout), а frontmatter-title остаётся fallback'ом.
+
 ## 4.20.0
 
 ### Minor Changes

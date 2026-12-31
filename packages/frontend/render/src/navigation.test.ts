@@ -97,8 +97,11 @@ describe('клиентская навигация', () => {
     );
     expect(response.headers.get('content-type')).toContain('application/json');
 
-    const body = (await response.json()) as { data: { html: string; document: boolean } };
+    const body = (await response.json()) as {
+      data: { html: string; document: boolean; title: string };
+    };
     expect(body.data.document).toBe(false);
+    expect(body.data.title).toBe('Layout title');
     expect(body.data.html).toContain('markdown');
     expect(body.data.html).toContain('nav:none');
   });

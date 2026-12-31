@@ -711,8 +711,8 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
           pathname,
           html,
           title:
-            (markdown ? markdownTitle(module) : undefined) ??
             metadataTitle(rendered.html) ??
+            (markdown ? markdownTitle(module) : undefined) ??
             pathname,
           document: /^\s*<html[\s>]/iu.test(rendered.html),
           client: { modules: collectClientPlaceholders(html) },
