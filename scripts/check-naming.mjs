@@ -21,6 +21,7 @@ const ALLOWED_SUBPATHS = new Set([
   './build-pages',
   './react',
   './client',
+  './rsc-client',
   './ui.css',
   './package.json',
 ]);
