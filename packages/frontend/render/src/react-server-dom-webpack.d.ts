@@ -12,3 +12,9 @@ declare module 'react-server-dom-webpack/client' {
     options: { readonly serverConsumerManifest: ServerConsumerManifest },
   ): Promise<ReactNode>;
 }
+
+declare module 'react-server-dom-webpack/client.browser' {
+  import type { ReactNode } from 'react';
+
+  export function createFromFetch(promise: Promise<Response>): Promise<ReactNode>;
+}

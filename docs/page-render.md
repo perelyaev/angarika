@@ -596,8 +596,18 @@ x-angarika-rsc: 1
 - worker получает собранный модуль страницы, layout-модули, params/query,
   URL и заголовки, вызывает `data()` и отдаёт поток байтами;
 - клиентский парсер — `react-server-dom-webpack/client` в клиентском бандле;
-- гидратация клиентских компонентов и клиентский router для Flight ещё не
-  входят: это следующий срез.
+- клиентский router — `@angarika/render/rsc-client`:
+
+  ```ts
+  import { mountRscNavigation } from '@angarika/render/rsc-client';
+
+  mountRscNavigation({ container: '#app' });
+  ```
+
+  Он перехватывает ссылки, запрашивает Flight-поток и рендерит дерево в
+  контейнер через `createRoot`. Корневой layout остаётся серверным:
+  включите `rscSkipRootLayout: true`, а контейнер (`#app`) разместите внутри
+  root layout. Гидратация `'use client'`-модулей пока не входит.
 
 ## Коллизия страницы и API
 

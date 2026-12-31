@@ -282,4 +282,9 @@ export interface CreatePageHandlerOptions {
    * payload из отдельного worker'а с условием `react-server`.
    */
   readonly rsc?: boolean;
+  /**
+   * RSC: не включать корневой layout в payload. Нужно клиентскому router'у,
+   * который рендерит страницу в контейнер внутри уже отрисованного layout.
+   */
+  readonly rscSkipRootLayout?: boolean;
 }

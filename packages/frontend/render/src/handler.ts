@@ -734,7 +734,11 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
         const layouts = await resolveLayouts(location.relativeOutput, buildDir);
         const stream = await renderRscStream({
           pageModulePath: location.outputPath,
-          layoutModulePaths: layouts.map((layout) => layout.outputPath),
+          layoutModulePaths: layouts
+            .filter(
+              (layout) => !(options.rscSkipRootLayout === true && layout.relative === ROOT_LAYOUT),
+            )
+            .map((layout) => layout.outputPath),
           pathname: normalized.pathname,
           params: match.params,
           query: queryRecord(new URL(normalized.request.url).searchParams),

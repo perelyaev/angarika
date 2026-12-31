@@ -1,7 +1,7 @@
 import { Worker } from 'node:worker_threads';
+import { RSC_HEADER } from './rsc-header.js';
 
-/** Заголовок запроса Flight-payload. */
-export const RSC_HEADER = 'x-angarika-rsc';
+export { RSC_HEADER };
 
 export interface RscRenderInput {
   readonly pageModulePath: string;

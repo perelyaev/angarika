@@ -1,5 +1,14 @@
 # @angarika/render
 
+## 4.7.0
+
+### Minor Changes
+
+- Экспериментальный клиентский router для RSC: `@angarika/render/rsc-client`
+  рендерит Flight-дерево в контейнер, обновляет history и обрабатывает
+  `popstate`. `createPageHandler({ rscSkipRootLayout: true })` исключает
+  корневой layout из payload.
+
 ## 4.6.0
 
 ### Minor Changes

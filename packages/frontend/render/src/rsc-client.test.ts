@@ -1,0 +1,94 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  render: vi.fn(),
+  unmount: vi.fn(),
+  createFromFetch: vi.fn(() => Promise.resolve('TREE')),
+}));
+
+vi.mock('react-dom/client', () => ({
+  createRoot: () => ({ render: mocks.render, unmount: mocks.unmount }),
+}));
+
+vi.mock('react-server-dom-webpack/client.browser', () => ({
+  createFromFetch: mocks.createFromFetch,
+}));
+
+import { mountRscNavigation } from './rsc-client.js';
+
+function response(): Response {
+  return new Response('flight', {
+    status: 200,
+    headers: { 'content-type': 'text/x-component; charset=utf-8' },
+  });
+}
+
+describe('RSC-навигация', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<div id="app">old</div>';
+    window.history.replaceState(null, '', '/');
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    mocks.render.mockClear();
+    mocks.unmount.mockClear();
+    mocks.createFromFetch.mockClear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('рендерит Flight-дерево в контейнер и обновляет history', async () => {
+    vi.spyOn(window, 'fetch').mockResolvedValue(response());
+    const container = document.querySelector('#app');
+    if (container === null) throw new Error('нет контейнера');
+
+    const navigation = mountRscNavigation({ container });
+    try {
+      const anchor = document.createElement('a');
+      anchor.href = '/rsc-page';
+      anchor.textContent = 'go';
+      document.body.append(anchor);
+
+      anchor.click();
+      await vi.waitFor(() => {
+        expect(mocks.render).toHaveBeenCalledWith('TREE');
+      });
+      expect(mocks.createFromFetch).toHaveBeenCalledTimes(1);
+      expect(window.location.pathname).toBe('/rsc-page');
+    } finally {
+      navigation.destroy();
+    }
+  });
+
+  it('игнорирует внешние ссылки и data-angarika-nav=false', () => {
+    const fetchMock = vi.spyOn(window, 'fetch');
+    const container = document.querySelector('#app');
+    if (container === null) throw new Error('нет контейнера');
+
+    const navigation = mountRscNavigation({ container });
+    try {
+      const external = document.createElement('a');
+      external.href = 'https://example.com/x';
+      external.addEventListener('click', (event) => {
+        event.preventDefault();
+      });
+      document.body.append(external);
+      external.click();
+
+      const off = document.createElement('a');
+      off.href = '/off';
+      off.dataset.angarikaNav = 'false';
+      off.addEventListener('click', (event) => {
+        event.preventDefault();
+      });
+      document.body.append(off);
+      off.click();
+
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      navigation.destroy();
+    }
+  });
+
+});

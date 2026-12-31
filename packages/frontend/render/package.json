@@ -1,6 +1,6 @@
 {
   "name": "@angarika/render",
-  "version": "4.6.0",
+  "version": "4.7.0",
   "private": false,
   "description": "SSR-рендер страниц Angarika: createPageHandler, layouts, markdown и сборка app/ через esbuild/marked",
   "license": "MIT",
@@ -22,6 +22,12 @@
       "types": "./dist/client.d.ts",
       "import": "./dist/client.js",
       "default": "./dist/client.js"
+    },
+    "./rsc-client": {
+      "types": "./dist/rsc-client.d.ts",
+      "browser": "./dist/rsc-client.js",
+      "import": "./dist/rsc-client.node.js",
+      "default": "./dist/rsc-client.node.js"
     },
     "./package.json": "./package.json"
   },

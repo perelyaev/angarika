@@ -18,6 +18,8 @@ chains. No hydration, no client bundle, no streaming — the MVP is a single
   same-origin links; no full reload, no React runtime.
 - **RSC payload (experimental)**: `createPageHandler({ rsc: true })` returns a
   Flight stream from an isolated `react-server` worker.
+- **RSC navigation (experimental)**: `@angarika/render/rsc-client` renders
+  Flight into a container with `rscSkipRootLayout`.
 
 ## Install
 

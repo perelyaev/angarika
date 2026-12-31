@@ -79,4 +79,32 @@ describe('RSC payload', () => {
     const response = await handler(new Request('http://localhost/rsc'));
     expect(response.headers.get('content-type')).toContain('text/html');
   });
+
+  it('rscSkipRootLayout не включает корневой layout в payload', async () => {
+    const skipHandler = createPageHandler({
+      root: join(tempRoot, 'app'),
+      buildDir: join(tempRoot, 'pages'),
+      pages: PAGES,
+      rsc: true,
+      rscSkipRootLayout: true,
+    });
+
+    const response = await skipHandler(
+      new Request('http://localhost/rsc', { headers: { [RSC_HEADER]: '1' } }),
+    );
+    const payload = await response.text();
+    const stream = new Response(payload).body;
+    if (stream === null) throw new Error('ожидался поток payload');
+    const element = await createFromReadableStream(stream, {
+      serverConsumerManifest: {
+        moduleMap: {},
+        serverModuleMap: {},
+        moduleLoading: {},
+      },
+    });
+    const html = renderToString(element);
+
+    expect(html).toContain('rsc:payload');
+    expect(html).not.toContain('data-layout="rsc"');
+  });
 });
