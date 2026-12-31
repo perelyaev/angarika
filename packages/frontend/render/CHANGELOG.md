@@ -1,5 +1,14 @@
 # @angarika/render
 
+## 4.9.0
+
+### Minor Changes
+
+- Автоматическая клиентская граница: default-импорт `'use client'`-модуля в
+  серверной сборке заменяется proxy-компонентом с `data-client-module` и
+  `data-client-props`; клиентский бандл собирается из настоящего модуля.
+  Named-импорты пока не поддерживаются.
+
 ## 4.8.0
 
 ### Minor Changes

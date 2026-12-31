@@ -88,6 +88,11 @@ describe('клиентский граф в buildPages', () => {
     const bundle = await readFile(join(clientDir, 'widgets/counter.js'), 'utf8');
     expect(bundle).toContain('useState');
 
+    const serverProxy = await readFile(join(buildDir, 'widgets/counter.js'), 'utf8');
+    expect(serverProxy).toContain('data-client-module');
+    expect(serverProxy).toContain('widgets/counter');
+    expect(serverProxy).not.toContain('useState');
+
     const entry = manifest.pages.find((page) => page.file === 'widgets/counter.tsx');
     expect(entry?.client).toBe(true);
     expect(manifest.pages.find((page) => page.file === 'page.tsx')?.client).toBeUndefined();

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { readFileSync, watch } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import type { Plugin } from 'esbuild';
 import { PageBuildError } from './errors.js';
 import { renderMarkdown, type MarkdownPage } from './markdown.js';
 export { renderMarkdown } from './markdown.js';
@@ -114,6 +115,7 @@ interface SourceFile {
 }
 
 const TS_EXTENSIONS = /\.(?:tsx|ts)$/u;
+const ESBUILD_TS_FILTER = /\.(?:tsx|ts)$/;
 const PAGE_MARKDOWN_FILE = 'page.md';
 const IGNORED_DIRECTORIES = new Set(['node_modules', '.git', '.angarika', 'dist']);
 
@@ -163,6 +165,8 @@ export async function buildPages(options: BuildPagesOptions): Promise<PageBuildM
 
   const compiled = sources.filter((source) => TS_EXTENSIONS.test(source.relative));
   const markdown = sources.filter((source) => source.kind === 'markdown');
+  const clientDir = options.clientDir === undefined ? undefined : resolve(options.clientDir);
+  const clientSources = sources.filter((source) => source.client);
 
   if (compiled.length > 0) {
     let esbuild: EsbuildModule;
@@ -193,6 +197,7 @@ export async function buildPages(options: BuildPagesOptions): Promise<PageBuildM
         sourcemap: false,
         logLevel: 'silent',
         absWorkingDir: projectBase,
+        plugins: [clientProxyPlugin(clientSources)],
       });
     } catch (error) {
       throw new PageBuildError(`esbuild не смог собрать страницы: ${describeEsbuildError(error)}`, {
@@ -210,8 +215,6 @@ export async function buildPages(options: BuildPagesOptions): Promise<PageBuildM
     await writeFile(outputPath, markdownModule(page, source), 'utf8');
   }
 
-  const clientDir = options.clientDir === undefined ? undefined : resolve(options.clientDir);
-  const clientSources = sources.filter((source) => source.client);
   let client: ClientBuildSummary | undefined;
 
   if (clientDir !== undefined && clientSources.length > 0) {
@@ -259,6 +262,55 @@ export async function buildPages(options: BuildPagesOptions): Promise<PageBuildM
   );
 
   return manifest;
+}
+
+/**
+ * Серверная замена `'use client'`-модуля: default-импорт получает компонент,
+ * который рендерит placeholder `data-client-module`, а не исполняет клиентский
+ * код на сервере.
+ *
+ * Поддерживается только default-экспорт: named-импорты клиентского модуля
+ * остаются ошибкой сборки — это осознанное ограничение первого среза.
+ */
+function clientProxyPlugin(clientSources: readonly SourceFile[]): Plugin {
+  const byPath = new Map(clientSources.map((source) => [resolve(source.path), source] as const));
+
+  return {
+    name: 'angarika-client-proxy',
+    setup(build) {
+      build.onLoad({ filter: ESBUILD_TS_FILTER }, (args) => {
+        const source = byPath.get(resolve(args.path));
+        if (source === undefined) return null;
+        return {
+          contents: clientProxyModule(clientModuleId(source.relative)),
+          loader: 'js',
+          resolveDir: dirname(args.path),
+        };
+      });
+    },
+  };
+}
+
+/** ESM-прокси без импорта из `@angarika/render`: только react. */
+function clientProxyModule(id: string): string {
+  return [
+    "import { createElement } from 'react';",
+    `const moduleId = ${JSON.stringify(id)};`,
+    'export default function ClientModuleProxy(props) {',
+    "  let serialized = '{}';",
+    '  try {',
+    '    serialized = JSON.stringify(props);',
+    '  } catch {',
+    "    serialized = '{}';",
+    '  }',
+    "  return createElement('div', {",
+    "    'data-client-module': moduleId,",
+    "    'data-client-props': serialized,",
+    '    suppressHydrationWarning: true,',
+    '  });',
+    '}',
+    '',
+  ].join('\n');
 }
 
 /**

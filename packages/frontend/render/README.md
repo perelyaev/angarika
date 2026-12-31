@@ -22,6 +22,8 @@ chains. No hydration, no client bundle, no streaming — the MVP is a single
   Flight into a container with `rscSkipRootLayout`.
 - **Client modules**: `ClientModule` placeholder + `mountClientModules` loads
   `'use client'` bundles from the manifest.
+- **Automatic boundary**: default imports of `'use client'` modules are
+  replaced at server build time with a placeholder proxy.
 
 ## Install
 

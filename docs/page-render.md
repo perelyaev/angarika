@@ -558,6 +558,22 @@ await modules.mount();
 - после `angarika:navigate` список placeholders пересканируется;
 - гидратации нет: серверный fallback заменяется клиентским деревом.
 
+Если `'use client'`-модуль импортируется в страницу/layout **default-импортом**,
+серверная сборка сама подменяет его proxy-компонентом с placeholder:
+
+```tsx
+// app/page.tsx
+import Counter from './widgets/counter';
+
+export default function Page() {
+  return <Counter start={3} />;
+}
+```
+
+Клиентский бандл по-прежнему собирается из настоящего модуля. Ограничение:
+named-импорты из `'use client'`-модулей не поддерживаются и приводят к ошибке
+сборки — используйте default-экспорт.
+
 ### Клиентская навигация
 
 Срез 2 ADR 0012: `GET` с заголовком `x-angarika-navigation: 1` возвращает
