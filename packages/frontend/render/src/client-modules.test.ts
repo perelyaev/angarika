@@ -119,4 +119,32 @@ describe('mountClientModules', () => {
       modules.destroy();
     }
   });
+
+  it('грузит бандл один раз на несколько placeholders', async () => {
+    placeholder('widgets/counter', { start: 1 });
+    placeholder('widgets/counter', { start: 2 });
+    const loader = vi.fn(() =>
+      Promise.resolve({
+        default: (props: Record<string, unknown>) =>
+          createElement('span', null, `n:${String(props.start)}`),
+      }),
+    );
+
+    const modules = mountClientModules({
+      modules: { 'widgets/counter': '/client/widgets/counter.js' },
+      loader,
+      remountOnNavigate: false,
+    });
+
+    try {
+      await modules.mount();
+      await vi.waitFor(() => {
+        expect(document.body.textContent).toContain('n:1');
+        expect(document.body.textContent).toContain('n:2');
+      });
+      expect(loader).toHaveBeenCalledTimes(1);
+    } finally {
+      modules.destroy();
+    }
+  });
 });

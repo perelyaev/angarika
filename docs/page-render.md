@@ -555,6 +555,11 @@ const modules = mountClientModules({
 await modules.mount();
 ```
 
+Бандл каждого модуля грузится один раз и кешируется на время жизни
+`mountClientModules`: несколько placeholders одного модуля (и повторные
+навигации) не делают повторный `import`. Ошибка загрузки не кешируется —
+следующая навигация пробует снова.
+
 - id — `manifest.client.modules[].id`, props сериализуются в JSON;
 - бандл — ESM из клиентского графа; `react`/`react-dom` внешние;
 - после `angarika:navigate` список placeholders пересканируется;

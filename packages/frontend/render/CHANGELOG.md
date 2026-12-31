@@ -1,5 +1,13 @@
 # @angarika/render
 
+## 4.13.1
+
+### Patch Changes
+
+- `mountClientModules` кеширует загруженные бандлы: несколько placeholders
+  одного модуля и повторные навигации не делают повторный `import`. Ошибка
+  загрузки не кешируется.
+
 ## 4.13.0
 
 ### Minor Changes

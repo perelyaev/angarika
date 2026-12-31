@@ -39,6 +39,7 @@ export function mountClientModules(options: ClientModulesOptions): ClientModules
   const container = options.root ?? document;
   const remount = options.remountOnNavigate !== false;
   const roots = new Map<Element, Root>();
+  const loaded = new Map<string, Promise<ClientModuleExports>>();
   const lifecycle: { disposed: boolean } = { disposed: false };
 
   const isDisposed = (): boolean => lifecycle.disposed;
@@ -79,7 +80,17 @@ export function mountClientModules(options: ClientModulesOptions): ClientModules
                 readonly default?: ComponentType<Record<string, unknown>>;
               } & Record<string, unknown>
             >);
-        const module = await loader(url);
+        let pending = loaded.get(url);
+        if (pending === undefined) {
+          pending = loader(url);
+          loaded.set(url, pending);
+          // Ошибка загрузки не должна кешироваться: повторная навигация
+          // попробует снова.
+          pending.catch(() => {
+            loaded.delete(url);
+          });
+        }
+        const module = await pending;
         if (isDisposed() || !element.isConnected) continue;
         const exportName = element.dataset.clientExport;
         const component = exportName === undefined ? module.default : module[exportName];
