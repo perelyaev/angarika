@@ -352,6 +352,78 @@ describe('клиентская навигация', () => {
     }
   });
 
+  it('программная navigate обновляет контент и history', async () => {
+    vi.spyOn(window, 'fetch').mockResolvedValue(
+      jsonResponse({
+        ok: true,
+        data: { pathname: '/program', html: '<main>program</main>', title: 'P', document: false },
+      }),
+    );
+
+    const navigation = mountClientNavigation({ viewTransition: false, focus: false });
+    try {
+      await navigation.navigate('/program');
+      expect(document.body.textContent).toContain('program');
+      expect(window.location.pathname).toBe('/program');
+    } finally {
+      navigation.destroy();
+    }
+  });
+
+  it('invalidate сбрасывает кеш конкретного URL', async () => {
+    const fetchMock = vi
+      .spyOn(window, 'fetch')
+      .mockResolvedValueOnce(
+        jsonResponse({
+          ok: true,
+          data: { pathname: '/cache', html: '<main>one</main>', title: '1', document: false },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          ok: true,
+          data: { pathname: '/cache', html: '<main>two</main>', title: '2', document: false },
+        }),
+      );
+
+    const navigation = mountClientNavigation({ viewTransition: false, focus: false });
+    try {
+      await navigation.navigate('/cache');
+      expect(document.body.textContent).toContain('one');
+      navigation.invalidate('/cache');
+      await navigation.navigate('/cache');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(document.body.textContent).toContain('two');
+    } finally {
+      navigation.destroy();
+    }
+  });
+
+  it('скроллит к hash-цели после перехода', async () => {
+    const scrollIntoView = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    vi.spyOn(window, 'fetch').mockResolvedValue(
+      jsonResponse({
+        ok: true,
+        data: {
+          pathname: '/doc',
+          html: '<main><h2 id="sec">Section</h2></main>',
+          title: 'Doc',
+          document: false,
+        },
+      }),
+    );
+
+    const navigation = mountClientNavigation({ viewTransition: false, focus: false });
+    try {
+      await navigation.navigate('/doc#sec');
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    } finally {
+      navigation.destroy();
+      delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
   it('делает полную навигацию при ошибке', async () => {
     vi.spyOn(window, 'fetch').mockResolvedValue(new Response('bad', { status: 500 }));
     const assign = vi.fn();

@@ -677,6 +677,9 @@ mountClientNavigation();
 - события `angarika:navigate-start` / `angarika:navigate-end` и атрибут
   `data-angarika-navigating` на `<html>` — для спиннера и CSS-переходов;
 - `popstate` восстанавливает фрагмент и сохранённую позицию скролла;
+- `mountClientNavigation()` возвращает `{ navigate, invalidate, destroy }`:
+  программная навигация, сброс кеша фрагментов (всего или URL) и остановка;
+  при переходе с `#hash` цель скроллится в видимую область;
 - после подмены шлётся `angarika:navigate` с `{ pathname, title, client }` —
   по событию монтируйте islands/клиентские модули. В `detail.client.modules`
   приходят placeholders страницы — их можно отдать в

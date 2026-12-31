@@ -1,5 +1,13 @@
 # @angarika/render
 
+## 4.19.0
+
+### Minor Changes
+
+- `mountClientNavigation` возвращает `navigate()` (программная навигация),
+  `invalidate()` (сброс кеша фрагментов) и `destroy()`. Переход с `#hash`
+  скроллит к цели после подмены.
+
 ## 4.18.0
 
 ### Minor Changes

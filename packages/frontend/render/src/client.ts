@@ -50,6 +50,10 @@ export interface ClientNavigationOptions {
 }
 
 export interface ClientNavigationHandle {
+  /** Программная навигация тем же runtime'ом. */
+  readonly navigate: (url: string, options?: { readonly replace?: boolean }) => Promise<void>;
+  /** Сбросить кеш фрагментов (всё или конкретный URL). */
+  readonly invalidate: (url?: string) => void;
   /** Снимает обработчики и абортит текущий запрос. */
   readonly destroy: () => void;
 }
@@ -267,6 +271,9 @@ export function mountClientNavigation(
         if (!push && saved !== undefined) window.scrollTo(0, saved);
         else window.scrollTo(0, 0);
 
+        const hash = new URL(url).hash;
+        if (hash !== '') scrollToHash(hash);
+
         if (focusEnabled) focusPage();
         if (announceEnabled) announce(result.title);
       };
@@ -358,6 +365,18 @@ export function mountClientNavigation(
     announcer.textContent = title;
   }
 
+  function scrollToHash(hash: string): void {
+    let target: Element | null;
+    try {
+      target = document.querySelector(hash);
+    } catch {
+      return;
+    }
+    if (target instanceof HTMLElement && typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView();
+    }
+  }
+
   document.addEventListener('click', onClick);
   if (prefetchEnabled) {
     document.addEventListener('pointerover', onPrefetch);
@@ -376,6 +395,24 @@ export function mountClientNavigation(
   }
 
   return {
+    navigate: async (url, navigateOptions = {}) => {
+      const target = new URL(url, window.location.href);
+      if (target.origin !== window.location.origin) {
+        window.location.assign(target.href);
+        return;
+      }
+      await navigate(target.href, navigateOptions.replace !== true);
+    },
+    invalidate: (url) => {
+      if (url === undefined) {
+        cache.clear();
+        inFlight.clear();
+        return;
+      }
+      const absolute = new URL(url, window.location.href).href;
+      cache.delete(absolute);
+      inFlight.delete(absolute);
+    },
     destroy: () => {
       disposed = true;
       controller?.abort();
