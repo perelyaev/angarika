@@ -1,5 +1,14 @@
 # @angarika/render
 
+## 4.10.0
+
+### Minor Changes
+
+- Named-экспорты `'use client'`-модулей: серверный proxy экспортирует их
+  поимённо с `data-client-export`, `mountClientModules` выбирает нужный экспорт.
+  Появилась зависимость `es-module-lexer` для анализа экспортов после снятия
+  JSX/типов.
+
 ## 4.9.0
 
 ### Minor Changes

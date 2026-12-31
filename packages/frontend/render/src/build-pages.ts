@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { readFileSync, watch } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { Plugin } from 'esbuild';
+import { init as initLexer, parse as parseModule } from 'es-module-lexer';
 import { PageBuildError } from './errors.js';
 import { renderMarkdown, type MarkdownPage } from './markdown.js';
 export { renderMarkdown } from './markdown.js';
@@ -15,7 +16,8 @@ function compareCodeUnits(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-type EsbuildModule = Pick<typeof import('esbuild'), 'build'>;
+type EsbuildModule = Pick<typeof import('esbuild'), 'build'> &
+  Partial<Pick<typeof import('esbuild'), 'transform'>>;
 
 export type LoadEsbuild = () => Promise<EsbuildModule>;
 
@@ -197,7 +199,7 @@ export async function buildPages(options: BuildPagesOptions): Promise<PageBuildM
         sourcemap: false,
         logLevel: 'silent',
         absWorkingDir: projectBase,
-        plugins: [clientProxyPlugin(clientSources)],
+        plugins: [clientProxyPlugin(clientSources, esbuild)],
       });
     } catch (error) {
       throw new PageBuildError(`esbuild не смог собрать страницы: ${describeEsbuildError(error)}`, {
@@ -269,20 +271,24 @@ export async function buildPages(options: BuildPagesOptions): Promise<PageBuildM
  * который рендерит placeholder `data-client-module`, а не исполняет клиентский
  * код на сервере.
  *
- * Поддерживается только default-экспорт: named-импорты клиентского модуля
- * остаются ошибкой сборки — это осознанное ограничение первого среза.
+ * Экспорты проксируются поимённо: `import { Counter }` получает placeholder
+ * с `data-client-export="Counter"`. Значения-не-компоненты тоже становятся
+ * placeholder'ами — это ограничение среза.
  */
-function clientProxyPlugin(clientSources: readonly SourceFile[]): Plugin {
+function clientProxyPlugin(clientSources: readonly SourceFile[], esbuild: EsbuildModule): Plugin {
   const byPath = new Map(clientSources.map((source) => [resolve(source.path), source] as const));
 
   return {
     name: 'angarika-client-proxy',
     setup(build) {
-      build.onLoad({ filter: ESBUILD_TS_FILTER }, (args) => {
+      build.onLoad({ filter: ESBUILD_TS_FILTER }, async (args) => {
         const source = byPath.get(resolve(args.path));
         if (source === undefined) return null;
         return {
-          contents: clientProxyModule(clientModuleId(source.relative)),
+          contents: clientProxyModule(
+            clientModuleId(source.relative),
+            await clientExportNames(source.path, esbuild),
+          ),
           loader: 'js',
           resolveDir: dirname(args.path),
         };
@@ -291,26 +297,69 @@ function clientProxyPlugin(clientSources: readonly SourceFile[]): Plugin {
   };
 }
 
+let lexerReady: Promise<void> | undefined;
+
+async function clientExportNames(path: string, esbuild: EsbuildModule): Promise<readonly string[]> {
+  lexerReady ??= initLexer;
+  await lexerReady;
+  try {
+    const source = await readFile(path, 'utf8');
+    // Лексер не понимает JSX/TS: сначала снимаем типы и JSX тем же esbuild.
+    const code =
+      esbuild.transform === undefined
+        ? source
+        : (
+            await esbuild.transform(source, {
+              loader: path.endsWith('.tsx') ? 'tsx' : 'ts',
+              jsx: 'automatic',
+              format: 'esm',
+              target: 'es2022',
+              sourcemap: false,
+            })
+          ).code;
+    const [, exports] = parseModule(code);
+    return exports
+      .map((entry) => entry.n)
+      .filter((name) => name !== 'default' && /^[A-Za-z_$][\w$]*$/u.test(name));
+  } catch {
+    return [];
+  }
+}
+
 /** ESM-прокси без импорта из `@angarika/render`: только react. */
-function clientProxyModule(id: string): string {
-  return [
+function clientProxyModule(id: string, named: readonly string[]): string {
+  const lines = [
     "import { createElement } from 'react';",
     `const moduleId = ${JSON.stringify(id)};`,
-    'export default function ClientModuleProxy(props) {',
+    'function placeholder(props, exportName) {',
     "  let serialized = '{}';",
     '  try {',
     '    serialized = JSON.stringify(props);',
     '  } catch {',
     "    serialized = '{}';",
     '  }',
-    "  return createElement('div', {",
+    '  const attributes = {',
     "    'data-client-module': moduleId,",
     "    'data-client-props': serialized,",
     '    suppressHydrationWarning: true,',
-    '  });',
+    '  };',
+    "  if (exportName !== undefined) attributes['data-client-export'] = exportName;",
+    "  return createElement('div', attributes);",
     '}',
-    '',
-  ].join('\n');
+    'export default function ClientModuleProxy(props) {',
+    '  return placeholder(props, undefined);',
+    '}',
+  ];
+
+  for (const name of named) {
+    lines.push(
+      `export function ${name}(props) {`,
+      `  return placeholder(props, ${JSON.stringify(name)});`,
+      '}',
+    );
+  }
+
+  return `${lines.join('\n')}\n`;
 }
 
 /**

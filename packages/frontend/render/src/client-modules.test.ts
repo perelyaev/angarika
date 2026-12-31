@@ -90,4 +90,33 @@ describe('mountClientModules', () => {
       modules.destroy();
     }
   });
+
+  it('монтирует named-экспорт по data-client-export', async () => {
+    const node = document.createElement('div');
+    node.dataset.clientModule = 'widgets/named';
+    node.dataset.clientExport = 'NamedCounter';
+    node.dataset.clientProps = '{"value":"named"}';
+    document.body.append(node);
+
+    const modules = mountClientModules({
+      modules: { 'widgets/named': '/client/widgets/named.js' },
+      loader: () =>
+        Promise.resolve({
+          default: () => createElement('span', null, 'wrong'),
+          NamedCounter: (props: Record<string, unknown>) =>
+            createElement('span', null, `named:${String(props.value)}`),
+        }),
+      remountOnNavigate: false,
+    });
+
+    try {
+      await modules.mount();
+      await vi.waitFor(() => {
+        expect(document.body.textContent).toContain('named:named');
+      });
+      expect(document.body.textContent).not.toContain('wrong');
+    } finally {
+      modules.destroy();
+    }
+  });
 });

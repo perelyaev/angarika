@@ -3,6 +3,8 @@ import * as React from 'react';
 export interface ClientModuleProps {
   /** Id клиентского модуля из `manifest.client.modules[].id`. */
   readonly id: string;
+  /** Имя named-экспорта; по умолчанию default. */
+  readonly exportName?: string;
   /** Пропсы, сериализуемые в JSON. */
   readonly props?: Record<string, unknown>;
   /** Серверный fallback до монтирования. */
@@ -18,6 +20,7 @@ export interface ClientModuleProps {
  */
 export function ClientModule({
   id,
+  exportName,
   props = {},
   fallback = null,
 }: ClientModuleProps): React.ReactElement {
@@ -26,6 +29,7 @@ export function ClientModule({
     {
       'data-client-module': id,
       'data-client-props': JSON.stringify(props),
+      ...(exportName === undefined ? {} : { 'data-client-export': exportName }),
       suppressHydrationWarning: true,
     },
     fallback,

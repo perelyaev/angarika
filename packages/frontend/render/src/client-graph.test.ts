@@ -41,6 +41,12 @@ const COUNTER =
 
 const SERVER_PAGE = 'export default function Page() {\n  return <p>server</p>;\n}\n';
 
+const NAMED_CLIENT =
+  "'use client';\n" +
+  'export function NamedCounter() {\n' +
+  '  return <button>named</button>;\n' +
+  '}\n';
+
 describe('use client directive', () => {
   it('видит директиву в прологе', () => {
     expect(hasUseClientDirective(COUNTER)).toBe(true);
@@ -129,5 +135,24 @@ describe('клиентский граф в buildPages', () => {
 
     expect(manifest.client?.modules.map((module) => module.id)).toEqual(['widgets/counter']);
     await expect(readFile(join(clientDir, 'widgets/toggle.js'), 'utf8')).rejects.toThrow();
+  });
+
+  it('проксирует named-экспорты с data-client-export', async () => {
+    const root = await project({ 'widgets/named.tsx': NAMED_CLIENT });
+    const buildDir = join(root, '.angarika/pages');
+    const clientDir = join(root, 'public/client');
+
+    const manifest = await buildPages({
+      root: join(root, 'app'),
+      buildDir,
+      clientDir,
+      pages: [],
+    });
+
+    expect(manifest.client?.modules.map((module) => module.id)).toEqual(['widgets/named']);
+    const serverProxy = await readFile(join(buildDir, 'widgets/named.js'), 'utf8');
+    expect(serverProxy).toContain('NamedCounter');
+    expect(serverProxy).toContain('data-client-export');
+    expect(serverProxy).toContain('"NamedCounter"');
   });
 });

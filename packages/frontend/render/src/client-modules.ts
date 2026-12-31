@@ -5,14 +5,17 @@ export interface ClientModulesOptions {
   /** id модуля → URL бандла из `manifest.client.modules`. */
   readonly modules: Readonly<Record<string, string>> | ((id: string) => string | undefined);
   /** Загрузчик для тестов/кастомных бандлов; по умолчанию динамический import. */
-  readonly loader?: (
-    url: string,
-  ) => Promise<{ readonly default: ComponentType<Record<string, unknown>> }>;
+  readonly loader?: (url: string) => Promise<ClientModuleExports>;
   /** Где искать placeholders; по умолчанию `document`. */
   readonly root?: ParentNode;
   /** Перемонтировать после клиентской навигации; по умолчанию да. */
   readonly remountOnNavigate?: boolean;
   readonly onError?: (error: unknown, id: string) => void;
+}
+
+export interface ClientModuleExports {
+  readonly default?: ComponentType<Record<string, unknown>>;
+  readonly [name: string]: unknown;
 }
 
 export interface ClientModulesHandle {
@@ -67,14 +70,25 @@ export function mountClientModules(options: ClientModulesOptions): ClientModules
         const loader =
           options.loader ??
           ((moduleUrl: string) =>
-            import(/* @vite-ignore */ moduleUrl) as Promise<{
-              readonly default: ComponentType<Record<string, unknown>>;
-            }>);
+            import(/* @vite-ignore */ moduleUrl) as Promise<
+              {
+                readonly default?: ComponentType<Record<string, unknown>>;
+              } & Record<string, unknown>
+            >);
         const module = await loader(url);
         if (isDisposed() || !element.isConnected) continue;
+        const exportName = element.dataset.clientExport;
+        const component = exportName === undefined ? module.default : module[exportName];
+        if (typeof component !== 'function') {
+          throw new Error(
+            exportName === undefined
+              ? `Клиентский модуль ${id} не экспортирует default-компонент`
+              : `Клиентский модуль ${id} не экспортирует компонент ${exportName}`,
+          );
+        }
         const root = createRoot(element);
         roots.set(element, root);
-        root.render(createElement(module.default, props));
+        root.render(createElement(component as ComponentType<Record<string, unknown>>, props));
       } catch (error) {
         options.onError?.(error, id);
       }
