@@ -21,6 +21,11 @@ export interface ClientPlaceholder {
   readonly props: unknown;
 }
 
+export interface HeadTag {
+  readonly tag: 'meta' | 'link';
+  readonly attrs: Readonly<Record<string, string>>;
+}
+
 export interface ClientNavigationOptions {
   /** Заголовок фрагмента; менять не нужно, если сервер стандартный. */
   readonly header?: string;
@@ -57,6 +62,7 @@ interface NavigationPayload {
     readonly title?: unknown;
     readonly document?: unknown;
     readonly client?: unknown;
+    readonly head?: unknown;
   };
 }
 
@@ -66,6 +72,7 @@ interface NavigationResult {
   readonly title: string;
   readonly document: boolean;
   readonly client: { readonly modules: readonly ClientPlaceholder[] };
+  readonly head: readonly HeadTag[];
 }
 
 interface HistoryState {
@@ -91,6 +98,23 @@ function readClient(value: unknown): { readonly modules: readonly ClientPlacehol
     });
   }
   return { modules: result };
+}
+
+function readHead(value: unknown): readonly HeadTag[] {
+  if (!Array.isArray(value)) return [];
+  const result: HeadTag[] = [];
+  for (const entry of value) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const candidate = entry as { tag?: unknown; attrs?: unknown };
+    if (candidate.tag !== 'meta' && candidate.tag !== 'link') continue;
+    if (typeof candidate.attrs !== 'object' || candidate.attrs === null) continue;
+    const attrs: Record<string, string> = {};
+    for (const [key, attr] of Object.entries(candidate.attrs)) {
+      if (typeof attr === 'string') attrs[key] = attr;
+    }
+    result.push({ tag: candidate.tag, attrs });
+  }
+  return result;
 }
 
 export function mountClientNavigation(
@@ -192,6 +216,7 @@ export function mountClientNavigation(
         title: data.title,
         document: Boolean(data.document),
         client: readClient(data.client),
+        head: readHead(data.head),
       };
       cache.set(url, result);
       if (cache.size > CACHE_LIMIT) {
@@ -223,6 +248,7 @@ export function mountClientNavigation(
       if (current.signal.aborted) return;
 
       const commit = (): void => {
+        applyHead(result.head);
         applyContent(result.html, result.title, result.document);
         if (push) {
           window.history.pushState({ angarika: true } satisfies HistoryState, '', url);
@@ -278,6 +304,28 @@ export function mountClientNavigation(
     if (bodyClass !== '') document.body.className = bodyClass;
     document.body.replaceChildren(...[...parsed.body.childNodes]);
     document.title = title;
+  }
+
+  function applyHead(tags: readonly HeadTag[]): void {
+    for (const { tag, attrs } of tags) {
+      const key = tag === 'meta' ? (attrs.name === undefined ? 'property' : 'name') : 'rel';
+      const keyValue = attrs[key];
+      if (keyValue === undefined) continue;
+      const escaped =
+        typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+          ? CSS.escape(keyValue)
+          : keyValue.replaceAll('"', '\\"');
+      const selector = `${tag}[${key}="${escaped}"]`;
+      let element = document.head.querySelector<HTMLElement>(selector);
+      if (element === null) {
+        element = document.createElement(tag);
+        element.setAttribute(key, keyValue);
+        document.head.append(element);
+      }
+      for (const [name, value] of Object.entries(attrs)) {
+        if (element.getAttribute(name) !== value) element.setAttribute(name, value);
+      }
+    }
   }
 
   function focusPage(): void {

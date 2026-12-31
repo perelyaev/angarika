@@ -311,6 +311,47 @@ describe('клиентская навигация', () => {
     }
   });
 
+  it('обновляет meta и canonical из head payload', async () => {
+    document.head.innerHTML = '<meta name="description" content="old" />';
+    vi.spyOn(window, 'fetch').mockResolvedValue(
+      jsonResponse({
+        ok: true,
+        data: {
+          pathname: '/meta',
+          html: '<main>meta</main>',
+          title: 'Meta',
+          document: false,
+          head: [
+            { tag: 'meta', attrs: { name: 'description', content: 'new' } },
+            { tag: 'meta', attrs: { property: 'og:title', content: 'OG Meta' } },
+            {
+              tag: 'link',
+              attrs: { rel: 'canonical', href: 'https://example.test/meta' },
+            },
+          ],
+        },
+      }),
+    );
+
+    const navigation = mountClientNavigation({ viewTransition: false });
+    try {
+      link('/meta').click();
+      await vi.waitFor(() => {
+        expect(
+          document.head.querySelector('meta[name="description"]')?.getAttribute('content'),
+        ).toBe('new');
+      });
+      expect(
+        document.head.querySelector('meta[property="og:title"]')?.getAttribute('content'),
+      ).toBe('OG Meta');
+      expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
+        'https://example.test/meta',
+      );
+    } finally {
+      navigation.destroy();
+    }
+  });
+
   it('делает полную навигацию при ошибке', async () => {
     vi.spyOn(window, 'fetch').mockResolvedValue(new Response('bad', { status: 500 }));
     const assign = vi.fn();

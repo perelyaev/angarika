@@ -118,5 +118,6 @@ describe('клиентская навигация', () => {
 
     expect(body.data.client).toBeDefined();
     expect(Array.isArray(body.data.client?.modules)).toBe(true);
+    expect(Array.isArray((body.data as { head?: unknown }).head)).toBe(true);
   });
 });

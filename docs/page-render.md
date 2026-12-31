@@ -671,6 +671,9 @@ mountClientNavigation();
   (селектор настраивается `focusSelector`), чтобы клавиатура не оставалась на
   старой ссылке; `announce` (по умолчанию `true`) обновляет скрытый
   `aria-live`-регион заголовком страницы;
+- `head` из payload обновляет SEO-теги (`meta[name|property]`, `link[rel]` для
+  canonical/alternate/prev/next): существующие теги правятся, недостающие
+  добавляются; стили, скрипты и иконки не трогаются;
 - события `angarika:navigate-start` / `angarika:navigate-end` и атрибут
   `data-angarika-navigating` на `<html>` — для спиннера и CSS-переходов;
 - `popstate` восстанавливает фрагмент и сохранённую позицию скролла;

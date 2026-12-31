@@ -1,5 +1,13 @@
 # @angarika/render
 
+## 4.18.0
+
+### Minor Changes
+
+- `head` в навигационном payload: клиентская навигация обновляет
+  `meta[name|property]` и SEO-`link[rel]` (canonical/alternate/prev/next),
+  не трогая стили, скрипты и иконки. `collectHeadTags` экспортирован.
+
 ## 4.17.0
 
 ### Minor Changes

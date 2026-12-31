@@ -323,6 +323,7 @@
         "RSC_HEADER",
         "RedirectError",
         "collectClientPlaceholders",
+        "collectHeadTags",
         "createPageHandler",
         "createReactRenderer",
         "disposeRscPool",
@@ -919,6 +920,7 @@
         "ClientModuleProps",
         "ClientPlaceholder",
         "CreatePageHandlerOptions",
+        "HeadTag",
         "IsrInvalidator",
         "LoadedPageModule",
         "MarkdownPageModule",
@@ -971,6 +973,7 @@
         "ClientNavigationHandle",
         "ClientNavigationOptions",
         "ClientPlaceholder",
+        "HeadTag",
         "NavigateDetail"
       ],
       "./rsc-client": [
@@ -1077,7 +1080,7 @@
     "@angarika/islands": "0b22a488944ee7a628ac3d948cc9df6bf55e9ce3dcb7852f97cd039adb37c8c6",
     "@angarika/pwa": "d733efbfb24fbe6db86e245e2d1e06460a142aa45272528ff85186e6511a039f",
     "@angarika/react": "42d9939bd5a57201686730110cf6c1d45531c4fbb4f0f31378d50881fe4ff054",
-    "@angarika/render": "42a280c7979940d61c435d2022f3c38a5d0923de629b2f8bf78d8ad083eccdc3",
+    "@angarika/render": "f333c9c3a314ab6f0cfd6f69d708010c981b00c4a3a856f22ba165def441005a",
     "@angarika/ui": "76a9307336b07049ad6d7251a50d5a55376000b53b2373b543a6b32447a0f735",
     "@angarika/approuter": "4a489ec293821d4991d17471e1396ec4faa5d8817945330df24935ccae95864f",
     "@angarika/cli": "572b377c01b8f48bf4ed6b40d2f22adaa8d78ee3fbf917415343f84ee51d450f"

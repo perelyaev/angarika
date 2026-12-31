@@ -165,6 +165,46 @@ export function collectClientPlaceholders(html: string): readonly ClientPlacehol
   return placeholders;
 }
 
+export interface HeadTag {
+  readonly tag: 'meta' | 'link';
+  readonly attrs: Readonly<Record<string, string>>;
+}
+
+/**
+ * SEO/социальные теги из `<head>` для клиентской навигации. Скрипты, стили и
+ * preload сюда не попадают: их подмена на клиенте не нужна и опасна.
+ */
+export function collectHeadTags(html: string): readonly HeadTag[] {
+  const head = /<head[^>]*>([\s\S]*?)<\/head>/iu.exec(html)?.[1] ?? html;
+  const tags: HeadTag[] = [];
+  const pattern = /<(meta|link)\b([^>]*?)\/?>/giu;
+
+  for (const match of head.matchAll(pattern)) {
+    const tag = match[1]?.toLowerCase();
+    if (tag !== 'meta' && tag !== 'link') continue;
+    const attrs = parseAttributes(match[2] ?? '');
+    if (tag === 'meta' && attrs.name === undefined && attrs.property === undefined) continue;
+    if (tag === 'link' && attrs.rel === undefined) continue;
+    if (tag === 'link' && !['canonical', 'alternate', 'prev', 'next'].includes(attrs.rel ?? '')) {
+      continue;
+    }
+    tags.push({ tag, attrs });
+  }
+
+  return tags;
+}
+
+function parseAttributes(source: string): Record<string, string> {
+  const attrs: Record<string, string> = {};
+  const pattern = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/gu;
+  for (const match of source.matchAll(pattern)) {
+    const name = match[1]?.toLowerCase();
+    if (name === undefined) continue;
+    attrs[name] = match[2] ?? match[3] ?? match[4] ?? '';
+  }
+  return attrs;
+}
+
 function attributeValue(attributes: string, name: string): string | undefined {
   const pattern = new RegExp(`${name}="([^"]*)"`, 'u');
   return pattern.exec(attributes)?.[1];
@@ -668,6 +708,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
           title: metadataTitle(rendered.html) ?? pathname,
           document: /^\s*<html[\s>]/iu.test(rendered.html),
           client: { modules: collectClientPlaceholders(html) },
+          head: collectHeadTags(rendered.html),
           ...(rendered.revalidate === undefined ? {} : { revalidate: rendered.revalidate }),
         },
       }),
