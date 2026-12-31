@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { serializeClientProps } from './client-props.js';
 
 export interface ClientModuleProps {
   /** Id клиентского модуля из `manifest.client.modules[].id`. */
@@ -28,7 +29,7 @@ export function ClientModule({
     'div',
     {
       'data-client-module': id,
-      'data-client-props': JSON.stringify(props),
+      'data-client-props': JSON.stringify(serializeClientProps(props)),
       ...(exportName === undefined ? {} : { 'data-client-export': exportName }),
       suppressHydrationWarning: true,
     },

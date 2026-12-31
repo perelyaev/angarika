@@ -1,5 +1,6 @@
 import { createElement, type ComponentType } from 'react';
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
+import { deserializeClientProps } from './client-props.js';
 
 export interface ClientModulesOptions {
   /** id модуля → URL бандла из `manifest.client.modules`. */
@@ -60,7 +61,10 @@ export function mountClientModules(options: ClientModulesOptions): ClientModules
       try {
         const parsed: unknown = JSON.parse(element.dataset.clientProps ?? '{}');
         if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-          props = parsed as Record<string, unknown>;
+          const restored = deserializeClientProps(parsed);
+          if (typeof restored === 'object' && restored !== null && !Array.isArray(restored)) {
+            props = restored as Record<string, unknown>;
+          }
         }
       } catch {
         props = {};

@@ -1,5 +1,13 @@
 # @angarika/render
 
+## 4.12.0
+
+### Minor Changes
+
+- Сериализация rich props клиентских компонентов: host-элементы в children,
+  `Date`, массивы и plain object проходят через границу; функции, символы,
+  `bigint` и React-компоненты в children дают actionable `TypeError`.
+
 ## 4.11.0
 
 ### Minor Changes

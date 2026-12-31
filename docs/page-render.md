@@ -562,6 +562,11 @@ await modules.mount();
   через `hydrateRoot`; ручной `ClientModule` без SSR монтирует через
   `createRoot` и заменяет fallback.
 
+Пропсы сериализуются в тегированный JSON: поддерживаются plain object,
+массивы, `Date` и **host-элементы** (`<span>…</span>`, `<p>…</p>`) с
+вложенными children. Функции, символы, `bigint` и React-компоненты в children
+бросают `TypeError` — для компонентов-детей нужен Flight.
+
 Если `'use client'`-модуль импортируется в страницу/layout **default-импортом**,
 серверная сборка сама подменяет его proxy-компонентом с placeholder:
 

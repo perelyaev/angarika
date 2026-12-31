@@ -9,13 +9,14 @@ describe('ClientModule', () => {
     const html = renderToString(
       createElement(ClientModule, {
         id: 'widgets/counter',
-        props: { start: 3 },
+        props: { start: 3, children: createElement('span', null, 'kid') },
         fallback: createElement('span', null, 'fallback'),
       }),
     );
 
     expect(html).toContain('data-client-module="widgets/counter"');
-    expect(html).toContain('data-client-props="{&quot;start&quot;:3}"');
+    expect(html).toContain('&quot;__angarika&quot;:&quot;element&quot;');
+    expect(html).toContain('&quot;start&quot;:3');
     expect(html).toContain('fallback');
   });
 });
