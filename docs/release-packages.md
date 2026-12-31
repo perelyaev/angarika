@@ -23,6 +23,39 @@ Streaming SSR через `createPageHandler({ streaming: true })`.
 
 Коммить его вместе с кодом. PR проверяет `pnpm changeset:status`.
 
+## Чек-лист перед PR
+
+`pnpm verify` на CI гоняется и на ubuntu, и на windows; красный `main`
+блокирует релиз всем. Перед push пройди по пунктам — каждый из них уже
+ронял main.
+
+1. **Новый публичный подпуть** (`exports["./x"]`): добавить категорию в
+   `docs/adr/0009-api-naming.md` (§5) и в allowlist
+   `scripts/check-naming.mjs`; имя — `lower-kebab-case`. Иначе
+   `check:naming` падает у всех коммитов.
+2. **Публичный API изменился** (новые экспорты/типы, новый внутренний
+   модуль в `dist`): `node scripts/check-public-api.mjs --update`,
+   `node scripts/api-reference.mjs --update`, `pnpm llms`. Golden хеширует
+   все `.d.ts` пакета, включая внутренние модули.
+3. **Форматирование**: `pnpm exec prettier --check .` (или `--write` по
+   изменённым файлам). `format:check` в `verify` валит main даже из-за одного
+   нового теста.
+4. **Версии**: `VERSION` ядра и корневой `package.json` синхронизирует
+   `changeset version` через `scripts/sync-version.mjs` — руками не правь.
+   Релиз мимо changesets — `pnpm review:release --version X.Y.Z`.
+5. **Docs**: `pnpm check:llms`, `pnpm check:links`; изменения в `docs/`
+   проходят `prettier` наравне с кодом.
+6. **Admin/console**: сверься с `docs/design/admin-refactor-plan.md` —
+   публичный фасад `Admin` не меняется, поведение фиксируют контрактные
+   тесты.
+7. **Полный прогон**: `pnpm verify` локально до push. Флейки на windows
+   (`sqlite` queue/storage таймауты) — повтори прогон, не «чини» тесты
+   ослаблением.
+
+Для `angarika.ru`: зависимости, пути Admin API (`basePath`) и nginx
+обновляются одним PR, проверка — `pnpm --filter docs-site test` +
+`pnpm --filter docs-site e2e` (реальный браузер).
+
 ## Версии и публикация
 
 1. После merge в `main` workflow `Release packages` создаёт PR
