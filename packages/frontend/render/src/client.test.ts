@@ -228,6 +228,39 @@ describe('клиентская навигация', () => {
     }
   });
 
+  it('передаёт client-модули в angarika:navigate', async () => {
+    vi.spyOn(window, 'fetch').mockResolvedValue(
+      jsonResponse({
+        ok: true,
+        data: {
+          pathname: '/with-client',
+          html: '<main>x</main>',
+          title: 'C',
+          document: false,
+          client: { modules: [{ id: 'widgets/counter', export: 'Counter', props: { start: 1 } }] },
+        },
+      }),
+    );
+
+    const seen: NavigateDetail[] = [];
+    window.addEventListener('angarika:navigate', (event) => {
+      seen.push((event as CustomEvent<NavigateDetail>).detail);
+    });
+
+    const navigation = mountClientNavigation({ viewTransition: false });
+    try {
+      link('/with-client').click();
+      await vi.waitFor(() => {
+        expect(seen).toHaveLength(1);
+      });
+      expect(seen[0]?.client?.modules).toEqual([
+        { id: 'widgets/counter', export: 'Counter', props: { start: 1 } },
+      ]);
+    } finally {
+      navigation.destroy();
+    }
+  });
+
   it('делает полную навигацию при ошибке', async () => {
     vi.spyOn(window, 'fetch').mockResolvedValue(new Response('bad', { status: 500 }));
     const assign = vi.fn();

@@ -671,7 +671,9 @@ mountClientNavigation();
   `data-angarika-navigating` на `<html>` — для спиннера и CSS-переходов;
 - `popstate` восстанавливает фрагмент и сохранённую позицию скролла;
 - после подмены шлётся `angarika:navigate` с `{ pathname, title }` —
-  по событию монтируйте islands/клиентские модули;
+  по событию монтируйте islands/клиентские модули. В `detail.client.modules`
+  приходят placeholders страницы — их можно отдать в
+  `mountClientModules().mountFrom(...)`;
 - при ошибке или не-JSON ответе — обычная полная навигация.
 
 ### RSC payload (experimental)

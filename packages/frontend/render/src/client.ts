@@ -11,6 +11,14 @@ import { NAVIGATION_HEADER } from './navigation-header.js';
 export interface NavigateDetail {
   readonly pathname: string;
   readonly title: string;
+  /** Клиентские placeholders страницы из payload — для `mountFrom`. */
+  readonly client?: { readonly modules: readonly ClientPlaceholder[] };
+}
+
+export interface ClientPlaceholder {
+  readonly id: string;
+  readonly export?: string;
+  readonly props: unknown;
 }
 
 export interface ClientNavigationOptions {
@@ -42,6 +50,7 @@ interface NavigationPayload {
     readonly html?: unknown;
     readonly title?: unknown;
     readonly document?: unknown;
+    readonly client?: unknown;
   };
 }
 
@@ -50,6 +59,7 @@ interface NavigationResult {
   readonly html: string;
   readonly title: string;
   readonly document: boolean;
+  readonly client: { readonly modules: readonly ClientPlaceholder[] };
 }
 
 interface HistoryState {
@@ -57,6 +67,25 @@ interface HistoryState {
 }
 
 const CACHE_LIMIT = 50;
+
+function readClient(value: unknown): { readonly modules: readonly ClientPlaceholder[] } {
+  if (typeof value !== 'object' || value === null) return { modules: [] };
+  const modules = (value as { modules?: unknown }).modules;
+  if (!Array.isArray(modules)) return { modules: [] };
+
+  const result: ClientPlaceholder[] = [];
+  for (const entry of modules) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const candidate = entry as { id?: unknown; export?: unknown; props?: unknown };
+    if (typeof candidate.id !== 'string') continue;
+    result.push({
+      id: candidate.id,
+      ...(typeof candidate.export === 'string' ? { export: candidate.export } : {}),
+      props: candidate.props ?? {},
+    });
+  }
+  return { modules: result };
+}
 
 export function mountClientNavigation(
   options: ClientNavigationOptions = {},
@@ -153,6 +182,7 @@ export function mountClientNavigation(
         html: data.html,
         title: data.title,
         document: Boolean(data.document),
+        client: readClient(data.client),
       };
       cache.set(url, result);
       if (cache.size > CACHE_LIMIT) {
@@ -190,7 +220,11 @@ export function mountClientNavigation(
         }
         document.title = result.title;
 
-        const detail: NavigateDetail = { pathname: result.pathname, title: result.title };
+        const detail: NavigateDetail = {
+          pathname: result.pathname,
+          title: result.title,
+          client: result.client,
+        };
         window.dispatchEvent(new CustomEvent<NavigateDetail>('angarika:navigate', { detail }));
         options.onNavigate?.(detail);
 

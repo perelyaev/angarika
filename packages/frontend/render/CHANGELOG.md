@@ -1,5 +1,13 @@
 # @angarika/render
 
+## 4.15.0
+
+### Minor Changes
+
+- Событие `angarika:navigate` и `onNavigate` получают `client.modules` из
+  навигационного payload: placeholders страницы можно сразу передать в
+  `mountClientModules().mountFrom(...)`.
+
 ## 4.14.0
 
 ### Minor Changes
