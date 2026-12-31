@@ -7,14 +7,11 @@ import { ClientModule } from './client-module.js';
 describe('ClientModule', () => {
   it('рендерит placeholder с id и JSON-пропсами', () => {
     const html = renderToString(
-      createElement(
-        ClientModule,
-        {
-          id: 'widgets/counter',
-          props: { start: 3 },
-          fallback: createElement('span', null, 'fallback'),
-        },
-      ),
+      createElement(ClientModule, {
+        id: 'widgets/counter',
+        props: { start: 3 },
+        fallback: createElement('span', null, 'fallback'),
+      }),
     );
 
     expect(html).toContain('data-client-module="widgets/counter"');

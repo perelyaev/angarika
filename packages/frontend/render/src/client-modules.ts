@@ -97,4 +97,3 @@ export function mountClientModules(options: ClientModulesOptions): ClientModules
     },
   };
 }
-
