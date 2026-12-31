@@ -25,7 +25,7 @@ export {
 } from './navigation.js';
 export { NAVIGATION_HEADER } from './navigation-header.js';
 export { collectClientPlaceholders, type ClientPlaceholder } from './handler.js';
-export { RSC_HEADER, renderRscStream, type RscRenderInput } from './rsc.js';
+export { RSC_HEADER, disposeRscPool, renderRscStream, type RscRenderInput } from './rsc.js';
 export { renderStaticPages, writeStaticPages } from './static.js';
 export { normalizeSearchText } from './search.js';
 export {

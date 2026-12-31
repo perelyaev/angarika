@@ -36,24 +36,64 @@ type WorkerMessage = WorkerSuccess | WorkerFailure;
  * использует обычный React для SSR, поэтому Flight собирается в worker'е с
  * `execArgv: ['--conditions=react-server']`.
  */
+const IDLE_LIMIT = 2;
+const idleWorkers: Worker[] = [];
+const activeWorkers = new Set<Worker>();
+
+function createWorker(): Worker {
+  const worker = new Worker(WORKER_SOURCE, {
+    eval: true,
+    execArgv: ['--conditions=react-server'],
+    resourceLimits: { maxOldGenerationSizeMb: 256 },
+  });
+  // Idle worker не должен удерживать процесс; на время запроса делаем ref.
+  worker.unref();
+  return worker;
+}
+
+function acquireWorker(): Worker {
+  return idleWorkers.pop() ?? createWorker();
+}
+
+function releaseWorker(worker: Worker): void {
+  worker.removeAllListeners('message');
+  worker.removeAllListeners('error');
+  worker.removeAllListeners('exit');
+  worker.unref();
+  if (idleWorkers.length < IDLE_LIMIT) idleWorkers.push(worker);
+  else void worker.terminate();
+}
+
+/**
+ * Останавливает простаивающие и активные RSC-worker'ы. Нужен тестам и
+ * graceful shutdown; в обычном сервере не вызывается.
+ */
+export function disposeRscPool(): void {
+  for (const worker of idleWorkers.splice(0)) void worker.terminate();
+  for (const worker of activeWorkers) void worker.terminate();
+  activeWorkers.clear();
+}
+
 export async function renderRscStream(input: RscRenderInput): Promise<ReadableStream<Uint8Array>> {
   const timeoutMs = input.timeoutMs ?? 15_000;
-  const bytes = await new Promise<Uint8Array>((resolve, reject) => {
-    const worker = new Worker(WORKER_SOURCE, {
-      eval: true,
-      execArgv: ['--conditions=react-server'],
-      workerData: input,
-      resourceLimits: { maxOldGenerationSizeMb: 256 },
-    });
+  const worker = acquireWorker();
+  activeWorkers.add(worker);
+  worker.ref();
 
+  const bytes = await new Promise<Uint8Array>((resolve, reject) => {
     let settled = false;
     const finish = (error: Error | null, value?: Uint8Array): void => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      void worker.terminate();
-      if (error !== null) reject(error);
-      else if (value !== undefined) resolve(value);
+      activeWorkers.delete(worker);
+      if (error !== null) {
+        void worker.terminate();
+        reject(error);
+        return;
+      }
+      releaseWorker(worker);
+      if (value !== undefined) resolve(value);
       else reject(new Error('RSC worker не вернул payload'));
     };
 
@@ -77,6 +117,8 @@ export async function renderRscStream(input: RscRenderInput): Promise<ReadableSt
     worker.once('exit', (code) => {
       if (!settled) finish(new Error(`RSC worker завершился с кодом ${String(code)}`));
     });
+
+    worker.postMessage(input);
   });
 
   return new ReadableStream<Uint8Array>({
@@ -88,11 +130,10 @@ export async function renderRscStream(input: RscRenderInput): Promise<ReadableSt
 }
 
 const WORKER_SOURCE = String.raw`
-const { parentPort, workerData } = require('node:worker_threads');
+const { parentPort } = require('node:worker_threads');
 const { pathToFileURL } = require('node:url');
 
-async function main() {
-  const input = workerData;
+async function handle(input) {
   const page = await import(pathToFileURL(input.pageModulePath).href);
   if (typeof page.default !== 'function') {
     throw new Error('RSC: страница не экспортирует default-компонент');
@@ -130,14 +171,19 @@ async function main() {
     chunks.push(value);
   }
   const bytes = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)));
-  parentPort.postMessage({ ok: true, bytes: new Uint8Array(bytes) });
+  return new Uint8Array(bytes);
 }
 
-main().catch((error) => {
-  parentPort.postMessage({
-    ok: false,
-    message: error instanceof Error ? error.message : String(error),
-    stack: error instanceof Error ? error.stack : undefined,
-  });
+parentPort.on('message', (input) => {
+  handle(input).then(
+    (bytes) => parentPort.postMessage({ ok: true, bytes }),
+    (error) => {
+      parentPort.postMessage({
+        ok: false,
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
+    },
+  );
 });
 `;

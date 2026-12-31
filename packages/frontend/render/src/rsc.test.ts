@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { renderToString } from 'react-dom/server';
 import { createFromReadableStream } from 'react-server-dom-webpack/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createPageHandler, RSC_HEADER } from './index.js';
+import { createPageHandler, disposeRscPool, RSC_HEADER } from './index.js';
 import type { PageRoute } from './types.js';
 import { cleanupTempProject, createTempProject, writeFileTree } from './test-support.fixture.js';
 
@@ -28,6 +28,10 @@ const PAGES: readonly PageRoute[] = [{ route: '/rsc', file: 'app/rsc/page.tsx' }
 describe('RSC payload', () => {
   let tempRoot: string;
   let handler: ReturnType<typeof createPageHandler>;
+
+  afterAll(() => {
+    disposeRscPool();
+  });
 
   beforeAll(async () => {
     tempRoot = await createTempProject();

@@ -692,6 +692,9 @@ x-angarika-rsc: 1
 - ответ `text/x-component`, `no-store`, `Vary: x-angarika-rsc`;
 - рендер идёт в отдельном worker'е с `--conditions react-server`; основной
   процесс остаётся на обычном React (почему — ADR 0012, спайк 2026-12-31);
+- worker'ы переиспользуются: до двух простаивающих держатся в пуле, на время
+  запроса worker делает `ref`, после ответа — `unref`; таймаут или ошибка
+  уничтожают worker. `disposeRscPool()` останавливает пул (тесты/shutdown);
 - worker получает собранный модуль страницы, layout-модули, params/query,
   URL и заголовки, вызывает `data()` и отдаёт поток байтами;
 - клиентский парсер — `react-server-dom-webpack/client` в клиентском бандле;

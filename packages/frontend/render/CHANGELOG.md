@@ -1,5 +1,13 @@
 # @angarika/render
 
+## 4.17.0
+
+### Minor Changes
+
+- Пул RSC-worker'ов: простаивающие worker'ы переиспользуются (до двух), на время
+  запроса делают `ref`, после — `unref`; таймаут/ошибка уничтожают worker.
+  `disposeRscPool()` останавливает пул.
+
 ## 4.16.0
 
 ### Minor Changes
