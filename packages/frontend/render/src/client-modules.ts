@@ -22,7 +22,18 @@ export interface ClientModuleExports {
 export interface ClientModulesHandle {
   /** Смонтировать все ещё не смонтированные placeholders. */
   readonly mount: () => Promise<void>;
+  /**
+   * Смонтировать по списку из навигационного payload: элементы берутся из
+   * `root` по порядку появления.
+   */
+  readonly mountFrom: (placeholders: readonly ClientPlaceholder[]) => Promise<void>;
   readonly destroy: () => void;
+}
+
+export interface ClientPlaceholder {
+  readonly id: string;
+  readonly export?: string;
+  readonly props: unknown;
 }
 
 const MODULE_SELECTOR = '[data-client-module]';
@@ -48,6 +59,68 @@ export function mountClientModules(options: ClientModulesOptions): ClientModules
     return typeof options.modules === 'function' ? options.modules(id) : options.modules[id];
   }
 
+  async function mountElement(
+    element: HTMLElement,
+    id: string,
+    exportName: string | undefined,
+    props: Record<string, unknown>,
+  ): Promise<void> {
+    const url = resolveUrl(id);
+    if (url === undefined) return;
+
+    try {
+      const loader =
+        options.loader ??
+        ((moduleUrl: string) =>
+          import(/* @vite-ignore */ moduleUrl) as Promise<
+            {
+              readonly default?: ComponentType<Record<string, unknown>>;
+            } & Record<string, unknown>
+          >);
+      let pending = loaded.get(url);
+      if (pending === undefined) {
+        pending = loader(url);
+        loaded.set(url, pending);
+        // Ошибка загрузки не должна кешироваться: повторная навигация
+        // попробует снова.
+        pending.catch(() => {
+          loaded.delete(url);
+        });
+      }
+      const module = await pending;
+      if (isDisposed() || !element.isConnected) return;
+      const component = exportName === undefined ? module.default : module[exportName];
+      if (typeof component !== 'function') {
+        throw new Error(
+          exportName === undefined
+            ? `Клиентский модуль ${id} не экспортирует default-компонент`
+            : `Клиентский модуль ${id} не экспортирует компонент ${exportName}`,
+        );
+      }
+      const hydrate = element.dataset.clientHydrate === '1';
+      const elementTree = createElement(component as ComponentType<Record<string, unknown>>, props);
+      const root = hydrate ? hydrateRoot(element, elementTree) : createRoot(element);
+      roots.set(element, root);
+      if (!hydrate) root.render(elementTree);
+    } catch (error) {
+      options.onError?.(error, id);
+    }
+  }
+
+  function readProps(element: HTMLElement): Record<string, unknown> {
+    try {
+      const parsed: unknown = JSON.parse(element.dataset.clientProps ?? '{}');
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
+      const restored = deserializeClientProps(parsed);
+      if (typeof restored === 'object' && restored !== null && !Array.isArray(restored)) {
+        return restored as Record<string, unknown>;
+      }
+    } catch {
+      return {};
+    }
+    return {};
+  }
+
   async function mount(): Promise<void> {
     if (isDisposed()) return;
 
@@ -55,63 +128,7 @@ export function mountClientModules(options: ClientModulesOptions): ClientModules
       if (roots.has(element)) continue;
       const id = element.dataset.clientModule;
       if (id === undefined || id === '') continue;
-      const url = resolveUrl(id);
-      if (url === undefined) continue;
-
-      let props: Record<string, unknown> = {};
-      try {
-        const parsed: unknown = JSON.parse(element.dataset.clientProps ?? '{}');
-        if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-          const restored = deserializeClientProps(parsed);
-          if (typeof restored === 'object' && restored !== null && !Array.isArray(restored)) {
-            props = restored as Record<string, unknown>;
-          }
-        }
-      } catch {
-        props = {};
-      }
-
-      try {
-        const loader =
-          options.loader ??
-          ((moduleUrl: string) =>
-            import(/* @vite-ignore */ moduleUrl) as Promise<
-              {
-                readonly default?: ComponentType<Record<string, unknown>>;
-              } & Record<string, unknown>
-            >);
-        let pending = loaded.get(url);
-        if (pending === undefined) {
-          pending = loader(url);
-          loaded.set(url, pending);
-          // Ошибка загрузки не должна кешироваться: повторная навигация
-          // попробует снова.
-          pending.catch(() => {
-            loaded.delete(url);
-          });
-        }
-        const module = await pending;
-        if (isDisposed() || !element.isConnected) continue;
-        const exportName = element.dataset.clientExport;
-        const component = exportName === undefined ? module.default : module[exportName];
-        if (typeof component !== 'function') {
-          throw new Error(
-            exportName === undefined
-              ? `Клиентский модуль ${id} не экспортирует default-компонент`
-              : `Клиентский модуль ${id} не экспортирует компонент ${exportName}`,
-          );
-        }
-        const hydrate = element.dataset.clientHydrate === '1';
-        const elementTree = createElement(
-          component as ComponentType<Record<string, unknown>>,
-          props,
-        );
-        const root = hydrate ? hydrateRoot(element, elementTree) : createRoot(element);
-        roots.set(element, root);
-        if (!hydrate) root.render(elementTree);
-      } catch (error) {
-        options.onError?.(error, id);
-      }
+      await mountElement(element, id, element.dataset.clientExport, readProps(element));
     }
   }
 
@@ -119,10 +136,34 @@ export function mountClientModules(options: ClientModulesOptions): ClientModules
     void mount();
   }
 
+  async function mountFrom(placeholders: readonly ClientPlaceholder[]): Promise<void> {
+    if (isDisposed()) return;
+    const elements = [...container.querySelectorAll<HTMLElement>(MODULE_SELECTOR)];
+    const queue = [...elements];
+
+    for (const placeholder of placeholders) {
+      const index = queue.findIndex(
+        (element) =>
+          element.dataset.clientModule === placeholder.id &&
+          element.dataset.clientExport === placeholder.export,
+      );
+      if (index < 0) continue;
+      const [element] = queue.splice(index, 1);
+      if (element === undefined) continue;
+      const restored = deserializeClientProps(placeholder.props);
+      const props =
+        typeof restored === 'object' && restored !== null && !Array.isArray(restored)
+          ? (restored as Record<string, unknown>)
+          : {};
+      await mountElement(element, placeholder.id, placeholder.export, props);
+    }
+  }
+
   if (remount) window.addEventListener('angarika:navigate', onNavigate);
 
   return {
     mount,
+    mountFrom,
     destroy: () => {
       lifecycle.disposed = true;
       if (remount) window.removeEventListener('angarika:navigate', onNavigate);

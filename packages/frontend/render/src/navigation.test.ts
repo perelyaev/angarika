@@ -106,4 +106,17 @@ describe('клиентская навигация', () => {
     );
     expect(response.headers.get('content-type')).toContain('text/html');
   });
+
+  it('перечисляет клиентские placeholders в payload', async () => {
+    const body = (await (
+      await handler(
+        new Request('http://localhost/about', { headers: { [NAVIGATION_HEADER]: '1' } }),
+      )
+    ).json()) as {
+      data: { client?: { modules: readonly { id: string; export?: string; props: unknown }[] } };
+    };
+
+    expect(body.data.client).toBeDefined();
+    expect(Array.isArray(body.data.client?.modules)).toBe(true);
+  });
 });

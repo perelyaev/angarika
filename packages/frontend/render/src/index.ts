@@ -24,6 +24,7 @@ export {
   type NavigationTreeOptions,
 } from './navigation.js';
 export { NAVIGATION_HEADER } from './navigation-header.js';
+export { collectClientPlaceholders, type ClientPlaceholder } from './handler.js';
 export { RSC_HEADER, renderRscStream, type RscRenderInput } from './rsc.js';
 export { renderStaticPages, writeStaticPages } from './static.js';
 export { normalizeSearchText } from './search.js';

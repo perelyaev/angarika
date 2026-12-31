@@ -1,5 +1,14 @@
 # @angarika/render
 
+## 4.14.0
+
+### Minor Changes
+
+- Клиентские placeholders в навигационном payload: ответ фрагмента содержит
+  `data.client.modules` (`{ id, export?, props }`), а `mountClientModules`
+  получил `mountFrom(placeholders)` — монтирование по payload без повторного
+  сканирования DOM.
+
 ## 4.13.1
 
 ### Patch Changes

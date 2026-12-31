@@ -560,6 +560,17 @@ await modules.mount();
 навигации) не делают повторный `import`. Ошибка загрузки не кешируется —
 следующая навигация пробует снова.
 
+После клиентской навигации монтирование можно запускать по payload, а не
+сканированием DOM:
+
+```ts
+const { data } = await response.json();
+await modules.mountFrom(data.client.modules);
+```
+
+`data.client.modules` приходит из навигационного ответа: `{ id, export?,
+props }`, где `props` — тот же тегированный JSON.
+
 - id — `manifest.client.modules[].id`, props сериализуются в JSON;
 - бандл — ESM из клиентского графа; `react`/`react-dom` внешние;
 - после `angarika:navigate` список placeholders пересканируется;
@@ -624,6 +635,10 @@ const { data } = await response.json();
 
 - `data.html` — layout-цепочка вокруг страницы без `<!doctype>`; layout
   получает `pathname` и пропсы своего `data()`;
+- `data.client` — клиентские placeholders страницы:
+  `{ modules: [{ id, export, props }] }`; `props` — тот же тегированный JSON,
+  что и в `data-client-props`. `mountClientModules` по нему монтирует
+  компоненты после подмены, не полагаясь на сканирование DOM;
 - `data.title` — `<title>` собранного документа (или `pathname`, если
   заголовка нет);
 - ответ `no-store` и `Vary: x-angarika-navigation`: HTML-ISR кэширует полный

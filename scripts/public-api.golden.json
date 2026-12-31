@@ -322,6 +322,7 @@
         "PageBuildError",
         "RSC_HEADER",
         "RedirectError",
+        "collectClientPlaceholders",
         "createPageHandler",
         "createReactRenderer",
         "isNotFoundError",
@@ -915,6 +916,7 @@
         "AppRouteHandler",
         "AppRouteLike",
         "ClientModuleProps",
+        "ClientPlaceholder",
         "CreatePageHandlerOptions",
         "IsrInvalidator",
         "LoadedPageModule",
@@ -976,7 +978,8 @@
       "./client-modules": [
         "ClientModuleExports",
         "ClientModulesHandle",
-        "ClientModulesOptions"
+        "ClientModulesOptions",
+        "ClientPlaceholder"
       ]
     },
     "@angarika/ui": {
@@ -1072,7 +1075,7 @@
     "@angarika/islands": "0b22a488944ee7a628ac3d948cc9df6bf55e9ce3dcb7852f97cd039adb37c8c6",
     "@angarika/pwa": "d733efbfb24fbe6db86e245e2d1e06460a142aa45272528ff85186e6511a039f",
     "@angarika/react": "42d9939bd5a57201686730110cf6c1d45531c4fbb4f0f31378d50881fe4ff054",
-    "@angarika/render": "00ce41e5cdced1ffd66aae4040e095a7621cbeed6ac4b1affd1ffec7b7363b3e",
+    "@angarika/render": "c4a77e1a406b675739af7701eee799cc8a387e6a022b6f531d98d87952c143d0",
     "@angarika/ui": "76a9307336b07049ad6d7251a50d5a55376000b53b2373b543a6b32447a0f735",
     "@angarika/approuter": "4a489ec293821d4991d17471e1396ec4faa5d8817945330df24935ccae95864f",
     "@angarika/cli": "572b377c01b8f48bf4ed6b40d2f22adaa8d78ee3fbf917415343f84ee51d450f"

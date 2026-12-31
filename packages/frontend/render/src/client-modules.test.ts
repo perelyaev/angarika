@@ -147,4 +147,35 @@ describe('mountClientModules', () => {
       modules.destroy();
     }
   });
+
+  it('mountFrom монтирует по списку из payload', async () => {
+    const first = document.createElement('div');
+    first.dataset.clientModule = 'widgets/a';
+    const second = document.createElement('div');
+    second.dataset.clientModule = 'widgets/b';
+    document.body.append(first, second);
+
+    const modules = mountClientModules({
+      modules: { 'widgets/a': '/a.js', 'widgets/b': '/b.js' },
+      loader: (url) =>
+        Promise.resolve({
+          default: (props: Record<string, unknown>) =>
+            createElement('span', null, `${url}:${String(props.label)}`),
+        }),
+      remountOnNavigate: false,
+    });
+
+    try {
+      await modules.mountFrom([
+        { id: 'widgets/b', props: { label: 'bee' } },
+        { id: 'widgets/a', props: { label: 'aye' } },
+      ]);
+      await vi.waitFor(() => {
+        expect(document.body.textContent).toContain('/a.js:aye');
+        expect(document.body.textContent).toContain('/b.js:bee');
+      });
+    } finally {
+      modules.destroy();
+    }
+  });
 });

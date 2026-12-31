@@ -125,6 +125,60 @@ function metadataTitle(html: string): string | undefined {
   return match?.[1];
 }
 
+export interface ClientPlaceholder {
+  readonly id: string;
+  readonly export?: string;
+  readonly props: unknown;
+}
+
+/**
+ * Клиентские placeholders из готовой разметки: `mountClientModules` монтирует
+ * их по payload, не сканируя DOM повторно.
+ */
+export function collectClientPlaceholders(html: string): readonly ClientPlaceholder[] {
+  const placeholders: ClientPlaceholder[] = [];
+  const pattern = /<div\b([^>]*\bdata-client-module="[^"]*"[^>]*)>/gu;
+
+  for (const match of html.matchAll(pattern)) {
+    const attributes = match[1] ?? '';
+    const id = attributeValue(attributes, 'data-client-module');
+    if (id === undefined) continue;
+
+    const exportName = attributeValue(attributes, 'data-client-export');
+    const rawProps = attributeValue(attributes, 'data-client-props');
+    let props: unknown = {};
+    if (rawProps !== undefined) {
+      try {
+        props = JSON.parse(decodeHtmlEntities(rawProps));
+      } catch {
+        props = {};
+      }
+    }
+
+    placeholders.push({
+      id,
+      ...(exportName === undefined ? {} : { export: exportName }),
+      props,
+    });
+  }
+
+  return placeholders;
+}
+
+function attributeValue(attributes: string, name: string): string | undefined {
+  const pattern = new RegExp(`${name}="([^"]*)"`, 'u');
+  return pattern.exec(attributes)?.[1];
+}
+
+function decodeHtmlEntities(value: string): string {
+  return value
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#x27;', "'")
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&');
+}
+
 interface ValidatedContext {
   readonly params: Record<string, string>;
   readonly query: Record<string, string | string[]>;
@@ -613,6 +667,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
           html,
           title: metadataTitle(rendered.html) ?? pathname,
           document: /^\s*<html[\s>]/iu.test(rendered.html),
+          client: { modules: collectClientPlaceholders(html) },
           ...(rendered.revalidate === undefined ? {} : { revalidate: rendered.revalidate }),
         },
       }),
