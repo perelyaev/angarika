@@ -109,6 +109,9 @@
 - `./rsc-client` — браузерный клиент экспериментального RSC-payload
   (`render/rsc-client`, ADR 0012): навигация по Flight-дереву; серверная
   точка остаётся в корне пакета;
+- `./client-modules` — браузерный загрузчик клиентских модулей RSC
+  (`render/client-modules`, ADR 0012): гидратация `'use client'` по
+  `manifest.client.modules`; серверная часть — в корне;
 - `./ui.css` — только CSS-ассеты UI-кита (`ui/ui.css`); JS-код в этот
   подпуть не кладётся;
 - `./package.json`.
