@@ -525,6 +525,8 @@ angarika pages:build --no-client  # только серверный граф
   допустимы, строка внутри кода — нет;
 - бандл собирается с `bundle: true`, `format: 'esm'`, `platform: 'browser'`;
   `react`/`react-dom` остаются внешними;
+- SSR-копии клиентских модулей собираются в `buildDir/__client`
+  (`platform: 'node'`), чтобы proxy отдал осмысленный HTML до гидратации;
 - `manifest.client` содержит `clientDir`, `hash` и список модулей
   `{ id, source, output }`; `id` — путь относительно `app/` без расширения, он
   же попадает в разметку как `data-client-module`;
@@ -556,7 +558,9 @@ await modules.mount();
 - id — `manifest.client.modules[].id`, props сериализуются в JSON;
 - бандл — ESM из клиентского графа; `react`/`react-dom` внешние;
 - после `angarika:navigate` список placeholders пересканируется;
-- гидратации нет: серверный fallback заменяется клиентским деревом.
+- автоматический proxy рендерит компонент на сервере, клиент гидрирует его
+  через `hydrateRoot`; ручной `ClientModule` без SSR монтирует через
+  `createRoot` и заменяет fallback.
 
 Если `'use client'`-модуль импортируется в страницу/layout **default-импортом**,
 серверная сборка сама подменяет его proxy-компонентом с placeholder:
@@ -577,10 +581,10 @@ export default function Page() {
 import { Counter } from './widgets/counter'; // export function Counter
 ```
 
-placeholder получает `data-client-export="Counter"`; `mountClientModules`
-выбирает этот экспорт. Ограничение: не-компонентные значения из клиентского
-модуля тоже превращаются в placeholder — экспортируйте из клиентских модулей
-компоненты.
+placeholder получает `data-client-export="Counter"`, proxy рендерит SSR-копию
+компонента и `data-client-hydrate="1"`; `mountClientModules` выбирает экспорт
+и гидрирует разметку. Ограничение: не-компонентные значения из клиентского
+модуля тоже проксируются — экспортируйте компоненты.
 
 ### Клиентская навигация
 

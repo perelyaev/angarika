@@ -170,6 +170,10 @@ export async function buildPages(options: BuildPagesOptions): Promise<PageBuildM
   const clientDir = options.clientDir === undefined ? undefined : resolve(options.clientDir);
   const clientSources = sources.filter((source) => source.client);
 
+  if (clientSources.length > 0) {
+    await buildClientSsrModules(clientSources, buildDir, root, projectBase, options);
+  }
+
   if (compiled.length > 0) {
     let esbuild: EsbuildModule;
 
@@ -275,6 +279,50 @@ export async function buildPages(options: BuildPagesOptions): Promise<PageBuildM
  * с `data-client-export="Counter"`. Значения-не-компоненты тоже становятся
  * placeholder'ами — это ограничение среза.
  */
+async function buildClientSsrModules(
+  sources: readonly SourceFile[],
+  buildDir: string,
+  root: string,
+  projectBase: string,
+  options: BuildPagesOptions,
+): Promise<void> {
+  let esbuild: EsbuildModule;
+  try {
+    esbuild = await (options.loadEsbuild ?? defaultLoadEsbuild)();
+  } catch (error) {
+    if (error instanceof PageBuildError) throw error;
+    throw new PageBuildError(
+      'esbuild недоступен: установите его в проекте (npm i -D esbuild) — ' +
+        'без него SSR клиентских модулей невозможен',
+      { cause: error },
+    );
+  }
+
+  try {
+    await esbuild.build({
+      entryPoints: sources.map((source) => source.path),
+      outdir: join(buildDir, '__client'),
+      outbase: root,
+      entryNames: '[dir]/[name]',
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      target: 'node24',
+      jsx: 'automatic',
+      jsxImportSource: 'react',
+      external: ['react', 'react-dom', 'react-dom/server', 'react/jsx-runtime'],
+      sourcemap: false,
+      logLevel: 'silent',
+      absWorkingDir: projectBase,
+    });
+  } catch (error) {
+    throw new PageBuildError(
+      `esbuild не смог собрать SSR-копии клиентских модулей: ${describeEsbuildError(error)}`,
+      { cause: error },
+    );
+  }
+}
+
 function clientProxyPlugin(clientSources: readonly SourceFile[], esbuild: EsbuildModule): Plugin {
   const byPath = new Map(clientSources.map((source) => [resolve(source.path), source] as const));
 
@@ -284,10 +332,13 @@ function clientProxyPlugin(clientSources: readonly SourceFile[], esbuild: Esbuil
       build.onLoad({ filter: ESBUILD_TS_FILTER }, async (args) => {
         const source = byPath.get(resolve(args.path));
         if (source === undefined) return null;
+        const output = outputRelative(source);
+        const ssrImport = relative(dirname(output), join('__client', output)).replaceAll('\\', '/');
         return {
           contents: clientProxyModule(
             clientModuleId(source.relative),
             await clientExportNames(source.path, esbuild),
+            ssrImport.startsWith('.') ? ssrImport : `./${ssrImport}`,
           ),
           loader: 'js',
           resolveDir: dirname(args.path),
@@ -326,12 +377,18 @@ async function clientExportNames(path: string, esbuild: EsbuildModule): Promise<
   }
 }
 
-/** ESM-прокси без импорта из `@angarika/render`: только react. */
-function clientProxyModule(id: string, named: readonly string[]): string {
+/**
+ * ESM-прокси без импорта из `@angarika/render`: react + SSR-копия компонента.
+ *
+ * SSR-копия даёт осмысленный HTML до гидратации; разметка помечена
+ * `data-client-hydrate="1"`, чтобы клиент выбрал `hydrateRoot`.
+ */
+function clientProxyModule(id: string, named: readonly string[], ssrImport: string): string {
   const lines = [
     "import { createElement } from 'react';",
+    `import * as ClientSsr from ${JSON.stringify(ssrImport)};`,
     `const moduleId = ${JSON.stringify(id)};`,
-    'function placeholder(props, exportName) {',
+    'function placeholderElement(props, exportName, children) {',
     "  let serialized = '{}';",
     '  try {',
     '    serialized = JSON.stringify(props);',
@@ -344,17 +401,18 @@ function clientProxyModule(id: string, named: readonly string[]): string {
     '    suppressHydrationWarning: true,',
     '  };',
     "  if (exportName !== undefined) attributes['data-client-export'] = exportName;",
-    "  return createElement('div', attributes);",
+    "  attributes['data-client-hydrate'] = '1';",
+    "  return createElement('div', attributes, children);",
     '}',
     'export default function ClientModuleProxy(props) {',
-    '  return placeholder(props, undefined);',
+    '  return placeholderElement(props, undefined, createElement(ClientSsr.default, props));',
     '}',
   ];
 
   for (const name of named) {
     lines.push(
       `export function ${name}(props) {`,
-      `  return placeholder(props, ${JSON.stringify(name)});`,
+      `  return placeholderElement(props, ${JSON.stringify(name)}, createElement(ClientSsr.${name}, props));`,
       '}',
     );
   }

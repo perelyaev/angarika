@@ -20,8 +20,8 @@ chains. No hydration, no client bundle, no streaming — the MVP is a single
   Flight stream from an isolated `react-server` worker.
 - **RSC navigation (experimental)**: `@angarika/render/rsc-client` renders
   Flight into a container with `rscSkipRootLayout`.
-- **Client modules**: `ClientModule` placeholder + `mountClientModules` loads
-  `'use client'` bundles from the manifest.
+- **Client modules**: automatic proxies SSR the component and
+  `mountClientModules` hydrates it from the `'use client'` bundle.
 - **Automatic boundary**: default and named imports of `'use client'` modules
   are replaced at server build time with placeholder proxies.
 

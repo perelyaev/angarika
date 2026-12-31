@@ -1,5 +1,14 @@
 # @angarika/render
 
+## 4.11.0
+
+### Minor Changes
+
+- SSR и гидратация клиентских компонентов: серверная сборка делает SSR-копии
+  `'use client'`-модулей в `buildDir/__client`, proxy рендерит их с
+  `data-client-hydrate="1"`, `mountClientModules` гидрирует через `hydrateRoot`
+  вместо `createRoot`.
+
 ## 4.10.0
 
 ### Minor Changes

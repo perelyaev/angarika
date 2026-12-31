@@ -2,6 +2,10 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import type { ReactElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { pathToFileURL } from 'node:url';
 import {
   buildPages,
   clientModuleId,
@@ -153,6 +157,14 @@ describe('клиентский граф в buildPages', () => {
     const serverProxy = await readFile(join(buildDir, 'widgets/named.js'), 'utf8');
     expect(serverProxy).toContain('NamedCounter');
     expect(serverProxy).toContain('data-client-export');
+    expect(serverProxy).toContain('data-client-hydrate');
     expect(serverProxy).toContain('"NamedCounter"');
+
+    const proxy = (await import(pathToFileURL(join(buildDir, 'widgets/named.js')).href)) as {
+      readonly NamedCounter: (props: Record<string, unknown>) => ReactElement;
+    };
+    const html = renderToString(createElement(proxy.NamedCounter, {}));
+    expect(html).toContain('data-client-hydrate="1"');
+    expect(html).toContain('named');
   });
 });

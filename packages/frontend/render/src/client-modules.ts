@@ -1,5 +1,5 @@
 import { createElement, type ComponentType } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
+import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
 
 export interface ClientModulesOptions {
   /** id модуля → URL бандла из `manifest.client.modules`. */
@@ -86,9 +86,14 @@ export function mountClientModules(options: ClientModulesOptions): ClientModules
               : `Клиентский модуль ${id} не экспортирует компонент ${exportName}`,
           );
         }
-        const root = createRoot(element);
+        const hydrate = element.dataset.clientHydrate === '1';
+        const elementTree = createElement(
+          component as ComponentType<Record<string, unknown>>,
+          props,
+        );
+        const root = hydrate ? hydrateRoot(element, elementTree) : createRoot(element);
         roots.set(element, root);
-        root.render(createElement(component as ComponentType<Record<string, unknown>>, props));
+        if (!hydrate) root.render(elementTree);
       } catch (error) {
         options.onError?.(error, id);
       }
