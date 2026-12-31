@@ -396,6 +396,7 @@ function clientProxyModule(id: string, named: readonly string[], ssrImport: stri
     '    return value;',
     '  }',
     '  if (Array.isArray(value)) return value.map(serialize);',
+    "  if (value.__angarika === 'action' && typeof value.name === 'string') return { __angarika: 'action', name: value.name };",
     "  if (value instanceof Date) return { __angarika: 'date', value: value.toISOString() };",
     "  if (value.$$typeof === Symbol.for('react.element') || value.$$typeof === Symbol.for('react.transitional.element')) {",
     "    if (typeof value.type !== 'string') {",

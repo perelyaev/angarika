@@ -1,5 +1,13 @@
 # @angarika/render
 
+## 4.13.0
+
+### Minor Changes
+
+- Server action refs для клиентских компонентов: `serverAction('save')`
+  сериализуется как тег, на клиенте восстанавливается функция и отправляет
+  `POST` с `$action` на текущий путь (FormData, same-origin).
+
 ## 4.12.0
 
 ### Minor Changes

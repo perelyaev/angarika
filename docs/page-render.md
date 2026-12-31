@@ -567,6 +567,19 @@ await modules.mount();
 вложенными children. Функции, символы, `bigint` и React-компоненты в children
 бросают `TypeError` — для компонентов-детей нужен Flight.
 
+Вместо функции можно передать ссылку на server action:
+
+```tsx
+import { serverAction } from '@angarika/render';
+
+<ClientModule id="widgets/editor" props={{ onSave: serverAction('save') }} />;
+```
+
+Ссылка сериализуется как тег, клиент восстанавливает функцию. Её можно
+передать в `<form action={onSave}>`: React 19 вызовет её с `FormData`, клиент
+сделает `POST` на текущий путь с полем `$action=save` (multipart,
+`same-origin`). Ответ — обычный `Response` server action.
+
 Если `'use client'`-модуль импортируется в страницу/layout **default-импортом**,
 серверная сборка сама подменяет его proxy-компонентом с placeholder:
 

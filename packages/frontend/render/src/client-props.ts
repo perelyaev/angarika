@@ -1,4 +1,5 @@
 import { createElement, type ReactNode } from 'react';
+import { createServerAction, isServerActionRef } from './server-action.js';
 
 /**
  * Сериализация пропсов клиентского компонента.
@@ -41,6 +42,10 @@ export function serializeClientProps(value: unknown): unknown {
   }
 
   if (Array.isArray(value)) return value.map((item) => serializeClientProps(item));
+
+  if (isServerActionRef(value)) {
+    return { [TAG]: 'action', name: value.name };
+  }
 
   if (value instanceof Date) {
     return { [TAG]: 'date', value: value.toISOString() } satisfies TaggedDate;
@@ -102,6 +107,9 @@ export function deserializeClientProps(value: unknown): unknown {
   if (value === null || typeof value !== 'object') return value;
 
   const tagged = value as Record<string, unknown>;
+  if (tagged[TAG] === 'action' && typeof tagged.name === 'string') {
+    return createServerAction(tagged.name);
+  }
   if (tagged[TAG] === 'date' && typeof tagged.value === 'string') {
     return new Date(tagged.value);
   }

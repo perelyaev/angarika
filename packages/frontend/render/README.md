@@ -24,6 +24,8 @@ chains. No hydration, no client bundle, no streaming — the MVP is a single
   `mountClientModules` hydrates it from the `'use client'` bundle.
 - **Rich props**: host-element children, `Date`, arrays and plain objects are
   serialized across the boundary; functions and component children throw.
+- **Server action refs**: `serverAction('save')` crosses the boundary as a
+  tagged ref and becomes a `POST $action` function on the client.
 - **Automatic boundary**: default and named imports of `'use client'` modules
   are replaced at server build time with placeholder proxies.
 

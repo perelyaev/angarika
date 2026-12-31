@@ -17,6 +17,7 @@ export {
 } from './app-router.js';
 export { createReactRenderer } from './renderer.js';
 export { ClientModule, type ClientModuleProps } from './client-module.js';
+export { serverAction, isServerActionRef, type ServerActionRef } from './server-action.js';
 export {
   renderNavigationTree,
   type NavigationLayoutEntry,
