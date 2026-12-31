@@ -1699,10 +1699,7 @@ export class Admin {
         'error',
         'rate_limited',
       );
-      const retryAfter = Math.max(1, Math.ceil(blockedForMs / 1000));
-      return this.#error(ctx, 'rate_limited', MESSAGES.rate_limited, {
-        headers: [['retry-after', String(retryAfter)]],
-      });
+      return this.#rateLimited(ctx, blockedForMs);
     }
 
     let raw: unknown;
@@ -1734,8 +1731,13 @@ export class Admin {
         ? usernameRaw.trim().toLowerCase()
         : this.#ownerUsername;
     const pairKey = `login:${rateIpKey(ip)}:${username.slice(0, 64)}`;
-    const pairBlockedForMs = await this.#rateBlockedFor(pairKey);
-    if (pairBlockedForMs > 0) {
+    // Попытка резервируется ДО scrypt: иначе параллельный залп успевает
+    // пройти peek, пока ни один не записался в consume.
+    const reservation = await this.#rateLimiter.consume(pairKey, {
+      limit: this.#rateMaxAttempts,
+      windowMs: this.#rateWindowMs,
+    });
+    if (!reservation.allowed) {
       this.#auditBestEffort(
         auditNow,
         'anonymous',
@@ -1744,13 +1746,10 @@ export class Admin {
         'error',
         'rate_limited',
       );
-      const retryAfter = Math.max(1, Math.ceil(pairBlockedForMs / 1000));
-      return this.#error(ctx, 'rate_limited', MESSAGES.rate_limited, {
-        headers: [['retry-after', String(retryAfter)]],
-      });
+      return this.#rateLimited(ctx, reservation.resetAt - nowMs);
     }
     if (!USERNAME_PATTERN.test(username)) {
-      await this.#recordRateFailure(pairKey);
+      // Пара уже зарезервирована; дополнительно считаем только IP.
       await this.#recordRateFailure(ipKey);
       this.#auditBestEffort(
         auditNow,
@@ -1768,7 +1767,7 @@ export class Admin {
     const passwordMatches = await verifyAdminPassword(password, passwordHash);
     const valid = activeUser !== undefined && passwordMatches;
     if (!valid) {
-      await this.#recordRateFailure(pairKey);
+      // Пара зарезервирована до scrypt; считаем IP отдельно.
       await this.#recordRateFailure(ipKey);
       this.#auditBestEffort(
         auditNow,
@@ -1828,7 +1827,7 @@ export class Admin {
     }
     const nowMs = this.#now().getTime();
     const auditNow = new Date(nowMs);
-    const mfaIp = ctx.ip ?? 'unknown';
+    const mfaIp = rateIpKey(ctx.ip ?? 'unknown');
     const ipKey = `mfa-ip:${mfaIp}`;
     const blockedForMs = await this.#rateBlockedFor(ipKey);
     if (blockedForMs > 0) {
@@ -1840,10 +1839,7 @@ export class Admin {
         'error',
         'rate_limited',
       );
-      const retryAfter = Math.max(1, Math.ceil(blockedForMs / 1000));
-      return this.#error(ctx, 'rate_limited', MESSAGES.rate_limited, {
-        headers: [['retry-after', String(retryAfter)]],
-      });
+      return this.#rateLimited(ctx, blockedForMs);
     }
 
     let raw: unknown;
@@ -1936,10 +1932,7 @@ export class Admin {
         'error',
         'rate_limited',
       );
-      const retryAfter = Math.max(1, Math.ceil(attemptBlockedForMs / 1000));
-      return this.#error(ctx, 'rate_limited', MESSAGES.rate_limited, {
-        headers: [['retry-after', String(retryAfter)]],
-      });
+      return this.#rateLimited(ctx, attemptBlockedForMs);
     }
     const totpStep = secret === null ? null : findTotpStep(secret, raw.code, nowMs);
     // Шаг «занимается» до выдачи сессии: повторный код в том же окне не пройдёт.
@@ -2363,7 +2356,18 @@ export class Admin {
     if (result.allowed) return 0;
     // Минимум 1 мс: у порта могут быть свои часы (Redis TIME, внешний stub),
     // и «заблокировано, но resetAt в прошлом» не должно открывать вход.
-    return Math.max(1, result.resetAt - this.#now().getTime());
+    // Верхняя граница — окно: расхождение часов не должно давать Retry-After
+    // в часы или заставлять клиента ретраить каждую секунду.
+    return Math.min(this.#rateWindowMs, Math.max(1, result.resetAt - this.#now().getTime()));
+  }
+
+  /** 429 с Retry-After в секундах; ms уже ограничены окном политики. */
+  #rateLimited(ctx: Context, blockedForMs: number): Response {
+    const clamped = Math.min(this.#rateWindowMs, Math.max(1, blockedForMs));
+    const retryAfter = Math.max(1, Math.ceil(clamped / 1000));
+    return this.#error(ctx, 'rate_limited', MESSAGES.rate_limited, {
+      headers: [['retry-after', String(retryAfter)]],
+    });
   }
 
   /** Неудачная попытка: счётчик ключа растёт, отказ не сбрасывает окно. */

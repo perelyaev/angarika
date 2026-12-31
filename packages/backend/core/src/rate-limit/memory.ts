@@ -3,12 +3,17 @@ import type { RateLimitOptions, RateLimitPort, RateLimitResult } from '../ports.
 export interface MemoryRateLimitOptions {
   /** Частота sweep просроченных ключей (в consume). */
   sweepEvery?: number;
-  /** Верхняя граница числа ключей; при переполнении вытесняется самый старый. */
+  /**
+   * Верхняя граница числа ключей. Без `protectBlocked` при переполнении
+   * вытесняется самый старый ключ; с ним — только истёкшие, иначе новый ключ
+   * получает fail-closed отказ.
+   */
   maxKeys?: number;
   /**
    * Вытеснять только незаблокированные ключи (count < limit). Если все ключи
-   * заблокированы, новые получают отказ до конца окна: флуд ключами не должен
-   * снимать уже выставленную блокировку (fail-closed).
+   * активны (не истекли и не заблокированы), новые получают fail-closed отказ:
+   * флуд ключами не должен ни снимать блокировки, ни сбрасывать активные
+   * счётчики.
    */
   protectBlocked?: boolean;
   now?: () => number;
@@ -31,8 +36,6 @@ export class MemoryRateLimit implements RateLimitPort {
   readonly #protectBlocked: boolean;
   readonly #now: () => number;
   #calls = 0;
-  /** До какого времени новые ключи получают fail-closed отказ (protectBlocked). */
-  #overflowUntil = 0;
   #sweepCursor: Iterator<[string, Bucket]> | null = null;
 
   constructor(options: MemoryRateLimitOptions = {}) {
@@ -64,11 +67,10 @@ export class MemoryRateLimit implements RateLimitPort {
     if (bucket === undefined) {
       const overflow = this.#makeRoom(now);
       if (overflow) {
-        this.#overflowUntil = Math.max(this.#overflowUntil, now + options.windowMs);
         return Promise.resolve({
           allowed: false,
           remaining: 0,
-          resetAt: this.#overflowUntil,
+          resetAt: now + options.windowMs,
         });
       }
       bucket = { count: 0, limit: options.limit, resetAt: now + options.windowMs };
@@ -77,6 +79,9 @@ export class MemoryRateLimit implements RateLimitPort {
       bucket = { count: 0, limit: options.limit, resetAt: now + options.windowMs };
       this.#buckets.set(key, bucket);
     }
+    // Лимит может отличаться между вызовами: bucket помнит последний, чтобы
+    // peek и consume отвечали одинаково.
+    bucket.limit = options.limit;
 
     this.#calls += 1;
     if (this.#calls >= this.#sweepEvery) {
@@ -116,17 +121,17 @@ export class MemoryRateLimit implements RateLimitPort {
     if (invalid !== null) return Promise.reject(invalid);
 
     const now = this.#now();
-    if (now < this.#overflowUntil) {
-      // Все ключи были заблокированы: проверка нового ключа не должна
-      // выглядеть «чистой», иначе fail-closed обходился бы через peek.
-      return Promise.resolve({
-        allowed: false,
-        remaining: 0,
-        resetAt: this.#overflowUntil,
-      });
-    }
     const bucket = this.#buckets.get(key);
     if (bucket === undefined || now >= bucket.resetAt) {
+      if (this.#fullOfActive(now)) {
+        // Все ключи активны: новый ключ получит отказ и на consume, значит
+        // peek не должен показывать «чисто».
+        return Promise.resolve({
+          allowed: false,
+          remaining: 0,
+          resetAt: now + options.windowMs,
+        });
+      }
       // Чтение не создаёт bucket: иначе «проверка» сама раздувала бы Map.
       return Promise.resolve({
         allowed: true,
@@ -134,9 +139,9 @@ export class MemoryRateLimit implements RateLimitPort {
         resetAt: now + options.windowMs,
       });
     }
-    const remaining = Math.max(0, bucket.limit - bucket.count);
+    const remaining = Math.max(0, options.limit - bucket.count);
     return Promise.resolve({
-      allowed: bucket.count < bucket.limit,
+      allowed: bucket.count < options.limit,
       remaining,
       resetAt: bucket.resetAt,
     });
@@ -181,11 +186,6 @@ export class MemoryRateLimit implements RateLimitPort {
    */
   #makeRoom(now: number): boolean {
     if (this.#buckets.size < this.#maxKeys) return false;
-    if (!this.#protectBlocked) {
-      const oldest = this.#buckets.keys().next().value;
-      if (oldest !== undefined) this.#buckets.delete(oldest);
-      return false;
-    }
     // Истёкшее окно — уже не блокировка: его можно освободить первым.
     for (const [candidate, bucket] of this.#buckets) {
       if (now >= bucket.resetAt) {
@@ -193,13 +193,22 @@ export class MemoryRateLimit implements RateLimitPort {
         return false;
       }
     }
-    // Заблокированные ключи не вытесняем: иначе флуд новыми ключами снимал
-    // бы выставленную блокировку. Если все заблокированы — fail-closed.
-    for (const [candidate, bucket] of this.#buckets) {
-      if (bucket.count < bucket.limit) {
-        this.#buckets.delete(candidate);
-        return false;
-      }
+    if (!this.#protectBlocked) {
+      const oldest = this.#buckets.keys().next().value;
+      if (oldest !== undefined) this.#buckets.delete(oldest);
+      return false;
+    }
+    // Защищённый режим: активные счётчики не вытесняем вообще — иначе флуд
+    // новыми ключами сбрасывал бы лимит жертвы. Пока окна не истекут, новые
+    // ключи получают fail-closed.
+    return true;
+  }
+
+  /** Map заполнена и все ключи активны (не истекли). */
+  #fullOfActive(now: number): boolean {
+    if (!this.#protectBlocked || this.#buckets.size < this.#maxKeys) return false;
+    for (const bucket of this.#buckets.values()) {
+      if (now >= bucket.resetAt) return false;
     }
     return true;
   }

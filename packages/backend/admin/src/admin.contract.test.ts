@@ -14,7 +14,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { createApp, MemoryRateLimit, type App, type RateLimitPort } from '@angarika/core';
+import {
+  createApp,
+  createMemoryRateLimit,
+  MemoryRateLimit,
+  type App,
+  type RateLimitPort,
+} from '@angarika/core';
 import {
   ADMIN_API_VERSION,
   ADMIN_CSRF_HEADER,
@@ -310,6 +316,111 @@ describe('контракт: защита от перебора', () => {
     expect(Number(response.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
   });
 
+  it('Retry-After ограничен окном политики даже при расхождении часов порта', async () => {
+    const limiter: RateLimitPort = {
+      consume: () => Promise.resolve({ allowed: true, remaining: 0, resetAt: Date.now() }),
+      // Часы порта ушли на час вперёд: иначе клиент получит Retry-After 4500.
+      peek: () =>
+        Promise.resolve({ allowed: false, remaining: 0, resetAt: Date.now() + 60 * 60_000 }),
+      reset: () => Promise.resolve(),
+    };
+    const { app } = await start({
+      rateLimiter: limiter,
+      loginRateLimit: { maxAttempts: 2, windowMs: 30_000 },
+    });
+    const response = await app.fetch(
+      call('/api/session', { method: 'POST', origin: ORIGIN, body: { password: PASSWORD } }),
+    );
+    await expectError(response, 429, 'rate_limited');
+    const retryAfter = Number(response.headers.get('retry-after'));
+    expect(retryAfter).toBeGreaterThanOrEqual(1);
+    expect(retryAfter).toBeLessThanOrEqual(30);
+  });
+
+  it('резервирует попытку до scrypt: параллельный залп не превышает лимит', async () => {
+    const { app } = await start({ loginRateLimit: { maxAttempts: 2, windowMs: 60_000 } });
+    const responses = await Promise.all(
+      Array.from({ length: 12 }, () =>
+        app.fetch(
+          call('/api/session', {
+            method: 'POST',
+            origin: ORIGIN,
+            body: { password: 'definitely-wrong-password' },
+          }),
+        ),
+      ),
+    );
+    const statuses = responses.map((response) => response.status);
+    // Не больше двух запросов дошли до проверки пароля (401), остальные — 429.
+    expect(statuses.filter((status) => status === 401).length).toBeLessThanOrEqual(2);
+    expect(statuses.filter((status) => status === 429).length).toBeGreaterThanOrEqual(10);
+  });
+
+  it('ведёт счётчики через порт: неудача — consume пары и IP, успех — reset пары', async () => {
+    const calls: string[] = [];
+    const limiter: RateLimitPort = {
+      consume: (key, options) => {
+        calls.push(`consume:${key.split(':')[0] ?? ''}`);
+        return Promise.resolve({
+          allowed: true,
+          remaining: 1,
+          resetAt: Date.now() + options.windowMs,
+        });
+      },
+      peek: () => Promise.resolve({ allowed: true, remaining: 1, resetAt: Date.now() + 1000 }),
+      reset: (key) => {
+        calls.push(`reset:${key.split(':')[0] ?? ''}`);
+        return Promise.resolve();
+      },
+    };
+    const { app } = await start({ rateLimiter: limiter });
+
+    const failed = await app.fetch(
+      call('/api/session', {
+        method: 'POST',
+        origin: ORIGIN,
+        body: { password: 'wrong-password' },
+      }),
+    );
+    await expectError(failed, 401, 'invalid_credentials');
+    expect(calls).toEqual(['consume:login', 'consume:login-ip']);
+
+    calls.length = 0;
+    const success = await app.fetch(
+      call('/api/session', { method: 'POST', origin: ORIGIN, body: { password: PASSWORD } }),
+    );
+    expect(success.status).toBe(200);
+    // Успех резервирует пару до scrypt и сбрасывает её после.
+    expect(calls).toEqual(['consume:login', 'reset:login']);
+  });
+
+  it('использует bounded-лимитер admin по умолчанию: заполненная память даёт fail-closed', async () => {
+    // Два ключа: пара «IP + логин» и IP-ключ первого запроса.
+    const { app } = await start({
+      rateLimiter: createMemoryRateLimit({ maxKeys: 2, protectBlocked: true }),
+      loginRateLimit: { maxAttempts: 3, windowMs: 60_000 },
+    });
+    const first = await app.fetch(
+      call('/api/session', {
+        method: 'POST',
+        origin: ORIGIN,
+        body: { username: 'owner', password: 'wrong-one' },
+      }),
+    );
+    expect(first.status).toBe(401);
+
+    // Новый логин требует новый ключ пары, но память занята активными
+    // счётчиками: резервирование получает отказ и scrypt не выполняется.
+    const second = await app.fetch(
+      call('/api/session', {
+        method: 'POST',
+        origin: ORIGIN,
+        body: { username: 'editor', password: PASSWORD },
+      }),
+    );
+    await expectError(second, 429, 'rate_limited');
+  });
+
   it('429 несёт Retry-After, код rate_limited и не выдаёт cookie', async () => {
     let now = new Date('2026-12-23T12:00:00.000Z');
     const { app } = await start({
@@ -335,10 +446,10 @@ describe('контракт: защита от перебора', () => {
   });
 
   it('успех снимает блокировку пары «IP + логин», но не общий лимит по IP', async () => {
-    // IP-ключ проверяется первым и обновляется только при неудаче, поэтому
-    // успех не может его обнулить: с насыщенным IP-ключом вход недоступен,
-    // пока окно не истечёт, даже с верным паролем.
-    const { app } = await start({ loginRateLimit: { maxAttempts: 1, windowMs: 30_000 } });
+    // IP-ключ проверяется первым и обновляется только при неудаче; успех
+    // сбрасывает пару, но не IP, иначе вход своим аккаунтом обнулял бы защиту
+    // перебора чужого.
+    const { app } = await start({ loginRateLimit: { maxAttempts: 2, windowMs: 30_000 } });
     const attempt = (username: string | undefined, password: string): Promise<Response> =>
       app.fetch(
         call('/api/session', {
@@ -348,10 +459,14 @@ describe('контракт: защита от перебора', () => {
         }),
       );
 
+    // Первая неудача: pair=1, ip=1.
     expect((await attempt('owner', 'bad-one')).status).toBe(401);
-    // Пара «IP + owner» уже обнулялась бы, но вход держит общий IP-ключ.
+    // Успех резервирует пару (pair=2) и сбрасывает её; ip остаётся 1.
+    expect((await attempt('owner', PASSWORD)).status).toBe(200);
+    // Сброшенная пара снова позволяет одну неудачу: pair=1, ip=2.
+    expect((await attempt('owner', 'bad-two')).status).toBe(401);
+    // IP-лимит исчерпан: даже верный пароль получает 429.
     expect((await attempt('owner', PASSWORD)).status).toBe(429);
-    expect((await attempt('other', 'bad-two')).status).toBe(429);
   });
 
   it('лимитер ограничен по памяти: 2 тыс. ключей не превращаются в утечку', async () => {

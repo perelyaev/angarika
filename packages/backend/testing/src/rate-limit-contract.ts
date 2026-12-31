@@ -160,5 +160,24 @@ export function describeRateLimitContract(title: string, options: RateLimitContr
       // reset идемпотентен: повторный вызов на пустом ключе не падает.
       await port.reset('reset-key');
     });
+
+    it('peek и consume согласованы при смене limit на том же ключе', async () => {
+      const port = await options.create();
+
+      for (let index = 0; index < 4; index += 1) {
+        await port.consume('limit-change', { limit: 5, windowMs: 60_000 });
+      }
+      // Строгий лимит виден обоим путям.
+      await expect(
+        port.peek('limit-change', { limit: 2, windowMs: 60_000 }),
+      ).resolves.toMatchObject({ allowed: false, remaining: 0 });
+      await expect(
+        port.consume('limit-change', { limit: 2, windowMs: 60_000 }),
+      ).resolves.toMatchObject({ allowed: false });
+      // Мягкий — тоже: 4 из 5 израсходованы, остаток считается от нового лимита.
+      await expect(
+        port.peek('limit-change', { limit: 10, windowMs: 60_000 }),
+      ).resolves.toMatchObject({ allowed: true, remaining: 6 });
+    });
   });
 }

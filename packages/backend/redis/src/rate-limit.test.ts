@@ -166,6 +166,36 @@ describe('RedisRateLimit: реальный Lua на ioredis-mock', () => {
     });
   });
 
+  it('Lua-peek не создаёт ключ и не продлевает TTL, reset удаляет hash', async () => {
+    const prefix = uniquePrefix();
+    const limiter = new RedisRateLimit(ioClient, { prefix });
+    const storageKey = `${prefix}ttl-key`;
+    // ioredis-mock не отдаёт типы команд через `Redis`; для проверки
+    // побочных эффектов нужны только EXISTS и PTTL.
+    const raw = redis as unknown as {
+      exists(key: string): Promise<number>;
+      pttl(key: string): Promise<number>;
+    };
+
+    expect(await raw.exists(storageKey)).toBe(0);
+    await limiter.peek('ttl-key', { limit: 2, windowMs: 60_000 });
+    expect(await raw.exists(storageKey)).toBe(0);
+
+    await limiter.consume('ttl-key', { limit: 2, windowMs: 60_000 });
+    expect(await raw.exists(storageKey)).toBe(1);
+    const ttlBefore = await raw.pttl(storageKey);
+    expect(ttlBefore).toBeGreaterThan(0);
+
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    await limiter.peek('ttl-key', { limit: 2, windowMs: 60_000 });
+    const ttlAfter = await raw.pttl(storageKey);
+    // TTL только уменьшился: peek не продлевает окно.
+    expect(ttlAfter).toBeLessThanOrEqual(ttlBefore);
+
+    await limiter.reset('ttl-key');
+    expect(await raw.exists(storageKey)).toBe(0);
+  });
+
   it('20 параллельных consume при limit=5 дают ровно 5 allowed', async () => {
     const limiter = new RedisRateLimit(ioClient, { prefix: uniquePrefix() });
     const results = await Promise.all(

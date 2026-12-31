@@ -137,17 +137,45 @@ describe('MemoryRateLimit', () => {
     });
   });
 
-  it('protectBlocked вытесняет незаблокированный ключ', async () => {
+  it('protectBlocked не вытесняет активные счётчики: новые ключи получают отказ', async () => {
     const limiter = createMemoryRateLimit({ maxKeys: 2, protectBlocked: true });
     await limiter.consume('active', { limit: 5, windowMs: 60_000 });
     await limiter.consume('blocked', { limit: 1, windowMs: 60_000 });
     await limiter.consume('blocked', { limit: 1, windowMs: 60_000 });
+
+    // Счётчик жертвы активен: вытеснять его флудом нельзя, иначе лимит
+    // сбрасывается. Новый ключ получает fail-closed.
     await expect(limiter.consume('new', { limit: 1, windowMs: 60_000 })).resolves.toMatchObject({
-      allowed: true,
+      allowed: false,
     });
     expect(limiter.size).toBe(2);
+    // Счётчик жертвы сохранил прогресс: осталось 4 из 5.
+    await expect(limiter.peek('active', { limit: 5, windowMs: 60_000 })).resolves.toMatchObject({
+      allowed: true,
+      remaining: 4,
+    });
     await expect(limiter.peek('blocked', { limit: 1, windowMs: 60_000 })).resolves.toMatchObject({
       allowed: false,
+    });
+  });
+
+  it('peek и consume согласованы при смене limit на том же ключе', async () => {
+    const limiter = createMemoryRateLimit();
+    for (let index = 0; index < 4; index += 1) {
+      await limiter.consume('same', { limit: 5, windowMs: 60_000 });
+    }
+    // Более строгий лимит виден обоим путям: и peek, и consume говорят «нет».
+    await expect(limiter.peek('same', { limit: 2, windowMs: 60_000 })).resolves.toMatchObject({
+      allowed: false,
+      remaining: 0,
+    });
+    await expect(limiter.consume('same', { limit: 2, windowMs: 60_000 })).resolves.toMatchObject({
+      allowed: false,
+    });
+    // Более мягкий — тоже: 4 из 5 уже израсходованы.
+    await expect(limiter.peek('same', { limit: 10, windowMs: 60_000 })).resolves.toMatchObject({
+      allowed: true,
+      remaining: 6,
     });
   });
 
