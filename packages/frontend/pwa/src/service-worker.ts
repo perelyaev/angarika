@@ -151,6 +151,12 @@ async function staleWhileRevalidate(event, request) {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
+  // Навигационный фрагмент и полный документ живут по одному URL, но
+  // заголовок не входит в ключ Cache API: такие запросы всегда идут в сеть.
+  if (request.headers.get('x-angarika-navigation') === '1') {
+    event.respondWith(fetch(request));
+    return;
+  }
 
   const url = new URL(request.url);
   if (NETWORK_ONLY.some((prefix) => matchesPrefix(url.pathname, prefix))) return;

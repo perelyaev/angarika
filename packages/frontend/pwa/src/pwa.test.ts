@@ -57,6 +57,7 @@ describe('service worker', () => {
     expect(sw).toContain('networkOrOffline');
     expect(sw).toContain('"/api"');
     expect(sw).toContain('"/account"');
+    expect(sw).toContain("request.headers.get('x-angarika-navigation')");
   });
 
   it('network-first отдаёт свежую сеть и кэширует её для офлайна', async () => {
@@ -81,6 +82,25 @@ describe('service worker', () => {
     const sw = buildServiceWorker({ version: '2', routes: [] });
     expect(sw).toContain("request.method !== 'GET'");
     expect(sw).toContain('NETWORK_ONLY.some');
+  });
+
+  it('навигационный фрагмент не попадает в кэш', async () => {
+    const harness = createSwHarness(
+      buildServiceWorker({
+        version: 'nav',
+        routes: [{ prefix: '/docs', mode: 'force-cache' }],
+      }),
+    );
+    await harness.install();
+    harness.setOnline();
+    const response = await harness.fetchEvent(
+      '/docs',
+      'navigate',
+      new Headers({ 'x-angarika-navigation': '1' }),
+    );
+
+    expect(await response.text()).toBe('online');
+    expect(harness.keys()).not.toContain('/docs');
   });
 
   it('networkOnly объединяется с дефолтами /api и /auth', () => {
@@ -155,7 +175,12 @@ describe('service worker', () => {
 
     for (const path of ['/docs/page', '/account']) {
       const event: FakeEvent = {
-        request: { method: 'GET', url: `https://x${path}`, mode: 'navigate' },
+        request: {
+          method: 'GET',
+          url: `https://x${path}`,
+          mode: 'navigate',
+          headers: new Headers(),
+        },
         respondWith: (promise) => {
           event.response = promise;
         },
@@ -166,7 +191,12 @@ describe('service worker', () => {
     }
 
     const imageEvent: FakeEvent = {
-      request: { method: 'GET', url: 'https://x/docs/image.png', mode: 'cors' },
+      request: {
+        method: 'GET',
+        url: 'https://x/docs/image.png',
+        mode: 'cors',
+        headers: new Headers(),
+      },
       respondWith: (promise) => {
         imageEvent.response = promise;
       },
@@ -267,7 +297,7 @@ class FakeResponse {
 }
 
 interface FakeEvent {
-  request?: { method: string; url: string; mode?: string };
+  request?: { method: string; url: string; mode?: string; headers?: Headers };
   respondWith?: (promise: Promise<unknown>) => void;
   waitUntil?: (promise: Promise<unknown>) => void;
   response?: Promise<unknown>;
@@ -275,7 +305,7 @@ interface FakeEvent {
 
 interface SwHarness {
   install: () => Promise<void>;
-  fetchEvent: (path: string, mode?: string) => Promise<Response>;
+  fetchEvent: (path: string, mode?: string, headers?: Headers) => Promise<Response>;
   setOnline: () => void;
   setOffline: () => void;
   keys: () => string[];
@@ -343,9 +373,9 @@ function createSwHarness(sw: string, options: { putRejects?: boolean } = {}): Sw
       });
       await pending;
     },
-    fetchEvent: async (path: string, mode = 'navigate') => {
+    fetchEvent: async (path: string, mode = 'navigate', headers = new Headers()) => {
       const event: FakeEvent = {
-        request: { method: 'GET', url: `https://x${path}`, mode },
+        request: { method: 'GET', url: `https://x${path}`, mode, headers },
         waitUntil: () => undefined,
         respondWith: (promise) => {
           event.response = promise;
