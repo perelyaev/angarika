@@ -91,11 +91,16 @@ describe('клиентская навигация', () => {
     expect(await response.text()).toContain('<!doctype html>');
   });
 
-  it('markdown-страница не отдаётся фрагментом', async () => {
+  it('markdown-страница отдаётся фрагментом', async () => {
     const response = await handler(
       new Request('http://localhost/docs', { headers: { [NAVIGATION_HEADER]: '1' } }),
     );
-    expect(response.headers.get('content-type')).toContain('text/html');
+    expect(response.headers.get('content-type')).toContain('application/json');
+
+    const body = (await response.json()) as { data: { html: string; document: boolean } };
+    expect(body.data.document).toBe(false);
+    expect(body.data.html).toContain('markdown');
+    expect(body.data.html).toContain('nav:none');
   });
 
   it('отклоняет навигацию с чужого origin', async () => {

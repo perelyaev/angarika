@@ -677,7 +677,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
   ): Promise<Response | undefined> {
     const location = pageLocation(route, root, buildDir);
     const module = await loadPageModule(location.outputPath, route.file, moduleCache);
-    if (isMarkdownModule(module)) return undefined;
+    const markdown = isMarkdownModule(module);
 
     const rendered = await renderPage(route, pathname, request, params, false);
     const layouts = await resolveLayouts(location.relativeOutput, buildDir);
@@ -687,12 +687,17 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
       modules.push({ module: await loadLayoutModule(layout, moduleCache) });
     }
 
-    const context = await buildContext(request, params, module.validate);
-    const props = await loadProps(module, context, dataTimeoutMs, request.signal);
-    const pageElement = createElement(
-      module.default as ComponentType<Record<string, unknown>>,
-      props,
+    const context = await buildContext(
+      request,
+      params,
+      'validate' in module ? module.validate : undefined,
     );
+    const pageElement = markdown
+      ? createElement('div', { dangerouslySetInnerHTML: { __html: module.html } })
+      : createElement(
+          module.default as ComponentType<Record<string, unknown>>,
+          await loadProps(module, context, dataTimeoutMs, request.signal),
+        );
 
     const html = await renderNavigationTree(pageElement, modules, {
       pathname,
@@ -705,7 +710,10 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
         data: {
           pathname,
           html,
-          title: metadataTitle(rendered.html) ?? pathname,
+          title:
+            (markdown ? markdownTitle(module) : undefined) ??
+            metadataTitle(rendered.html) ??
+            pathname,
           document: /^\s*<html[\s>]/iu.test(rendered.html),
           client: { modules: collectClientPlaceholders(html) },
           head: collectHeadTags(rendered.html),
