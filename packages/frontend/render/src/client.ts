@@ -30,6 +30,12 @@ export interface ClientNavigationOptions {
   readonly prefetch?: boolean;
   /** Использовать View Transitions, если браузер умеет; по умолчанию да. */
   readonly viewTransition?: boolean;
+  /** Переводить фокус на заголовок/`main` после перехода; по умолчанию да. */
+  readonly focus?: boolean;
+  /** Селектор цели фокуса; по умолчанию `main, [role="main"], h1`. */
+  readonly focusSelector?: string;
+  /** Объявлять заголовок страницы через `aria-live`; по умолчанию да. */
+  readonly announce?: boolean;
   /** Вызывается перед началом загрузки. */
   readonly onStart?: (url: string) => void;
   /** Вызывается после успешной подмены. */
@@ -98,6 +104,9 @@ export function mountClientNavigation(
   const linkSelector = options.linkSelector ?? 'a[href]';
   const prefetchEnabled = options.prefetch !== false;
   const viewTransitionEnabled = options.viewTransition !== false;
+  const focusEnabled = options.focus !== false;
+  const announceEnabled = options.announce !== false;
+  const focusSelector = options.focusSelector ?? 'main, [role="main"], h1';
   const scrollPositions = new Map<string, number>();
   const cache = new Map<string, NavigationResult>();
   const inFlight = new Map<string, Promise<NavigationResult>>();
@@ -231,6 +240,9 @@ export function mountClientNavigation(
         const saved = scrollPositions.get(new URL(url).pathname + new URL(url).search);
         if (!push && saved !== undefined) window.scrollTo(0, saved);
         else window.scrollTo(0, 0);
+
+        if (focusEnabled) focusPage();
+        if (announceEnabled) announce(result.title);
       };
 
       const transition =
@@ -266,6 +278,36 @@ export function mountClientNavigation(
     if (bodyClass !== '') document.body.className = bodyClass;
     document.body.replaceChildren(...[...parsed.body.childNodes]);
     document.title = title;
+  }
+
+  function focusPage(): void {
+    const target = document.querySelector<HTMLElement>(focusSelector);
+    if (target === null) return;
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
+  }
+
+  function announce(title: string): void {
+    let announcer = document.querySelector<HTMLElement>('[data-angarika-announcer]');
+    if (announcer === null) {
+      announcer = document.createElement('div');
+      announcer.dataset.angarikaAnnouncer = '';
+      announcer.setAttribute('role', 'status');
+      announcer.setAttribute('aria-live', 'polite');
+      Object.assign(announcer.style, {
+        position: 'absolute',
+        width: '1px',
+        height: '1px',
+        margin: '-1px',
+        padding: '0',
+        overflow: 'hidden',
+        clip: 'rect(0 0 0 0)',
+        whiteSpace: 'nowrap',
+        border: '0',
+      });
+      document.body.append(announcer);
+    }
+    announcer.textContent = title;
   }
 
   document.addEventListener('click', onClick);

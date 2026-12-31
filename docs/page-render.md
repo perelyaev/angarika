@@ -667,10 +667,14 @@ mountClientNavigation();
   переиспользует его; кеш ограничен 50 записями;
 - `viewTransition` (по умолчанию) оборачивает подмену в
   `document.startViewTransition`, если браузер поддерживает;
+- `focus` (по умолчанию `true`) переводит фокус на `main`/`[role="main"]`/`h1`
+  (селектор настраивается `focusSelector`), чтобы клавиатура не оставалась на
+  старой ссылке; `announce` (по умолчанию `true`) обновляет скрытый
+  `aria-live`-регион заголовком страницы;
 - события `angarika:navigate-start` / `angarika:navigate-end` и атрибут
   `data-angarika-navigating` на `<html>` — для спиннера и CSS-переходов;
 - `popstate` восстанавливает фрагмент и сохранённую позицию скролла;
-- после подмены шлётся `angarika:navigate` с `{ pathname, title }` —
+- после подмены шлётся `angarika:navigate` с `{ pathname, title, client }` —
   по событию монтируйте islands/клиентские модули. В `detail.client.modules`
   приходят placeholders страницы — их можно отдать в
   `mountClientModules().mountFrom(...)`;

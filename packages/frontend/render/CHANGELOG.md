@@ -1,5 +1,13 @@
 # @angarika/render
 
+## 4.16.0
+
+### Minor Changes
+
+- Доступность клиентской навигации: после подмены фокус переводится на
+  `main`/`[role="main"]`/`h1` (`focus`, `focusSelector`), заголовок объявляется
+  через `aria-live` (`announce`). Обе опции включены по умолчанию.
+
 ## 4.15.0
 
 ### Minor Changes

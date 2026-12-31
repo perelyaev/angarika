@@ -261,6 +261,56 @@ describe('клиентская навигация', () => {
     }
   });
 
+  it('переводит фокус и объявляет заголовок', async () => {
+    vi.spyOn(window, 'fetch').mockResolvedValue(
+      jsonResponse({
+        ok: true,
+        data: {
+          pathname: '/focus',
+          html: '<main>focus target</main>',
+          title: 'Focus page',
+          document: false,
+        },
+      }),
+    );
+
+    const navigation = mountClientNavigation({ viewTransition: false });
+    try {
+      link('/focus').click();
+      await vi.waitFor(() => {
+        expect(document.activeElement?.tagName).toBe('MAIN');
+      });
+      expect(document.activeElement?.getAttribute('tabindex')).toBe('-1');
+      expect(document.querySelector('[data-angarika-announcer]')?.textContent).toBe('Focus page');
+    } finally {
+      navigation.destroy();
+    }
+  });
+
+  it('focus: false оставляет активный элемент', async () => {
+    vi.spyOn(window, 'fetch').mockResolvedValue(
+      jsonResponse({
+        ok: true,
+        data: { pathname: '/nofocus', html: '<main>x</main>', title: 'No', document: false },
+      }),
+    );
+
+    const navigation = mountClientNavigation({
+      viewTransition: false,
+      focus: false,
+      announce: false,
+    });
+    try {
+      link('/nofocus').click();
+      await vi.waitFor(() => {
+        expect(document.body.textContent).toContain('x');
+      });
+      expect(document.querySelector('[data-angarika-announcer]')).toBeNull();
+    } finally {
+      navigation.destroy();
+    }
+  });
+
   it('делает полную навигацию при ошибке', async () => {
     vi.spyOn(window, 'fetch').mockResolvedValue(new Response('bad', { status: 500 }));
     const assign = vi.fn();
