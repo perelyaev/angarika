@@ -530,6 +530,7 @@
         "AdminAppInfo",
         "AdminAuditRetentionOptions",
         "AdminFeatureDeps",
+        "AdminFeatureOptions",
         "AdminLoginRateLimitOptions",
         "AdminOptions",
         "AdminResourcePanelOptions",
@@ -1036,7 +1037,7 @@
     }
   },
   "declarations": {
-    "@angarika/admin": "3385634dbaeb9aed63b960fad9e8c55ff98bfc6a66943ae52d8d42a5e9828bef",
+    "@angarika/admin": "5148eedc33e3805ae95ea3d09d5fe26ded6fa74804e87ca3a4978a130ee6a54d",
     "@angarika/auth": "3d98117361af50f75022c87978e409859ccb518f5f85e35fb2494eb74af0b3f6",
     "@angarika/client": "fb9fc3a2817b425fb333495cf6d3739b08af8f51d8905aae652fe342268b5423",
     "@angarika/core": "4ab35fbbb07853b20042a2a932343a13c300bf8d86345d8ecb8a7ce1d8636929",
