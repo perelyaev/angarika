@@ -42,7 +42,9 @@ Streaming SSR через `createPageHandler({ streaming: true })`.
    нового теста.
 4. **Версии**: `VERSION` ядра и корневой `package.json` синхронизирует
    `changeset version` через `scripts/sync-version.mjs` — руками не правь.
-   Релиз мимо changesets — `pnpm review:release --version X.Y.Z`.
+   Тот же шаг пересобирает ядро и обновляет `public-api.golden`, потому что
+   литерал `VERSION` входит в `.d.ts`. Релиз мимо changesets —
+   `pnpm review:release --version X.Y.Z`.
 5. **Docs**: `pnpm check:llms`, `pnpm check:links`; изменения в `docs/`
    проходят `prettier` наравне с кодом.
 6. **Admin/console**: сверься с `docs/design/admin-refactor-plan.md` —
