@@ -419,9 +419,14 @@ curl -fsS http://127.0.0.1:3003/api/system   # health после восстан�
   доступ к данным.
 
 Команды поддерживают `idempotency-key` и outbox через структурные порты,
-совместимые с `@angarika/db` (memory/SQLite/PostgreSQL-адаптеры). Runtime
-admin по-прежнему использует SQLite; общий порт-слой Session/Audit/User и
-PostgreSQL-профиль admin — следующий этап `admin-refactor-plan.md`.
+совместимые с `@angarika/db` (memory/SQLite/PostgreSQL-адаптеры). В
+`@angarika/db` также есть порты Session/Audit/User/Credential/Media и
+`UnitOfWorkPort` с адаптерами для всех трёх хранилищ.
+
+Runtime admin по-прежнему использует синхронные SQLite-сервисы. Перевод
+`Admin` на async-порты и PostgreSQL-профиль — отдельный этап: текущие
+обработчики и хранилища синхронны, тогда как драйвер PostgreSQL async.
+См. `docs/design/admin-refactor-plan.md`.
 
 ## Границы этапа
 
