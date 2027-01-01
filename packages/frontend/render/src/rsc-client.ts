@@ -72,6 +72,48 @@ export function mountRscNavigation(options: RscNavigationOptions): RscNavigation
   let disposed = false;
   let clientHandle: ClientModulesHandle | null = null;
   let clientTimer: ReturnType<typeof setTimeout> | null = null;
+  const chunkPromises = new Map<string, Promise<unknown>>();
+  const chunkRegistry = new Map<string, unknown>();
+
+  function loadChunk(url: string): Promise<unknown> {
+    const cached = chunkPromises.get(url);
+    if (cached !== undefined) return cached;
+    const loader =
+      options.clientLoader ??
+      ((moduleUrl: string) => import(/* @vite-ignore */ moduleUrl) as Promise<unknown>);
+    const pending = Promise.resolve(loader(url)).then((module) => {
+      chunkRegistry.set(url, module);
+      return module;
+    });
+    chunkPromises.set(url, pending);
+    return pending;
+  }
+
+  /**
+   * Минимальный webpack-шим для `react-server-dom-webpack/client`: Flight
+   * резолвит client reference по `id` (URL чанка), а чанк грузит наш loader.
+   */
+  function installWebpackShim(): void {
+    if (options.clientModules === undefined) return;
+    const scope = globalThis as typeof globalThis & {
+      __webpack_chunk_load__?: (chunk: string) => Promise<unknown>;
+      __webpack_require__?: ((id: string) => unknown) & { u?: unknown };
+      __webpack_get_script_filename__?: (chunk: string) => string;
+    };
+    scope.__webpack_chunk_load__ = (chunk) => loadChunk(chunk);
+    const requireFn = ((id: string) => chunkRegistry.get(id)) as ((id: string) => unknown) & {
+      u?: unknown;
+    };
+    requireFn.u = (chunk: string): string => chunk;
+    scope.__webpack_require__ = requireFn;
+    scope.__webpack_get_script_filename__ = (chunk) => chunk;
+  }
+
+  async function preloadClientChunks(): Promise<void> {
+    const modules = options.clientModules;
+    if (modules === undefined || typeof modules === 'function') return;
+    await Promise.all(Object.values(modules).map((url) => loadChunk(url)));
+  }
 
   /**
    * RSC-дерево содержит placeholder'ы клиентских модулей (proxy из
@@ -133,6 +175,7 @@ export function mountRscNavigation(options: RscNavigationOptions): RscNavigation
       ) {
         throw new Error(`RSC-навигация: неожиданный ответ ${String(response.status)}`);
       }
+      await preloadClientChunks();
       const element = await createFromFetch(Promise.resolve(response));
       if (cacheEnabled) {
         cache.set(url, element);
@@ -202,6 +245,7 @@ export function mountRscNavigation(options: RscNavigationOptions): RscNavigation
     if (!disposed) void navigate(window.location.href, false);
   }
 
+  installWebpackShim();
   document.addEventListener('click', onClick);
   document.addEventListener('pointerover', onPrefetch);
   document.addEventListener('focusin', onPrefetch);

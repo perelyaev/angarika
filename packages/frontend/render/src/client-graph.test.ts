@@ -180,7 +180,8 @@ describe('клиентский граф в buildPages', () => {
     });
 
     const rscProxy = await readFile(join(buildDir, '__rsc/widgets/named.js'), 'utf8');
-    expect(rscProxy).toContain('data-client-module');
+    expect(rscProxy).toContain('createClientModuleProxy');
+    expect(rscProxy).not.toContain('data-client-module');
     expect(rscProxy).not.toContain('ClientSsr');
     expect(rscProxy).not.toContain('data-client-hydrate');
   });

@@ -367,16 +367,20 @@ function clientProxyPlugin(
           mode === 'rsc'
             ? undefined
             : relative(dirname(output), join('__client', output)).replaceAll('\\', '/');
+        const named = await clientExportNames(source.path, esbuild);
         return {
-          contents: clientProxyModule(
-            clientModuleId(source.relative),
-            await clientExportNames(source.path, esbuild),
-            ssrImport === undefined
-              ? undefined
-              : ssrImport.startsWith('.')
-                ? ssrImport
-                : `./${ssrImport}`,
-          ),
+          contents:
+            mode === 'rsc'
+              ? rscClientReferenceModule(clientModuleId(source.relative), named)
+              : clientProxyModule(
+                  clientModuleId(source.relative),
+                  named,
+                  ssrImport === undefined
+                    ? undefined
+                    : ssrImport.startsWith('.')
+                      ? ssrImport
+                      : `./${ssrImport}`,
+                ),
           loader: 'js',
           resolveDir: dirname(args.path),
         };
@@ -489,6 +493,20 @@ function clientProxyModule(
     );
   }
 
+  return `${lines.join('\n')}\n`;
+}
+
+/**
+ * Модуль-ссылка для RSC-сборки: React Flight сам сериализует клиентский
+ * компонент, а браузер резолвит его через манифест и webpack-шим роутера.
+ */
+function rscClientReferenceModule(id: string, named: readonly string[]): string {
+  const lines = [
+    "import { createClientModuleProxy } from 'react-server-dom-webpack/server';",
+    `const moduleProxy = createClientModuleProxy(${JSON.stringify(id)});`,
+    'export default moduleProxy.default;',
+  ];
+  for (const name of named) lines.push(`export const ${name} = moduleProxy.${name};`);
   return `${lines.join('\n')}\n`;
 }
 

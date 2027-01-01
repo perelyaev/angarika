@@ -725,9 +725,9 @@ x-angarika-rsc: 1
   включите `rscSkipRootLayout: true`, а контейнер (`#app`) разместите внутри
   root layout.
 
-  `'use client'`-модули в RSC-дереве заменяются placeholder-прокси (сборка
-  `buildDir/__rsc`, без SSR-копии). Передайте карту бандлов, и router сам
-  смонтирует компоненты после коммита Flight-дерева:
+  `'use client'`-модули в RSC-дереве становятся нативными Flight-ссылками
+  (`createClientModuleProxy`, сборка `buildDir/__rsc`). Router ставит
+  webpack-шим и предзагружает бандлы из карты:
 
   ```ts
   mountRscNavigation({
@@ -736,8 +736,8 @@ x-angarika-rsc: 1
   });
   ```
 
-  Это не Flight-нативная гидратация: компонент монтируется в placeholder
-  через `mountClientModules` (`createRoot`), без SSR-разметки внутри RSC.
+  Клиентские компоненты рендерит React на клиенте; SSR-разметки внутри RSC
+  для них пока нет.
 
   Router кеширует готовые Flight-деревья (50 записей), prefetch'ит по
   hover/focus, отменяет устаревший запрос и возвращает handle:

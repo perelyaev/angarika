@@ -166,4 +166,28 @@ describe('RSC-навигация', () => {
       navigation.destroy();
     }
   });
+  it('ставит webpack-шим и предзагружает клиентский чанк', async () => {
+    vi.spyOn(window, 'fetch').mockResolvedValue(response());
+    const container = document.querySelector('#app');
+    if (container === null) throw new Error('нет контейнера');
+    const loader = vi.fn(() => Promise.resolve({ default: () => null }));
+
+    const navigation = mountRscNavigation({
+      container,
+      clientModules: { 'widgets/counter': '/client/widgets/counter.js' },
+      clientLoader: loader,
+    });
+    try {
+      await navigation.navigate('/client-refs');
+      const scope = globalThis as unknown as {
+        __webpack_require__?: (id: string) => unknown;
+        __webpack_chunk_load__?: (chunk: string) => Promise<unknown>;
+      };
+      expect(typeof scope.__webpack_require__).toBe('function');
+      expect(typeof scope.__webpack_chunk_load__).toBe('function');
+      expect(loader).toHaveBeenCalledWith('/client/widgets/counter.js');
+    } finally {
+      navigation.destroy();
+    }
+  });
 });

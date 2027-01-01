@@ -287,4 +287,6 @@ export interface CreatePageHandlerOptions {
    * который рендерит страницу в контейнер внутри уже отрисованного layout.
    */
   readonly rscSkipRootLayout?: boolean;
+  /** URL-префикс клиентских бандлов для RSC-манифеста; по умолчанию `/client`. */
+  readonly rscClientBasePath?: string;
 }

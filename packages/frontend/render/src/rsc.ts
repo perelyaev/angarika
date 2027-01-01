@@ -13,6 +13,8 @@ export interface RscRenderInput {
   readonly url: string;
   readonly headers: Record<string, string>;
   readonly timeoutMs?: number;
+  /** Манифест клиентских ссылок для `renderToReadableStream`. */
+  readonly clientManifest?: Readonly<Record<string, unknown>>;
 }
 
 interface WorkerSuccess {
@@ -162,7 +164,7 @@ async function handle(input) {
   }
 
   const { renderToReadableStream } = await import('react-server-dom-webpack/server');
-  const stream = await renderToReadableStream(element, {});
+  const stream = await renderToReadableStream(element, input.clientManifest || {});
   const reader = stream.getReader();
   const chunks = [];
   for (;;) {

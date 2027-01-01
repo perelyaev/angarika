@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { join } from 'node:path';
+import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { createFromReadableStream } from 'react-server-dom-webpack/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -31,13 +32,9 @@ const CLIENT_PAGE =
   '}\n';
 
 const CLIENT_PROXY =
-  "import { createElement } from 'react';\n" +
-  'export default function CounterProxy(props) {\n' +
-  "  return createElement('div', {\n" +
-  "    'data-client-module': 'widgets/counter',\n" +
-  "    'data-client-props': JSON.stringify(props),\n" +
-  '  });\n' +
-  '}\n';
+  "import { createClientModuleProxy } from 'react-server-dom-webpack/server';\n" +
+  "const moduleProxy = createClientModuleProxy('widgets/counter');\n" +
+  'export default moduleProxy.default;\n';
 
 const PAGES: readonly PageRoute[] = [
   { route: '/rsc', file: 'app/rsc/page.tsx' },
@@ -62,6 +59,23 @@ describe('RSC payload', () => {
       'client/page.js': "throw new Error('normal client page used');\n",
       '__rsc/client/page.js': CLIENT_PAGE,
       '__rsc/client/counter.js': CLIENT_PROXY,
+      'manifest.json': JSON.stringify({
+        version: 1,
+        generator: '@angarika/render',
+        hash: 'test',
+        pages: [],
+        client: {
+          clientDir: 'client',
+          hash: 'test',
+          modules: [
+            {
+              id: 'widgets/counter',
+              source: 'app/client/counter.tsx',
+              output: 'widgets/counter.js',
+            },
+          ],
+        },
+      }),
     });
     handler = createPageHandler({
       root: join(tempRoot, 'app'),
@@ -109,15 +123,25 @@ describe('RSC payload', () => {
     const payload = await response.text();
     const stream = new Response(payload).body;
     if (stream === null) throw new Error('ожидался поток payload');
+    const url = '/client/widgets/counter.js';
+    const webpack = globalThis as unknown as {
+      __webpack_chunk_load__: () => Promise<void>;
+      __webpack_require__: () => { default: (props: { start?: number }) => unknown };
+    };
+    webpack.__webpack_chunk_load__ = () => Promise.resolve();
+    webpack.__webpack_require__ = () => ({
+      default: (props: { readonly start?: number }) =>
+        createElement('button', null, `counter:${String(props.start)}`),
+    });
     const element = await createFromReadableStream(stream, {
       serverConsumerManifest: {
-        moduleMap: {},
+        moduleMap: { [url]: { '*': { id: url, chunks: [url] } } },
         serverModuleMap: {},
         moduleLoading: {},
       },
     });
     const html = renderToString(element);
-    expect(html).toContain('data-client-module="widgets/counter"');
+    expect(html).toContain('counter:2');
   });
 
   it('без флага rsc обычный HTML', async () => {

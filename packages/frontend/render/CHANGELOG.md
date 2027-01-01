@@ -1,5 +1,14 @@
 # @angarika/render
 
+## 4.26.0
+
+### Minor Changes
+
+- RSC-клиентская граница на нативных Flight-ссылках: RSC-сборка использует
+  `createClientModuleProxy`, handler передаёт client manifest, router ставит
+  webpack-шим и предзагружает бандлы. Placeholder-монтирование больше не
+  требуется.
+
 ## 4.25.0
 
 ### Minor Changes

@@ -270,6 +270,7 @@ class PageDataTimeoutError extends Error {
 export function createPageHandler(options: CreatePageHandlerOptions): PageHandler {
   const buildDir = resolve(options.buildDir);
   const root = resolve(options.root);
+  const rscClientManifest = readRscClientManifest(buildDir, options.rscClientBasePath ?? '/client');
   const pages = preparePages(options.pages);
   const cacheMaxAge = options.cacheMaxAge ?? DEFAULT_CACHE_MAX_AGE;
   const dataTimeoutMs = options.dataTimeoutMs ?? DEFAULT_DATA_TIMEOUT_MS;
@@ -849,6 +850,7 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
           url: normalized.request.url,
           headers: Object.fromEntries(normalized.request.headers),
           timeoutMs: dataTimeoutMs === Infinity ? 30_000 : dataTimeoutMs,
+          clientManifest: rscClientManifest,
         });
         return new Response(stream, {
           status: 200,
@@ -1473,6 +1475,38 @@ function preferRscModule(buildDir: string, outputPath: string): string {
   if (relativeOutput.startsWith('..') || isAbsolute(relativeOutput)) return outputPath;
   const candidate = join(buildDir, '__rsc', relativeOutput);
   return existsSync(candidate) ? candidate : outputPath;
+}
+
+interface RscClientManifestEntry {
+  readonly id: string;
+  readonly chunks: readonly string[];
+  readonly name: string;
+}
+
+/**
+ * Манифест для `renderToReadableStream`: id клиентского модуля →
+ * `{ id: URL, chunks: [URL], name: '*' }`. Один бандл — один chunk.
+ */
+function readRscClientManifest(
+  buildDir: string,
+  basePath: string,
+): Record<string, RscClientManifestEntry> {
+  const manifestPath = join(buildDir, 'manifest.json');
+  if (!existsSync(manifestPath)) return {};
+  try {
+    const parsed = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+      client?: { modules?: readonly { id?: unknown; output?: unknown }[] };
+    };
+    const entries: Record<string, RscClientManifestEntry> = {};
+    for (const module of parsed.client?.modules ?? []) {
+      if (typeof module.id !== 'string' || typeof module.output !== 'string') continue;
+      const url = `${basePath}/${module.output}`;
+      entries[module.id] = { id: url, chunks: [url], name: '*' };
+    }
+    return entries;
+  } catch {
+    return {};
+  }
 }
 
 function pageLocation(page: PageRoute, root: string, buildDir: string): PageLocation {
