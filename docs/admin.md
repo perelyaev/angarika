@@ -123,6 +123,18 @@ internal_error`, их текст не попадает в ответ;
 `AdminCommandError` и `defineAdminCommand` импортируются из корня
 `@angarika/admin`, runtime-регистрация — через `admin.registerCommand`.
 
+### Идемпотентность и outbox
+
+`createAdmin({ idempotency, outbox })` принимает порты `@angarika/db`:
+
+- запрос с заголовком `idempotency-key` выполняется один раз; повтор с тем
+  же телом возвращает сохранённый ответ, другое тело — `409 conflict`,
+  параллельный запрос — `409 conflict` (in progress);
+- TTL записи — `idempotencyTtlMs`, по умолчанию 24 часа;
+- успешная команда пишет событие `admin.command` в outbox
+  (`{ commandId, actorId, requestId, output }`); сбой outbox не меняет ответ
+  команды.
+
 ## Манифест и настройки
 
 `GET /api/manifest` возвращает `{ apiVersion, actor, navigation, panels,

@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import type { Context } from '@angarika/core';
+import type { IdempotencyStorePort, JsonValue, OutboxStorePort } from '@angarika/db';
 import {
   AdminCommandError,
   type AdminActor,
@@ -20,6 +22,9 @@ export interface CommandExecutorErrorOptions {
 
 /** Порты Admin, нужные исполнителю команд; HTTP и сессии остаются снаружи. */
 export interface CommandExecutorDeps {
+  readonly outbox?: OutboxStorePort | undefined;
+  readonly idempotency?: IdempotencyStorePort | undefined;
+  readonly idempotencyTtlMs?: number;
   now(): Date;
   isAllowedOrigin(ctx: Context): boolean;
   lookupSession(ctx: Context): SessionLookup;
@@ -113,6 +118,32 @@ export class AdminCommandExecutor {
       input = result.value;
     }
 
+    const idempotencyKey = ctx.header('idempotency-key');
+    const idempotency =
+      deps.idempotency === undefined || idempotencyKey === null || idempotencyKey.trim() === ''
+        ? undefined
+        : {
+            scope: `admin.command:${command.id}`,
+            key: idempotencyKey.slice(0, 200),
+            requestHash: createHash('sha256')
+              .update(JSON.stringify(raw ?? null))
+              .digest('hex'),
+          };
+    if (idempotency !== undefined && deps.idempotency !== undefined) {
+      const begun = await deps.idempotency.begin({
+        ...idempotency,
+        now: now.getTime(),
+        expiresAt: now.getTime() + (deps.idempotencyTtlMs ?? 24 * 60 * 60 * 1000),
+      });
+      if (begun.kind === 'replay') return deps.success(ctx, begun.response);
+      if (begun.kind === 'conflict') {
+        return deps.error(ctx, 'conflict', 'Idempotency-Key уже использован с другим запросом');
+      }
+      if (begun.kind === 'in_progress') {
+        return deps.error(ctx, 'conflict', 'Команда с этим Idempotency-Key ещё выполняется');
+      }
+    }
+
     try {
       const output = await command.run(input, {
         actor,
@@ -136,6 +167,13 @@ export class AdminCommandExecutor {
           return deps.error(ctx, 'internal_error', MESSAGES.internal_error);
         }
       }
+      if (idempotency !== undefined && deps.idempotency !== undefined) {
+        await deps.idempotency.complete({
+          ...idempotency,
+          response: toJsonValue(output),
+        });
+      }
+      await enqueueOutbox(deps.outbox, command.id, actor.id, ctx.requestId, output);
       return deps.success(ctx, output);
     } catch (error) {
       if (error instanceof AdminCommandError) {
@@ -144,7 +182,13 @@ export class AdminCommandExecutor {
         }
         const options: { readonly issues?: readonly AdminIssue[] } =
           error.issues === undefined ? {} : { issues: error.issues };
+        if (idempotency !== undefined && deps.idempotency !== undefined) {
+          await deps.idempotency.fail(idempotency.scope, idempotency.key);
+        }
         return deps.error(ctx, error.code, error.message, options);
+      }
+      if (idempotency !== undefined && deps.idempotency !== undefined) {
+        await deps.idempotency.fail(idempotency.scope, idempotency.key);
       }
       return deps.internalError(ctx, error, now, actor.id, command, audited);
     }
@@ -163,4 +207,36 @@ export function toAdminIssues(issues: readonly AdminSchemaIssue[]): AdminIssue[]
     }),
     message: issue.message,
   }));
+}
+
+function toJsonValue(value: unknown): JsonValue {
+  try {
+    return JSON.parse(JSON.stringify(value ?? null)) as JsonValue;
+  } catch {
+    return null;
+  }
+}
+
+/** Outbox — best-effort после успешной команды; сбой не ломает ответ. */
+async function enqueueOutbox(
+  outbox: OutboxStorePort | undefined,
+  commandId: string,
+  actorId: string,
+  requestId: string,
+  output: unknown,
+): Promise<void> {
+  if (outbox === undefined) return;
+  try {
+    await outbox.enqueue({
+      topic: 'admin.command',
+      payload: {
+        commandId,
+        actorId,
+        requestId,
+        output: toJsonValue(output),
+      },
+    });
+  } catch {
+    // Команда уже выполнена и аудирована: outbox не должен менять ответ.
+  }
 }

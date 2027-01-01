@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { createMemoryRateLimit, type Context, type RateLimitPort } from '@angarika/core';
+import type { IdempotencyStorePort, OutboxStorePort } from '@angarika/db';
 import {
   ADMIN_API_VERSION,
   ADMIN_CSRF_HEADER,
@@ -102,6 +103,12 @@ export interface AdminOptions {
   readonly totpSecretKey?: string | Uint8Array;
   /** Пределы хранения журнала аудита; очистка идёт на старте и при записи. */
   readonly auditRetention?: AdminAuditRetentionOptions;
+  /** Outbox для событий успешных команд; сбой записи не ломает команду. */
+  readonly outbox?: OutboxStorePort;
+  /** Идемпотентность команд по заголовку `idempotency-key`. */
+  readonly idempotency?: IdempotencyStorePort;
+  /** TTL записи идемпотентности; по умолчанию 24 часа. */
+  readonly idempotencyTtlMs?: number;
 }
 
 const DEFAULT_OWNER_ID = 'owner';
@@ -299,6 +306,11 @@ export class Admin {
     this.#now = options.now ?? (() => new Date());
     this.#onError = options.onError;
     const executorDeps: ResourceExecutorDeps = {
+      outbox: options.outbox,
+      idempotency: options.idempotency,
+      ...(options.idempotencyTtlMs === undefined
+        ? {}
+        : { idempotencyTtlMs: options.idempotencyTtlMs }),
       now: () => this.#now(),
       isAllowedOrigin: (ctx) => this.#isAllowedOrigin(ctx),
       lookupSession: (ctx) => this.#lookupSession(ctx),
