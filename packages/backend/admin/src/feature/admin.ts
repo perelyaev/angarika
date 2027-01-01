@@ -17,7 +17,6 @@ import {
   type AdminMfaChallenge,
   type AdminMfaStatus,
   type AdminManifest,
-  type AdminRole,
   type AdminNavigationItem,
   type AdminPanelDescriptor,
   type AdminResourceDefinition,
@@ -58,6 +57,7 @@ import { isPlainRecord } from './records.js';
 import { AdminSessionStore, type SessionLookup } from './sessions.js';
 import { hashToken } from './tokens.js';
 import { AdminMfaStore, MFA_MAX_ATTEMPTS } from './mfa.js';
+import { AdminUserStore, isAdminRole, type UserRow } from './user-store.js';
 
 export interface AdminLoginRateLimitOptions {
   /** Неудачных попыток на IP в окне; по умолчанию 10. */
@@ -135,21 +135,6 @@ export interface AdminOptions {
   readonly totpSecretKey?: string | Uint8Array;
   /** Пределы хранения журнала аудита; очистка идёт на старте и при записи. */
   readonly auditRetention?: AdminAuditRetentionOptions;
-}
-
-interface CredentialRow {
-  readonly password_hash: string;
-  readonly totp_secret: string | null;
-  readonly totp_enabled_at: string | null;
-}
-
-interface UserRow extends CredentialRow {
-  readonly id: string;
-  readonly username: string;
-  readonly role: string;
-  readonly disabled_at: string | null;
-  readonly created_at: string;
-  readonly created_by: string;
 }
 
 /** Ключ лимитера: IPv6 агрегируется до /64, иначе ротация адресов растит Map. */
@@ -305,6 +290,7 @@ export class Admin {
   readonly #auditStore: AdminAuditStore;
   readonly #sessions: AdminSessionStore;
   readonly #mfa: AdminMfaStore;
+  readonly #users: AdminUserStore;
   #closed = false;
 
   constructor(options: AdminOptions) {
@@ -419,6 +405,7 @@ export class Admin {
       ownerId: this.#ownerId,
       ownerUsername: this.#ownerUsername,
     });
+    this.#users = new AdminUserStore(this.#db);
     this.#auditStore = new AdminAuditStore({
       db: this.#db,
       ...(auditRetention === undefined ? {} : { retention: auditRetention }),
@@ -791,15 +778,7 @@ export class Admin {
   /** Все пользователи консоли: владелец, редакторы и наблюдатели. */
   listUsers(): readonly AdminUserSummary[] {
     this.#assertOpen();
-    const rows = this.#db
-      .prepare(
-        `SELECT id, username, password_hash, role, totp_secret, totp_enabled_at,
-                disabled_at, created_at, created_by
-           FROM _angarika_admin_users
-          ORDER BY created_at ASC, username ASC`,
-      )
-      .all() as unknown as readonly UserRow[];
-    return rows.map((row) => this.#userSummary(row));
+    return this.#users.list().map((row) => this.#users.summary(row));
   }
 
   /** Создаёт пользователя с ролью; пароль сразу хешируется. */
@@ -836,14 +815,15 @@ export class Admin {
     }
     const passwordHash = await hashAdminPassword(input.password);
     const id = randomBytes(12).toString('base64url');
-    this.#db
-      .prepare(
-        `INSERT INTO _angarika_admin_users
-          (id, username, password_hash, role, totp_secret, totp_enabled_at, disabled_at, created_at, created_by)
-         VALUES (?, ?, ?, ?, NULL, NULL, NULL, ?, ?)`,
-      )
-      .run(id, username, passwordHash, role, this.#now().toISOString(), actorId);
-    return this.#userSummary(this.#requireUser(id));
+    this.#users.insert({
+      id,
+      username,
+      passwordHash,
+      role,
+      createdAt: this.#now().toISOString(),
+      createdBy: actorId,
+    });
+    return this.#users.summary(this.#requireUser(id));
   }
 
   /** Меняет роль; последнего владельца разжаловать нельзя. */
@@ -858,16 +838,14 @@ export class Admin {
         issues: [{ path: ['role'], message: 'Допустимо: owner, editor, viewer' }],
       });
     }
-    if (user.role === 'owner' && input.role !== 'owner' && this.#ownerCount() <= 1) {
+    if (user.role === 'owner' && input.role !== 'owner' && this.#users.ownerCount() <= 1) {
       throw new AdminCommandError('conflict', 'Нельзя снять роль с последнего владельца');
     }
-    if (user.id === actorId && input.role !== 'owner' && this.#ownerCount() <= 1) {
+    if (user.id === actorId && input.role !== 'owner' && this.#users.ownerCount() <= 1) {
       throw new AdminCommandError('conflict', 'Нельзя понизить себя: вы последний владелец');
     }
-    this.#db
-      .prepare('UPDATE _angarika_admin_users SET role = ? WHERE id = ?')
-      .run(input.role, user.id);
-    return this.#userSummary(this.#requireUser(user.id));
+    this.#users.updateRole(user.id, input.role);
+    return this.#users.summary(this.#requireUser(user.id));
   }
 
   /** Включает и выключает пользователя; выключение сразу гасит его сессии. */
@@ -880,17 +858,15 @@ export class Admin {
     if (user.id === actorId && input.disabled) {
       throw new AdminCommandError('conflict', 'Нельзя отключить себя');
     }
-    if (user.role === 'owner' && input.disabled && this.#ownerCount() <= 1) {
+    if (user.role === 'owner' && input.disabled && this.#users.ownerCount() <= 1) {
       throw new AdminCommandError('conflict', 'Нельзя отключить последнего владельца');
     }
-    this.#db
-      .prepare('UPDATE _angarika_admin_users SET disabled_at = ? WHERE id = ?')
-      .run(input.disabled ? this.#now().toISOString() : null, user.id);
+    this.#users.updateDisabled(user.id, input.disabled ? this.#now().toISOString() : null);
     if (input.disabled) {
       this.#db.prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ?').run(user.id);
     }
     this.#deleteMfaChallenges(user.id);
-    return this.#userSummary(this.#requireUser(user.id));
+    return this.#users.summary(this.#requireUser(user.id));
   }
 
   /** Сбрасывает пароль другого пользователя и завершает его сессии. */
@@ -913,36 +889,13 @@ export class Admin {
       });
     }
     const passwordHash = await hashAdminPassword(input.password);
-    this.#db
-      .prepare('UPDATE _angarika_admin_users SET password_hash = ? WHERE id = ?')
-      .run(passwordHash, user.id);
+    this.#users.updatePasswordHash(user.id, passwordHash);
     const revoked = Number(
       this.#db.prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ?').run(user.id)
         .changes,
     );
     this.#deleteMfaChallenges(user.id);
     return { revoked };
-  }
-
-  #userSummary(row: UserRow): AdminUserSummary {
-    return {
-      id: row.id,
-      username: row.username,
-      role: isAdminRole(row.role) ? row.role : 'viewer',
-      disabled: row.disabled_at !== null,
-      createdAt: row.created_at,
-      createdBy: row.created_by,
-      mfaEnabled: row.totp_enabled_at !== null,
-    };
-  }
-
-  #ownerCount(): number {
-    const row = this.#db
-      .prepare(
-        "SELECT COUNT(*) AS count FROM _angarika_admin_users WHERE role = 'owner' AND disabled_at IS NULL",
-      )
-      .get() as { readonly count: number };
-    return row.count;
   }
 
   /** Состояние второго фактора: включён, ожидает подтверждения или выключен. */
@@ -1097,24 +1050,12 @@ export class Admin {
   }
 
   #readUser(id: string): UserRow | undefined {
-    const row = this.#db
-      .prepare(
-        `SELECT id, username, password_hash, role, totp_secret, totp_enabled_at,
-                disabled_at, created_at, created_by
-           FROM _angarika_admin_users WHERE id = ?`,
-      )
-      .get(id) as UserRow | undefined;
+    const row = this.#users.read(id);
     return row === undefined ? undefined : this.#openUser(row);
   }
 
   #readUserByName(username: string): UserRow | undefined {
-    const row = this.#db
-      .prepare(
-        `SELECT id, username, password_hash, role, totp_secret, totp_enabled_at,
-                disabled_at, created_at, created_by
-           FROM _angarika_admin_users WHERE username = ?`,
-      )
-      .get(username) as UserRow | undefined;
+    const row = this.#users.readByName(username);
     return row === undefined ? undefined : this.#openUser(row);
   }
 
@@ -1222,22 +1163,20 @@ export class Admin {
   }
 
   #bootstrapOwner(passwordHash: string | undefined): void {
-    const count = this.#db.prepare('SELECT COUNT(*) AS count FROM _angarika_admin_users').get() as {
-      readonly count: number;
-    };
-    if (count.count > 0) return;
+    if (this.#users.count() > 0) return;
     if (passwordHash === undefined) {
       throw new Error(
         'createAdmin: в базе нет пользователей — передайте passwordHash для первого запуска',
       );
     }
-    this.#db
-      .prepare(
-        `INSERT INTO _angarika_admin_users
-          (id, username, password_hash, role, totp_secret, totp_enabled_at, disabled_at, created_at, created_by)
-         VALUES (?, ?, ?, 'owner', NULL, NULL, NULL, ?, ?)`,
-      )
-      .run(this.#ownerId, this.#ownerUsername, passwordHash, this.#startedAt, this.#ownerId);
+    this.#users.insert({
+      id: this.#ownerId,
+      username: this.#ownerUsername,
+      passwordHash,
+      role: 'owner',
+      createdAt: this.#startedAt,
+      createdBy: this.#ownerId,
+    });
   }
 
   /** @internal HTTP-обработчик GET /api/session. */
@@ -1985,10 +1924,6 @@ export class Admin {
 
 export function createAdmin(options: AdminOptions): Admin {
   return new Admin(options);
-}
-
-function isAdminRole(value: string): value is AdminRole {
-  return value === 'owner' || value === 'editor' || value === 'viewer';
 }
 
 /** 32 байта в base64/base64url или hex; иначе — понятная ошибка на старте. */
