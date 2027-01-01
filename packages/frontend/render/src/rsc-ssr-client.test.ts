@@ -16,7 +16,7 @@ const COUNTER =
   "'use client';\n" +
   "import { createElement, useState } from 'react';\n" +
   'export default function Counter() {\n' +
-  "  const [n] = useState(2);\n" +
+  '  const [n] = useState(2);\n' +
   "  return createElement('button', null, 'counter:' + String(n));\n" +
   '}\n';
 
