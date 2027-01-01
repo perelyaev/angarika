@@ -49,7 +49,6 @@ import {
   findTotpStep,
   generateRecoveryCodes,
   generateTotpSecret,
-  hashRecoveryCode,
   isEncryptedTotpSecret,
   verifyTotp,
 } from './totp.js';
@@ -58,6 +57,7 @@ import { AdminAuditStore } from './audit.js';
 import { isPlainRecord } from './records.js';
 import { AdminSessionStore, type SessionLookup } from './sessions.js';
 import { hashToken } from './tokens.js';
+import { AdminMfaStore, MFA_MAX_ATTEMPTS } from './mfa.js';
 
 export interface AdminLoginRateLimitOptions {
   /** Неудачных попыток на IP в окне; по умолчанию 10. */
@@ -152,14 +152,6 @@ interface UserRow extends CredentialRow {
   readonly created_by: string;
 }
 
-interface MfaChallengeRow {
-  readonly token_hash: string;
-  readonly actor_id: string;
-  readonly created_at: string;
-  readonly expires_at: string;
-  readonly attempts: number;
-}
-
 /** Ключ лимитера: IPv6 агрегируется до /64, иначе ротация адресов растит Map. */
 function rateIpKey(ip: string): string {
   if (isIP(ip) !== 6) return `ip:${ip}`;
@@ -240,8 +232,6 @@ const ROLE_CAPABILITIES: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 const USERNAME_PATTERN = /^[a-z][a-z0-9._-]{2,31}$/u;
-const MFA_CHALLENGE_TTL_MS = 5 * 60 * 1000;
-const MFA_MAX_ATTEMPTS = 5;
 const API_HEADERS: readonly (readonly [string, string])[] = [
   ['cache-control', 'no-store'],
   ['x-content-type-options', 'nosniff'],
@@ -314,6 +304,7 @@ export class Admin {
   readonly #rateLimiter: RateLimitPort;
   readonly #auditStore: AdminAuditStore;
   readonly #sessions: AdminSessionStore;
+  readonly #mfa: AdminMfaStore;
   #closed = false;
 
   constructor(options: AdminOptions) {
@@ -437,6 +428,10 @@ export class Admin {
       db: this.#db,
       secureCookies: options.secureCookies !== false,
       sessionTtlMs,
+      now: () => this.#now(),
+    });
+    this.#mfa = new AdminMfaStore({
+      db: this.#db,
       now: () => this.#now(),
     });
     try {
@@ -954,15 +949,11 @@ export class Admin {
   mfaStatus(actorId: string): AdminMfaStatus {
     this.#assertOpen();
     const user = this.#requireUser(actorId);
-    const row = this.#db
-      .prepare(
-        'SELECT COUNT(*) AS count FROM _angarika_admin_recovery_codes WHERE used_at IS NULL AND user_id = ?',
-      )
-      .get(user.id) as { readonly count: number };
+    const recoveryCodesLeft = this.#mfa.countRecoveryCodes(user.id);
     return {
       enabled: user.totp_enabled_at !== null,
       enabledAt: user.totp_enabled_at,
-      recoveryCodesLeft: row.count,
+      recoveryCodesLeft,
       pending: user.totp_secret !== null && user.totp_enabled_at === null,
     };
   }
@@ -1020,11 +1011,7 @@ export class Admin {
           'UPDATE _angarika_admin_users SET totp_enabled_at = ?, totp_last_used_step = NULL WHERE id = ?',
         )
         .run(enabledAt, user.id);
-      this.#db.prepare('DELETE FROM _angarika_admin_recovery_codes WHERE user_id = ?').run(user.id);
-      const insert = this.#db.prepare(
-        'INSERT INTO _angarika_admin_recovery_codes (code_hash, created_at, used_at, user_id) VALUES (?, ?, NULL, ?)',
-      );
-      for (const code of recoveryCodes) insert.run(hashRecoveryCode(code), enabledAt, user.id);
+      this.#mfa.replaceRecoveryCodes(user.id, recoveryCodes, enabledAt);
       this.#deleteMfaChallenges(user.id);
       this.#revokeOtherSessions(user.id, sessionId);
     });
@@ -1052,7 +1039,7 @@ export class Admin {
     const totpValid =
       user.totp_secret !== null && verifyTotp(user.totp_secret, input.code, now.getTime());
     const recoveryValid =
-      !totpValid && this.#consumeRecoveryCode(input.code, now.toISOString(), user.id);
+      !totpValid && this.#mfa.consumeRecoveryCode(input.code, now.toISOString(), user.id);
     if (!totpValid && !recoveryValid) {
       throw new AdminCommandError('validation_error', 'Код не подошёл', {
         issues: [{ path: ['code'], message: 'Проверьте код или резервный код' }],
@@ -1066,7 +1053,7 @@ export class Admin {
             WHERE id = ?`,
         )
         .run(user.id);
-      this.#db.prepare('DELETE FROM _angarika_admin_recovery_codes WHERE user_id = ?').run(user.id);
+      this.#mfa.clearRecoveryCodes(user.id);
       this.#deleteMfaChallenges(user.id);
       this.#revokeOtherSessions(user.id, sessionId);
     });
@@ -1178,41 +1165,8 @@ export class Admin {
     return user;
   }
 
-  #consumeRecoveryCode(code: string, at: string, userId: string): boolean {
-    const hash = hashRecoveryCode(code);
-    const row = this.#db
-      .prepare(
-        `SELECT code_hash FROM _angarika_admin_recovery_codes
-          WHERE code_hash = ? AND user_id = ? AND used_at IS NULL`,
-      )
-      .get(hash, userId) as { readonly code_hash: string } | undefined;
-    if (row === undefined) return false;
-    this.#db
-      .prepare('UPDATE _angarika_admin_recovery_codes SET used_at = ? WHERE code_hash = ?')
-      .run(at, hash);
-    return true;
-  }
-
-  /** Атомарно «занимает» шаг TOTP: повторный код в том же окне не пройдёт. */
-  #claimTotpStep(userId: string, step: number): boolean {
-    const changed = Number(
-      this.#db
-        .prepare(
-          `UPDATE _angarika_admin_users
-              SET totp_last_used_step = ?
-            WHERE id = ?
-              AND (totp_last_used_step IS NULL OR totp_last_used_step < ?)`,
-        )
-        .run(step, userId, step).changes,
-    );
-    return changed === 1;
-  }
-
   #deleteMfaChallenges(actorId: string): number {
-    return Number(
-      this.#db.prepare('DELETE FROM _angarika_admin_mfa_challenges WHERE actor_id = ?').run(actorId)
-        .changes,
-    );
+    return this.#mfa.deleteForActor(actorId);
   }
 
   /** Завершает сессии пользователя; текущую можно сохранить. */
@@ -1248,20 +1202,7 @@ export class Admin {
     nowMs: number,
     actorId: string,
   ): { readonly token: string; readonly expiresAt: string } {
-    const token = randomBytes(32).toString('base64url');
-    const createdAt = new Date(nowMs).toISOString();
-    const expiresAt = new Date(nowMs + MFA_CHALLENGE_TTL_MS).toISOString();
-    this.#db
-      .prepare('DELETE FROM _angarika_admin_mfa_challenges WHERE expires_at <= ?')
-      .run(createdAt);
-    this.#db
-      .prepare(
-        `INSERT INTO _angarika_admin_mfa_challenges
-          (token_hash, actor_id, created_at, expires_at, attempts)
-         VALUES (?, ?, ?, ?, 0)`,
-      )
-      .run(hashToken(token), actorId, createdAt, expiresAt);
-    return { token, expiresAt };
+    return this.#mfa.create(actorId, nowMs);
   }
 
   #transaction<T>(work: () => T): T {
@@ -1501,11 +1442,7 @@ export class Admin {
     }
 
     const tokenHash = hashToken(raw.challengeToken);
-    const challenge = this.#db
-      .prepare(
-        'SELECT token_hash, actor_id, created_at, expires_at, attempts FROM _angarika_admin_mfa_challenges WHERE token_hash = ?',
-      )
-      .get(tokenHash) as MfaChallengeRow | undefined;
+    const challenge = this.#mfa.find(tokenHash);
     if (challenge === undefined) {
       this.#auditBestEffort(
         auditNow,
@@ -1526,9 +1463,7 @@ export class Admin {
         'error',
         'session_expired',
       );
-      this.#db
-        .prepare('DELETE FROM _angarika_admin_mfa_challenges WHERE token_hash = ?')
-        .run(tokenHash);
+      this.#mfa.delete(tokenHash);
       return this.#error(ctx, 'session_expired', 'Время на ввод кода истекло — войдите заново');
     }
     if (challenge.attempts >= MFA_MAX_ATTEMPTS) {
@@ -1540,9 +1475,7 @@ export class Admin {
         'error',
         'rate_limited',
       );
-      this.#db
-        .prepare('DELETE FROM _angarika_admin_mfa_challenges WHERE token_hash = ?')
-        .run(tokenHash);
+      this.#mfa.delete(tokenHash);
       return this.#error(ctx, 'rate_limited', MESSAGES.rate_limited);
     }
 
@@ -1556,9 +1489,7 @@ export class Admin {
         'error',
         'unauthenticated',
       );
-      this.#db
-        .prepare('DELETE FROM _angarika_admin_mfa_challenges WHERE token_hash = ?')
-        .run(tokenHash);
+      this.#mfa.delete(tokenHash);
       return this.#error(ctx, 'unauthenticated', 'Пользователь недоступен');
     }
     const secret = challengeUser.totp_secret;
@@ -1577,16 +1508,12 @@ export class Admin {
     }
     const totpStep = secret === null ? null : findTotpStep(secret, raw.code, nowMs);
     // Шаг «занимается» до выдачи сессии: повторный код в том же окне не пройдёт.
-    const totpValid = totpStep !== null && this.#claimTotpStep(challengeUser.id, totpStep);
+    const totpValid = totpStep !== null && this.#mfa.claimTotpStep(challengeUser.id, totpStep);
     const recoveryValid =
       !totpValid &&
-      this.#consumeRecoveryCode(raw.code, new Date(nowMs).toISOString(), challengeUser.id);
+      this.#mfa.consumeRecoveryCode(raw.code, new Date(nowMs).toISOString(), challengeUser.id);
     if (!totpValid && !recoveryValid) {
-      this.#db
-        .prepare(
-          'UPDATE _angarika_admin_mfa_challenges SET attempts = attempts + 1 WHERE token_hash = ?',
-        )
-        .run(tokenHash);
+      this.#mfa.incrementAttempts(tokenHash);
       await this.#recordRateFailure(attemptKey);
       await this.#recordRateFailure(ipKey);
       this.#auditBestEffort(
@@ -1600,9 +1527,7 @@ export class Admin {
       return this.#error(ctx, 'invalid_credentials', 'Неверный код подтверждения');
     }
 
-    this.#db
-      .prepare('DELETE FROM _angarika_admin_mfa_challenges WHERE token_hash = ?')
-      .run(tokenHash);
+    this.#mfa.delete(tokenHash);
     this.#auditBestEffort(
       auditNow,
       challengeUser.id,
