@@ -5,19 +5,22 @@
 
 [English](./README.md) | **Русский**
 
-Открытый TypeScript-фреймворк для бэкенда, построенный вокруг явных
-контрактов: схемы на роутах, генерация валидации и порты для всего, что
-касается внешнего мира — хранилищ, очередей, почты, WebSocket.
+Открытый TypeScript-фреймворк для **контракт-first API и fullstack-приложений**.
+Опишите маршрут один раз — и получите валидацию, OpenAPI, типизированный
+клиент и MCP-сервер из одного IR. Ядро остаётся без runtime-зависимостей;
+валидация работает через Standard Schema, а UI, рендеринг, админка и данные —
+необязательные слои на явных портах.
 
 Сайт: **https://angarika.ru** · Демо: **https://demo.angarika.ru** ·
 Репозиторий: **https://github.com/perelyaev/angarika**
 
-Канонический план экосистемы и фреймворка: [ROADMAP.md](./ROADMAP.md)
+Новичок? Начните с [быстрого старта](./docs/quick-start.en.md) или
+[документации](https://angarika.ru/docs).
 
 Публичные точки входа: [docs/api-reference.md](./docs/api-reference.md) ·
 гарантии адаптеров: [docs/adapter-matrix.md](./docs/adapter-matrix.md)
-Материалы для внешнего ревью: [docs/reviews](./docs/reviews/README.md)
-Переход с 2.x: [docs/migration-3.0.md](./docs/migration-3.0.md)
+Гиды по миграции: [docs/migration-3.0.md](./docs/migration-3.0.md) ·
+[docs/migration-4.0.md](./docs/migration-4.0.md)
 
 ![Контактная форма Angarika: валидация по схеме, письмо через SmtpMail](docs/assets/demo.png)
 
@@ -27,6 +30,9 @@
   один раз — получите валидацию, OpenAPI, типизированный клиент и MCP-сервер
   из одного IR. Зависимости есть только у необязательных пакетов (render:
   `marked`/`highlight.js`, CLI: `tsx`).
+- **Fullstack без привязки к UI.** Серверный рендеринг, страницы, блоки/острова
+  и готовая админка — необязательные официальные пакеты, а не требования ядра.
+  Начните с API и добавьте только те слои, которые нужны приложению.
 - **Порты, а не фреймворки.** `StoragePort`, `QueuePort`, `BrokerPort`,
   `ValidatorPort` — замените память на SQLite или принесите свой адаптер, не
   трогая код приложения.

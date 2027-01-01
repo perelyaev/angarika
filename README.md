@@ -5,21 +5,22 @@
 
 **English** | [Русский](./README.ru.md)
 
-An open TypeScript backend framework built around explicit contracts:
-schema-first routes, generated validation, and ports for everything that
-touches the outside world — storage, queues, mail, WebSockets.
+An open-source TypeScript framework for **contract-first APIs and full-stack web
+apps**. Describe a route once and get validation, OpenAPI, a typed client and an
+MCP server from the same IR. The core stays dependency-free; validation speaks
+Standard Schema, while UI, rendering, admin and data are optional layers
+connected through explicit ports.
 
 Website: **https://angarika.ru** · Demo: **https://demo.angarika.ru** ·
 Repository: **https://github.com/perelyaev/angarika**
 
-Canonical ecosystem and framework plan (Russian): [ROADMAP.md](./ROADMAP.md)
-
-New here? [English quick start](./docs/quick-start.en.md).
+New here? Start with the [English quick start](./docs/quick-start.en.md) or the
+[documentation](https://angarika.ru/docs).
 
 Public API entry points: [docs/api-reference.md](./docs/api-reference.md) ·
 adapter guarantees: [docs/adapter-matrix.md](./docs/adapter-matrix.md)
-External review dossiers: [docs/reviews](./docs/reviews/README.md)
-Migration from 2.x: [docs/migration-3.0.md](./docs/migration-3.0.md)
+Migration guides: [docs/migration-3.0.md](./docs/migration-3.0.md) ·
+[docs/migration-4.0.md](./docs/migration-4.0.md)
 
 ![Angarika contact form: schema validation, email via SmtpMail](docs/assets/demo.png)
 
@@ -29,6 +30,9 @@ Migration from 2.x: [docs/migration-3.0.md](./docs/migration-3.0.md)
   validation, OpenAPI, a typed client, and an MCP server from the same IR. The
   core and transports have no runtime dependencies; optional packages declare
   theirs (render: `marked`/`highlight.js`, CLI: `tsx`).
+- **Full-stack without a UI lock-in.** Server rendering, pages, blocks/islands
+  and a ready admin are optional official packages, not requirements of the
+  core. Start with an API, add only the layers your application needs.
 - **Ports, not frameworks.** `StoragePort`, `QueuePort`, `BrokerPort`,
   `ValidatorPort` — swap memory for SQLite, or bring your own adapter, without
   touching application code.
