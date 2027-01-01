@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/require-await, @typescript-eslint/no-unnecessary-type-conversion -- Синхронный адаптер возвращает Promise по async-контракту порта. */
 import type { JsonValue } from '../outbox/outbox.js';
 
 export interface AuditEventInput {

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/require-await, @typescript-eslint/no-unnecessary-type-conversion -- Синхронный адаптер возвращает Promise по async-контракту порта. */
 import type { DatabaseSync } from 'node:sqlite';
 import type {
   CredentialRecord,
@@ -73,7 +74,7 @@ export class SqliteUserStore implements UserStorePort {
         input.id,
         input.username,
         input.passwordHash,
-        input.role,
+        input.role ?? 'viewer',
         input.createdAt,
         input.createdBy,
       );

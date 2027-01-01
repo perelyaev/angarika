@@ -7,6 +7,7 @@ import type {
   UserStorePort,
 } from '@angarika/db';
 import type { PostgresQueryable } from './storage.js';
+import { pgNumber, pgRequiredString, pgString } from './pg-values.js';
 
 export interface PostgresUserStoreOptions {
   readonly table?: string;
@@ -70,7 +71,14 @@ export class PostgresUserStore implements UserStorePort {
       `INSERT INTO ${this.#table}
         (id, username, password_hash, role, totp_secret, totp_enabled_at, disabled_at, created_at, created_by)
        VALUES ($1, $2, $3, $4, NULL, NULL, NULL, $5, $6)`,
-      [input.id, input.username, input.passwordHash, input.role, input.createdAt, input.createdBy],
+      [
+        input.id,
+        input.username,
+        input.passwordHash,
+        input.role ?? 'viewer',
+        input.createdAt,
+        input.createdBy,
+      ],
     );
   }
 
@@ -146,10 +154,10 @@ export class PostgresCredentialStore implements CredentialStorePort {
     const row = result.rows[0];
     if (row === undefined) return undefined;
     return {
-      userId: String(row.id),
-      passwordHash: String(row.password_hash),
-      totpSecret: row.totp_secret === null ? null : String(row.totp_secret),
-      totpEnabledAt: row.totp_enabled_at === null ? null : Number(row.totp_enabled_at),
+      userId: pgRequiredString(row.id),
+      passwordHash: pgRequiredString(row.password_hash),
+      totpSecret: pgString(row.totp_secret),
+      totpEnabledAt: row.totp_enabled_at === null ? null : pgNumber(row.totp_enabled_at),
     };
   }
 
@@ -176,14 +184,14 @@ export class PostgresCredentialStore implements CredentialStorePort {
 
 function rowToUser(row: Record<string, unknown>): UserRecord {
   return {
-    id: String(row.id),
-    username: String(row.username),
-    passwordHash: String(row.password_hash),
+    id: pgRequiredString(row.id),
+    username: pgRequiredString(row.username),
+    passwordHash: pgRequiredString(row.password_hash),
     role: row.role === 'owner' || row.role === 'editor' ? row.role : 'viewer',
-    totpSecret: row.totp_secret === null ? null : String(row.totp_secret),
-    totpEnabledAt: row.totp_enabled_at === null ? null : Number(row.totp_enabled_at),
-    disabledAt: row.disabled_at === null ? null : Number(row.disabled_at),
-    createdAt: Number(row.created_at),
-    createdBy: String(row.created_by),
+    totpSecret: pgString(row.totp_secret),
+    totpEnabledAt: row.totp_enabled_at === null ? null : pgNumber(row.totp_enabled_at),
+    disabledAt: row.disabled_at === null ? null : pgNumber(row.disabled_at),
+    createdAt: pgNumber(row.created_at),
+    createdBy: pgRequiredString(row.created_by),
   };
 }

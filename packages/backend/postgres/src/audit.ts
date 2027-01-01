@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/restrict-template-expressions -- Номер плейсхолдера строится из длины массива параметров. */
 import type {
   AuditEvent,
   AuditEventInput,
@@ -9,6 +10,7 @@ import type {
   JsonValue,
 } from '@angarika/db';
 import type { PostgresQueryable } from './storage.js';
+import { pgNumber, pgRequiredString, pgString } from './pg-values.js';
 
 export interface PostgresAuditStoreOptions {
   readonly table?: string;
@@ -174,22 +176,19 @@ export async function createPostgresAuditStore(
 }
 
 function rowToEvent(row: Record<string, unknown>): AuditEvent {
+  const actorUsername = pgString(row.actor_username);
+  const errorCode = pgString(row.error_code);
+  const detailsJson = pgString(row.details_json);
   return {
-    id: Number(row.id),
-    at: Number(row.at),
-    actorId: String(row.actor_id),
-    ...(row.actor_username === null || row.actor_username === undefined
-      ? {}
-      : { actorUsername: String(row.actor_username) }),
-    commandId: String(row.command_id),
-    requestId: String(row.request_id),
+    id: pgNumber(row.id),
+    at: pgNumber(row.at),
+    actorId: pgRequiredString(row.actor_id),
+    ...(actorUsername === null ? {} : { actorUsername }),
+    commandId: pgRequiredString(row.command_id),
+    requestId: pgRequiredString(row.request_id),
     result: row.result === 'error' ? 'error' : 'ok',
-    ...(row.error_code === null || row.error_code === undefined
-      ? {}
-      : { errorCode: String(row.error_code) }),
-    ...(row.details_json === null || row.details_json === undefined
-      ? {}
-      : { details: JSON.parse(String(row.details_json)) as JsonValue }),
+    ...(errorCode === null ? {} : { errorCode }),
+    ...(detailsJson === null ? {} : { details: JSON.parse(detailsJson) as JsonValue }),
   };
 }
 

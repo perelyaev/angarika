@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/require-await, @typescript-eslint/no-unnecessary-type-conversion -- Синхронный адаптер возвращает Promise по async-контракту порта. */
 export type UserRole = 'owner' | 'editor' | 'viewer';
 
 export interface UserRecord {
@@ -16,7 +17,7 @@ export interface UserInsert {
   readonly id: string;
   readonly username: string;
   readonly passwordHash: string;
-  readonly role: UserRole;
+  readonly role?: UserRole;
   readonly createdAt: number;
   readonly createdBy: string;
 }

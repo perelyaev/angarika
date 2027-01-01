@@ -5,6 +5,7 @@ import type {
   SessionSummaryRecord,
 } from '@angarika/db';
 import type { PostgresQueryable } from './storage.js';
+import { pgNumber, pgRequiredString, pgString } from './pg-values.js';
 
 export interface PostgresSessionStoreOptions {
   readonly table?: string;
@@ -86,14 +87,14 @@ export class PostgresSessionStore implements SessionStorePort {
     return {
       kind: 'valid',
       record: {
-        tokenHash: String(row.token_hash),
-        id: String(row.id),
-        actorId: String(row.actor_id),
-        csrfToken: String(row.csrf_token),
-        createdAt: Number(row.created_at),
-        expiresAt: Number(row.expires_at),
-        ip: row.ip === null ? null : String(row.ip),
-        userAgent: row.user_agent === null ? null : String(row.user_agent),
+        tokenHash: pgRequiredString(row.token_hash),
+        id: pgRequiredString(row.id),
+        actorId: pgRequiredString(row.actor_id),
+        csrfToken: pgRequiredString(row.csrf_token),
+        createdAt: pgNumber(row.created_at),
+        expiresAt: pgNumber(row.expires_at),
+        ip: pgString(row.ip),
+        userAgent: pgString(row.user_agent),
       },
     };
   }
@@ -122,12 +123,14 @@ export class PostgresSessionStore implements SessionStorePort {
       [now, actorId ?? null],
     );
     return result.rows.map((row) => ({
-      id: String(row.id),
-      createdAt: Number(row.created_at),
-      expiresAt: Number(row.expires_at),
-      ip: row.ip === null ? null : String(row.ip),
-      userAgent: row.user_agent === null ? null : String(row.user_agent),
-      ...(currentSessionId === undefined ? {} : { current: String(row.id) === currentSessionId }),
+      id: pgRequiredString(row.id),
+      createdAt: pgNumber(row.created_at),
+      expiresAt: pgNumber(row.expires_at),
+      ip: pgString(row.ip),
+      userAgent: pgString(row.user_agent),
+      ...(currentSessionId === undefined
+        ? {}
+        : { current: pgRequiredString(row.id) === currentSessionId }),
     }));
   }
 
