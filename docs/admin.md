@@ -444,14 +444,30 @@ curl -fsS http://127.0.0.1:3003/api/system   # health после восстан�
 которые возвращают значение или Promise (`MaybePromise`), и `await`-ят их:
 так подключаются будущие async-порты без немедленной замены хранилищ.
 
-Текущие SQLite-хранилища (`AdminUserStore`, `AdminAuditStore`,
-`AdminSessionStore`, `AdminMfaStore`) пока синхронны, поэтому `createAdmin` и
+Встроенные SQLite-хранилища (`AdminUserStore`, `AdminAuditStore`,
+`AdminSessionStore`, `AdminMfaStore`) синхронны, поэтому `createAdmin` и
 `Admin.close()` остаются синхронными: bootstrap владельца и стартовая очистка
-аудита выполняются в конструкторе, пока хранилища синхронны. Для будущих
-async-портов готовность инициализации хранится в `#ready` и ожидается каждым
-публичным методом. Следующий этап — заменить синхронные SQLite-хранилища на
-async-порты Session/Audit/User/Credential/Media и добавить в `AdminOptions`
-выбор адаптера (PostgreSQL). См. `docs/design/admin-refactor-plan.md`.
+аудита выполняются в конструкторе. Готовность инициализации хранится в
+`#ready` и ожидается каждым публичным методом — это нужно для внешних
+асинхронных хранилищ.
+
+### Внешнее хранилище
+
+`AdminOptions.storage` принимает `AdminStoragePort` — набор портов
+`users`/`sessions`/`audit`/`mfa`, структурно совместимый с адаптерами
+`@angarika/db`. С ним `Admin` не открывает SQLite, а `close()` не закрывает
+чужие соединения. Для составных операций есть `AdminOptions.transaction`
+(`AdminTransactionPort`); без него используется SQLite `BEGIN IMMEDIATE`, а
+для внешнего хранилища — прямая передача управления.
+
+Так подключается PostgreSQL-профиль: `@angarika/postgres` даёт адаптеры
+сессий, аудита и пользователей, `UnitOfWork` — транзакционную границу.
+Готовый пример обвязки — `packages/backend/admin/src/feature/external-storage.test.ts`.
+
+Остаток перевода на PostgreSQL: адаптер пользователей должен отдавать
+`AdminUsersPort` (включая `replaceTotpSecretIfUnchanged`), а MFA-челленджи
+нужно хранить в таблице PostgreSQL — готового адаптера MFA пока нет.
+См. `docs/design/admin-refactor-plan.md`.
 
 ## Границы этапа
 

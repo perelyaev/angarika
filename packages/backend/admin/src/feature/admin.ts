@@ -1,7 +1,16 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { createMemoryRateLimit, type Context, type RateLimitPort } from '@angarika/core';
-import type { AdminIdempotencyPort, AdminOutboxPort } from './ports.js';
+import type {
+  AdminAuditPort,
+  AdminIdempotencyPort,
+  AdminMfaPort,
+  AdminOutboxPort,
+  AdminSessionsPort,
+  AdminStoragePort,
+  AdminTransactionPort,
+  AdminUsersPort,
+} from './ports.js';
 import {
   ADMIN_API_VERSION,
   ADMIN_CSRF_HEADER,
@@ -110,6 +119,17 @@ export interface AdminOptions {
   readonly idempotency?: AdminIdempotencyPort;
   /** TTL записи идемпотентности; по умолчанию 24 часа. */
   readonly idempotencyTtlMs?: number;
+  /**
+   * Внешний набор хранилищ вместо встроенного SQLite: PostgreSQL, memory или
+   * собственный адаптер. При передаче `databasePath` игнорируется, а `close()`
+   * не закрывает чужие соединения.
+   */
+  readonly storage?: AdminStoragePort;
+  /**
+   * Транзакционная граница для составных операций. По умолчанию — SQLite
+   * `BEGIN IMMEDIATE`; для внешнего хранилища передайте свой UnitOfWork.
+   */
+  readonly transaction?: AdminTransactionPort;
 }
 
 const DEFAULT_OWNER_ID = 'owner';
@@ -176,7 +196,9 @@ type ResponseHeader = readonly [string, string];
  * поэтому позже можно добавить других акторов без переделки контракта.
  */
 export class Admin {
-  readonly #db: DatabaseSync;
+  readonly #db: DatabaseSync | undefined;
+  readonly #storage: AdminStoragePort;
+  readonly #transactionPort: AdminTransactionPort;
   readonly #now: () => Date;
   readonly #onError: ((error: unknown, requestId: string) => void) | undefined;
   readonly #ownerId: string;
@@ -194,10 +216,10 @@ export class Admin {
   readonly #startedMs: number;
   readonly #declarations = new AdminDeclarations({ maxPasswordLength: MAX_PASSWORD_LENGTH });
   readonly #rateLimiter: RateLimitPort;
-  readonly #auditStore: AdminAuditStore;
-  readonly #sessions: AdminSessionStore;
-  readonly #mfa: AdminMfaStore;
-  readonly #users: AdminUserStore;
+  readonly #auditStore: AdminAuditStore | AdminAuditPort;
+  readonly #sessions: AdminSessionStore | AdminSessionsPort;
+  readonly #mfa: AdminMfaStore | AdminMfaPort;
+  readonly #users: AdminUserStore | AdminUsersPort;
   readonly #executor: AdminCommandExecutor;
   readonly #resourceExecutor: AdminResourceExecutor;
   readonly #auth: AdminAuthService;
@@ -342,28 +364,51 @@ export class Admin {
     this.#startedMs = now.getTime();
     this.#startedAt = now.toISOString();
 
-    this.#db = openAdminDatabase({
-      databasePath: options.databasePath ?? ':memory:',
-      busyTimeoutMs,
-      ownerId: this.#ownerId,
-      ownerUsername: this.#ownerUsername,
-    });
-    this.#users = new AdminUserStore(this.#db);
-    this.#auditStore = new AdminAuditStore({
-      db: this.#db,
-      ...(auditRetention === undefined ? {} : { retention: auditRetention }),
-      now: () => this.#now(),
-    });
-    this.#sessions = new AdminSessionStore({
-      db: this.#db,
-      secureCookies: options.secureCookies !== false,
-      sessionTtlMs,
-      now: () => this.#now(),
-    });
-    this.#mfa = new AdminMfaStore({
-      db: this.#db,
-      now: () => this.#now(),
-    });
+    if (options.storage !== undefined) {
+      // Внешнее хранилище: SQLite не открываем и чужие соединения не закрываем.
+      this.#db = undefined;
+      this.#storage = options.storage;
+      this.#users = options.storage.users;
+      this.#auditStore = options.storage.audit;
+      this.#sessions = options.storage.sessions;
+      this.#mfa = options.storage.mfa;
+      this.#transactionPort = options.transaction ?? {
+        run: (work) => work(),
+      };
+    } else {
+      const db = openAdminDatabase({
+        databasePath: options.databasePath ?? ':memory:',
+        busyTimeoutMs,
+        ownerId: this.#ownerId,
+        ownerUsername: this.#ownerUsername,
+      });
+      this.#db = db;
+      this.#users = new AdminUserStore(db);
+      this.#auditStore = new AdminAuditStore({
+        db,
+        ...(auditRetention === undefined ? {} : { retention: auditRetention }),
+        now: () => this.#now(),
+      });
+      this.#sessions = new AdminSessionStore({
+        db,
+        secureCookies: options.secureCookies !== false,
+        sessionTtlMs,
+        now: () => this.#now(),
+      });
+      this.#mfa = new AdminMfaStore({
+        db,
+        now: () => this.#now(),
+      });
+      this.#storage = {
+        users: this.#users,
+        sessions: this.#sessions,
+        audit: this.#auditStore,
+        mfa: this.#mfa,
+      };
+      this.#transactionPort = options.transaction ?? {
+        run: (work) => this.#sqliteTransaction(work),
+      };
+    }
     this.#auth = new AdminAuthService({
       ownerUsername: this.#ownerUsername,
       rateMaxAttempts: this.#rateMaxAttempts,
@@ -468,13 +513,20 @@ export class Admin {
   ): Promise<AdminAuditPage> {
     this.#assertOpen();
     await this.#ready;
-    return this.#auditStore.list(options);
+    return (await this.#auditStore.list(options)) as AdminAuditPage;
   }
 
   close(): void {
     if (this.#closed) return;
     this.#closed = true;
-    this.#db.close();
+    if (this.#db !== undefined) {
+      this.#db.close();
+      return;
+    }
+    // Внешнее хранилище закрывает владелец; ошибка закрытия не должна
+    // всплывать из синхронного close().
+    const closing = this.#storage.close?.();
+    if (closing !== undefined) void Promise.resolve(closing).catch(() => undefined);
   }
 
   /** Активные сессии пользователя, новые первыми; `current` — сессия запроса. */
@@ -484,7 +536,7 @@ export class Admin {
   ): Promise<readonly AdminSessionSummary[]> {
     this.#assertOpen();
     await this.#ready;
-    return this.#sessions.list(actorId, currentSessionId);
+    return (await this.#sessions.list(actorId, currentSessionId)) as readonly AdminSessionSummary[];
   }
 
   /**
@@ -531,7 +583,7 @@ export class Admin {
     this.#assertOpen();
     await this.#ready;
     const rows = await this.#users.list();
-    return rows.map((row) => this.#users.summary(row));
+    return rows.map((row) => this.#userSummary(row));
   }
 
   /** Создаёт пользователя с ролью; пароль сразу хешируется. */
@@ -577,7 +629,7 @@ export class Admin {
       createdAt: this.#now().toISOString(),
       createdBy: actorId,
     });
-    return this.#users.summary(await this.#requireUser(id));
+    return this.#userSummary(await this.#requireUser(id));
   }
 
   /** Меняет роль; последнего владельца разжаловать нельзя. */
@@ -600,7 +652,7 @@ export class Admin {
       throw new AdminCommandError('conflict', 'Нельзя понизить себя: вы последний владелец');
     }
     await this.#users.updateRole(user.id, input.role);
-    return this.#users.summary(await this.#requireUser(user.id));
+    return this.#userSummary(await this.#requireUser(user.id));
   }
 
   /** Включает и выключает пользователя; выключение сразу гасит его сессии. */
@@ -622,7 +674,7 @@ export class Admin {
       await this.#sessions.revokeAll(user.id);
     }
     await this.#deleteMfaChallenges(user.id);
-    return this.#users.summary(await this.#requireUser(user.id));
+    return this.#userSummary(await this.#requireUser(user.id));
   }
 
   /** Сбрасывает пароль другого пользователя и завершает его сессии. */
@@ -701,7 +753,7 @@ export class Admin {
   ): Promise<number> {
     this.#assertOpen();
     await this.#ready;
-    return this.#auditStore.prune(options);
+    return await this.#auditStore.prune(options);
   }
 
   /** Выгрузка аудита по фильтрам, по возрастанию id; лимит до 5000 записей. */
@@ -717,7 +769,7 @@ export class Admin {
   ): Promise<readonly AdminAuditEvent[]> {
     this.#assertOpen();
     await this.#ready;
-    return this.#auditStore.export(options);
+    return (await this.#auditStore.export(options)) as readonly AdminAuditEvent[];
   }
 
   #checkNewPassword(newPassword: string, currentPassword: string): string | null {
@@ -824,17 +876,24 @@ export class Admin {
   }
 
   async #transaction<T>(work: () => MaybePromise<T>): Promise<T> {
-    this.#db.exec('BEGIN IMMEDIATE');
+    if (this.#db === undefined) return await this.#transactionPort.run(async () => await work());
+    return await this.#sqliteTransaction(work);
+  }
+
+  async #sqliteTransaction<T>(work: () => MaybePromise<T>): Promise<T> {
+    const db = this.#db;
+    if (db === undefined) return await work();
+    db.exec('BEGIN IMMEDIATE');
     try {
       const result = work();
       // Синхронная работа фиксируется без лишнего yield: пока SQLite остаётся
       // синхронным, между BEGIN и COMMIT не может вклиниться другой запрос.
       const value = isPromiseLike(result) ? await result : result;
-      this.#db.exec('COMMIT');
+      db.exec('COMMIT');
       return value;
     } catch (error) {
       try {
-        this.#db.exec('ROLLBACK');
+        db.exec('ROLLBACK');
       } catch {
         // Исходная ошибка важнее повторного ROLLBACK.
       }
@@ -855,7 +914,7 @@ export class Admin {
       void ready.catch(() => undefined);
       return ready;
     } catch (error) {
-      this.#db.close();
+      this.#db?.close();
       throw error;
     }
   }
@@ -1065,16 +1124,46 @@ export class Admin {
     );
   }
 
+  /** Сводка пользователя: одинаково для SQLite-хранилища и внешнего порта. */
+  #userSummary(row: {
+    readonly id: string;
+    readonly username: string;
+    readonly role: string;
+    readonly disabled_at: string | null;
+    readonly created_at: string;
+    readonly created_by: string;
+    readonly totp_enabled_at: string | null;
+  }): AdminUserSummary {
+    return {
+      id: row.id,
+      username: row.username,
+      role: isAdminRole(row.role) ? row.role : 'viewer',
+      disabled: row.disabled_at !== null,
+      createdAt: row.created_at,
+      createdBy: row.created_by,
+      mfaEnabled: row.totp_enabled_at !== null,
+    };
+  }
+
   async #lookupSession(ctx: Context): Promise<SessionLookup> {
     const lookup = await this.#sessions.lookupFromCookieHeader(ctx.header('cookie'));
-    if (lookup.kind !== 'valid') return lookup;
-    const user = await this.#readUser(lookup.actorId);
+    if (lookup.kind !== 'valid') return lookup as SessionLookup;
+    const actorId = lookup.actorId ?? '';
+    const tokenHash = lookup.tokenHash ?? '';
+    const user = await this.#readUser(actorId);
     if (user?.disabled_at !== null) {
       // Отключённый пользователь теряет доступ немедленно.
-      await this.#sessions.delete(lookup.tokenHash);
+      await this.#sessions.delete(tokenHash);
       return { kind: 'invalid' };
     }
-    return lookup;
+    return {
+      kind: 'valid',
+      actorId,
+      csrfToken: lookup.csrfToken ?? '',
+      expiresAt: lookup.expiresAt ?? '',
+      tokenHash,
+      sessionId: lookup.sessionId ?? '',
+    };
   }
 
   #isAllowedOrigin(ctx: Context): boolean {
