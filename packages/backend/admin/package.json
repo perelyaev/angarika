@@ -1,6 +1,6 @@
 {
   "name": "@angarika/admin",
-  "version": "3.40.0",
+  "version": "4.0.0",
   "private": false,
   "description": "Admin API Angarika: браузерный контракт, серверная feature, сессии, команды, манифест и аудит",
   "license": "MIT",

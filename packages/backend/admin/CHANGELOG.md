@@ -1,5 +1,35 @@
 # @angarika/admin
 
+## 4.0.0
+
+### Major Changes
+
+- 5315949: Публичный API `Admin` переведён на async. `listAudit`, `listSessions`,
+  `revokeSession`, `revokeAllSessions`, `listUsers`, `setUserRole`,
+  `setUserDisabled`, `mfaStatus`, `startMfaEnrollment`, `confirmMfaEnrollment`,
+  `pruneAudit` и `exportAudit` теперь возвращают Promise (как и ранее async
+  `changePassword`, `createUser`, `resetUserPassword`, `disableMfa`). Обработчики
+  `handleSession`, `handleManifest`, `handleSystem` и `handleLogout` тоже async.
+
+  Сервисы `AdminAuthService`, `AdminSecurityService` и `AdminCommandExecutor`
+  принимают зависимости, возвращающие значение или Promise (`MaybePromise`), и
+  `await`-ят их — это готовит runtime к async-портам и PostgreSQL. Текущие
+  SQLite-хранилища остаются синхронными, поэтому `createAdmin` и `Admin.close()`
+  по-прежнему синхронны: bootstrap владельца и стартовая очистка аудита
+  выполняются в конструкторе, а для будущих async-портов готовность инициализации
+  (`#ready`) ожидается каждым публичным методом.
+
+  Потребителям нужно `await`-ить публичные методы `Admin`; семантика, ошибки и
+  типы результатов не меняются.
+
+### Minor Changes
+
+- 5c44176: `AdminOptions.storage` и `AdminOptions.transaction` принимают внешний набор
+  портов (`AdminStoragePort`: users/sessions/audit/mfa) и транзакционную
+  границу. С ними `Admin` работает без встроенного SQLite — так подключается
+  PostgreSQL-профиль через `@angarika/postgres`. Без `storage` поведение
+  прежнее: SQLite открывается из `databasePath`.
+
 ## 3.40.0
 
 ### Minor Changes
