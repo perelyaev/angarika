@@ -406,6 +406,23 @@ curl -fsS http://127.0.0.1:3003/api/system   # health после восстан�
 читаются. Пароль/секреты — только через окружение или secret provider; пароль
 в исходниках и `.env` с открытым значением — антипаттерн.
 
+## Архитектура runtime
+
+`Admin` — тонкий фасад. Ответственности вынесены в сервисы:
+
+- `AdminDeclarations` — команды, панели, ресурсы, capabilities и манифест;
+- `AdminCommandExecutor` / `AdminResourceExecutor` — HTTP-выполнение команд и
+  список ресурсов;
+- `AdminAuthService` — вход, MFA-челлендж и выход;
+- `AdminSecurityService` — смена пароля и управление 2FA;
+- `AdminUserStore`, `AdminAuditStore`, `AdminSessionStore`, `AdminMfaStore` —
+  доступ к данным.
+
+Команды поддерживают `idempotency-key` и outbox через структурные порты,
+совместимые с `@angarika/db` (memory/SQLite/PostgreSQL-адаптеры). Runtime
+admin по-прежнему использует SQLite; общий порт-слой Session/Audit/User и
+PostgreSQL-профиль admin — следующий этап `admin-refactor-plan.md`.
+
 ## Границы этапа
 
 Сейчас есть контракт, серверная feature, сессии, команды, манифест, аудит с
