@@ -357,7 +357,13 @@ export function mountClientNavigation(
           ? document.startViewTransition.bind(document)
           : undefined;
       if (transition !== undefined) {
-        await transition(commit).finished;
+        try {
+          await transition(commit).finished;
+        } catch (error) {
+          // Новый переход отменяет предыдущий: его AbortError — не сбой.
+          if ((error as { readonly name?: unknown }).name === 'AbortError') return;
+          throw error;
+        }
       } else {
         commit();
       }

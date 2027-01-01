@@ -172,6 +172,42 @@ describe('клиентская навигация', () => {
     }
   });
 
+  it('игнорирует AbortError отменённого ViewTransition', async () => {
+    vi.spyOn(window, 'fetch').mockResolvedValue(
+      jsonResponse({
+        ok: true,
+        data: {
+          pathname: '/aborted',
+          html: '<main>aborted</main>',
+          title: 'Aborted',
+          document: false,
+        },
+      }),
+    );
+    const startViewTransition = vi.fn((callback: () => void) => {
+      callback();
+      return {
+        finished: Promise.reject(Object.assign(new Error('skipped'), { name: 'AbortError' })),
+      };
+    });
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      value: startViewTransition,
+    });
+
+    const navigation = mountClientNavigation();
+    try {
+      link('/aborted').click();
+      await vi.waitFor(() => {
+        expect(startViewTransition).toHaveBeenCalledTimes(1);
+        expect(window.location.pathname).toBe('/aborted');
+      });
+    } finally {
+      navigation.destroy();
+      Reflect.deleteProperty(document, 'startViewTransition');
+    }
+  });
+
   it('шлёт navigate-start и navigate-end', async () => {
     vi.spyOn(window, 'fetch').mockResolvedValue(
       jsonResponse({

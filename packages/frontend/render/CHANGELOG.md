@@ -1,5 +1,13 @@
 # @angarika/render
 
+## 4.26.3
+
+### Patch Changes
+
+- Клиентская навигация больше не роняет страницу при быстрых переходах:
+  `AbortError` отменённого `ViewTransition` (новый переход отменил предыдущий)
+  считается штатным и не попадает в unhandled rejection.
+
 ## 4.26.2
 
 ### Patch Changes
