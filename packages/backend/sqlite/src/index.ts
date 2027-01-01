@@ -16,3 +16,9 @@ export {
   createMigrationStore,
   type SqliteMigrationStoreOptions,
 } from './migration-store.js';
+export { SqliteOutbox, createSqliteOutbox, type SqliteOutboxOptions } from './outbox.js';
+export {
+  SqliteIdempotencyStore,
+  createSqliteIdempotencyStore,
+  type SqliteIdempotencyOptions,
+} from './idempotency.js';

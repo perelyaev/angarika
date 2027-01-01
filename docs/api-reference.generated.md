@@ -151,7 +151,7 @@
 
 | Подпуть | Runtime | Типы |
 | --- | --- | --- |
-| `.` | `CannotRequeueError`, `DlqNotFoundError`, `MIGRATIONS_TABLE`, `SqliteMigrationStore`, `SqliteQueue`, `SqliteStorage`, `createMigrationStore`, `createQueue`, `createStorage` | `DeadLetter`, `DeadLetterListOptions`, `DeadLetterPage`, `SqliteMigrationStoreOptions`, `SqliteQueueOptions`, `SqliteQueueStats`, `SqliteStorageOptions` |
+| `.` | `CannotRequeueError`, `DlqNotFoundError`, `MIGRATIONS_TABLE`, `SqliteIdempotencyStore`, `SqliteMigrationStore`, `SqliteOutbox`, `SqliteQueue`, `SqliteStorage`, `createMigrationStore`, `createQueue`, `createSqliteIdempotencyStore`, `createSqliteOutbox`, `createStorage` | `DeadLetter`, `DeadLetterListOptions`, `DeadLetterPage`, `SqliteIdempotencyOptions`, `SqliteMigrationStoreOptions`, `SqliteOutboxOptions`, `SqliteQueueOptions`, `SqliteQueueStats`, `SqliteStorageOptions` |
 
 ## @angarika/testing
 
