@@ -1,11 +1,10 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { isIP } from 'node:net';
 import { createMemoryRateLimit, type Context, type RateLimitPort } from '@angarika/core';
 import {
   ADMIN_API_VERSION,
   ADMIN_CSRF_HEADER,
-  ADMIN_SESSION_COOKIE,
   VERSION as ADMIN_VERSION,
   type AdminActor,
   type AdminAuditDetails,
@@ -57,6 +56,8 @@ import {
 import { openAdminDatabase } from './storage.js';
 import { AdminAuditStore } from './audit.js';
 import { isPlainRecord } from './records.js';
+import { AdminSessionStore, type SessionLookup } from './sessions.js';
+import { hashToken } from './tokens.js';
 
 export interface AdminLoginRateLimitOptions {
   /** Неудачных попыток на IP в окне; по умолчанию 10. */
@@ -136,25 +137,6 @@ export interface AdminOptions {
   readonly auditRetention?: AdminAuditRetentionOptions;
 }
 
-interface SessionRow {
-  readonly id_hash: string;
-  readonly id: string | null;
-  readonly actor_id: string;
-  readonly csrf_token: string;
-  readonly created_at: string;
-  readonly expires_at: string;
-  readonly ip: string | null;
-  readonly user_agent: string | null;
-}
-
-interface SessionSummaryRow {
-  readonly id: string | null;
-  readonly created_at: string;
-  readonly expires_at: string;
-  readonly ip: string | null;
-  readonly user_agent: string | null;
-}
-
 interface CredentialRow {
   readonly password_hash: string;
   readonly totp_secret: string | null;
@@ -177,19 +159,6 @@ interface MfaChallengeRow {
   readonly expires_at: string;
   readonly attempts: number;
 }
-
-type SessionLookup =
-  | { readonly kind: 'none' }
-  | { readonly kind: 'invalid' }
-  | { readonly kind: 'expired' }
-  | {
-      readonly kind: 'valid';
-      readonly actorId: string;
-      readonly csrfToken: string;
-      readonly expiresAt: string;
-      readonly tokenHash: string;
-      readonly sessionId: string;
-    };
 
 /** Ключ лимитера: IPv6 агрегируется до /64, иначе ротация адресов растит Map. */
 function rateIpKey(ip: string): string {
@@ -329,8 +298,6 @@ export class Admin {
   readonly #ownerId: string;
   readonly #ownerUsername: string;
   readonly #allowedOrigins: ReadonlySet<string>;
-  readonly #secureCookies: boolean;
-  readonly #sessionTtlMs: number;
   readonly #passwordMinLength: number;
   readonly #totpKey: Buffer | undefined;
   readonly #rateMaxAttempts: number;
@@ -346,12 +313,8 @@ export class Admin {
   readonly #resources = new Map<string, AdminResourceDefinition>();
   readonly #rateLimiter: RateLimitPort;
   readonly #auditStore: AdminAuditStore;
+  readonly #sessions: AdminSessionStore;
   #closed = false;
-
-  readonly #stmtSessionGet: ReturnType<DatabaseSync['prepare']>;
-  readonly #stmtSessionInsert: ReturnType<DatabaseSync['prepare']>;
-  readonly #stmtSessionDelete: ReturnType<DatabaseSync['prepare']>;
-  readonly #stmtSessionDeleteExpired: ReturnType<DatabaseSync['prepare']>;
 
   constructor(options: AdminOptions) {
     if (options.passwordHash !== undefined && !isAdminPasswordHash(options.passwordHash)) {
@@ -434,8 +397,6 @@ export class Admin {
     this.#ownerId = ownerId;
     this.#ownerUsername = ownerUsername;
     this.#allowedOrigins = allowedOrigins;
-    this.#secureCookies = options.secureCookies !== false;
-    this.#sessionTtlMs = sessionTtlMs;
     this.#passwordMinLength = passwordMinLength;
     this.#totpKey =
       options.totpSecretKey === undefined ? undefined : parseTotpKey(options.totpSecretKey);
@@ -472,6 +433,12 @@ export class Admin {
       ...(auditRetention === undefined ? {} : { retention: auditRetention }),
       now: () => this.#now(),
     });
+    this.#sessions = new AdminSessionStore({
+      db: this.#db,
+      secureCookies: options.secureCookies !== false,
+      sessionTtlMs,
+      now: () => this.#now(),
+    });
     try {
       this.#bootstrapOwner(options.passwordHash);
       if (auditRetention !== undefined) this.pruneAudit();
@@ -479,21 +446,6 @@ export class Admin {
       this.#db.close();
       throw error;
     }
-    this.#stmtSessionGet = this.#db.prepare(
-      `SELECT id_hash, id, actor_id, csrf_token, created_at, expires_at, ip, user_agent
-       FROM _angarika_admin_sessions WHERE id_hash = ?`,
-    );
-    this.#stmtSessionInsert = this.#db.prepare(
-      `INSERT INTO _angarika_admin_sessions
-        (id_hash, id, actor_id, csrf_token, created_at, expires_at, ip, user_agent)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    );
-    this.#stmtSessionDelete = this.#db.prepare(
-      'DELETE FROM _angarika_admin_sessions WHERE id_hash = ?',
-    );
-    this.#stmtSessionDeleteExpired = this.#db.prepare(
-      'DELETE FROM _angarika_admin_sessions WHERE expires_at <= ?',
-    );
 
     this.registerPanel({
       kind: 'system',
@@ -779,28 +731,7 @@ export class Admin {
     currentSessionId?: string,
   ): readonly AdminSessionSummary[] {
     this.#assertOpen();
-    this.#stmtSessionDeleteExpired.run(this.#now().toISOString());
-    const rows = this.#db
-      .prepare(
-        `SELECT id, created_at, expires_at, ip, user_agent
-           FROM _angarika_admin_sessions
-          WHERE id IS NOT NULL AND (? IS NULL OR actor_id = ?)
-          ORDER BY created_at DESC`,
-      )
-      .all(actorId ?? null, actorId ?? null) as unknown as readonly SessionSummaryRow[];
-    return rows.flatMap((row) => {
-      if (row.id === null) return [];
-      return [
-        {
-          id: row.id,
-          createdAt: row.created_at,
-          expiresAt: row.expires_at,
-          current: row.id === currentSessionId,
-          ...(row.ip === null ? {} : { ip: row.ip }),
-          ...(row.user_agent === null ? {} : { userAgent: row.user_agent }),
-        },
-      ];
-    });
+    return this.#sessions.list(actorId, currentSessionId);
   }
 
   /**
@@ -809,32 +740,13 @@ export class Admin {
    */
   revokeSession(sessionId: string, actorId?: string): { readonly removed: number } {
     this.#assertOpen();
-    if (typeof sessionId !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/u.test(sessionId)) {
-      throw new AdminCommandError('invalid_input', 'Некорректный id сессии');
-    }
-    const removed = Number(
-      actorId === undefined
-        ? this.#db.prepare('DELETE FROM _angarika_admin_sessions WHERE id = ?').run(sessionId)
-            .changes
-        : this.#db
-            .prepare('DELETE FROM _angarika_admin_sessions WHERE id = ? AND actor_id = ?')
-            .run(sessionId, actorId).changes,
-    );
-    if (removed === 0) {
-      throw new AdminCommandError('not_found', 'Сессия не найдена или уже завершена');
-    }
-    return { removed };
+    return { removed: this.#sessions.revokeOne(sessionId, actorId) };
   }
 
   /** Завершает все сессии пользователя, включая текущую. */
   revokeAllSessions(actorId: string): { readonly removed: number } {
     this.#assertOpen();
-    return {
-      removed: Number(
-        this.#db.prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ?').run(actorId)
-          .changes,
-      ),
-    };
+    return { removed: this.#sessions.revokeAll(actorId) };
   }
 
   /**
@@ -1305,15 +1217,7 @@ export class Admin {
 
   /** Завершает сессии пользователя; текущую можно сохранить. */
   #revokeOtherSessions(actorId: string, sessionId?: string): number {
-    const removed = Number(
-      sessionId === undefined
-        ? this.#db.prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ?').run(actorId)
-            .changes
-        : this.#db
-            .prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ? AND id <> ?')
-            .run(actorId, sessionId).changes,
-    );
-    return removed;
+    return this.#sessions.revokeOthers(actorId, sessionId);
   }
 
   #createSession(
@@ -1321,34 +1225,22 @@ export class Admin {
     nowMs: number,
     actorId: string,
   ): { readonly session: AdminAuthenticatedSession; readonly headers: readonly ResponseHeader[] } {
-    const now = new Date(nowMs);
     const prior = this.#lookupSession(ctx);
-    if (prior.kind === 'valid') this.#stmtSessionDelete.run(prior.tokenHash);
-    this.#stmtSessionDeleteExpired.run(now.toISOString());
-
-    const token = randomBytes(32).toString('base64url');
-    const csrfToken = randomBytes(32).toString('base64url');
-    const sessionId = randomBytes(16).toString('base64url');
-    const expiresAt = new Date(nowMs + this.#sessionTtlMs).toISOString();
-    const userAgent = ctx.header('user-agent');
-    this.#stmtSessionInsert.run(
-      hashToken(token),
-      sessionId,
+    const created = this.#sessions.create({
       actorId,
-      csrfToken,
-      now.toISOString(),
-      expiresAt,
-      ctx.ip ?? null,
-      userAgent === null ? null : userAgent.slice(0, 200),
-    );
+      nowMs,
+      ...(prior.kind === 'valid' ? { priorTokenHash: prior.tokenHash } : {}),
+      ip: ctx.ip ?? null,
+      userAgent: ctx.header('user-agent'),
+    });
     return {
       session: {
         authenticated: true,
         actor: this.#actorFor(actorId),
-        csrfToken,
-        expiresAt,
+        csrfToken: created.csrfToken,
+        expiresAt: created.expiresAt,
       },
-      headers: [['set-cookie', this.#sessionCookie(token)]],
+      headers: [['set-cookie', created.cookie]],
     };
   }
 
@@ -1424,7 +1316,7 @@ export class Admin {
       ctx,
       anonymous,
       lookup.kind === 'invalid' || lookup.kind === 'expired'
-        ? [['set-cookie', this.#clearCookie()]]
+        ? [['set-cookie', this.#sessions.clearCookie()]]
         : [],
     );
   }
@@ -1739,9 +1631,9 @@ export class Admin {
       return this.#error(ctx, 'csrf_failed', MESSAGES.csrf_failed);
     }
     this.#auditBestEffort(this.#now(), lookup.actorId, 'session.logout', ctx.requestId, 'ok');
-    this.#stmtSessionDelete.run(lookup.tokenHash);
+    this.#sessions.delete(lookup.tokenHash);
     const anonymous: AdminSessionView = { authenticated: false };
-    return this.#success(ctx, anonymous, [['set-cookie', this.#clearCookie()]]);
+    return this.#success(ctx, anonymous, [['set-cookie', this.#sessions.clearCookie()]]);
   }
 
   /** @internal HTTP-обработчик GET /api/manifest. */
@@ -1972,7 +1864,7 @@ export class Admin {
   ): Response {
     const code = lookup.kind === 'expired' ? 'session_expired' : 'unauthenticated';
     const headers: ResponseHeader[] =
-      lookup.kind === 'none' ? [] : [['set-cookie', this.#clearCookie()]];
+      lookup.kind === 'none' ? [] : [['set-cookie', this.#sessions.clearCookie()]];
     return this.#error(ctx, code, MESSAGES[code], { headers });
   }
 
@@ -2040,36 +1932,15 @@ export class Admin {
   }
 
   #lookupSession(ctx: Context): SessionLookup {
-    const token = readCookie(ctx.header('cookie'), ADMIN_SESSION_COOKIE);
-    if (token === null) return { kind: 'none' };
-    if (!/^[A-Za-z0-9_-]{20,200}$/u.test(token)) return { kind: 'invalid' };
-    const tokenHash = hashToken(token);
-    const row = this.#stmtSessionGet.get(tokenHash) as SessionRow | undefined;
-    if (row === undefined) return { kind: 'invalid' };
-    if (typeof row.id !== 'string' || row.id === '') {
-      // Строка без публичного id не должна приниматься: отозвать её нельзя.
-      this.#stmtSessionDelete.run(tokenHash);
-      return { kind: 'invalid' };
-    }
-    const expiresMs = Date.parse(row.expires_at);
-    if (!Number.isFinite(expiresMs) || expiresMs <= this.#now().getTime()) {
-      this.#stmtSessionDelete.run(tokenHash);
-      return { kind: 'expired' };
-    }
-    const user = this.#readUser(row.actor_id);
+    const lookup = this.#sessions.lookupFromCookieHeader(ctx.header('cookie'));
+    if (lookup.kind !== 'valid') return lookup;
+    const user = this.#readUser(lookup.actorId);
     if (user?.disabled_at !== null) {
       // Отключённый пользователь теряет доступ немедленно.
-      this.#stmtSessionDelete.run(tokenHash);
+      this.#sessions.delete(lookup.tokenHash);
       return { kind: 'invalid' };
     }
-    return {
-      kind: 'valid',
-      actorId: row.actor_id,
-      csrfToken: row.csrf_token,
-      expiresAt: row.expires_at,
-      tokenHash,
-      sessionId: row.id,
-    };
+    return lookup;
   }
 
   #isAllowedOrigin(ctx: Context): boolean {
@@ -2081,19 +1952,6 @@ export class Admin {
     const provided = ctx.header(ADMIN_CSRF_HEADER);
     if (provided === null) return false;
     return safeEqual(provided, expected);
-  }
-
-  #sessionCookie(token: string): string {
-    const maxAge = Math.max(1, Math.floor(this.#sessionTtlMs / 1000));
-    return `${ADMIN_SESSION_COOKIE}=${token}; Max-Age=${String(maxAge)}; Path=/; HttpOnly; SameSite=Strict${
-      this.#secureCookies ? '; Secure' : ''
-    }`;
-  }
-
-  #clearCookie(): string {
-    return `${ADMIN_SESSION_COOKIE}=; Max-Age=0; Path=/; HttpOnly; SameSite=Strict${
-      this.#secureCookies ? '; Secure' : ''
-    }`;
   }
 
   /** Сколько миллисекунд ключ ещё заблокирован; 0 — можно пробовать. */
@@ -2204,10 +2062,6 @@ export function createAdmin(options: AdminOptions): Admin {
   return new Admin(options);
 }
 
-function hashToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
-}
-
 function isAdminRole(value: string): value is AdminRole {
   return value === 'owner' || value === 'editor' || value === 'viewer';
 }
@@ -2298,17 +2152,6 @@ function safeEqual(left: string, right: string): boolean {
   const rightBytes = Buffer.from(right, 'utf8');
   if (leftBytes.length !== rightBytes.length) return false;
   return timingSafeEqual(leftBytes, rightBytes);
-}
-
-function readCookie(header: string | null, name: string): string | null {
-  if (header === null) return null;
-  for (const part of header.split(';')) {
-    const index = part.indexOf('=');
-    if (index < 0) continue;
-    if (part.slice(0, index).trim() !== name) continue;
-    return part.slice(index + 1).trim();
-  }
-  return null;
 }
 
 function toAdminIssues(issues: readonly AdminSchemaIssue[]): AdminIssue[] {
