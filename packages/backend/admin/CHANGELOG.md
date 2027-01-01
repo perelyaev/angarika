@@ -1,5 +1,34 @@
 # @angarika/admin
 
+## 3.40.0
+
+### Minor Changes
+
+- 54bc04a: Команды поддерживают `Idempotency-Key` и outbox: `AdminOptions.idempotency`
+  и `outbox` принимают структурные порты, совместимые с `@angarika/db`. Повтор ключа с тем
+  же body отдаёт сохранённый ответ, другой body — 409; успешные команды пишут
+  событие `admin.command` в outbox (best-effort).
+
+### Patch Changes
+
+- 532a6ed: Вход, второй фактор и выход вынесены в `AdminAuthService`: логин, MFA-челлендж,
+  rate-limit политика и logout больше не живут в `Admin`. Публичный API не
+  изменился.
+- 3ae96be: Исполнение команд вынесено в `AdminCommandExecutor`: origin/session,
+  capability, CSRF, разбор body, валидация схемы, аудит и ошибки больше не
+  живут в `Admin.handleCommand`. Публичный API не изменился.
+- 3efbec0: Реестр команд, панелей и ресурсов вынесен в `AdminDeclarations`:
+  регистрация, проверка ссылок, capabilities и сборка манифеста больше не
+  размазаны по `Admin`. Публичный API не изменился.
+- d6e1995: `handleResourceList` вынесен в `AdminResourceExecutor`: origin/session,
+  read-capability, валидация query и запуск доменного `list.run` больше не
+  живут в `Admin`. Публичный API не изменился.
+- 002aa15: Смена пароля и управление вторым фактором вынесены в `AdminSecurityService`;
+  TOTP-состояние пользователя обновляется через `AdminMfaStore`. `admin.ts`
+  сократился до фасада и общих helpers.
+- 6a07ecc: Доступ к пользователям и RBAC вынесен в `AdminUserStore`: SQL и маппинг
+  строк больше не живут в `Admin`. Публичный API и поведение не изменились.
+
 ## 3.39.0
 
 ### Minor Changes
