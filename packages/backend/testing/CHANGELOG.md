@@ -1,5 +1,12 @@
 # @angarika/testing
 
+## 3.37.0
+
+### Minor Changes
+
+- e3a84a1: Общие контрактные сьюты `describeOutboxContract` и
+  `describeIdempotencyContract` для memory/SQLite/PostgreSQL-адаптеров.
+
 ## 3.36.0
 
 ### Minor Changes
