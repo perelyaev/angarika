@@ -1,5 +1,13 @@
 # @angarika/render
 
+## 4.26.1
+
+### Patch Changes
+
+- RSC-router лениво импортирует `react-server-dom-webpack/client.browser` после
+  установки webpack-шима: парсер обращается к `__webpack_require__.u` при
+  инициализации и падал в браузере при статическом импорте.
+
 ## 4.26.0
 
 ### Minor Changes

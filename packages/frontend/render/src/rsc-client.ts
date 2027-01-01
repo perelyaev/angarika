@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { createFromFetch } from 'react-server-dom-webpack/client.browser';
 import {
   mountClientModules,
   type ClientModulesHandle,
@@ -48,6 +47,17 @@ interface RscNavigationState {
 
 const DEFAULT_CACHE_LIMIT = 50;
 
+let clientParser: Promise<typeof import('react-server-dom-webpack/client.browser')> | undefined;
+
+/**
+ * `client.browser` при инициализации обращается к `__webpack_require__.u`,
+ * поэтому импортируется лениво — только после установки шима.
+ */
+function loadClientParser(): Promise<typeof import('react-server-dom-webpack/client.browser')> {
+  clientParser ??= import('react-server-dom-webpack/client.browser');
+  return clientParser;
+}
+
 export function mountRscNavigation(options: RscNavigationOptions): RscNavigationHandle {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     throw new Error('mountRscNavigation: нужен браузер');
@@ -94,7 +104,6 @@ export function mountRscNavigation(options: RscNavigationOptions): RscNavigation
    * резолвит client reference по `id` (URL чанка), а чанк грузит наш loader.
    */
   function installWebpackShim(): void {
-    if (options.clientModules === undefined) return;
     const scope = globalThis as typeof globalThis & {
       __webpack_chunk_load__?: (chunk: string) => Promise<unknown>;
       __webpack_require__?: ((id: string) => unknown) & { u?: unknown };
@@ -176,6 +185,7 @@ export function mountRscNavigation(options: RscNavigationOptions): RscNavigation
         throw new Error(`RSC-навигация: неожиданный ответ ${String(response.status)}`);
       }
       await preloadClientChunks();
+      const { createFromFetch } = await loadClientParser();
       const element = await createFromFetch(Promise.resolve(response));
       if (cacheEnabled) {
         cache.set(url, element);
