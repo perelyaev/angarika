@@ -23,15 +23,7 @@ import {
 } from '../index.js';
 import { AdminCommandError } from '../index.js';
 import { hashAdminPassword, isAdminPasswordHash, verifyAdminPassword } from './password.js';
-import {
-  buildOtpauthUrl,
-  decryptTotpSecret,
-  encryptTotpSecret,
-  generateRecoveryCodes,
-  generateTotpSecret,
-  isEncryptedTotpSecret,
-  verifyTotp,
-} from './totp.js';
+import { decryptTotpSecret, encryptTotpSecret, isEncryptedTotpSecret } from './totp.js';
 import { openAdminDatabase } from './storage.js';
 import { AdminAuditStore } from './audit.js';
 import { AdminSessionStore, type SessionLookup } from './sessions.js';
@@ -42,6 +34,7 @@ import { AdminCommandExecutor } from './command-executor.js';
 import { MESSAGES } from './messages.js';
 import { AdminResourceExecutor, type ResourceExecutorDeps } from './resource-executor.js';
 import { AdminAuthService, USERNAME_PATTERN } from './auth-service.js';
+import { AdminSecurityService } from './security-service.js';
 
 export type { AdminResourcePanelOptions } from './declarations.js';
 
@@ -200,6 +193,7 @@ export class Admin {
   readonly #executor: AdminCommandExecutor;
   readonly #resourceExecutor: AdminResourceExecutor;
   readonly #auth: AdminAuthService;
+  readonly #security: AdminSecurityService;
   #closed = false;
 
   constructor(options: AdminOptions) {
@@ -381,6 +375,24 @@ export class Admin {
       success: (ctx, data, headers) => this.#success(ctx, data, headers),
       error: (ctx, code, message, errorOptions) => this.#error(ctx, code, message, errorOptions),
     });
+    this.#security = new AdminSecurityService({
+      appName: this.#appName,
+      passwordMinLength: this.#passwordMinLength,
+      totpKey: this.#totpKey,
+      mfa: this.#mfa,
+      now: () => this.#now(),
+      requireUser: (id) => this.#requireUser(id),
+      checkNewPassword: (newPassword, currentPassword) =>
+        this.#checkNewPassword(newPassword, currentPassword),
+      verifyPassword: (password, hash) => verifyAdminPassword(password, hash),
+      hashPassword: (password) => hashAdminPassword(password),
+      updatePasswordHash: (id, passwordHash) => {
+        this.#users.updatePasswordHash(id, passwordHash);
+      },
+      revokeOtherSessions: (actorId, sessionId) => this.#sessions.revokeOthers(actorId, sessionId),
+      deleteMfaChallenges: (actorId) => this.#mfa.deleteForActor(actorId),
+      transaction: (work) => this.#transaction(work),
+    });
     try {
       this.#bootstrapOwner(options.passwordHash);
       if (auditRetention !== undefined) this.pruneAudit();
@@ -487,39 +499,16 @@ export class Admin {
    * Меняет пароль владельца: проверяет текущий, применяет политику и
    * отзывает остальные сессии. Хеш хранится в SQLite, а не только в env.
    */
+  /**
+   * Меняет пароль владельца: проверяет текущий, применяет политику и
+   * отзывает остальные сессии. Хеш хранится в SQLite, а не только в env.
+   */
   async changePassword(
     input: { readonly currentPassword: string; readonly newPassword: string },
     options: { readonly sessionId?: string | undefined; readonly actorId: string },
   ): Promise<{ readonly sessionsRevoked: number; readonly updatedAt: string }> {
     this.#assertOpen();
-    const user = this.#requireUser(options.actorId);
-    const currentValid = await verifyAdminPassword(input.currentPassword, user.password_hash);
-    if (!currentValid) {
-      throw new AdminCommandError('invalid_input', 'Текущий пароль неверен');
-    }
-    const problem = this.#checkNewPassword(input.newPassword, input.currentPassword);
-    if (problem !== null) {
-      throw new AdminCommandError('validation_error', 'Новый пароль не подходит', {
-        issues: [{ path: ['newPassword'], message: problem }],
-      });
-    }
-
-    const nextHash = await hashAdminPassword(input.newPassword);
-    const updatedAt = this.#now().toISOString();
-    this.#db
-      .prepare('UPDATE _angarika_admin_users SET password_hash = ? WHERE id = ?')
-      .run(nextHash, user.id);
-
-    const removed = Number(
-      options.sessionId === undefined
-        ? this.#db.prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ?').run(user.id)
-            .changes
-        : this.#db
-            .prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ? AND id <> ?')
-            .run(user.id, options.sessionId).changes,
-    );
-    this.#deleteMfaChallenges(user.id);
-    return { sessionsRevoked: removed, updatedAt };
+    return this.#security.changePassword(input, options);
   }
 
   /** Минимальная длина пароля, объявленная в манифесте панели безопасности. */
@@ -653,37 +642,13 @@ export class Admin {
   /** Состояние второго фактора: включён, ожидает подтверждения или выключен. */
   mfaStatus(actorId: string): AdminMfaStatus {
     this.#assertOpen();
-    const user = this.#requireUser(actorId);
-    const recoveryCodesLeft = this.#mfa.countRecoveryCodes(user.id);
-    return {
-      enabled: user.totp_enabled_at !== null,
-      enabledAt: user.totp_enabled_at,
-      recoveryCodesLeft,
-      pending: user.totp_secret !== null && user.totp_enabled_at === null,
-    };
+    return this.#security.mfaStatus(actorId);
   }
 
   /** Создаёт секрет и возвращает otpauth-ссылку; включение — после confirm. */
   startMfaEnrollment(actorId: string): { readonly secret: string; readonly otpauthUrl: string } {
     this.#assertOpen();
-    const user = this.#requireUser(actorId);
-    if (user.totp_enabled_at !== null) {
-      throw new AdminCommandError('conflict', 'Двухфакторный вход уже включён');
-    }
-    const secret = generateTotpSecret();
-    this.#db
-      .prepare(
-        'UPDATE _angarika_admin_users SET totp_secret = ?, totp_enabled_at = NULL WHERE id = ?',
-      )
-      .run(this.#protectTotpSecret(secret), user.id);
-    return {
-      secret,
-      otpauthUrl: buildOtpauthUrl({
-        secret,
-        issuer: this.#appName,
-        account: user.username,
-      }),
-    };
+    return this.#security.startMfaEnrollment(actorId);
   }
 
   /** Подтверждает секрет кодом из приложения и выдаёт резервные коды. */
@@ -694,33 +659,7 @@ export class Admin {
     sessionId?: string,
   ): { readonly recoveryCodes: readonly string[]; readonly enabledAt: string } {
     this.#assertOpen();
-    const user = this.#requireUser(actorId);
-    if (user.totp_secret === null) {
-      throw new AdminCommandError('conflict', 'Сначала начните подключение 2FA');
-    }
-    if (user.totp_enabled_at !== null) {
-      throw new AdminCommandError('conflict', 'Двухфакторный вход уже включён');
-    }
-    // Подтверждение подключения не «съедает» шаг: сразу после включения
-    // пользователь входит тем же кодом, пока он ещё действует.
-    if (!verifyTotp(user.totp_secret, input.code, now.getTime())) {
-      throw new AdminCommandError('validation_error', 'Код не подошёл', {
-        issues: [{ path: ['code'], message: 'Проверьте код в приложении' }],
-      });
-    }
-    const recoveryCodes = generateRecoveryCodes(10);
-    const enabledAt = now.toISOString();
-    this.#transaction(() => {
-      this.#db
-        .prepare(
-          'UPDATE _angarika_admin_users SET totp_enabled_at = ?, totp_last_used_step = NULL WHERE id = ?',
-        )
-        .run(enabledAt, user.id);
-      this.#mfa.replaceRecoveryCodes(user.id, recoveryCodes, enabledAt);
-      this.#deleteMfaChallenges(user.id);
-      this.#revokeOtherSessions(user.id, sessionId);
-    });
-    return { recoveryCodes, enabledAt };
+    return this.#security.confirmMfaEnrollment(input, now, actorId, sessionId);
   }
 
   /** Выключает 2FA: нужен и пароль, и действующий код (TOTP или резервный). */
@@ -731,38 +670,7 @@ export class Admin {
     sessionId?: string,
   ): Promise<{ readonly disabled: true }> {
     this.#assertOpen();
-    const user = this.#requireUser(actorId);
-    if (user.totp_enabled_at === null) {
-      throw new AdminCommandError('conflict', 'Двухфакторный вход не включён');
-    }
-    const passwordValid = await verifyAdminPassword(input.password, user.password_hash);
-    if (!passwordValid) {
-      throw new AdminCommandError('invalid_input', 'Текущий пароль неверен');
-    }
-    // Выключение требует и пароль, и код; шаг не «съедаем», чтобы можно было
-    // выключить 2FA тем же кодом, которым только что вошли.
-    const totpValid =
-      user.totp_secret !== null && verifyTotp(user.totp_secret, input.code, now.getTime());
-    const recoveryValid =
-      !totpValid && this.#mfa.consumeRecoveryCode(input.code, now.toISOString(), user.id);
-    if (!totpValid && !recoveryValid) {
-      throw new AdminCommandError('validation_error', 'Код не подошёл', {
-        issues: [{ path: ['code'], message: 'Проверьте код или резервный код' }],
-      });
-    }
-    this.#transaction(() => {
-      this.#db
-        .prepare(
-          `UPDATE _angarika_admin_users
-              SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_used_step = NULL
-            WHERE id = ?`,
-        )
-        .run(user.id);
-      this.#mfa.clearRecoveryCodes(user.id);
-      this.#deleteMfaChallenges(user.id);
-      this.#revokeOtherSessions(user.id, sessionId);
-    });
-    return { disabled: true };
+    return this.#security.disableMfa(input, now, actorId, sessionId);
   }
 
   /**
@@ -848,10 +756,6 @@ export class Admin {
     return { ...row, totp_secret: plain };
   }
 
-  #protectTotpSecret(secret: string): string {
-    return this.#totpKey === undefined ? secret : encryptTotpSecret(secret, this.#totpKey);
-  }
-
   #requireUser(actorId: string): UserRow {
     const user = this.#readUser(actorId);
     if (user === undefined) throw new AdminCommandError('not_found', 'Пользователь не найден');
@@ -860,11 +764,6 @@ export class Admin {
 
   #deleteMfaChallenges(actorId: string): number {
     return this.#mfa.deleteForActor(actorId);
-  }
-
-  /** Завершает сессии пользователя; текущую можно сохранить. */
-  #revokeOtherSessions(actorId: string, sessionId?: string): number {
-    return this.#sessions.revokeOthers(actorId, sessionId);
   }
 
   #createSession(

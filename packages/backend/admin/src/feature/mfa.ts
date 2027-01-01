@@ -95,6 +95,35 @@ export class AdminMfaStore {
     return Number(this.#deleteForActor.run(actorId).changes);
   }
 
+  /** Начало подключения: секрет сохранён, но вход ещё без второго фактора. */
+  setPendingSecret(userId: string, storedSecret: string): void {
+    this.#db
+      .prepare(
+        'UPDATE _angarika_admin_users SET totp_secret = ?, totp_enabled_at = NULL WHERE id = ?',
+      )
+      .run(storedSecret, userId);
+  }
+
+  /** Подтверждение подключения: MFA включён, шаг сбрасывается. */
+  enable(userId: string, enabledAt: string): void {
+    this.#db
+      .prepare(
+        'UPDATE _angarika_admin_users SET totp_enabled_at = ?, totp_last_used_step = NULL WHERE id = ?',
+      )
+      .run(enabledAt, userId);
+  }
+
+  /** Полное выключение: секрет, отметка включения и последний шаг. */
+  disable(userId: string): void {
+    this.#db
+      .prepare(
+        `UPDATE _angarika_admin_users
+            SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_used_step = NULL
+          WHERE id = ?`,
+      )
+      .run(userId);
+  }
+
   /** Атомарно «занимает» шаг TOTP: повторный код в том же окне не пройдёт. */
   claimTotpStep(userId: string, step: number): boolean {
     const changed = Number(
