@@ -10,7 +10,8 @@
   },
   "files": [
     "bin",
-    "template"
+    "template",
+    "versions.json"
   ],
   "exports": {
     "./package.json": "./package.json"

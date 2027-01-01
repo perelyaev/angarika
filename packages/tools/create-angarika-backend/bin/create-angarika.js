@@ -46,16 +46,19 @@ export async function createProject(name, targetDirectory) {
   }
 
   const target = resolve(targetDirectory ?? packageName);
-  const version = JSON.parse(
-    await readFile(new URL('../package.json', import.meta.url), 'utf8'),
-  ).version;
+  // Версии пакетов независимы: create-angarika может отставать от core/node/cli.
+  // Подставляем реальные опубликованные версии, иначе `npm install` падает с
+  // notarget на несуществующей версии.
+  const versions = JSON.parse(await readFile(new URL('../versions.json', import.meta.url), 'utf8'));
   await mkdir(join(target, 'src'), { recursive: true });
 
   for (const [from, to] of FILES) {
     const source = await readFile(join(TEMPLATE, from), 'utf8');
     const content = source
       .replaceAll('{{name}}', packageName)
-      .replaceAll('{{version}}', String(version));
+      .replaceAll('{{coreVersion}}', String(versions.core))
+      .replaceAll('{{nodeVersion}}', String(versions.node))
+      .replaceAll('{{cliVersion}}', String(versions.cli));
     await writeFile(join(target, to), content);
   }
 
