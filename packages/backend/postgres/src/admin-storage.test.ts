@@ -3,6 +3,7 @@ import { createApp } from '@angarika/core';
 import { createAdmin, createAdminFeature, hashAdminPassword } from '@angarika/admin/feature';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPostgresAdminStorage, type PostgresAdminStorage } from './admin-storage.js';
+import type { AdminStoragePort } from '@angarika/admin/feature';
 import { createPostgresUnitOfWork } from './unit-of-work.js';
 import { MemoryIdempotencyStore, MemoryOutbox } from '@angarika/db';
 
@@ -60,7 +61,11 @@ describe('Admin на PostgreSQL', () => {
       expect(payload.data?.authenticated).toBe(true);
 
       const users = await admin.listUsers();
-      expect(users.map((user) => user.username)).toEqual(['owner']);
+      const names: string[] = users.map((user: { readonly username: string }) => user.username);
+      // Проверка структурной совместимости адаптера с портом admin.
+      const asPort: AdminStoragePort = storage;
+      expect(asPort.users).toBe(storage.users);
+      expect(names).toEqual(['owner']);
 
       const audit = await admin.listAudit({ limit: 10 });
       expect(audit.items.length).toBeGreaterThan(0);

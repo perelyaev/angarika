@@ -289,13 +289,13 @@ importers:
 
   packages/backend/postgres:
     dependencies:
-      '@angarika/admin':
-        specifier: workspace:^
-        version: link:../admin
       '@angarika/db':
         specifier: workspace:^
         version: link:../db
     devDependencies:
+      '@angarika/admin':
+        specifier: workspace:^
+        version: link:../admin
       '@angarika/core':
         specifier: workspace:^
         version: link:../core

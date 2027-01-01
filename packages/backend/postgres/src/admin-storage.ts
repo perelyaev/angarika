@@ -13,7 +13,7 @@ import type {
   AdminUserInsert,
   AdminUserRecord,
   AdminUsersPort,
-} from '@angarika/admin/feature';
+} from './admin-storage-types.js';
 import type { PostgresQueryable } from './storage.js';
 import { pgNumber, pgRequiredString, pgString } from './pg-values.js';
 
@@ -649,4 +649,3 @@ function clampLimit(value: number | undefined, fallback: number, max: number): n
   if (value === undefined || !Number.isSafeInteger(value) || value <= 0) return fallback;
   return Math.min(value, max);
 }
-
