@@ -1,6 +1,6 @@
 {
   "name": "@angarika/cli",
-  "version": "3.35.0",
+  "version": "3.35.1",
   "private": false,
   "description": "CLI Angarika: маршруты, генерация, doctor и запуск проекта",
   "license": "MIT",

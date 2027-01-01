@@ -1,5 +1,12 @@
 # @angarika/cli
 
+## 3.35.1
+
+### Patch Changes
+
+- Updated dependencies [ede88dc]
+  - create-angarika@3.34.1
+
 ## 3.35.0
 
 ### Minor Changes
