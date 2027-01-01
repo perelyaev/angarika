@@ -37,6 +37,7 @@ jobs:
       # Version Packages PR: changesets/action обновит версии и changelog.
       # После мержа PR — публикует изменённые пакеты по OIDC без NPM_TOKEN.
       - uses: changesets/action@v1
+        id: changesets
         with:
           version: pnpm changeset:version
           publish: pnpm changeset:publish
@@ -45,3 +46,50 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_PROVENANCE: 'true'
+
+      # Не даём Version Packages PR ждать ручного merge и другие сессии.
+      # Включаем auto-merge и, если PR смержился, публикуем в этом же job:
+      # push от GITHUB_TOKEN не запускает новый workflow, поэтому полагаться
+      # на отдельный запуск после auto-merge нельзя.
+      # Если auto-merge недоступен или PR ждёт статусы, шаг завершается
+      # предупреждением: PR можно смержить вручную — publish запустится
+      # обычным путём на push в main.
+      - name: Enable auto-merge for Version Packages PR
+        if: success()
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_CONFIG_PROVENANCE: 'true'
+        run: |
+          set -euo pipefail
+          pr="$(gh pr list --head changeset-release/main --state open --limit 1 --json number --jq '.[0].number // empty')"
+          if [ -z "$pr" ]; then
+            echo "Open Version Packages PR not found — publish already ran or no release is needed."
+            exit 0
+          fi
+          if ! gh pr merge "$pr" --auto --squash; then
+            echo "::warning title=Auto-merge unavailable::Не удалось включить auto-merge для Version Packages PR #$pr — смержите его вручную."
+            exit 0
+          fi
+          echo "Auto-merge enabled for Version Packages PR #$pr; waiting for merge..."
+          merged=0
+          for _ in $(seq 1 120); do
+            if [ "$(gh pr view "$pr" --json mergedAt --jq '.mergedAt // empty')" != "" ]; then
+              merged=1
+              break
+            fi
+            sleep 5
+          done
+          if [ "$merged" != "1" ]; then
+            echo "::warning title=Version Packages PR not merged yet::PR #$pr не смержился за 10 минут; смержите его вручную — publish запустится на push в main."
+            exit 0
+          fi
+          echo "Version Packages PR #$pr merged; publishing from main..."
+          git fetch origin main
+          git checkout main
+          git reset --hard origin/main
+          # Version PR меняет VERSION ядра (sync-version), поэтому dist
+          # нужно пересобрать до публикации.
+          pnpm build
+          pnpm changeset:publish
