@@ -36,7 +36,7 @@ jobs:
 
       # Version Packages PR: changesets/action обновит версии и changelog.
       # После мержа PR — публикует изменённые пакеты по OIDC без NPM_TOKEN.
-      - uses: changesets/action@v1
+      - uses: changesets/action@v2
         id: changesets
         with:
           version: pnpm changeset:version
