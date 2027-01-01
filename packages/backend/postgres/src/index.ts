@@ -46,3 +46,8 @@ export {
   type PostgresMediaStoreOptions,
 } from './media.js';
 export { PostgresCredentialStore } from './user.js';
+export {
+  PostgresUnitOfWork,
+  createPostgresUnitOfWork,
+  type PostgresUnitOfWorkOptions,
+} from './unit-of-work.js';

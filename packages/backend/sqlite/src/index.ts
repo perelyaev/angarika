@@ -31,3 +31,8 @@ export { SqliteAuditStore, createSqliteAuditStore, type SqliteAuditStoreOptions 
 export { SqliteUserStore, createSqliteUserStore, type SqliteUserStoreOptions } from './user.js';
 export { SqliteCredentialStore } from './user.js';
 export { SqliteMediaStore, createSqliteMediaStore, type SqliteMediaStoreOptions } from './media.js';
+export {
+  SqliteUnitOfWork,
+  createSqliteUnitOfWork,
+  type SqliteUnitOfWorkOptions,
+} from './unit-of-work.js';

@@ -78,6 +78,12 @@ export {
   type CredentialStorePort,
   type CredentialUpdate,
 } from './credential/credential.js';
+export {
+  MemoryUnitOfWork,
+  type MemoryUnitOfWorkOptions,
+  type UnitOfWorkContext,
+  type UnitOfWorkPort,
+} from './unit-of-work/unit-of-work.js';
 export { discoverMigrations, discoverSeeds } from './migrations/discover.js';
 export {
   ChecksumMismatchError,
