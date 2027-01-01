@@ -1,6 +1,6 @@
 {
   "name": "@angarika/db",
-  "version": "3.35.0",
+  "version": "3.36.0",
   "private": false,
   "description": "Контракты данных Angarika: StoragePort, QueuePort, миграции и memory-адаптеры",
   "license": "MIT",
