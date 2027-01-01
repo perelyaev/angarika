@@ -142,4 +142,28 @@ describe('RSC-навигация', () => {
       navigation.destroy();
     }
   });
+
+  it("монтирует клиентские placeholder'ы из RSC-дерева", async () => {
+    vi.spyOn(window, 'fetch').mockResolvedValue(response());
+    const container = document.querySelector('#app');
+    if (container === null) throw new Error('нет контейнера');
+    mocks.render.mockImplementation(() => {
+      container.innerHTML = '<div data-client-module="widgets/x"></div>';
+    });
+    const loader = vi.fn(() => Promise.resolve({ default: () => null }));
+
+    const navigation = mountRscNavigation({
+      container,
+      clientModules: { 'widgets/x': '/client/widgets/x.js' },
+      clientLoader: loader,
+    });
+    try {
+      await navigation.navigate('/with-client');
+      await vi.waitFor(() => {
+        expect(loader).toHaveBeenCalledWith('/client/widgets/x.js');
+      });
+    } finally {
+      navigation.destroy();
+    }
+  });
 });

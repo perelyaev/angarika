@@ -167,4 +167,21 @@ describe('клиентский граф в buildPages', () => {
     expect(html).toContain('data-client-hydrate="1"');
     expect(html).toContain('named');
   });
+
+  it('собирает RSC-границу без SSR-копий', async () => {
+    const root = await project({ 'widgets/named.tsx': NAMED_CLIENT });
+    const buildDir = join(root, '.angarika/pages');
+
+    await buildPages({
+      root: join(root, 'app'),
+      buildDir,
+      clientDir: join(root, 'public/client'),
+      pages: [],
+    });
+
+    const rscProxy = await readFile(join(buildDir, '__rsc/widgets/named.js'), 'utf8');
+    expect(rscProxy).toContain('data-client-module');
+    expect(rscProxy).not.toContain('ClientSsr');
+    expect(rscProxy).not.toContain('data-client-hydrate');
+  });
 });

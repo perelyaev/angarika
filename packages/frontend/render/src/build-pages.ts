@@ -210,6 +210,32 @@ export async function buildPages(options: BuildPagesOptions): Promise<PageBuildM
         cause: error,
       });
     }
+
+    if (clientSources.length > 0) {
+      try {
+        await esbuild.build({
+          entryPoints: compiled.map((source) => source.path),
+          outdir: join(buildDir, '__rsc'),
+          outbase: root,
+          entryNames: '[dir]/[name]',
+          bundle: false,
+          format: 'esm',
+          platform: 'node',
+          target: 'node24',
+          jsx: 'automatic',
+          jsxImportSource: 'react',
+          sourcemap: false,
+          logLevel: 'silent',
+          absWorkingDir: projectBase,
+          plugins: [clientProxyPlugin(clientSources, esbuild, 'rsc')],
+        });
+      } catch (error) {
+        throw new PageBuildError(
+          `esbuild не смог собрать RSC-границу: ${describeEsbuildError(error)}`,
+          { cause: error },
+        );
+      }
+    }
   }
 
   for (const source of markdown) {
@@ -323,7 +349,11 @@ async function buildClientSsrModules(
   }
 }
 
-function clientProxyPlugin(clientSources: readonly SourceFile[], esbuild: EsbuildModule): Plugin {
+function clientProxyPlugin(
+  clientSources: readonly SourceFile[],
+  esbuild: EsbuildModule,
+  mode: 'ssr' | 'rsc' = 'ssr',
+): Plugin {
   const byPath = new Map(clientSources.map((source) => [resolve(source.path), source] as const));
 
   return {
@@ -333,12 +363,19 @@ function clientProxyPlugin(clientSources: readonly SourceFile[], esbuild: Esbuil
         const source = byPath.get(resolve(args.path));
         if (source === undefined) return null;
         const output = outputRelative(source);
-        const ssrImport = relative(dirname(output), join('__client', output)).replaceAll('\\', '/');
+        const ssrImport =
+          mode === 'rsc'
+            ? undefined
+            : relative(dirname(output), join('__client', output)).replaceAll('\\', '/');
         return {
           contents: clientProxyModule(
             clientModuleId(source.relative),
             await clientExportNames(source.path, esbuild),
-            ssrImport.startsWith('.') ? ssrImport : `./${ssrImport}`,
+            ssrImport === undefined
+              ? undefined
+              : ssrImport.startsWith('.')
+                ? ssrImport
+                : `./${ssrImport}`,
           ),
           loader: 'js',
           resolveDir: dirname(args.path),
@@ -383,10 +420,15 @@ async function clientExportNames(path: string, esbuild: EsbuildModule): Promise<
  * SSR-копия даёт осмысленный HTML до гидратации; разметка помечена
  * `data-client-hydrate="1"`, чтобы клиент выбрал `hydrateRoot`.
  */
-function clientProxyModule(id: string, named: readonly string[], ssrImport: string): string {
+function clientProxyModule(
+  id: string,
+  named: readonly string[],
+  ssrImport: string | undefined,
+): string {
+  const withSsr = ssrImport !== undefined;
   const lines = [
     "import { createElement } from 'react';",
-    `import * as ClientSsr from ${JSON.stringify(ssrImport)};`,
+    ...(withSsr ? [`import * as ClientSsr from ${JSON.stringify(ssrImport)};`] : []),
     `const moduleId = ${JSON.stringify(id)};`,
     'function serialize(value) {',
     "  if (value === null || typeof value !== 'object') {",
@@ -427,18 +469,22 @@ function clientProxyModule(id: string, named: readonly string[], ssrImport: stri
     '    suppressHydrationWarning: true,',
     '  };',
     "  if (exportName !== undefined) attributes['data-client-export'] = exportName;",
-    "  attributes['data-client-hydrate'] = '1';",
+    ...(withSsr ? ["  attributes['data-client-hydrate'] = '1';"] : []),
     "  return createElement('div', attributes, children);",
     '}',
     'export default function ClientModuleProxy(props) {',
-    '  return placeholderElement(props, undefined, createElement(ClientSsr.default, props));',
+    withSsr
+      ? '  return placeholderElement(props, undefined, createElement(ClientSsr.default, props));'
+      : '  return placeholderElement(props, undefined, null);',
     '}',
   ];
 
   for (const name of named) {
     lines.push(
       `export function ${name}(props) {`,
-      `  return placeholderElement(props, ${JSON.stringify(name)}, createElement(ClientSsr.${name}, props));`,
+      withSsr
+        ? `  return placeholderElement(props, ${JSON.stringify(name)}, createElement(ClientSsr.${name}, props));`
+        : `  return placeholderElement(props, ${JSON.stringify(name)}, null);`,
       '}',
     );
   }

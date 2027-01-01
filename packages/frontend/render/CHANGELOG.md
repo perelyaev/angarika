@@ -1,5 +1,14 @@
 # @angarika/render
 
+## 4.25.0
+
+### Minor Changes
+
+- Клиентские модули в RSC: `buildPages` собирает `buildDir/__rsc` с
+  placeholder-прокси без SSR-копий, а `mountRscNavigation({ clientModules })`
+  монтирует компоненты после коммита Flight-дерева. Flight-нативной гидратации
+  пока нет.
+
 ## 4.24.0
 
 ### Minor Changes

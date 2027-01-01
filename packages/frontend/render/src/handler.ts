@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync } from 'node:fs';
 import { mkdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -837,12 +837,12 @@ export function createPageHandler(options: CreatePageHandlerOptions): PageHandle
         const location = pageLocation(match.page, root, buildDir);
         const layouts = await resolveLayouts(location.relativeOutput, buildDir);
         const stream = await renderRscStream({
-          pageModulePath: location.outputPath,
+          pageModulePath: preferRscModule(buildDir, location.outputPath),
           layoutModulePaths: layouts
             .filter(
               (layout) => !(options.rscSkipRootLayout === true && layout.relative === ROOT_LAYOUT),
             )
-            .map((layout) => layout.outputPath),
+            .map((layout) => preferRscModule(buildDir, layout.outputPath)),
           pathname: normalized.pathname,
           params: match.params,
           query: queryRecord(new URL(normalized.request.url).searchParams),
@@ -1464,6 +1464,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * зеркальный `.js` внутри buildDir. Уже собранный `.js` можно передать
  * относительно buildDir (тесты, ручная сборка).
  */
+/**
+ * RSC-worker получает сборку без SSR-копий клиентских модулей: там
+ * `'use client'` заменён placeholder-only proxy.
+ */
+function preferRscModule(buildDir: string, outputPath: string): string {
+  const relativeOutput = relative(buildDir, outputPath);
+  if (relativeOutput.startsWith('..') || isAbsolute(relativeOutput)) return outputPath;
+  const candidate = join(buildDir, '__rsc', relativeOutput);
+  return existsSync(candidate) ? candidate : outputPath;
+}
+
 function pageLocation(page: PageRoute, root: string, buildDir: string): PageLocation {
   const file = page.file.replaceAll('\\', '/');
 

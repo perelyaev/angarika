@@ -1,6 +1,11 @@
 import type { ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { createFromFetch } from 'react-server-dom-webpack/client.browser';
+import {
+  mountClientModules,
+  type ClientModulesHandle,
+  type ClientModulesOptions,
+} from './client-modules.js';
 import { RSC_HEADER } from './rsc-header.js';
 
 /**
@@ -22,6 +27,10 @@ export interface RscNavigationOptions {
   readonly cache?: boolean;
   /** Максимум записей кеша; по умолчанию 50. */
   readonly cacheLimit?: number;
+  /** URL клиентских бандлов: id → URL (как у `mountClientModules`). */
+  readonly clientModules?: ClientModulesOptions['modules'];
+  /** Загрузчик клиентских бандлов для тестов/кастомных сборок. */
+  readonly clientLoader?: ClientModulesOptions['loader'];
   readonly onStart?: (url: string) => void;
   readonly onNavigate?: (pathname: string) => void;
   readonly onError?: (error: unknown, url: string) => void;
@@ -49,6 +58,7 @@ export function mountRscNavigation(options: RscNavigationOptions): RscNavigation
       ? document.querySelector(options.container)
       : options.container;
   if (container === null) throw new Error('mountRscNavigation: контейнер не найден');
+  const mountContainer: Element = container;
 
   const header = options.header ?? RSC_HEADER;
   const linkSelector = options.linkSelector ?? 'a[href]';
@@ -60,6 +70,30 @@ export function mountRscNavigation(options: RscNavigationOptions): RscNavigation
   const inFlight = new Map<string, Promise<ReactNode>>();
   let controller: AbortController | null = null;
   let disposed = false;
+  let clientHandle: ClientModulesHandle | null = null;
+  let clientTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * RSC-дерево содержит placeholder'ы клиентских модулей (proxy из
+   * `buildDir/__rsc`). Монтируем их после коммита React в тот же контейнер.
+   */
+  function scheduleClientModules(): void {
+    const clientModules = options.clientModules;
+    if (clientModules === undefined) return;
+    if (clientTimer !== null) clearTimeout(clientTimer);
+    clientTimer = setTimeout(() => {
+      clientTimer = null;
+      if (disposed) return;
+      clientHandle?.destroy();
+      clientHandle = mountClientModules({
+        modules: clientModules,
+        root: mountContainer,
+        remountOnNavigate: false,
+        ...(options.clientLoader === undefined ? {} : { loader: options.clientLoader }),
+      });
+      void clientHandle.mount();
+    }, 0);
+  }
 
   function eligibleUrl(target: EventTarget | null): string | null {
     if (!(target instanceof Element)) return null;
@@ -128,7 +162,10 @@ export function mountRscNavigation(options: RscNavigationOptions): RscNavigation
     try {
       const element = await load(url, current.signal);
       if (disposed || current.signal.aborted) return;
+      clientHandle?.destroy();
+      clientHandle = null;
       root.render(element);
+      scheduleClientModules();
       if (push) {
         window.history.pushState({ angarikaRsc: true } satisfies RscNavigationState, '', url);
       }
@@ -189,6 +226,10 @@ export function mountRscNavigation(options: RscNavigationOptions): RscNavigation
     },
     destroy: () => {
       disposed = true;
+      if (clientTimer !== null) clearTimeout(clientTimer);
+      clientTimer = null;
+      clientHandle?.destroy();
+      clientHandle = null;
       controller?.abort();
       controller = null;
       document.removeEventListener('click', onClick);

@@ -723,7 +723,21 @@ x-angarika-rsc: 1
   Он перехватывает ссылки, запрашивает Flight-поток и рендерит дерево в
   контейнер через `createRoot`. Корневой layout остаётся серверным:
   включите `rscSkipRootLayout: true`, а контейнер (`#app`) разместите внутри
-  root layout. Гидратация `'use client'`-модулей пока не входит.
+  root layout.
+
+  `'use client'`-модули в RSC-дереве заменяются placeholder-прокси (сборка
+  `buildDir/__rsc`, без SSR-копии). Передайте карту бандлов, и router сам
+  смонтирует компоненты после коммита Flight-дерева:
+
+  ```ts
+  mountRscNavigation({
+    container: '#app',
+    clientModules: { 'widgets/counter': '/client/widgets/counter.js' },
+  });
+  ```
+
+  Это не Flight-нативная гидратация: компонент монтируется в placeholder
+  через `mountClientModules` (`createRoot`), без SSR-разметки внутри RSC.
 
   Router кеширует готовые Flight-деревья (50 записей), prefetch'ит по
   hover/focus, отменяет устаревший запрос и возвращает handle:
