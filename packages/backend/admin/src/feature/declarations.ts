@@ -13,7 +13,7 @@ import {
   type AdminResourceDefinition,
   type AdminResourcePanelDescriptor,
 } from '../index.js';
-import { isAdminRole } from './user-store.js';
+import { isAdminRole } from './user-row.js';
 
 /** Порядок панели, если он не задан явно. */
 const DEFAULT_PANEL_ORDER = 100;

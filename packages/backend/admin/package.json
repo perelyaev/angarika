@@ -34,23 +34,28 @@
   },
   "peerDependencies": {
     "@angarika/core": "workspace:^",
-    "@angarika/settings": "workspace:^"
+    "@angarika/settings": "workspace:^",
+    "@angarika/sqlite": "workspace:^"
   },
   "peerDependenciesMeta": {
-    "@angarika/db": {
+    "@angarika/core": {
       "optional": true
     },
-    "@angarika/core": {
+    "@angarika/db": {
       "optional": true
     },
     "@angarika/settings": {
       "optional": true
+    },
+    "@angarika/sqlite": {
+      "optional": true
     }
   },
   "devDependencies": {
-    "@angarika/db": "workspace:^",
     "@angarika/core": "workspace:^",
+    "@angarika/db": "workspace:^",
     "@angarika/settings": "workspace:^",
+    "@angarika/sqlite": "workspace:^",
     "@types/node": "^26.6.12",
     "typescript": "5.9.3",
     "vitest": "3.2.7"

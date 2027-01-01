@@ -231,9 +231,11 @@
     },
     "@angarika/sqlite": {
       ".": [
+        "ADMIN_SCHEMA_VERSION",
         "CannotRequeueError",
         "DlqNotFoundError",
         "MIGRATIONS_TABLE",
+        "SqliteAdminStorage",
         "SqliteAuditStore",
         "SqliteCredentialStore",
         "SqliteIdempotencyStore",
@@ -247,6 +249,7 @@
         "SqliteUserStore",
         "createMigrationStore",
         "createQueue",
+        "createSqliteAdminStorage",
         "createSqliteAuditStore",
         "createSqliteIdempotencyStore",
         "createSqliteMediaStore",
@@ -254,7 +257,8 @@
         "createSqliteSessionStore",
         "createSqliteUnitOfWork",
         "createSqliteUserStore",
-        "createStorage"
+        "createStorage",
+        "openAdminDatabase"
       ]
     },
     "@angarika/testing": {
@@ -904,6 +908,7 @@
         "DeadLetter",
         "DeadLetterListOptions",
         "DeadLetterPage",
+        "SqliteAdminStorageOptions",
         "SqliteAuditStoreOptions",
         "SqliteIdempotencyOptions",
         "SqliteMediaStoreOptions",
@@ -1185,7 +1190,7 @@
     }
   },
   "declarations": {
-    "@angarika/admin": "cd15c4d7fdef76b5be5b6b84671045f1252a0c5e0159adbc396a9162b8b821f2",
+    "@angarika/admin": "c845b9acc781783a3bc9d9f3c0b5b36338b85b104e45a40c3b789bc306dda078",
     "@angarika/auth": "3d98117361af50f75022c87978e409859ccb518f5f85e35fb2494eb74af0b3f6",
     "@angarika/client": "fb9fc3a2817b425fb333495cf6d3739b08af8f51d8905aae652fe342268b5423",
     "@angarika/core": "9f827e2ddbdca4361b279210f85d99a58001d964015e31bdc25a28befcb77e9e",
@@ -1196,10 +1201,10 @@
     "@angarika/node": "fc4e4a9fc34653869c1dceefef23dadc0560f56a7054d380382fb099949d23c6",
     "@angarika/websocket": "d147cd489396d8c9071f2d07bb6a632b9b8619680af563872bc2ef11078f3bc5",
     "@angarika/openapi": "04c81affffc40f07719848acbcf4d10301200e6e2494ad10897df6cb06ee52d5",
-    "@angarika/postgres": "a1e68f425d6f88f39b03ffcde448c7720fe140117b54f11926be75eefaa50d85",
+    "@angarika/postgres": "710efd99779188003e6843052d13a998fdae403651a2fa6475aeaa58bea135ae",
     "@angarika/redis": "9ac815862001259981092a736fc0e410df861a74e53303b361873aa28a7e10ef",
     "@angarika/settings": "89897dd45332db7539d341513a77c8643790293abf356ca88390fa24b186a826",
-    "@angarika/sqlite": "b3c51f14e1fce1df3ccd09acc1b36e7e6ac6d832d828629c678907c658bad3de",
+    "@angarika/sqlite": "11fe9675c0c387d012fe5581bda47000f99b300ae87eaea2bb28efb53f10a54a",
     "@angarika/testing": "5492251570e8ccdd0d2a12604ac1737c5c6ec7907e6e6a0e88812477cfda3a26",
     "@angarika/blocks": "0736793f9c5428f295854380bdf79e7190a875523a5468f88e6802b7afec59f9",
     "@angarika/console": "ce647b47eb48ad8d16e0d90909f25a237b888f5ccd5fa7a14de9a9d52f861d9e",

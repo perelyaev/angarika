@@ -111,6 +111,9 @@ importers:
       '@angarika/settings':
         specifier: workspace:^
         version: link:../settings
+      '@angarika/sqlite':
+        specifier: workspace:^
+        version: link:../sqlite
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12

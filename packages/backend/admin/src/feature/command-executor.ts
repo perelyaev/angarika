@@ -10,7 +10,7 @@ import {
   type AdminIssue,
   type AdminSchemaIssue,
 } from '../index.js';
-import type { SessionLookup } from './sessions.js';
+import type { SessionLookup } from './session-lookup.js';
 import { MESSAGES } from './messages.js';
 import type { MaybePromise } from './maybe-promise.js';
 

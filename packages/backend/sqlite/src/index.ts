@@ -36,3 +36,10 @@ export {
   createSqliteUnitOfWork,
   type SqliteUnitOfWorkOptions,
 } from './unit-of-work.js';
+export {
+  SqliteAdminStorage,
+  createSqliteAdminStorage,
+  openAdminDatabase,
+  ADMIN_SCHEMA_VERSION,
+  type SqliteAdminStorageOptions,
+} from './admin-storage.js';

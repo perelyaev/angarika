@@ -2,7 +2,7 @@ import type { Context } from '@angarika/core';
 import { describe, expect, it } from 'vitest';
 import { AdminAuthService, type AuthServiceDeps } from './auth-service.js';
 import { hashAdminPassword } from './password.js';
-import type { UserRow } from './user-store.js';
+import type { UserRow } from './user-row.js';
 
 const ORIGIN = 'https://admin.example';
 const PASSWORD = 'auth async long password';

@@ -416,6 +416,7 @@ import {
   createSettings,
   defineSettings,
 } from '@angarika/settings';
+import { createSqliteAdminStorage } from '@angarika/sqlite';
 const stringSchema = {
   '~standard': {
     version: 1,
@@ -432,6 +433,7 @@ const settings = createSettings({
 const admin = createAdmin({
   passwordHash: await hashAdminPassword('tarball-smoke-password'),
   allowedOrigins: ['https://admin.example'],
+  sqliteStorage: createSqliteAdminStorage,
   databasePath: ':memory:',
 });
 registerSettingsAdmin(admin, settings);
@@ -447,8 +449,8 @@ if (manifest.status !== 401) throw new Error('admin/feature: манифест д
 await app.stop();
 admin.close();
 `,
-    ['@angarika/admin', '@angarika/core', '@angarika/settings'],
-    ['@angarika/admin', '@angarika/core', '@angarika/settings'],
+    ['@angarika/admin', '@angarika/core', '@angarika/settings', '@angarika/sqlite'],
+    ['@angarika/admin', '@angarika/core', '@angarika/settings', '@angarika/sqlite'],
   );
 
   smoke(
@@ -460,12 +462,14 @@ import { createApp } from '@angarika/core';
 import { serveStatic } from '@angarika/node';
 import { CONSOLE_ASSETS_DIR, CONSOLE_ASSET_FILES } from '@angarika/console';
 import { createAdmin, createAdminFeature, hashAdminPassword } from '@angarika/admin/feature';
+import { createSqliteAdminStorage } from '@angarika/sqlite';
 for (const file of CONSOLE_ASSET_FILES) {
   if (!existsSync(join(CONSOLE_ASSETS_DIR, file))) throw new Error('console: нет ' + file);
 }
 const admin = createAdmin({
   passwordHash: await hashAdminPassword('tarball-console-password'),
   allowedOrigins: ['https://admin.example'],
+  sqliteStorage: createSqliteAdminStorage,
   databasePath: ':memory:',
 });
 const app = createApp().mount(createAdminFeature(), { admin });
@@ -498,7 +502,13 @@ if (session.status !== 200 || sessionBody.ok !== true || sessionBody.data.authen
 await app.stop();
 admin.close();
 `,
-    ['@angarika/console', '@angarika/admin', '@angarika/core', '@angarika/node'],
+    [
+      '@angarika/console',
+      '@angarika/admin',
+      '@angarika/core',
+      '@angarika/node',
+      '@angarika/sqlite',
+    ],
   );
 
   smoke(

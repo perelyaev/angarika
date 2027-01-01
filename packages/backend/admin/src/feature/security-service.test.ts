@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AdminSecurityService, type SecurityServiceDeps } from './security-service.js';
 import { totpCode } from './totp.js';
-import type { UserRow } from './user-store.js';
+import type { UserRow } from './user-row.js';
 
 const NOW = new Date('2026-12-30T10:00:00.000Z');
 const PASSWORD = 'old long password';
@@ -45,12 +45,12 @@ describe('AdminSecurityService: async-зависимости', () => {
           calls.push('consume');
           return Promise.resolve(false);
         },
-        setPendingSecret: (_id, secret) => {
+        setPendingSecret: (_id: string, secret: string) => {
           calls.push('pending');
           row = { ...row, totp_secret: secret };
           return Promise.resolve();
         },
-        enable: (_id, at) => {
+        enable: (_id: string, at: string) => {
           calls.push('enable');
           row = { ...row, totp_enabled_at: at };
           return Promise.resolve();

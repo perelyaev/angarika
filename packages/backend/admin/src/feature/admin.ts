@@ -1,5 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import { createRequire } from 'node:module';
 import { createMemoryRateLimit, type Context, type RateLimitPort } from '@angarika/core';
 import type {
   AdminAuditPort,
@@ -34,11 +34,8 @@ import {
 import { AdminCommandError } from '../index.js';
 import { hashAdminPassword, isAdminPasswordHash, verifyAdminPassword } from './password.js';
 import { decryptTotpSecret, encryptTotpSecret, isEncryptedTotpSecret } from './totp.js';
-import { openAdminDatabase } from './storage.js';
-import { AdminAuditStore } from './audit.js';
-import { AdminSessionStore, type SessionLookup } from './sessions.js';
-import { AdminMfaStore } from './mfa.js';
-import { AdminUserStore, isAdminRole, type UserRow } from './user-store.js';
+import type { SessionLookup } from './session-lookup.js';
+import { isAdminRole, type UserRow } from './user-row.js';
 import { AdminDeclarations, type AdminResourcePanelOptions } from './declarations.js';
 import { AdminCommandExecutor } from './command-executor.js';
 import { MESSAGES } from './messages.js';
@@ -68,6 +65,17 @@ export interface AdminAuditRetentionOptions {
   readonly maxAgeDays?: number;
   /** Хранить не больше N последних записей; 0 или отсутствие — не ограничивать. */
   readonly maxRows?: number;
+}
+
+export interface AdminSqliteStorageOptions {
+  readonly databasePath: string;
+  readonly busyTimeoutMs: number;
+  readonly ownerId: string;
+  readonly ownerUsername: string;
+  readonly secureCookies: boolean;
+  readonly sessionTtlMs: number;
+  readonly auditRetention?: AdminAuditRetentionOptions;
+  readonly now: () => number;
 }
 
 export interface AdminOptions {
@@ -125,6 +133,12 @@ export interface AdminOptions {
    * не закрывает чужие соединения.
    */
   readonly storage?: AdminStoragePort;
+  /**
+   * Фабрика встроенного SQLite-хранилища. Нужна, когда `storage` не задан:
+   * admin не импортирует `node:sqlite`, поэтому хост передаёт
+   * `createSqliteAdminStorage` из `@angarika/sqlite`.
+   */
+  readonly sqliteStorage?: (options: AdminSqliteStorageOptions) => AdminStoragePort;
   /**
    * Транзакционная граница для составных операций. По умолчанию — SQLite
    * `BEGIN IMMEDIATE`; для внешнего хранилища передайте свой UnitOfWork.
@@ -195,8 +209,34 @@ type ResponseHeader = readonly [string, string];
  * Один владелец без ролей; capability уже проверяются на каждой команде,
  * поэтому позже можно добавить других акторов без переделки контракта.
  */
+/**
+ * Встроенное SQLite-хранилище по умолчанию: `@angarika/sqlite` — необязательный
+ * peer admin. Если пакета нет, хост обязан передать `options.storage` или
+ * `options.sqliteStorage`.
+ */
+function loadSqliteStorage(): (options: AdminSqliteStorageOptions) => AdminStoragePort {
+  return (storageOptions) => {
+    let factory: ((options: AdminSqliteStorageOptions) => AdminStoragePort) | undefined;
+    try {
+      const sqlite = createRequire(import.meta.url)('@angarika/sqlite') as {
+        readonly createSqliteAdminStorage?: (
+          options: AdminSqliteStorageOptions,
+        ) => AdminStoragePort;
+      };
+      factory = sqlite.createSqliteAdminStorage;
+    } catch {
+      factory = undefined;
+    }
+    if (factory === undefined) {
+      throw new TypeError(
+        'Admin: установите @angarika/sqlite или передайте options.storage / options.sqliteStorage',
+      );
+    }
+    return factory(storageOptions);
+  };
+}
+
 export class Admin {
-  readonly #db: DatabaseSync | undefined;
   readonly #storage: AdminStoragePort;
   readonly #transactionPort: AdminTransactionPort;
   readonly #now: () => Date;
@@ -216,10 +256,10 @@ export class Admin {
   readonly #startedMs: number;
   readonly #declarations = new AdminDeclarations({ maxPasswordLength: MAX_PASSWORD_LENGTH });
   readonly #rateLimiter: RateLimitPort;
-  readonly #auditStore: AdminAuditStore | AdminAuditPort;
-  readonly #sessions: AdminSessionStore | AdminSessionsPort;
-  readonly #mfa: AdminMfaStore | AdminMfaPort;
-  readonly #users: AdminUserStore | AdminUsersPort;
+  readonly #auditStore: AdminAuditPort;
+  readonly #sessions: AdminSessionsPort;
+  readonly #mfa: AdminMfaPort;
+  readonly #users: AdminUsersPort;
   readonly #executor: AdminCommandExecutor;
   readonly #resourceExecutor: AdminResourceExecutor;
   readonly #auth: AdminAuthService;
@@ -366,7 +406,6 @@ export class Admin {
 
     if (options.storage !== undefined) {
       // Внешнее хранилище: SQLite не открываем и чужие соединения не закрываем.
-      this.#db = undefined;
       this.#storage = options.storage;
       this.#users = options.storage.users;
       this.#auditStore = options.storage.audit;
@@ -376,37 +415,26 @@ export class Admin {
         run: (work) => work(),
       };
     } else {
-      const db = openAdminDatabase({
+      // Встроенный SQLite приходит из @angarika/sqlite: admin не импортирует
+      // node:sqlite и не держит собственную схему.
+      const storage = (options.sqliteStorage ?? loadSqliteStorage())({
         databasePath: options.databasePath ?? ':memory:',
         busyTimeoutMs,
         ownerId: this.#ownerId,
         ownerUsername: this.#ownerUsername,
-      });
-      this.#db = db;
-      this.#users = new AdminUserStore(db);
-      this.#auditStore = new AdminAuditStore({
-        db,
-        ...(auditRetention === undefined ? {} : { retention: auditRetention }),
-        now: () => this.#now(),
-      });
-      this.#sessions = new AdminSessionStore({
-        db,
         secureCookies: options.secureCookies !== false,
         sessionTtlMs,
-        now: () => this.#now(),
+        ...(auditRetention === undefined ? {} : { auditRetention }),
+        now: () => this.#now().getTime(),
       });
-      this.#mfa = new AdminMfaStore({
-        db,
-        now: () => this.#now(),
-      });
-      this.#storage = {
-        users: this.#users,
-        sessions: this.#sessions,
-        audit: this.#auditStore,
-        mfa: this.#mfa,
-      };
+
+      this.#storage = storage;
+      this.#users = storage.users;
+      this.#auditStore = storage.audit;
+      this.#sessions = storage.sessions;
+      this.#mfa = storage.mfa;
       this.#transactionPort = options.transaction ?? {
-        run: (work) => this.#sqliteTransaction(work),
+        run: (work) => work(),
       };
     }
     this.#auth = new AdminAuthService({
@@ -513,16 +541,16 @@ export class Admin {
   ): Promise<AdminAuditPage> {
     this.#assertOpen();
     await this.#ready;
-    return (await this.#auditStore.list(options)) as AdminAuditPage;
+    const page = await this.#auditStore.list(options);
+    return {
+      items: page.items as readonly AdminAuditEvent[],
+      ...(page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor }),
+    };
   }
 
   close(): void {
     if (this.#closed) return;
     this.#closed = true;
-    if (this.#db !== undefined) {
-      this.#db.close();
-      return;
-    }
     // Внешнее хранилище закрывает владелец; ошибка закрытия не должна
     // всплывать из синхронного close().
     const closing = this.#storage.close?.();
@@ -546,7 +574,7 @@ export class Admin {
   async revokeSession(sessionId: string, actorId?: string): Promise<{ readonly removed: number }> {
     this.#assertOpen();
     await this.#ready;
-    return { removed: await this.#sessions.revokeOne(sessionId, actorId) };
+    return { removed: await this.#revokeSession(sessionId, actorId) };
   }
 
   /** Завершает все сессии пользователя, включая текущую. */
@@ -875,48 +903,37 @@ export class Admin {
     return await this.#mfa.create(actorId, nowMs);
   }
 
-  async #transaction<T>(work: () => MaybePromise<T>): Promise<T> {
-    if (this.#db === undefined) return await this.#transactionPort.run(async () => await work());
-    return await this.#sqliteTransaction(work);
-  }
-
-  async #sqliteTransaction<T>(work: () => MaybePromise<T>): Promise<T> {
-    const db = this.#db;
-    if (db === undefined) return await work();
-    db.exec('BEGIN IMMEDIATE');
+  /**
+   * Отзыв сессии: хранилище сообщает код ошибки строкой (адаптер не
+   * импортирует admin), здесь он превращается в `AdminCommandError`.
+   */
+  async #revokeSession(sessionId: string, actorId?: string): Promise<number> {
     try {
-      const result = work();
-      // Синхронная работа фиксируется без лишнего yield: пока SQLite остаётся
-      // синхронным, между BEGIN и COMMIT не может вклиниться другой запрос.
-      const value = isPromiseLike(result) ? await result : result;
-      db.exec('COMMIT');
-      return value;
+      return await this.#sessions.revokeOne(sessionId, actorId);
     } catch (error) {
-      try {
-        db.exec('ROLLBACK');
-      } catch {
-        // Исходная ошибка важнее повторного ROLLBACK.
+      const code = (error as { readonly code?: unknown }).code;
+      if (code === 'not_found' || code === 'invalid_input') {
+        throw new AdminCommandError(code, (error as Error).message);
       }
       throw error;
     }
+  }
+
+  async #transaction<T>(work: () => MaybePromise<T>): Promise<T> {
+    return await this.#transactionPort.run(async () => await work());
   }
 
   #initializeSafely(
     passwordHash: string | undefined,
     auditRetention: AdminAuditRetentionOptions | undefined,
   ): Promise<void> {
-    try {
-      const ready = Promise.resolve(this.#initialize(passwordHash, auditRetention)).then(
-        () => undefined,
-      );
-      // Ошибка асинхронной инициализации не должна стать unhandled rejection,
-      // если хост после неё не вызовет ни одного метода.
-      void ready.catch(() => undefined);
-      return ready;
-    } catch (error) {
-      this.#db?.close();
-      throw error;
-    }
+    const ready = Promise.resolve(this.#initialize(passwordHash, auditRetention)).then(
+      () => undefined,
+    );
+    // Ошибка асинхронной инициализации не должна стать unhandled rejection,
+    // если хост после неё не вызовет ни одного метода.
+    void ready.catch(() => undefined);
+    return ready;
   }
 
   #initialize(

@@ -82,14 +82,31 @@ export interface AdminCreatedSession {
   readonly cookie: string;
 }
 
+export interface AdminAuditEventLike {
+  readonly id: number;
+  readonly at: string;
+  readonly actorId: string;
+  readonly actorUsername?: string;
+  readonly commandId: string;
+  readonly requestId: string;
+  readonly result: 'ok' | 'error';
+  readonly errorCode?: string;
+  readonly details?: unknown;
+}
+
+export interface AdminAuditPageLike {
+  readonly items: readonly AdminAuditEventLike[];
+  readonly nextCursor?: number;
+}
+
 export interface AdminAuditPort {
   append(input: AdminAuditAppendInput): MaybePromise<void>;
   prune(options?: {
     readonly olderThanDays?: number;
     readonly maxRows?: number;
   }): MaybePromise<number>;
-  list(options?: AdminAuditQuery): MaybePromise<unknown>;
-  export(options?: AdminAuditExportQuery): MaybePromise<readonly unknown[]>;
+  list(options?: AdminAuditQuery): MaybePromise<AdminAuditPageLike>;
+  export(options?: AdminAuditExportQuery): MaybePromise<readonly AdminAuditEventLike[]>;
 }
 
 export interface AdminAuditAppendInput {
@@ -99,7 +116,7 @@ export interface AdminAuditAppendInput {
   readonly requestId: string;
   readonly result: 'ok' | 'error';
   readonly errorCode?: string;
-  readonly details?: Readonly<Record<string, unknown>>;
+  readonly details?: unknown;
 }
 
 export interface AdminAuditQuery {

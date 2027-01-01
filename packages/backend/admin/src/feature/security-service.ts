@@ -6,12 +6,12 @@ import {
   generateTotpSecret,
   verifyTotp,
 } from './totp.js';
-import type { UserRow } from './user-store.js';
-import type { AdminMfaStore } from './mfa.js';
+import type { UserRow } from './user-row.js';
+import type { AdminMfaPort } from './ports.js';
 import type { MaybePromise } from './maybe-promise.js';
 
 type SecurityMfaStore = Pick<
-  AdminMfaStore,
+  AdminMfaPort,
   | 'countRecoveryCodes'
   | 'replaceRecoveryCodes'
   | 'clearRecoveryCodes'

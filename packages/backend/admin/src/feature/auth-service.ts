@@ -11,13 +11,13 @@ import {
 } from '../index.js';
 import { hashAdminPassword, needsAdminPasswordRehash, verifyAdminPassword } from './password.js';
 import { isPlainRecord } from './records.js';
-import type { SessionLookup } from './sessions.js';
+import type { SessionLookup } from './session-lookup.js';
 import { hashToken } from './tokens.js';
 import { findTotpStep } from './totp.js';
-import { MFA_MAX_ATTEMPTS, type MfaChallengeRow } from './mfa.js';
+import { MFA_MAX_ATTEMPTS, type MfaChallengeRow } from './mfa-row.js';
 import { MESSAGES } from './messages.js';
 import type { MaybePromise } from './maybe-promise.js';
-import type { UserRow } from './user-store.js';
+import type { UserRow } from './user-row.js';
 
 const DUMMY_PASSWORD_HASH =
   'scrypt$2$131072$8$1$YW5nYXJpa2EtYWRtaW4tZHVtbXktc2FsdA$TGQRFgtnmTHDF-jwrwmV-_-NFdW0RuPZr2TFanV_QR7N6DpZ3dgr52HcC1w9Lo75imq-Q4Ymg-JUBvvXQHCSAA';

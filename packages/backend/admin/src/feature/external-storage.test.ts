@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '@angarika/core';
 import { createAdmin, createAdminFeature, hashAdminPassword } from '../feature.js';
 import type {
+  AdminAuditEventLike,
   AdminAuditPort,
   AdminMfaPort,
   AdminSessionsPort,
@@ -23,7 +24,7 @@ function createMemoryStorage(): AdminStoragePort & {
   const calls: string[] = [];
   const users = new Map<string, Record<string, unknown>>();
   const sessions = new Map<string, Record<string, unknown>>();
-  const audit: Record<string, unknown>[] = [];
+  const audit: AdminAuditEventLike[] = [];
   const challenges = new Map<string, Record<string, unknown>>();
 
   const usersPort: AdminUsersPort = {
