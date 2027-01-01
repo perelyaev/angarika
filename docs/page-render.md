@@ -679,6 +679,9 @@ mountClientNavigation();
 - `head` из payload обновляет SEO-теги (`meta[name|property]`, `link[rel]` для
   canonical/alternate/prev/next): существующие теги правятся, недостающие
   добавляются; стили, скрипты и иконки не трогаются;
+- `interceptForms` (по умолчанию `false`) перехватывает `GET`-формы:
+  `action` + `FormData` превращаются в навигацию с query-строкой; POST-формы,
+  `target` и `data-angarika-nav="false"` не трогаются;
 - события `angarika:navigate-start` / `angarika:navigate-end` и атрибут
   `data-angarika-navigating` на `<html>` — для спиннера и CSS-переходов;
 - `popstate` восстанавливает фрагмент и сохранённую позицию скролла;

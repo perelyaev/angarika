@@ -37,6 +37,8 @@ export interface ClientNavigationOptions {
   readonly prefetchViewport?: boolean;
   /** Сколько миллисекунд держать фрагмент в кеше; по умолчанию 30 секунд. */
   readonly cacheTtlMs?: number;
+  /** Перехватывать GET-формы (поиск/фильтры); по умолчанию нет. */
+  readonly interceptForms?: boolean;
   /** Использовать View Transitions, если браузер умеет; по умолчанию да. */
   readonly viewTransition?: boolean;
   /** Переводить фокус на заголовок/`main` после перехода; по умолчанию да. */
@@ -139,6 +141,7 @@ export function mountClientNavigation(
   const prefetchEnabled = options.prefetch !== false;
   const viewportPrefetchEnabled = options.prefetchViewport === true;
   const cacheTtlMs = options.cacheTtlMs ?? 30_000;
+  const formsEnabled = options.interceptForms === true;
   const viewTransitionEnabled = options.viewTransition !== false;
   const focusEnabled = options.focus !== false;
   const announceEnabled = options.announce !== false;
@@ -205,6 +208,37 @@ export function mountClientNavigation(
 
     event.preventDefault();
     void navigate(url, true);
+  }
+
+  function onSubmit(event: SubmitEvent): void {
+    if (!formsEnabled || event.defaultPrevented || disposed) return;
+    if (!(event.target instanceof HTMLFormElement)) return;
+    const form = event.target;
+    const method = (form.getAttribute('method') ?? 'get').toLowerCase();
+    if (method !== 'get') return;
+    if (form.dataset.angarikaNav === 'false') return;
+    if (form.target !== '' && form.target !== '_self') return;
+
+    const submitter = event.submitter instanceof HTMLElement ? event.submitter : null;
+    const action =
+      submitter?.getAttribute('formaction') ?? form.getAttribute('action') ?? window.location.href;
+    const url = new URL(action, window.location.href);
+    if (url.origin !== window.location.origin) return;
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+    let data: FormData;
+    try {
+      data = new FormData(form, submitter);
+    } catch {
+      data = new FormData(form);
+    }
+    url.search = new URLSearchParams(
+      [...data.entries()].map(([key, value]) => [key, value instanceof File ? value.name : value]),
+    ).toString();
+
+    if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+    event.preventDefault();
+    void navigate(url.href, true);
   }
 
   function onPrefetch(event: Event): void {
@@ -418,6 +452,7 @@ export function mountClientNavigation(
   }
 
   document.addEventListener('click', onClick);
+  if (formsEnabled) document.addEventListener('submit', onSubmit as EventListener);
   if (prefetchEnabled) {
     document.addEventListener('pointerover', onPrefetch);
     document.addEventListener('focusin', onPrefetch);
@@ -459,6 +494,7 @@ export function mountClientNavigation(
       controller?.abort();
       controller = null;
       document.removeEventListener('click', onClick);
+      document.removeEventListener('submit', onSubmit as EventListener);
       document.removeEventListener('pointerover', onPrefetch);
       document.removeEventListener('focusin', onPrefetch);
       window.removeEventListener('popstate', onPopState);

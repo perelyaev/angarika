@@ -1,5 +1,13 @@
 # @angarika/render
 
+## 4.24.0
+
+### Minor Changes
+
+- `interceptForms` в клиентской навигации: GET-формы (поиск, фильтры)
+  превращаются в навигацию с query-строкой; POST, `target` и
+  `data-angarika-nav="false"` не перехватываются.
+
 ## 4.23.0
 
 ### Minor Changes

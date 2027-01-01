@@ -421,6 +421,50 @@ describe('клиентская навигация', () => {
     }
   });
 
+  it('interceptForms превращает GET-форму в навигацию', async () => {
+    const fetchMock = vi.spyOn(window, 'fetch').mockResolvedValue(
+      jsonResponse({
+        ok: true,
+        data: {
+          pathname: '/search',
+          html: '<main>search</main>',
+          title: 'Search',
+          document: false,
+        },
+      }),
+    );
+
+    const navigation = mountClientNavigation({
+      viewTransition: false,
+      focus: false,
+      interceptForms: true,
+    });
+    try {
+      const form = document.createElement('form');
+      form.method = 'get';
+      form.action = '/search';
+      const input = document.createElement('input');
+      input.name = 'q';
+      input.value = 'docs';
+      form.append(input);
+      document.body.append(form);
+
+      const event = new Event('submit', { bubbles: true, cancelable: true });
+      form.dispatchEvent(event);
+
+      await vi.waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+      });
+      expect(event.defaultPrevented).toBe(true);
+      await vi.waitFor(() => {
+        expect(window.location.pathname).toBe('/search');
+      });
+      expect(window.location.search).toBe('?q=docs');
+    } finally {
+      navigation.destroy();
+    }
+  });
+
   it('скроллит к hash-цели после перехода', async () => {
     const scrollIntoView = vi.fn();
     HTMLElement.prototype.scrollIntoView = scrollIntoView;
