@@ -30,3 +30,8 @@ export {
   createPostgresSessionStore,
   type PostgresSessionStoreOptions,
 } from './session.js';
+export {
+  PostgresAuditStore,
+  createPostgresAuditStore,
+  type PostgresAuditStoreOptions,
+} from './audit.js';

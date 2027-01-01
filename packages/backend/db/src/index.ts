@@ -47,6 +47,17 @@ export {
   type SessionStorePort,
   type SessionSummaryRecord,
 } from './session/session.js';
+export {
+  MemoryAuditStore,
+  type AuditEvent,
+  type AuditEventInput,
+  type AuditExportQuery,
+  type AuditPage,
+  type AuditPruneOptions,
+  type AuditQuery,
+  type AuditStorePort,
+  type MemoryAuditStoreOptions,
+} from './audit/audit.js';
 export { discoverMigrations, discoverSeeds } from './migrations/discover.js';
 export {
   ChecksumMismatchError,

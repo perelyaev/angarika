@@ -23,6 +23,7 @@ export {
   type IdempotencyContractOptions,
 } from './idempotency-contract.js';
 export { describeSessionContract, type SessionContractOptions } from './session-contract.js';
+export { describeAuditContract, type AuditContractOptions } from './audit-contract.js';
 export {
   describeDeadLetterQueueContract,
   describeQueuePortContract,

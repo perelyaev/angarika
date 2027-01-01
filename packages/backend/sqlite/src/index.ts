@@ -27,3 +27,4 @@ export {
   createSqliteSessionStore,
   type SqliteSessionStoreOptions,
 } from './session.js';
+export { SqliteAuditStore, createSqliteAuditStore, type SqliteAuditStoreOptions } from './audit.js';
