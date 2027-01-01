@@ -33,6 +33,8 @@ export interface ClientNavigationOptions {
   readonly linkSelector?: string;
   /** Предзагружать фрагмент при hover/focus ссылки; по умолчанию да. */
   readonly prefetch?: boolean;
+  /** Предзагружать ссылки, попавшие во viewport; по умолчанию нет. */
+  readonly prefetchViewport?: boolean;
   /** Использовать View Transitions, если браузер умеет; по умолчанию да. */
   readonly viewTransition?: boolean;
   /** Переводить фокус на заголовок/`main` после перехода; по умолчанию да. */
@@ -131,6 +133,7 @@ export function mountClientNavigation(
   const header = options.header ?? NAVIGATION_HEADER;
   const linkSelector = options.linkSelector ?? 'a[href]';
   const prefetchEnabled = options.prefetch !== false;
+  const viewportPrefetchEnabled = options.prefetchViewport === true;
   const viewTransitionEnabled = options.viewTransition !== false;
   const focusEnabled = options.focus !== false;
   const announceEnabled = options.announce !== false;
@@ -140,6 +143,8 @@ export function mountClientNavigation(
   const inFlight = new Map<string, Promise<NavigationResult>>();
   let controller: AbortController | null = null;
   let disposed = false;
+  const observed = new WeakSet<Element>();
+  let viewportObserver: IntersectionObserver | null = null;
 
   function eligibleUrl(target: EventTarget | null): string | null {
     if (!(target instanceof Element)) return null;
@@ -159,6 +164,31 @@ export function mountClientNavigation(
       return null;
     }
     return url.href;
+  }
+
+  function observeLinks(): void {
+    if (!viewportPrefetchEnabled || viewportObserver === null) return;
+    for (const anchor of document.querySelectorAll<HTMLAnchorElement>(linkSelector)) {
+      if (observed.has(anchor)) continue;
+      observed.add(anchor);
+      viewportObserver.observe(anchor);
+    }
+  }
+
+  function setupViewportPrefetch(): void {
+    if (!viewportPrefetchEnabled || typeof IntersectionObserver === 'undefined') return;
+    viewportObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          viewportObserver?.unobserve(entry.target);
+          const url = eligibleUrl(entry.target);
+          if (url !== null) void load(url).catch(() => undefined);
+        }
+      },
+      { rootMargin: '200px' },
+    );
+    observeLinks();
   }
 
   function onClick(event: MouseEvent): void {
@@ -276,6 +306,7 @@ export function mountClientNavigation(
 
         if (focusEnabled) focusPage();
         if (announceEnabled) announce(result.title);
+        observeLinks();
       };
 
       const transition =
@@ -382,6 +413,7 @@ export function mountClientNavigation(
     document.addEventListener('pointerover', onPrefetch);
     document.addEventListener('focusin', onPrefetch);
   }
+  setupViewportPrefetch();
   window.addEventListener('popstate', onPopState);
 
   // Текущая запись должна быть помечена, чтобы popstate после перезагрузки
@@ -421,6 +453,7 @@ export function mountClientNavigation(
       document.removeEventListener('pointerover', onPrefetch);
       document.removeEventListener('focusin', onPrefetch);
       window.removeEventListener('popstate', onPopState);
+      viewportObserver?.disconnect();
       document.documentElement.removeAttribute('data-angarika-navigating');
     },
   };

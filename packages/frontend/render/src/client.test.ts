@@ -424,6 +424,51 @@ describe('клиентская навигация', () => {
     }
   });
 
+  it('prefetchViewport грузит фрагмент для попавшей в экран ссылки', async () => {
+    class FakeObserver {
+      static callback: IntersectionObserverCallback | undefined;
+      static instance: FakeObserver | undefined;
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+      constructor(callback: IntersectionObserverCallback) {
+        FakeObserver.callback = callback;
+        FakeObserver.instance = this;
+      }
+    }
+    vi.stubGlobal('IntersectionObserver', FakeObserver);
+    const fetchMock = vi.spyOn(window, 'fetch').mockResolvedValue(
+      jsonResponse({
+        ok: true,
+        data: {
+          pathname: '/later',
+          html: '<main>later</main>',
+          title: 'Later',
+          document: false,
+        },
+      }),
+    );
+
+    const navigation = mountClientNavigation({ viewTransition: false, prefetchViewport: true });
+    try {
+      const anchor = link('/later');
+      if (FakeObserver.callback === undefined || FakeObserver.instance === undefined) {
+        throw new Error('наблюдатель не создан');
+      }
+      FakeObserver.callback(
+        [{ isIntersecting: true, target: anchor } as unknown as IntersectionObserverEntry],
+        FakeObserver.instance as unknown as IntersectionObserver,
+      );
+      await vi.waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+      });
+      expect(FakeObserver.instance.unobserve).toHaveBeenCalledWith(anchor);
+    } finally {
+      navigation.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('делает полную навигацию при ошибке', async () => {
     vi.spyOn(window, 'fetch').mockResolvedValue(new Response('bad', { status: 500 }));
     const assign = vi.fn();

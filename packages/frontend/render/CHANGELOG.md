@@ -1,5 +1,13 @@
 # @angarika/render
 
+## 4.21.0
+
+### Minor Changes
+
+- `prefetchViewport` в клиентской навигации: ссылки, попавшие во viewport
+  (`IntersectionObserver`, rootMargin 200px), prefetch'атся автоматически; после
+  подмены страницы наблюдаются новые ссылки.
+
 ## 4.20.1
 
 ### Patch Changes
