@@ -23,7 +23,26 @@ const LAYOUT =
   "  return createElement('div', { 'data-layout': 'rsc' }, children);\n" +
   '}\n';
 
-const PAGES: readonly PageRoute[] = [{ route: '/rsc', file: 'app/rsc/page.tsx' }];
+const CLIENT_PAGE =
+  "import { createElement } from 'react';\n" +
+  "import Counter from './counter.js';\n" +
+  'export default function Page() {\n' +
+  "  return createElement('main', null, createElement(Counter, { start: 2 }));\n" +
+  '}\n';
+
+const CLIENT_PROXY =
+  "import { createElement } from 'react';\n" +
+  'export default function CounterProxy(props) {\n' +
+  "  return createElement('div', {\n" +
+  "    'data-client-module': 'widgets/counter',\n" +
+  "    'data-client-props': JSON.stringify(props),\n" +
+  '  });\n' +
+  '}\n';
+
+const PAGES: readonly PageRoute[] = [
+  { route: '/rsc', file: 'app/rsc/page.tsx' },
+  { route: '/client', file: 'app/client/page.tsx' },
+];
 
 describe('RSC payload', () => {
   let tempRoot: string;
@@ -39,6 +58,10 @@ describe('RSC payload', () => {
     await writeFileTree(buildDir, {
       'layout.js': LAYOUT,
       'rsc/page.js': PAGE,
+      // Обычная сборка намеренно падает: RSC обязан взять __rsc-вариант.
+      'client/page.js': "throw new Error('normal client page used');\n",
+      '__rsc/client/page.js': CLIENT_PAGE,
+      '__rsc/client/counter.js': CLIENT_PROXY,
     });
     handler = createPageHandler({
       root: join(tempRoot, 'app'),
@@ -77,6 +100,24 @@ describe('RSC payload', () => {
     const html = renderToString(element);
     expect(html).toContain('rsc:payload');
     expect(html).toContain('data-layout="rsc"');
+  });
+
+  it('берёт RSC-сборку с placeholder для клиентского модуля', async () => {
+    const response = await handler(
+      new Request('http://localhost/client', { headers: { [RSC_HEADER]: '1' } }),
+    );
+    const payload = await response.text();
+    const stream = new Response(payload).body;
+    if (stream === null) throw new Error('ожидался поток payload');
+    const element = await createFromReadableStream(stream, {
+      serverConsumerManifest: {
+        moduleMap: {},
+        serverModuleMap: {},
+        moduleLoading: {},
+      },
+    });
+    const html = renderToString(element);
+    expect(html).toContain('data-client-module="widgets/counter"');
   });
 
   it('без флага rsc обычный HTML', async () => {
