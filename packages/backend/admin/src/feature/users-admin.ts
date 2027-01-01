@@ -160,7 +160,7 @@ export function registerUsersAdmin(admin: Admin, options: UsersAdminOptions = {}
       title: 'Список пользователей',
       capability: 'users.read',
       mutates: false,
-      run: () => ({ items: admin.listUsers() }),
+      run: async () => ({ items: await admin.listUsers() }),
     }),
   );
 

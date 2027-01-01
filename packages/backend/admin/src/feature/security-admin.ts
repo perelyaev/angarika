@@ -147,8 +147,8 @@ export function registerSecurityAdmin(admin: Admin, options: SecurityAdminOption
       description: 'Список сессий: устройство, IP, срок и признак текущей',
       capability: 'security.read',
       mutates: false,
-      run: (_input, context) => ({
-        items: admin.listSessions(context.actor.id, context.sessionId),
+      run: async (_input, context) => ({
+        items: await admin.listSessions(context.actor.id, context.sessionId),
       }),
     }),
   );

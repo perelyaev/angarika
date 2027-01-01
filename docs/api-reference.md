@@ -31,11 +31,11 @@ API (см. `pnpm check:packages`).
 
 ## Администрирование
 
-| Пакет                | Публичные точки входа | Назначение                                                                                                                                                      |
-| -------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@angarika/settings` | `.`                   | `defineSettings`, `createSettings`, `createSqliteSettingsStore`, `createMemorySettingsStore`; типизированные runtime-настройки                                  |
-| `@angarika/admin`    | `.`, `./feature`      | `.` — браузерный контракт, `defineAdminCommand`, `AdminCommandError`; `./feature` — `createAdmin`, `createAdminFeature`, сессии, аудит, `registerSecurityAdmin` |
-| `@angarika/console`  | `.`                   | `CONSOLE_ASSETS_DIR`, `CONSOLE_ASSET_FILES`, `VERSION`; готовый статический React SPA консоли                                                                   |
+| Пакет                | Публичные точки входа | Назначение                                                                                                                                                                                          |
+| -------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@angarika/settings` | `.`                   | `defineSettings`, `createSettings`, `createSqliteSettingsStore`, `createMemorySettingsStore`; типизированные runtime-настройки                                                                      |
+| `@angarika/admin`    | `.`, `./feature`      | `.` — браузерный контракт, `defineAdminCommand`, `AdminCommandError`; `./feature` — `createAdmin`, `createAdminFeature`, async `Admin` API (Promise-методы), сессии, аудит, `registerSecurityAdmin` |
+| `@angarika/console`  | `.`                   | `CONSOLE_ASSETS_DIR`, `CONSOLE_ASSET_FILES`, `VERSION`; готовый статический React SPA консоли                                                                                                       |
 
 ## Домены и рендеринг
 

@@ -49,6 +49,19 @@ const app = createApp().mount(createAdminFeature(), { admin });
 // На shutdown хоста: admin.close()
 ```
 
+Публичные методы `Admin` асинхронны: `listAudit`, `listSessions`,
+`revokeSession`, `revokeAllSessions`, `listUsers`, `setUserRole`,
+`setUserDisabled`, `mfaStatus`, `startMfaEnrollment`, `confirmMfaEnrollment`,
+`pruneAudit`, `exportAudit`, а также `changePassword`, `createUser`,
+`resetUserPassword` и `disableMfa` возвращают Promise — их нужно `await`-ить.
+Ошибки приходят rejection'ом с прежними типами и кодами. `createAdmin` и
+`admin.close()` остаются синхронными.
+
+```ts
+const page = await admin.listAudit({ limit: 50 });
+const users = await admin.listUsers();
+```
+
 `hashAdminPassword(password)` — scrypt с случайной солью; `verifyAdminPassword`
 используется сервером. Пароля по умолчанию нет: `createAdmin` отвергает
 `passwordHash` чужого формата. `ownerId`, TTL сессии, лимит попыток входа,
@@ -170,7 +183,7 @@ registerAuditAdmin(admin); // capability audit.read, панель kind: 'resourc
 
 Ресурс `audit` отдаёт колонки `at`, `actorId`, `commandId`, `result` (badge
 `успех`/`ошибка`), `errorCode`, `requestId`, `details` и фильтры `result` +
-`commandId`. `admin.listAudit({ limit, before, result?, commandId? })` —
+`commandId`. `await admin.listAudit({ limit, before, result?, commandId? })` —
 низкоуровневый доступ для тестов и будущих экранов. Секреты и значения
 настроек в DTO не попадают.
 
@@ -189,7 +202,8 @@ registerAuditAdmin(admin); // capability audit.read, панель kind: 'resourc
 - **Аудит** — каждая успешная и неуспешная мутирующая команда (включая отказ
   по capability, CSRF, валидации, конфликт и internal error) пишет актора,
   команду, время, requestId, результат и разрешённые метаданные. Журнал читается
-  через `AdminResource` `audit` (HTTP-таблица в консоли) или `admin.listAudit`.
+  через `AdminResource` `audit` (HTTP-таблица в консоли) или
+  `await admin.listAudit(...)`.
 - **Хранилище** — SQLite-таблицы `_angarika_admin_sessions`,
   `_angarika_admin_audit`, `_angarika_admin_users` в `databasePath`; по
   умолчанию `:memory:` (только для тестов). Схема версионируется через
@@ -251,7 +265,8 @@ TOTP по RFC 6238 (SHA-1, 30 секунд, 6 цифр) без внешних з
 ## Хранение аудита
 
 `createAdmin({ auditRetention: { maxAgeDays, maxRows } })` ограничивает журнал:
-очистка идёт на старте и раз в 50 записей; вручную — `admin.pruneAudit()`.
+очистка идёт на старте и раз в 50 записей; вручную —
+`await admin.pruneAudit()`.
 `registerAuditAdmin(admin)` добавляет `audit.export` (фильтры `since`,
 `until`, `commandId`, `result`, `actorUsername`, `limit` до 5000) и `audit.prune`
 (`danger: true`). Панель ресурса получает `exportCommand`/`pruneCommand`,

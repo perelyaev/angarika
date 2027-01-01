@@ -21,10 +21,10 @@ export class AdminResourceExecutor {
 
   async execute(ctx: Context): Promise<Response> {
     const deps = this.#deps;
-    if (!deps.isAllowedOrigin(ctx)) {
+    if (!(await deps.isAllowedOrigin(ctx))) {
       return deps.error(ctx, 'origin_failed', MESSAGES.origin_failed);
     }
-    const lookup = deps.lookupSession(ctx);
+    const lookup = await deps.lookupSession(ctx);
     if (lookup.kind !== 'valid') return deps.unauthorized(ctx, lookup);
 
     const resourceId = ctx.params.id ?? '';
@@ -32,8 +32,8 @@ export class AdminResourceExecutor {
     if (resource === undefined) {
       return deps.error(ctx, 'not_found', `Неизвестный ресурс ${resourceId}`);
     }
-    const actor = deps.actorFor(lookup.actorId);
-    if (!deps.can(actor, resource.readCapability)) {
+    const actor = await deps.actorFor(lookup.actorId);
+    if (!(await deps.can(actor, resource.readCapability))) {
       return deps.error(ctx, 'forbidden', MESSAGES.forbidden);
     }
     const now = deps.now();
@@ -49,13 +49,13 @@ export class AdminResourceExecutor {
     try {
       const result = await resource.list.input['~standard'].validate(raw);
       if ('issues' in result) {
-        return deps.error(ctx, 'validation_error', MESSAGES.validation_error, {
+        return await deps.error(ctx, 'validation_error', MESSAGES.validation_error, {
           issues: toAdminIssues(result.issues),
         });
       }
       query = result.value;
     } catch (error) {
-      deps.reportError(error, ctx.requestId);
+      await deps.reportError(error, ctx.requestId);
       return deps.error(ctx, 'internal_error', MESSAGES.internal_error);
     }
 
@@ -65,15 +65,15 @@ export class AdminResourceExecutor {
         requestId: ctx.requestId,
         now,
       });
-      return deps.success(ctx, page);
+      return await deps.success(ctx, page);
     } catch (error) {
       if (error instanceof AdminCommandError) {
         const options: { readonly issues?: readonly AdminIssue[] } =
           error.issues === undefined ? {} : { issues: error.issues };
-        return deps.error(ctx, error.code, error.message, options);
+        return await deps.error(ctx, error.code, error.message, options);
       }
-      deps.reportError(error, ctx.requestId);
-      return deps.error(ctx, 'internal_error', MESSAGES.internal_error);
+      await deps.reportError(error, ctx.requestId);
+      return await deps.error(ctx, 'internal_error', MESSAGES.internal_error);
     }
   }
 }

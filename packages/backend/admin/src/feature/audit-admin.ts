@@ -260,8 +260,8 @@ export function registerAuditAdmin(admin: Admin, options: AuditAdminOptions = {}
       mutates: false,
       auditRead: true,
       input: AUDIT_EXPORT_INPUT_SCHEMA,
-      run: (query) => ({
-        items: admin.exportAudit({
+      run: async (query) => ({
+        items: await admin.exportAudit({
           limit: query.limit,
           ...(query.since === undefined ? {} : { since: query.since }),
           ...(query.until === undefined ? {} : { until: query.until }),
@@ -282,8 +282,8 @@ export function registerAuditAdmin(admin: Admin, options: AuditAdminOptions = {}
       mutates: true,
       danger: true,
       input: AUDIT_PRUNE_INPUT_SCHEMA,
-      run: (query) => ({
-        removed: admin.pruneAudit({
+      run: async (query) => ({
+        removed: await admin.pruneAudit({
           ...(query.olderThanDays === undefined ? {} : { olderThanDays: query.olderThanDays }),
           ...(query.maxRows === undefined ? {} : { maxRows: query.maxRows }),
         }),
@@ -331,8 +331,8 @@ export function registerAuditAdmin(admin: Admin, options: AuditAdminOptions = {}
     ],
     list: {
       input: AUDIT_LIST_INPUT_SCHEMA,
-      run(query) {
-        const page = admin.listAudit({
+      async run(query) {
+        const page = await admin.listAudit({
           limit: query.limit,
           ...(query.before === undefined ? {} : { before: query.before }),
           ...(query.result === undefined ? {} : { result: query.result }),

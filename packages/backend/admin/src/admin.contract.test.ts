@@ -727,9 +727,9 @@ describe('контракт: аудит через API', () => {
       }),
     );
 
-    const events = admin
-      .listAudit({ limit: 10 })
-      .items.filter((item) => item.commandId === 'notes.touch');
+    const events = (await admin.listAudit({ limit: 10 })).items.filter(
+      (item) => item.commandId === 'notes.touch',
+    );
     expect(events.map((item) => [item.result, item.errorCode ?? null])).toEqual([
       ['ok', null],
       ['error', 'csrf_failed'],
@@ -759,7 +759,7 @@ describe('контракт: аудит через API', () => {
         body: { currentPassword: PASSWORD, newPassword: 'brand new long password' },
       }),
     );
-    const dump = JSON.stringify(admin.listAudit({ limit: 100 }).items);
+    const dump = JSON.stringify((await admin.listAudit({ limit: 100 })).items);
     expect(dump).not.toContain(PASSWORD);
     expect(dump).not.toContain('brand new long password');
     expect(dump).not.toContain(session.csrf);

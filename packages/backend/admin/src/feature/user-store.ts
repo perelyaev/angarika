@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { AdminCommandError, type AdminRole, type AdminUserSummary } from '../index.js';
+import { isPromiseLike, type MaybePromise } from './maybe-promise.js';
 
 export interface UserRow {
   readonly id: string;
@@ -41,7 +42,7 @@ export class AdminUserStore {
     this.#db = db;
   }
 
-  list(): readonly UserRow[] {
+  list(): MaybePromise<readonly UserRow[]> {
     return this.#db
       .prepare(
         `SELECT ${USER_COLUMNS}
@@ -51,25 +52,31 @@ export class AdminUserStore {
       .all() as unknown as readonly UserRow[];
   }
 
-  read(id: string): UserRow | undefined {
+  read(id: string): MaybePromise<UserRow | undefined> {
     return this.#db
       .prepare(`SELECT ${USER_COLUMNS} FROM _angarika_admin_users WHERE id = ?`)
       .get(id) as UserRow | undefined;
   }
 
-  readByName(username: string): UserRow | undefined {
+  readByName(username: string): MaybePromise<UserRow | undefined> {
     return this.#db
       .prepare(`SELECT ${USER_COLUMNS} FROM _angarika_admin_users WHERE username = ?`)
       .get(username) as UserRow | undefined;
   }
 
-  require(id: string): UserRow {
+  require(id: string): MaybePromise<UserRow> {
     const user = this.read(id);
+    if (isPromiseLike(user)) {
+      return user.then((row) => {
+        if (row === undefined) throw new AdminCommandError('not_found', 'Пользователь не найден');
+        return row;
+      });
+    }
     if (user === undefined) throw new AdminCommandError('not_found', 'Пользователь не найден');
     return user;
   }
 
-  insert(record: CreateUserRecord): void {
+  insert(record: CreateUserRecord): MaybePromise<void> {
     this.#db
       .prepare(
         `INSERT INTO _angarika_admin_users
@@ -86,24 +93,42 @@ export class AdminUserStore {
       );
   }
 
-  updateRole(id: string, role: AdminRole): void {
+  updateRole(id: string, role: AdminRole): MaybePromise<void> {
     this.#db.prepare('UPDATE _angarika_admin_users SET role = ? WHERE id = ?').run(role, id);
   }
 
-  updateDisabled(id: string, disabledAt: string | null): void {
+  updateDisabled(id: string, disabledAt: string | null): MaybePromise<void> {
     this.#db
       .prepare('UPDATE _angarika_admin_users SET disabled_at = ? WHERE id = ?')
       .run(disabledAt, id);
   }
 
-  updatePasswordHash(id: string, passwordHash: string): void {
+  updatePasswordHash(id: string, passwordHash: string): MaybePromise<void> {
     this.#db
       .prepare('UPDATE _angarika_admin_users SET password_hash = ? WHERE id = ?')
       .run(passwordHash, id);
   }
 
+  /**
+   * Условно заменяет TOTP-секрет (ленивое шифрование старых баз).
+   * Возвращает число изменённых строк: 0 — строку уже перезаписали.
+   */
+  replaceTotpSecretIfUnchanged(
+    id: string,
+    expectedSecret: string,
+    nextSecret: string,
+  ): MaybePromise<number> {
+    return Number(
+      this.#db
+        .prepare(
+          'UPDATE _angarika_admin_users SET totp_secret = ? WHERE id = ? AND totp_secret = ?',
+        )
+        .run(nextSecret, id, expectedSecret).changes,
+    );
+  }
+
   /** Количество активных владельцев: защита от разжалования последнего. */
-  ownerCount(): number {
+  ownerCount(): MaybePromise<number> {
     const row = this.#db
       .prepare(
         "SELECT COUNT(*) AS count FROM _angarika_admin_users WHERE role = 'owner' AND disabled_at IS NULL",
@@ -112,7 +137,7 @@ export class AdminUserStore {
     return row.count;
   }
 
-  count(): number {
+  count(): MaybePromise<number> {
     const row = this.#db.prepare('SELECT COUNT(*) AS count FROM _angarika_admin_users').get() as {
       readonly count: number;
     };
