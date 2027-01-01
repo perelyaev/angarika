@@ -39,10 +39,12 @@ jobs:
       - uses: changesets/action@v2
         id: changesets
         with:
-          version: pnpm changeset:version
-          publish: pnpm changeset:publish
-          commit: 'chore: version packages'
-          title: 'chore: version packages'
+          # В v2 входы переименованы: version/publish/commit/title →
+          # version-script/publish-script/commit-message/pr-title.
+          version-script: pnpm changeset:version
+          publish-script: pnpm changeset:publish
+          commit-message: 'chore: version packages'
+          pr-title: 'chore: version packages'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_PROVENANCE: 'true'
