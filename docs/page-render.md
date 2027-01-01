@@ -722,6 +722,18 @@ x-angarika-rsc: 1
   включите `rscSkipRootLayout: true`, а контейнер (`#app`) разместите внутри
   root layout. Гидратация `'use client'`-модулей пока не входит.
 
+  Router кеширует готовые Flight-деревья (50 записей), prefetch'ит по
+  hover/focus, отменяет устаревший запрос и возвращает handle:
+
+  ```ts
+  const router = mountRscNavigation({ container: '#app' });
+  await router.navigate('/account', { replace: true });
+  router.destroy();
+  ```
+
+  `onStart(url)` и события `angarika:navigate-start` / `angarika:navigate`
+  позволяют показать прогресс и обновить внешние виджеты.
+
 ## Коллизия страницы и API
 
 Страницы участвуют в конфликт-детекте `route-scan` (включая `page.md`), но

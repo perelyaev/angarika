@@ -90,4 +90,56 @@ describe('RSC-навигация', () => {
       navigation.destroy();
     }
   });
+
+  it('кеширует Flight-дерево и переиспользует его', async () => {
+    const fetchMock = vi.spyOn(window, 'fetch').mockResolvedValue(response());
+    const container = document.querySelector('#app');
+    if (container === null) throw new Error('нет контейнера');
+
+    const navigation = mountRscNavigation({ container });
+    try {
+      await navigation.navigate('/cached');
+      await navigation.navigate('/cached');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(mocks.render).toHaveBeenCalledTimes(2);
+    } finally {
+      navigation.destroy();
+    }
+  });
+
+  it('prefetch по hover грузит payload без рендера', async () => {
+    const fetchMock = vi.spyOn(window, 'fetch').mockResolvedValue(response());
+    const container = document.querySelector('#app');
+    if (container === null) throw new Error('нет контейнера');
+
+    const navigation = mountRscNavigation({ container });
+    try {
+      const anchor = document.createElement('a');
+      anchor.href = '/prefetch';
+      document.body.append(anchor);
+      anchor.dispatchEvent(new Event('pointerover', { bubbles: true }));
+
+      await vi.waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+      });
+      expect(mocks.render).not.toHaveBeenCalled();
+    } finally {
+      navigation.destroy();
+    }
+  });
+
+  it('сообщает о старте навигации', async () => {
+    vi.spyOn(window, 'fetch').mockResolvedValue(response());
+    const container = document.querySelector('#app');
+    if (container === null) throw new Error('нет контейнера');
+    const onStart = vi.fn();
+
+    const navigation = mountRscNavigation({ container, onStart });
+    try {
+      await navigation.navigate('/started');
+      expect(onStart).toHaveBeenCalledWith('http://localhost:3000/started');
+    } finally {
+      navigation.destroy();
+    }
+  });
 });

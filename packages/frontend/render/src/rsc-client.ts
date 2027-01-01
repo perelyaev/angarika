@@ -16,17 +16,28 @@ export interface RscNavigationOptions {
   readonly container: Element | string;
   readonly header?: string;
   readonly linkSelector?: string;
+  /** Prefetch по hover/focus; по умолчанию да. */
+  readonly prefetch?: boolean;
+  /** Кешировать готовые Flight-деревья; по умолчанию да. */
+  readonly cache?: boolean;
+  /** Максимум записей кеша; по умолчанию 50. */
+  readonly cacheLimit?: number;
+  readonly onStart?: (url: string) => void;
   readonly onNavigate?: (pathname: string) => void;
   readonly onError?: (error: unknown, url: string) => void;
 }
 
 export interface RscNavigationHandle {
+  /** Программная навигация тем же router'ом. */
+  readonly navigate: (url: string, options?: { readonly replace?: boolean }) => Promise<void>;
   readonly destroy: () => void;
 }
 
 interface RscNavigationState {
   readonly angarikaRsc: true;
 }
+
+const DEFAULT_CACHE_LIMIT = 50;
 
 export function mountRscNavigation(options: RscNavigationOptions): RscNavigationHandle {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
@@ -41,7 +52,13 @@ export function mountRscNavigation(options: RscNavigationOptions): RscNavigation
 
   const header = options.header ?? RSC_HEADER;
   const linkSelector = options.linkSelector ?? 'a[href]';
+  const prefetchEnabled = options.prefetch !== false;
+  const cacheEnabled = options.cache !== false;
+  const cacheLimit = options.cacheLimit ?? DEFAULT_CACHE_LIMIT;
   const root: Root = createRoot(container);
+  const cache = new Map<string, ReactNode>();
+  const inFlight = new Map<string, Promise<ReactNode>>();
+  let controller: AbortController | null = null;
   let disposed = false;
 
   function eligibleUrl(target: EventTarget | null): string | null {
@@ -62,6 +79,79 @@ export function mountRscNavigation(options: RscNavigationOptions): RscNavigation
     return url.href;
   }
 
+  /** Загрузить Flight-дерево; кеш и in-flight дедуп не зависят от навигации. */
+  function load(url: string, signal?: AbortSignal): Promise<ReactNode> {
+    const cached = cache.get(url);
+    if (cached !== undefined) return Promise.resolve(cached);
+
+    const pending = inFlight.get(url);
+    if (pending !== undefined) return pending;
+
+    const task = (async () => {
+      const response = await window.fetch(url, {
+        headers: { [header]: '1' },
+        credentials: 'same-origin',
+        ...(signal === undefined ? {} : { signal }),
+      });
+      if (
+        !response.ok ||
+        !(response.headers.get('content-type') ?? '').includes('text/x-component')
+      ) {
+        throw new Error(`RSC-навигация: неожиданный ответ ${String(response.status)}`);
+      }
+      const element = await createFromFetch(Promise.resolve(response));
+      if (cacheEnabled) {
+        cache.set(url, element);
+        if (cache.size > cacheLimit) {
+          const oldest = cache.keys().next().value;
+          if (oldest !== undefined) cache.delete(oldest);
+        }
+      }
+      return element;
+    })().finally(() => {
+      inFlight.delete(url);
+    });
+
+    inFlight.set(url, task);
+    return task;
+  }
+
+  async function navigate(url: string, push: boolean): Promise<void> {
+    controller?.abort();
+    const current = new AbortController();
+    controller = current;
+
+    document.documentElement.setAttribute('data-angarika-navigating', '');
+    options.onStart?.(url);
+    window.dispatchEvent(new CustomEvent('angarika:navigate-start', { detail: { url } }));
+
+    try {
+      const element = await load(url, current.signal);
+      if (disposed || current.signal.aborted) return;
+      root.render(element);
+      if (push) {
+        window.history.pushState({ angarikaRsc: true } satisfies RscNavigationState, '', url);
+      }
+      const pathname = new URL(url).pathname;
+      window.scrollTo(0, 0);
+      window.dispatchEvent(new CustomEvent('angarika:navigate', { detail: { pathname } }));
+      options.onNavigate?.(pathname);
+    } catch (error) {
+      if (current.signal.aborted || disposed) return;
+      options.onError?.(error, url);
+      window.location.assign(url);
+    } finally {
+      if (controller === current) controller = null;
+      if (!disposed) document.documentElement.removeAttribute('data-angarika-navigating');
+    }
+  }
+
+  function onPrefetch(event: Event): void {
+    if (!prefetchEnabled || disposed) return;
+    const url = eligibleUrl(event.target);
+    if (url !== null) void load(url).catch(() => undefined);
+  }
+
   function onClick(event: MouseEvent): void {
     if (event.defaultPrevented || event.button !== 0) return;
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -75,40 +165,11 @@ export function mountRscNavigation(options: RscNavigationOptions): RscNavigation
     if (!disposed) void navigate(window.location.href, false);
   }
 
-  async function navigate(url: string, push: boolean): Promise<void> {
-    document.documentElement.setAttribute('data-angarika-navigating', '');
-    try {
-      const response = await window.fetch(url, {
-        headers: { [header]: '1' },
-        credentials: 'same-origin',
-      });
-      if (
-        !response.ok ||
-        !(response.headers.get('content-type') ?? '').includes('text/x-component')
-      ) {
-        window.location.assign(url);
-        return;
-      }
-
-      const element: ReactNode = await createFromFetch(Promise.resolve(response));
-      if (disposed) return;
-      root.render(element);
-      if (push) {
-        window.history.pushState({ angarikaRsc: true } satisfies RscNavigationState, '', url);
-      }
-      const pathname = new URL(url).pathname;
-      window.dispatchEvent(new CustomEvent('angarika:navigate', { detail: { pathname } }));
-      options.onNavigate?.(pathname);
-    } catch (error) {
-      options.onError?.(error, url);
-      window.location.assign(url);
-    } finally {
-      document.documentElement.removeAttribute('data-angarika-navigating');
-    }
-  }
-
   document.addEventListener('click', onClick);
+  document.addEventListener('pointerover', onPrefetch);
+  document.addEventListener('focusin', onPrefetch);
   window.addEventListener('popstate', onPopState);
+
   if (!(window.history.state as RscNavigationState | null)?.angarikaRsc) {
     window.history.replaceState(
       { angarikaRsc: true } satisfies RscNavigationState,
@@ -118,9 +179,21 @@ export function mountRscNavigation(options: RscNavigationOptions): RscNavigation
   }
 
   return {
+    navigate: async (url, navigateOptions = {}) => {
+      const target = new URL(url, window.location.href);
+      if (target.origin !== window.location.origin) {
+        window.location.assign(target.href);
+        return;
+      }
+      await navigate(target.href, navigateOptions.replace !== true);
+    },
     destroy: () => {
       disposed = true;
+      controller?.abort();
+      controller = null;
       document.removeEventListener('click', onClick);
+      document.removeEventListener('pointerover', onPrefetch);
+      document.removeEventListener('focusin', onPrefetch);
       window.removeEventListener('popstate', onPopState);
       root.unmount();
       document.documentElement.removeAttribute('data-angarika-navigating');

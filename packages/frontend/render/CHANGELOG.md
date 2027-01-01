@@ -1,5 +1,13 @@
 # @angarika/render
 
+## 4.23.0
+
+### Minor Changes
+
+- RSC-router: кеш Flight-деревьев (50), prefetch по hover/focus, отмена
+  устаревшего запроса, `onStart`/события навигации и handle с `navigate()` /
+  `destroy()`.
+
 ## 4.22.0
 
 ### Minor Changes
