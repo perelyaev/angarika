@@ -21,6 +21,24 @@ export { assertQueuePayloadBytes, QueueAckError } from './queue/contract.js';
 export { MemoryQueue, createMemoryQueue, type MemoryQueueOptions } from './queue/memory.js';
 
 export { checksumOf, normalizeSql } from './migrations/checksum.js';
+export {
+  MemoryOutbox,
+  type JsonValue,
+  type MemoryOutboxOptions,
+  type OutboxMessage,
+  type OutboxMessageInput,
+  type OutboxStats,
+  type OutboxStorePort,
+} from './outbox/outbox.js';
+export {
+  MemoryIdempotencyStore,
+  type IdempotencyBegin,
+  type IdempotencyBeginInput,
+  type IdempotencyCompleteInput,
+  type IdempotencyRecord,
+  type IdempotencyStatus,
+  type IdempotencyStorePort,
+} from './idempotency/idempotency.js';
 export { discoverMigrations, discoverSeeds } from './migrations/discover.js';
 export {
   ChecksumMismatchError,
