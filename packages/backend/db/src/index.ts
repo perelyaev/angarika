@@ -39,6 +39,14 @@ export {
   type IdempotencyStatus,
   type IdempotencyStorePort,
 } from './idempotency/idempotency.js';
+export {
+  MemorySessionStore,
+  type MemorySessionStoreOptions,
+  type SessionLookupResult,
+  type SessionRecord,
+  type SessionStorePort,
+  type SessionSummaryRecord,
+} from './session/session.js';
 export { discoverMigrations, discoverSeeds } from './migrations/discover.js';
 export {
   ChecksumMismatchError,

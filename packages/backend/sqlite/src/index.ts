@@ -22,3 +22,8 @@ export {
   createSqliteIdempotencyStore,
   type SqliteIdempotencyOptions,
 } from './idempotency.js';
+export {
+  SqliteSessionStore,
+  createSqliteSessionStore,
+  type SqliteSessionStoreOptions,
+} from './session.js';

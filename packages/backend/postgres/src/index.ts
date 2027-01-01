@@ -25,3 +25,8 @@ export {
   createPostgresIdempotencyStore,
   type PostgresIdempotencyOptions,
 } from './idempotency.js';
+export {
+  PostgresSessionStore,
+  createPostgresSessionStore,
+  type PostgresSessionStoreOptions,
+} from './session.js';

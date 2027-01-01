@@ -90,6 +90,7 @@
         "MemoryIdempotencyStore",
         "MemoryOutbox",
         "MemoryQueue",
+        "MemorySessionStore",
         "MemoryStorage",
         "MigrationError",
         "MigrationExecutionError",
@@ -176,11 +177,13 @@
         "PostgresMigrationStore",
         "PostgresOutbox",
         "PostgresQueue",
+        "PostgresSessionStore",
         "PostgresStorage",
         "createPostgresIdempotencyStore",
         "createPostgresMigrationStore",
         "createPostgresOutbox",
         "createPostgresQueue",
+        "createPostgresSessionStore",
         "createPostgresStorage"
       ]
     },
@@ -219,11 +222,13 @@
         "SqliteMigrationStore",
         "SqliteOutbox",
         "SqliteQueue",
+        "SqliteSessionStore",
         "SqliteStorage",
         "createMigrationStore",
         "createQueue",
         "createSqliteIdempotencyStore",
         "createSqliteOutbox",
+        "createSqliteSessionStore",
         "createStorage"
       ]
     },
@@ -243,6 +248,7 @@
         "describeOutboxContract",
         "describeQueuePortContract",
         "describeRateLimitContract",
+        "describeSessionContract",
         "describeStorageContract"
       ]
     },
@@ -652,6 +658,7 @@
         "JsonValue",
         "MemoryOutboxOptions",
         "MemoryQueueOptions",
+        "MemorySessionStoreOptions",
         "MemoryStorageOptions",
         "MigrateOptions",
         "MigrateResult",
@@ -682,6 +689,10 @@
         "Seed",
         "SeedOptions",
         "SeedResult",
+        "SessionLookupResult",
+        "SessionRecord",
+        "SessionStorePort",
+        "SessionSummaryRecord",
         "StoragePort",
         "StorageSetOptions"
       ],
@@ -771,6 +782,7 @@
         "PostgresQueryable",
         "PostgresQueueOptions",
         "PostgresQueueStats",
+        "PostgresSessionStoreOptions",
         "PostgresStorageOptions",
         "PostgresTransactionalPool"
       ]
@@ -822,6 +834,7 @@
         "SqliteOutboxOptions",
         "SqliteQueueOptions",
         "SqliteQueueStats",
+        "SqliteSessionStoreOptions",
         "SqliteStorageOptions"
       ]
     },
@@ -854,6 +867,7 @@
         "QueueStatsLike",
         "QueueTaskLike",
         "RateLimitContractOptions",
+        "SessionContractOptions",
         "StorageContractOptions",
         "UpgradeResult"
       ]
@@ -1092,18 +1106,18 @@
     "@angarika/auth": "3d98117361af50f75022c87978e409859ccb518f5f85e35fb2494eb74af0b3f6",
     "@angarika/client": "fb9fc3a2817b425fb333495cf6d3739b08af8f51d8905aae652fe342268b5423",
     "@angarika/core": "9f827e2ddbdca4361b279210f85d99a58001d964015e31bdc25a28befcb77e9e",
-    "@angarika/db": "aef194ec9c62a309b05c4d3f12f6ffaab554bfa46219380b48010fbe813bd413",
+    "@angarika/db": "f3082016fe8c7691ba3e05b8b007b13f990385eeb3ff258b8bb43762516823ce",
     "@angarika/hub": "d5fa76548a5989ebeede847d305b5ea9f6b8b4c453623c0258f9c680af385da3",
     "@angarika/mail": "766426dfe4f402d7848eb4392d544b33983ac58ee06d31a3051d03197be3993f",
     "@angarika/mcp": "bc1e75e21503aa253f15cad39516429a0d511e9ef812f1ab9033a200eb3c8084",
     "@angarika/node": "fc4e4a9fc34653869c1dceefef23dadc0560f56a7054d380382fb099949d23c6",
     "@angarika/websocket": "d147cd489396d8c9071f2d07bb6a632b9b8619680af563872bc2ef11078f3bc5",
     "@angarika/openapi": "04c81affffc40f07719848acbcf4d10301200e6e2494ad10897df6cb06ee52d5",
-    "@angarika/postgres": "5858ff13cfd8900225dc5980a7654926392afc98f4dceb8de058b66fde8c0d2a",
+    "@angarika/postgres": "7d24a30a109f010ef3bf84a0aa8a7312c5b1769c3afb27017fdeaae91a7969ec",
     "@angarika/redis": "9ac815862001259981092a736fc0e410df861a74e53303b361873aa28a7e10ef",
     "@angarika/settings": "89897dd45332db7539d341513a77c8643790293abf356ca88390fa24b186a826",
-    "@angarika/sqlite": "83cc01909f11926f81d3c09e3e9442685a2632e4aed6b17ee1b1404d085ffcae",
-    "@angarika/testing": "fd7840244835b94969804cd108be155d0db9fd924a7af1cbeca752a7370cc1e1",
+    "@angarika/sqlite": "b46236f20f2a185865edd7ebce570d7cd4b1fe18deab4149f99ee7258ee0f8dc",
+    "@angarika/testing": "6469f0ceb8f4feba29e5cc92ee9f54071578450d29d9b441033b5b271597a450",
     "@angarika/blocks": "0736793f9c5428f295854380bdf79e7190a875523a5468f88e6802b7afec59f9",
     "@angarika/console": "ce647b47eb48ad8d16e0d90909f25a237b888f5ccd5fa7a14de9a9d52f861d9e",
     "@angarika/html": "726cda10cdde36c4099d139a7ec04d461c7a8c836f181baaaba48a6a2136e288",
