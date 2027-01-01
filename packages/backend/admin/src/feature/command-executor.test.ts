@@ -53,14 +53,14 @@ const COMMAND: AdminCommandDefinition<unknown> = {
   title: 'Demo save',
   capability: 'content.write',
   mutates: true,
-  run: async (input: unknown) => ({ saved: input }),
+  run: (input: unknown) => Promise.resolve({ saved: input }),
 };
 
 describe('AdminCommandExecutor: idempotency и outbox', () => {
   it('повтор с тем же ключом возвращает сохранённый ответ и не запускает команду', async () => {
     const idempotency = new MemoryIdempotencyStore();
     const executor = new AdminCommandExecutor(deps({ idempotency }));
-    const run = vi.fn(async () => ({ saved: true }));
+    const run = vi.fn(() => Promise.resolve({ saved: true }));
     const command = { ...COMMAND, run };
 
     const first = await executor.execute(

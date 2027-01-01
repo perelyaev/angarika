@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Context } from '@angarika/core';
-import type { IdempotencyStorePort, JsonValue, OutboxStorePort } from '@angarika/db';
+import type { AdminIdempotencyPort, AdminJsonValue, AdminOutboxPort } from './ports.js';
 import {
   AdminCommandError,
   type AdminActor,
@@ -22,8 +22,8 @@ export interface CommandExecutorErrorOptions {
 
 /** Порты Admin, нужные исполнителю команд; HTTP и сессии остаются снаружи. */
 export interface CommandExecutorDeps {
-  readonly outbox?: OutboxStorePort | undefined;
-  readonly idempotency?: IdempotencyStorePort | undefined;
+  readonly outbox?: AdminOutboxPort | undefined;
+  readonly idempotency?: AdminIdempotencyPort | undefined;
   readonly idempotencyTtlMs?: number;
   now(): Date;
   isAllowedOrigin(ctx: Context): boolean;
@@ -170,7 +170,7 @@ export class AdminCommandExecutor {
       if (idempotency !== undefined && deps.idempotency !== undefined) {
         await deps.idempotency.complete({
           ...idempotency,
-          response: toJsonValue(output),
+          response: toAdminJsonValue(output),
         });
       }
       await enqueueOutbox(deps.outbox, command.id, actor.id, ctx.requestId, output);
@@ -209,9 +209,9 @@ export function toAdminIssues(issues: readonly AdminSchemaIssue[]): AdminIssue[]
   }));
 }
 
-function toJsonValue(value: unknown): JsonValue {
+function toAdminJsonValue(value: unknown): AdminJsonValue {
   try {
-    return JSON.parse(JSON.stringify(value ?? null)) as JsonValue;
+    return JSON.parse(JSON.stringify(value ?? null)) as AdminJsonValue;
   } catch {
     return null;
   }
@@ -219,7 +219,7 @@ function toJsonValue(value: unknown): JsonValue {
 
 /** Outbox — best-effort после успешной команды; сбой не ломает ответ. */
 async function enqueueOutbox(
-  outbox: OutboxStorePort | undefined,
+  outbox: AdminOutboxPort | undefined,
   commandId: string,
   actorId: string,
   requestId: string,
@@ -233,7 +233,7 @@ async function enqueueOutbox(
         commandId,
         actorId,
         requestId,
-        output: toJsonValue(output),
+        output: toAdminJsonValue(output),
       },
     });
   } catch {

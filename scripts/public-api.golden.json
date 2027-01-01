@@ -1088,7 +1088,7 @@
     }
   },
   "declarations": {
-    "@angarika/admin": "9bef84f3af98361304f9b7a095c33bbe1151244dbf3a231d1a4335610d0b8e00",
+    "@angarika/admin": "cdd80e35a8e929c3cf83b1cb493d55de504f329d6e6cd98a60ee3e1d8b230374",
     "@angarika/auth": "3d98117361af50f75022c87978e409859ccb518f5f85e35fb2494eb74af0b3f6",
     "@angarika/client": "fb9fc3a2817b425fb333495cf6d3739b08af8f51d8905aae652fe342268b5423",
     "@angarika/core": "9f827e2ddbdca4361b279210f85d99a58001d964015e31bdc25a28befcb77e9e",
@@ -1103,7 +1103,7 @@
     "@angarika/redis": "9ac815862001259981092a736fc0e410df861a74e53303b361873aa28a7e10ef",
     "@angarika/settings": "89897dd45332db7539d341513a77c8643790293abf356ca88390fa24b186a826",
     "@angarika/sqlite": "83cc01909f11926f81d3c09e3e9442685a2632e4aed6b17ee1b1404d085ffcae",
-    "@angarika/testing": "2b499b201f72f006a1ed3b963bd12288aff395ed31023f8bc66e4e449072f7c5",
+    "@angarika/testing": "fd7840244835b94969804cd108be155d0db9fd924a7af1cbeca752a7370cc1e1",
     "@angarika/blocks": "0736793f9c5428f295854380bdf79e7190a875523a5468f88e6802b7afec59f9",
     "@angarika/console": "ce647b47eb48ad8d16e0d90909f25a237b888f5ccd5fa7a14de9a9d52f861d9e",
     "@angarika/html": "726cda10cdde36c4099d139a7ec04d461c7a8c836f181baaaba48a6a2136e288",

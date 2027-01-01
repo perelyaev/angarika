@@ -1,7 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { createMemoryRateLimit, type Context, type RateLimitPort } from '@angarika/core';
-import type { IdempotencyStorePort, OutboxStorePort } from '@angarika/db';
+import type { AdminIdempotencyPort, AdminOutboxPort } from './ports.js';
 import {
   ADMIN_API_VERSION,
   ADMIN_CSRF_HEADER,
@@ -104,9 +104,9 @@ export interface AdminOptions {
   /** Пределы хранения журнала аудита; очистка идёт на старте и при записи. */
   readonly auditRetention?: AdminAuditRetentionOptions;
   /** Outbox для событий успешных команд; сбой записи не ломает команду. */
-  readonly outbox?: OutboxStorePort;
+  readonly outbox?: AdminOutboxPort;
   /** Идемпотентность команд по заголовку `idempotency-key`. */
-  readonly idempotency?: IdempotencyStorePort;
+  readonly idempotency?: AdminIdempotencyPort;
   /** TTL записи идемпотентности; по умолчанию 24 часа. */
   readonly idempotencyTtlMs?: number;
 }

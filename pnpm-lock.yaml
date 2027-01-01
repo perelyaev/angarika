@@ -379,9 +379,6 @@ importers:
       '@angarika/core':
         specifier: workspace:^
         version: link:../core
-      '@angarika/db':
-        specifier: workspace:^
-        version: link:../db
       typescript:
         specifier: 5.9.3
         version: 5.9.3

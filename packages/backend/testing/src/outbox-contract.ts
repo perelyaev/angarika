@@ -1,8 +1,35 @@
-import type { OutboxStorePort } from '@angarika/db';
 import { describe, expect, it } from 'vitest';
 
+interface OutboxMessageLike {
+  readonly id: string;
+  readonly topic: string;
+  readonly attempts: number;
+  readonly lastError: string | null;
+}
+
+interface OutboxStoreLike {
+  enqueue(
+    input: {
+      readonly topic: string;
+      readonly payload: unknown;
+      readonly availableAt?: number;
+      readonly maxAttempts?: number;
+    },
+    now?: number,
+  ): Promise<OutboxMessageLike>;
+  claim(limit: number, now?: number): Promise<readonly OutboxMessageLike[]>;
+  complete(id: string): Promise<void>;
+  fail(id: string, error: string, retryAt: number): Promise<void>;
+  listDead(limit: number): Promise<readonly OutboxMessageLike[]>;
+  stats(now?: number): Promise<{
+    readonly pending: number;
+    readonly ready: number;
+    readonly dead: number;
+  }>;
+}
+
 export interface OutboxContractOptions {
-  create(): Promise<OutboxStorePort> | OutboxStorePort;
+  create(): Promise<OutboxStoreLike> | OutboxStoreLike;
   cleanup?(): Promise<void> | void;
 }
 

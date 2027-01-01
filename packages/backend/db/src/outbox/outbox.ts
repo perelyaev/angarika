@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/require-await -- синхронный адаптер возвращает Promise по async-контракту порта. */
 export type JsonValue =
   string | number | boolean | null | JsonValue[] | { readonly [key: string]: JsonValue };
 

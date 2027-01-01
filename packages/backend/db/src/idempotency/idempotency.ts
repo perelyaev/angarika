@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/require-await -- синхронный адаптер возвращает Promise по async-контракту порта. */
 import type { JsonValue } from '../outbox/outbox.js';
 
 export type IdempotencyStatus = 'in_progress' | 'completed' | 'failed';

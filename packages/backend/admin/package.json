@@ -33,7 +33,6 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@angarika/db": "workspace:^",
     "@angarika/core": "workspace:^",
     "@angarika/settings": "workspace:^"
   },

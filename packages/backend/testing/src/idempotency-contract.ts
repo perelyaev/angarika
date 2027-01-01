@@ -1,8 +1,30 @@
-import type { IdempotencyStorePort } from '@angarika/db';
 import { describe, expect, it } from 'vitest';
 
+interface IdempotencyBeginLike {
+  readonly kind: 'started' | 'replay' | 'conflict' | 'in_progress';
+  readonly response?: unknown;
+}
+
+interface IdempotencyStoreLike {
+  begin(input: {
+    readonly scope: string;
+    readonly key: string;
+    readonly requestHash: string;
+    readonly now?: number;
+    readonly expiresAt: number;
+  }): Promise<IdempotencyBeginLike>;
+  complete(input: {
+    readonly scope: string;
+    readonly key: string;
+    readonly response: unknown;
+  }): Promise<void>;
+  fail(scope: string, key: string): Promise<void>;
+  get(scope: string, key: string): Promise<unknown>;
+  prune(now?: number): Promise<number>;
+}
+
 export interface IdempotencyContractOptions {
-  create(): Promise<IdempotencyStorePort> | IdempotencyStorePort;
+  create(): Promise<IdempotencyStoreLike> | IdempotencyStoreLike;
   cleanup?(): Promise<void> | void;
 }
 

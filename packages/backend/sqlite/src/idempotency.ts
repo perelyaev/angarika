@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/require-await -- синхронный адаптер возвращает Promise по async-контракту порта. */
 import type { DatabaseSync } from 'node:sqlite';
 import type {
   IdempotencyBegin,
