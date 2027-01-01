@@ -1,5 +1,20 @@
 # @angarika/admin
 
+## 4.1.0
+
+### Minor Changes
+
+- c81720a: SQLite-хранилище Admin переехало в `@angarika/sqlite` (`SqliteAdminStorage`,
+  `createSqliteAdminStorage`, `openAdminDatabase`, `ADMIN_SCHEMA_VERSION`).
+  `@angarika/admin` больше не импортирует `node:sqlite` и не держит собственную
+  схему: без `options.storage` он берёт `@angarika/sqlite` (необязательный peer)
+  или `options.sqliteStorage`. Поведение по умолчанию не изменилось.
+
+### Patch Changes
+
+- Updated dependencies [c81720a]
+  - @angarika/sqlite@3.37.0
+
 ## 4.0.0
 
 ### Major Changes
