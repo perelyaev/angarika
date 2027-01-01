@@ -255,7 +255,9 @@ export function mountClientNavigation(
   async function load(url: string): Promise<NavigationResult> {
     const cached = cache.get(url);
     if (cached !== undefined) {
-      if (Date.now() - cached.cachedAt <= cacheTtlMs) return cached;
+      // TTL 0 означает «кеш выключен»: повторный переход всегда идёт в сеть,
+      // иначе результат зависел бы от того, попали ли два вызова в одну мс.
+      if (cacheTtlMs > 0 && Date.now() - cached.cachedAt < cacheTtlMs) return cached;
       cache.delete(url);
     }
 
