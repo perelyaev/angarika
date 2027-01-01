@@ -34,7 +34,6 @@ import {
   defineAdminCommand,
   defineAdminResource,
   describeAdminCommand,
-  isAdminErrorCode,
   validateResourceFields,
   validateResourceFilters,
 } from '../index.js';
@@ -56,6 +55,8 @@ import {
   verifyTotp,
 } from './totp.js';
 import { openAdminDatabase } from './storage.js';
+import { AdminAuditStore } from './audit.js';
+import { isPlainRecord } from './records.js';
 
 export interface AdminLoginRateLimitOptions {
   /** Неудачных попыток на IP в окне; по умолчанию 10. */
@@ -144,18 +145,6 @@ interface SessionRow {
   readonly expires_at: string;
   readonly ip: string | null;
   readonly user_agent: string | null;
-}
-
-interface AuditRow {
-  readonly id: number;
-  readonly at: string;
-  readonly actor_id: string;
-  readonly actor_username: string | null;
-  readonly command_id: string;
-  readonly request_id: string;
-  readonly result: string;
-  readonly error_code: string | null;
-  readonly details_json: string | null;
 }
 
 interface SessionSummaryRow {
@@ -259,7 +248,6 @@ const DEFAULT_PANEL_ORDER = 100;
 const DEFAULT_PASSWORD_MIN_LENGTH = 10;
 const MAX_PASSWORD_LENGTH = 1024;
 /** Как часто проверять пределы журнала при записи, не на каждом событии. */
-const AUDIT_PRUNE_EVERY = 50;
 const DEFAULT_OWNER_USERNAME = 'owner';
 const ROLE_CAPABILITIES: Readonly<Record<string, readonly string[]>> = {
   editor: [
@@ -347,7 +335,6 @@ export class Admin {
   readonly #totpKey: Buffer | undefined;
   readonly #rateMaxAttempts: number;
   readonly #rateWindowMs: number;
-  readonly #auditRetention: AdminAuditRetentionOptions | undefined;
   readonly #fixedCapabilities: readonly string[] | undefined;
   readonly #appName: string;
   readonly #appVersion: string;
@@ -358,14 +345,13 @@ export class Admin {
   readonly #panels = new Map<string, AdminPanelDescriptor>();
   readonly #resources = new Map<string, AdminResourceDefinition>();
   readonly #rateLimiter: RateLimitPort;
-  #auditWrites = 0;
+  readonly #auditStore: AdminAuditStore;
   #closed = false;
 
   readonly #stmtSessionGet: ReturnType<DatabaseSync['prepare']>;
   readonly #stmtSessionInsert: ReturnType<DatabaseSync['prepare']>;
   readonly #stmtSessionDelete: ReturnType<DatabaseSync['prepare']>;
   readonly #stmtSessionDeleteExpired: ReturnType<DatabaseSync['prepare']>;
-  readonly #stmtAuditInsert: ReturnType<DatabaseSync['prepare']>;
 
   constructor(options: AdminOptions) {
     if (options.passwordHash !== undefined && !isAdminPasswordHash(options.passwordHash)) {
@@ -464,7 +450,6 @@ export class Admin {
         protectBlocked: true,
         now: () => this.#now().getTime(),
       });
-    this.#auditRetention = auditRetention;
     this.#fixedCapabilities =
       options.capabilities === undefined ? undefined : [...options.capabilities];
     this.#appName = options.app?.name ?? 'Angarika application';
@@ -482,9 +467,14 @@ export class Admin {
       ownerId: this.#ownerId,
       ownerUsername: this.#ownerUsername,
     });
+    this.#auditStore = new AdminAuditStore({
+      db: this.#db,
+      ...(auditRetention === undefined ? {} : { retention: auditRetention }),
+      now: () => this.#now(),
+    });
     try {
       this.#bootstrapOwner(options.passwordHash);
-      if (this.#auditRetention !== undefined) this.pruneAudit();
+      if (auditRetention !== undefined) this.pruneAudit();
     } catch (error) {
       this.#db.close();
       throw error;
@@ -503,11 +493,6 @@ export class Admin {
     );
     this.#stmtSessionDeleteExpired = this.#db.prepare(
       'DELETE FROM _angarika_admin_sessions WHERE expires_at <= ?',
-    );
-    this.#stmtAuditInsert = this.#db.prepare(
-      `INSERT INTO _angarika_admin_audit
-        (at, actor_id, actor_username, command_id, request_id, result, error_code, details_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     );
 
     this.registerPanel({
@@ -779,56 +764,7 @@ export class Admin {
     } = {},
   ): AdminAuditPage {
     this.#assertOpen();
-    const limit = options.limit ?? 50;
-    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
-      throw new RangeError('Admin: limit аудита должен быть целым от 1 до 100');
-    }
-    const before = options.before;
-    if (before !== undefined && (!Number.isSafeInteger(before) || before <= 0)) {
-      throw new RangeError('Admin: before должен быть положительным целым id');
-    }
-    const resultOption: string | undefined = options.result;
-    if (resultOption !== undefined && resultOption !== 'ok' && resultOption !== 'error') {
-      throw new RangeError('Admin: result аудита должен быть ok или error');
-    }
-    if (
-      options.commandId !== undefined &&
-      (typeof options.commandId !== 'string' || options.commandId.trim() === '')
-    ) {
-      throw new RangeError('Admin: commandId аудита должен быть непустой строкой');
-    }
-    const where: string[] = [];
-    const values: (string | number)[] = [];
-    if (before !== undefined) {
-      where.push('id < ?');
-      values.push(before);
-    }
-    if (options.result !== undefined) {
-      where.push('result = ?');
-      values.push(options.result);
-    }
-    if (options.commandId !== undefined) {
-      where.push('command_id = ?');
-      values.push(options.commandId);
-    }
-    if (options.actorUsername !== undefined) {
-      where.push('actor_username = ?');
-      values.push(options.actorUsername);
-    }
-    const rows = this.#db
-      .prepare(
-        `SELECT id, at, actor_id, actor_username, command_id, request_id, result, error_code, details_json
-           FROM _angarika_admin_audit
-           ${where.length === 0 ? '' : `WHERE ${where.join(' AND ')}`}
-           ORDER BY id DESC LIMIT ?`,
-      )
-      .all(...values, limit + 1) as unknown as readonly AuditRow[];
-    const page = rows.slice(0, limit).map((row) => mapAuditRow(row));
-    const last = page[page.length - 1];
-    if (rows.length > limit && last !== undefined) {
-      return { items: page, nextCursor: last.id };
-    }
-    return { items: page };
+    return this.#auditStore.list(options);
   }
 
   close(): void {
@@ -1231,41 +1167,7 @@ export class Admin {
    */
   pruneAudit(options: { readonly olderThanDays?: number; readonly maxRows?: number } = {}): number {
     this.#assertOpen();
-    const olderThanDays = options.olderThanDays ?? this.#auditRetention?.maxAgeDays;
-    const maxRows = options.maxRows ?? this.#auditRetention?.maxRows;
-    if (
-      olderThanDays !== undefined &&
-      (!Number.isSafeInteger(olderThanDays) || olderThanDays < 0)
-    ) {
-      throw new RangeError('Admin: olderThanDays должен быть целым ≥ 0');
-    }
-    if (maxRows !== undefined && (!Number.isSafeInteger(maxRows) || maxRows < 0)) {
-      throw new RangeError('Admin: maxRows должен быть целым ≥ 0');
-    }
-
-    let removed = 0;
-    if (olderThanDays !== undefined && olderThanDays > 0) {
-      const cutoff = new Date(
-        this.#now().getTime() - olderThanDays * 24 * 60 * 60 * 1000,
-      ).toISOString();
-      removed += Number(
-        this.#db.prepare('DELETE FROM _angarika_admin_audit WHERE at < ?').run(cutoff).changes,
-      );
-    }
-    if (maxRows !== undefined && maxRows > 0) {
-      removed += Number(
-        this.#db
-          .prepare(
-            `DELETE FROM _angarika_admin_audit
-              WHERE id < (
-                SELECT COALESCE(MIN(id), 0)
-                  FROM (SELECT id FROM _angarika_admin_audit ORDER BY id DESC LIMIT ?)
-              )`,
-          )
-          .run(maxRows).changes,
-      );
-    }
-    return removed;
+    return this.#auditStore.prune(options);
   }
 
   /** Выгрузка аудита по фильтрам, по возрастанию id; лимит до 5000 записей. */
@@ -1280,32 +1182,7 @@ export class Admin {
     } = {},
   ): readonly AdminAuditEvent[] {
     this.#assertOpen();
-    const limit = options.limit ?? 1000;
-    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 5000) {
-      throw new RangeError('Admin: limit выгрузки должен быть целым от 1 до 5000');
-    }
-    const where: string[] = [];
-    const values: (string | number)[] = [];
-    for (const [name, value] of [
-      ['at >= ?', options.since],
-      ['at <= ?', options.until],
-      ['command_id = ?', options.commandId],
-      ['result = ?', options.result],
-      ['actor_username = ?', options.actorUsername],
-    ] as const) {
-      if (value === undefined) continue;
-      where.push(name);
-      values.push(value);
-    }
-    const rows = this.#db
-      .prepare(
-        `SELECT id, at, actor_id, actor_username, command_id, request_id, result, error_code, details_json
-           FROM _angarika_admin_audit
-           ${where.length === 0 ? '' : `WHERE ${where.join(' AND ')}`}
-           ORDER BY id ASC LIMIT ?`,
-      )
-      .all(...values, limit) as unknown as readonly AuditRow[];
-    return rows.map((row) => mapAuditRow(row));
+    return this.#auditStore.export(options);
   }
 
   #checkNewPassword(newPassword: string, currentPassword: string): string | null {
@@ -2259,39 +2136,15 @@ export class Admin {
     errorCode?: AdminErrorCode,
     details?: AdminAuditDetails,
   ): void {
-    const detailsJson =
-      details === undefined ? null : ((JSON.stringify(details) as string | undefined) ?? null);
-    this.#stmtAuditInsert.run(
-      now.toISOString(),
+    this.#auditStore.append({
+      at: now,
       actorId,
-      this.#auditActorUsername(actorId),
       commandId,
       requestId,
       result,
-      errorCode ?? null,
-      detailsJson,
-    );
-    if (this.#auditRetention === undefined) return;
-    this.#auditWrites += 1;
-    if (this.#auditWrites % AUDIT_PRUNE_EVERY !== 0) return;
-    try {
-      this.pruneAudit();
-    } catch {
-      // Сбой фоновой очистки не должен отменять уже записанное событие.
-    }
-  }
-
-  /** Логин для журнала: id остаётся, даже если учётку потом удалят. */
-  #auditActorUsername(actorId: string): string | null {
-    if (actorId === '' || actorId === 'anonymous') return null;
-    try {
-      const row = this.#db
-        .prepare('SELECT username FROM _angarika_admin_users WHERE id = ?')
-        .get(actorId) as { readonly username?: string } | undefined;
-      return row?.username ?? null;
-    } catch {
-      return null;
-    }
+      ...(errorCode === undefined ? {} : { errorCode }),
+      ...(details === undefined ? {} : { details }),
+    });
   }
 
   /** Аудит не должен ломать вход: ошибка записи уходит в onError. */
@@ -2458,12 +2311,6 @@ function readCookie(header: string | null, name: string): string | null {
   return null;
 }
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
-  const prototype = Object.getPrototypeOf(value) as object | null;
-  return prototype === Object.prototype || prototype === null;
-}
-
 function toAdminIssues(issues: readonly AdminSchemaIssue[]): AdminIssue[] {
   return issues.map((issue) => ({
     path: (issue.path ?? []).flatMap((segment) => {
@@ -2476,31 +2323,6 @@ function toAdminIssues(issues: readonly AdminSchemaIssue[]): AdminIssue[] {
     }),
     message: issue.message,
   }));
-}
-
-function mapAuditRow(row: AuditRow): AdminAuditEvent {
-  let details: AdminAuditDetails | undefined;
-  if (row.details_json !== null) {
-    try {
-      const parsed: unknown = JSON.parse(row.details_json);
-      if (isPlainRecord(parsed)) details = parsed as AdminAuditDetails;
-    } catch {
-      // Повреждённые метаданные не должны ломать чтение остального журнала.
-    }
-  }
-  return {
-    id: row.id,
-    at: row.at,
-    actorId: row.actor_id,
-    ...(row.actor_username === null ? {} : { actorUsername: row.actor_username }),
-    commandId: row.command_id,
-    requestId: row.request_id,
-    result: row.result === 'ok' ? 'ok' : 'error',
-    ...(row.error_code !== null && isAdminErrorCode(row.error_code)
-      ? { errorCode: row.error_code }
-      : {}),
-    ...(details === undefined ? {} : { details }),
-  };
 }
 
 function toHeaders(pairs: readonly (readonly [string, string])[]): [string, string][] {
