@@ -51,3 +51,8 @@ export {
   createPostgresUnitOfWork,
   type PostgresUnitOfWorkOptions,
 } from './unit-of-work.js';
+export {
+  PostgresAdminStorage,
+  createPostgresAdminStorage,
+  type PostgresAdminStorageOptions,
+} from './admin-storage.js';

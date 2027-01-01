@@ -10,6 +10,27 @@ export {
   type AdminOptions,
   type AdminResourcePanelOptions,
 } from './feature/admin.js';
+export type {
+  AdminAuditAppendInput,
+  AdminAuditExportQuery,
+  AdminAuditPort,
+  AdminAuditQuery,
+  AdminCreatedMfaChallenge,
+  AdminCreatedSession,
+  AdminCreateSessionInput,
+  AdminIdempotencyPort,
+  AdminJsonValue,
+  AdminMfaChallengeRow,
+  AdminMfaPort,
+  AdminOutboxPort,
+  AdminSessionLookup,
+  AdminSessionsPort,
+  AdminStoragePort,
+  AdminTransactionPort,
+  AdminUserInsert,
+  AdminUserRecord,
+  AdminUsersPort,
+} from './feature/ports.js';
 export { registerAuditAdmin, type AuditAdminOptions } from './feature/audit-admin.js';
 export { hashAdminPassword, isAdminPasswordHash, verifyAdminPassword } from './feature/password.js';
 export { buildOtpauthUrl, generateTotpSecret, totpCode } from './feature/totp.js';

@@ -460,14 +460,24 @@ curl -fsS http://127.0.0.1:3003/api/system   # health после восстан�
 (`AdminTransactionPort`); без него используется SQLite `BEGIN IMMEDIATE`, а
 для внешнего хранилища — прямая передача управления.
 
-Так подключается PostgreSQL-профиль: `@angarika/postgres` даёт адаптеры
-сессий, аудита и пользователей, `UnitOfWork` — транзакционную границу.
-Готовый пример обвязки — `packages/backend/admin/src/feature/external-storage.test.ts`.
+PostgreSQL-профиль подключается готовым адаптером:
 
-Остаток перевода на PostgreSQL: адаптер пользователей должен отдавать
-`AdminUsersPort` (включая `replaceTotpSecretIfUnchanged`), а MFA-челленджи
-нужно хранить в таблице PostgreSQL — готового адаптера MFA пока нет.
-См. `docs/design/admin-refactor-plan.md`.
+```ts
+import { createPostgresAdminStorage, createPostgresUnitOfWork } from '@angarika/postgres';
+import { createAdmin } from '@angarika/admin/feature';
+
+const storage = await createPostgresAdminStorage(pool, { prefix: 'angarika_admin' });
+const admin = createAdmin({
+  allowedOrigins: ['https://admin.example'],
+  storage,
+  transaction: createPostgresUnitOfWork({ pool, outbox, idempotency }),
+});
+```
+
+`PostgresAdminStorage` держит пользователей, сессии, аудит, MFA-челленджи и
+резервные коды; соединение принадлежит хосту, `close()` его не закрывает.
+Профиль проверен на PGlite: вход, сессия, команды и аудит
+(`packages/backend/postgres/src/admin-storage.test.ts`).
 
 ## Границы этапа
 
