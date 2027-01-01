@@ -65,9 +65,11 @@ type ClientParser = typeof import('react-server-dom-webpack/client.browser');
  * поддерживаем оба вида.
  */
 async function getCreateFromFetch(): Promise<ClientParser['createFromFetch']> {
-  const module = await loadClientParser();
-  const fallback = (module as unknown as { default?: Partial<ClientParser> }).default;
-  const create = module.createFromFetch ?? fallback?.createFromFetch;
+  const module = (await loadClientParser()) as unknown as {
+    createFromFetch?: ClientParser['createFromFetch'];
+    default?: Partial<ClientParser>;
+  };
+  const create = module.createFromFetch ?? module.default?.createFromFetch;
   if (typeof create !== 'function') {
     throw new Error('RSC-навигация: client.browser без createFromFetch');
   }
