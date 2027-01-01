@@ -1,6 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { isIP } from 'node:net';
 import { createMemoryRateLimit, type Context, type RateLimitPort } from '@angarika/core';
 import {
   ADMIN_API_VERSION,
@@ -14,28 +13,20 @@ import {
   type AdminCommandDefinition,
   type AdminErrorCode,
   type AdminIssue,
-  type AdminMfaChallenge,
   type AdminMfaStatus,
   type AdminManifest,
   type AdminPanelDescriptor,
   type AdminResourceDefinition,
   type AdminSessionSummary,
-  type AdminSessionView,
   type AdminSystemInfo,
   type AdminUserSummary,
 } from '../index.js';
 import { AdminCommandError } from '../index.js';
-import {
-  hashAdminPassword,
-  isAdminPasswordHash,
-  needsAdminPasswordRehash,
-  verifyAdminPassword,
-} from './password.js';
+import { hashAdminPassword, isAdminPasswordHash, verifyAdminPassword } from './password.js';
 import {
   buildOtpauthUrl,
   decryptTotpSecret,
   encryptTotpSecret,
-  findTotpStep,
   generateRecoveryCodes,
   generateTotpSecret,
   isEncryptedTotpSecret,
@@ -43,15 +34,14 @@ import {
 } from './totp.js';
 import { openAdminDatabase } from './storage.js';
 import { AdminAuditStore } from './audit.js';
-import { isPlainRecord } from './records.js';
 import { AdminSessionStore, type SessionLookup } from './sessions.js';
-import { hashToken } from './tokens.js';
-import { AdminMfaStore, MFA_MAX_ATTEMPTS } from './mfa.js';
+import { AdminMfaStore } from './mfa.js';
 import { AdminUserStore, isAdminRole, type UserRow } from './user-store.js';
 import { AdminDeclarations, type AdminResourcePanelOptions } from './declarations.js';
 import { AdminCommandExecutor } from './command-executor.js';
 import { MESSAGES } from './messages.js';
 import { AdminResourceExecutor, type ResourceExecutorDeps } from './resource-executor.js';
+import { AdminAuthService, USERNAME_PATTERN } from './auth-service.js';
 
 export type { AdminResourcePanelOptions } from './declarations.js';
 
@@ -121,55 +111,8 @@ export interface AdminOptions {
   readonly auditRetention?: AdminAuditRetentionOptions;
 }
 
-/** Ключ лимитера: IPv6 агрегируется до /64, иначе ротация адресов растит Map. */
-function rateIpKey(ip: string): string {
-  if (isIP(ip) !== 6) return `ip:${ip}`;
-  let normalized: string;
-  try {
-    // URL парсер приводит IPv6 к канонической compressed-форме; иначе
-    // 2001:0db8:: и 2001:db8:: дают разные ключи.
-    normalized = new URL(`http://[${ip}]`).hostname.slice(1, -1);
-  } catch {
-    return `ip:${ip.toLowerCase()}`;
-  }
-  const [head = '', tail = ''] = normalized.split('::');
-  const left = head === '' ? [] : head.split(':');
-  const right = tail === '' ? [] : tail.split(':');
-  const raw = [
-    ...left,
-    ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill('0'),
-    ...right,
-  ];
-  const groups = raw.map((group) => group.replace(/^0+/u, '') || '0');
-  const ipv4Of = (high: string, low: string): string => {
-    const value = (Number.parseInt(high, 16) * 65_536 + Number.parseInt(low, 16)).toString();
-    return `ip:${[24, 16, 8, 0].map((shift) => String((Number(value) >>> shift) & 255)).join('.')}`;
-  };
-  // IPv4-mapped (::ffff:0:0/96) и NAT64 (64:ff9b::/96): встроенный IPv4
-  // должен считаться как IPv4, иначе разные клиенты схлопываются в /64.
-  if (groups.slice(0, 5).every((group) => group === '0') && groups[5] === 'ffff') {
-    return ipv4Of(groups[6] ?? '0', groups[7] ?? '0');
-  }
-  if (
-    groups[0] === '64' &&
-    groups[1] === 'ff9b' &&
-    groups.slice(2, 6).every((group) => group === '0')
-  ) {
-    return ipv4Of(groups[6] ?? '0', groups[7] ?? '0');
-  }
-  return `ipv6:${groups.slice(0, 4).join(':')}::/64`;
-}
-
 const DEFAULT_OWNER_ID = 'owner';
 const MAX_RATE_ENTRIES = 4_096;
-/**
- * Валидный scrypt-хеш для ветки «пользователя нет/он отключён».
- *
- * verifyAdminPassword всё равно считает scrypt: иначе время ответа
- * (`29 мс` против `0.7 мс`) выдаёт существование логина.
- */
-const DUMMY_PASSWORD_HASH =
-  'scrypt$2$131072$8$1$YW5nYXJpa2EtYWRtaW4tZHVtbXktc2FsdA$TGQRFgtnmTHDF-jwrwmV-_-NFdW0RuPZr2TFanV_QR7N6DpZ3dgr52HcC1w9Lo75imq-Q4Ymg-JUBvvXQHCSAA';
 const DEFAULT_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const DEFAULT_RATE_MAX_ATTEMPTS = 10;
 const DEFAULT_RATE_WINDOW_MS = 15 * 60 * 1000;
@@ -199,7 +142,6 @@ const ROLE_CAPABILITIES: Readonly<Record<string, readonly string[]>> = {
     'system.read',
   ],
 };
-const USERNAME_PATTERN = /^[a-z][a-z0-9._-]{2,31}$/u;
 const API_HEADERS: readonly (readonly [string, string])[] = [
   ['cache-control', 'no-store'],
   ['x-content-type-options', 'nosniff'],
@@ -257,6 +199,7 @@ export class Admin {
   readonly #users: AdminUserStore;
   readonly #executor: AdminCommandExecutor;
   readonly #resourceExecutor: AdminResourceExecutor;
+  readonly #auth: AdminAuthService;
   #closed = false;
 
   constructor(options: AdminOptions) {
@@ -408,6 +351,35 @@ export class Admin {
     this.#mfa = new AdminMfaStore({
       db: this.#db,
       now: () => this.#now(),
+    });
+    this.#auth = new AdminAuthService({
+      ownerUsername: this.#ownerUsername,
+      rateMaxAttempts: this.#rateMaxAttempts,
+      rateWindowMs: this.#rateWindowMs,
+      rateLimiter: this.#rateLimiter,
+      mfa: this.#mfa,
+      now: () => this.#now(),
+      isAllowedOrigin: (ctx) => this.#isAllowedOrigin(ctx),
+      lookupSession: (ctx) => this.#lookupSession(ctx),
+      unauthorized: (ctx, lookup) => this.#unauthorized(ctx, lookup),
+      actorFor: (actorId) => this.#actorFor(actorId),
+      csrfMatches: (ctx, expected) => this.#csrfMatches(ctx, expected),
+      readUser: (id) => this.#readUser(id),
+      readUserByName: (username) => this.#readUserByName(username),
+      updatePasswordHash: (id, passwordHash) => {
+        this.#users.updatePasswordHash(id, passwordHash);
+      },
+      deleteSession: (tokenHash) => {
+        this.#sessions.delete(tokenHash);
+      },
+      clearSessionCookie: () => this.#sessions.clearCookie(),
+      createSession: (ctx, nowMs, actorId) => this.#createSession(ctx, nowMs, actorId),
+      createMfaChallenge: (nowMs, actorId) => this.#createMfaChallenge(nowMs, actorId),
+      auditBestEffort: (now, actorId, commandId, requestId, result, errorCode, details) => {
+        this.#auditBestEffort(now, actorId, commandId, requestId, result, errorCode, details);
+      },
+      success: (ctx, data, headers) => this.#success(ctx, data, headers),
+      error: (ctx, code, message, errorOptions) => this.#error(ctx, code, message, errorOptions),
     });
     try {
       this.#bootstrapOwner(options.passwordHash);
@@ -961,323 +933,22 @@ export class Admin {
 
   /** @internal HTTP-обработчик GET /api/session. */
   handleSession(ctx: Context): Response {
-    const lookup = this.#lookupSession(ctx);
-    if (lookup.kind === 'valid') {
-      const session: AdminAuthenticatedSession = {
-        authenticated: true,
-        actor: this.#actorFor(lookup.actorId),
-        csrfToken: lookup.csrfToken,
-        expiresAt: lookup.expiresAt,
-      };
-      return this.#success(ctx, session);
-    }
-    const anonymous: AdminSessionView = { authenticated: false };
-    return this.#success(
-      ctx,
-      anonymous,
-      lookup.kind === 'invalid' || lookup.kind === 'expired'
-        ? [['set-cookie', this.#sessions.clearCookie()]]
-        : [],
-    );
+    return this.#auth.handleSession(ctx);
   }
 
   /** @internal HTTP-обработчик POST /api/session. */
   async handleLogin(ctx: Context): Promise<Response> {
-    if (!this.#isAllowedOrigin(ctx)) {
-      return this.#error(ctx, 'origin_failed', MESSAGES.origin_failed);
-    }
-    const nowMs = this.#now().getTime();
-    const auditNow = new Date(nowMs);
-    const ip = ctx.ip ?? 'unknown';
-    const ipKey = `login-ip:${rateIpKey(ip)}`;
-    const blockedForMs = await this.#rateBlockedFor(ipKey);
-    if (blockedForMs > 0) {
-      this.#auditBestEffort(
-        auditNow,
-        'anonymous',
-        'session.login',
-        ctx.requestId,
-        'error',
-        'rate_limited',
-      );
-      return this.#rateLimited(ctx, blockedForMs);
-    }
-
-    let raw: unknown;
-    try {
-      raw = await ctx.parseBody();
-    } catch {
-      return this.#error(ctx, 'invalid_input', MESSAGES.invalid_input);
-    }
-    if (
-      !isPlainRecord(raw) ||
-      typeof raw.password !== 'string' ||
-      raw.password.length === 0 ||
-      raw.password.length > 1024
-    ) {
-      this.#auditBestEffort(
-        auditNow,
-        'anonymous',
-        'session.login',
-        ctx.requestId,
-        'error',
-        'invalid_input',
-      );
-      return this.#error(ctx, 'invalid_input', 'Ожидается JSON с полем password');
-    }
-    const password = raw.password;
-    const usernameRaw = raw.username;
-    const username =
-      typeof usernameRaw === 'string' && usernameRaw.trim() !== ''
-        ? usernameRaw.trim().toLowerCase()
-        : this.#ownerUsername;
-    const pairKey = `login:${rateIpKey(ip)}:${username.slice(0, 64)}`;
-    // Попытка резервируется ДО scrypt: иначе параллельный залп успевает
-    // пройти peek, пока ни один не записался в consume.
-    const reservation = await this.#rateLimiter.consume(pairKey, {
-      limit: this.#rateMaxAttempts,
-      windowMs: this.#rateWindowMs,
-    });
-    if (!reservation.allowed) {
-      this.#auditBestEffort(
-        auditNow,
-        'anonymous',
-        'session.login',
-        ctx.requestId,
-        'error',
-        'rate_limited',
-      );
-      return this.#rateLimited(ctx, reservation.resetAt - nowMs);
-    }
-    if (!USERNAME_PATTERN.test(username)) {
-      // Пара уже зарезервирована; дополнительно считаем только IP.
-      await this.#recordRateFailure(ipKey);
-      this.#auditBestEffort(
-        auditNow,
-        'anonymous',
-        'session.login',
-        ctx.requestId,
-        'error',
-        'invalid_credentials',
-      );
-      return this.#error(ctx, 'invalid_credentials', MESSAGES.invalid_credentials);
-    }
-    const user = this.#readUserByName(username);
-    const activeUser = user?.disabled_at === null ? user : undefined;
-    const passwordHash = activeUser?.password_hash ?? DUMMY_PASSWORD_HASH;
-    const passwordMatches = await verifyAdminPassword(password, passwordHash);
-    const valid = activeUser !== undefined && passwordMatches;
-    if (!valid) {
-      // Пара зарезервирована до scrypt; считаем IP отдельно.
-      await this.#recordRateFailure(ipKey);
-      this.#auditBestEffort(
-        auditNow,
-        'anonymous',
-        'session.login',
-        ctx.requestId,
-        'error',
-        'invalid_credentials',
-      );
-      return this.#error(ctx, 'invalid_credentials', MESSAGES.invalid_credentials);
-    }
-    if (needsAdminPasswordRehash(activeUser.password_hash)) {
-      try {
-        const upgraded = await hashAdminPassword(password);
-        this.#db
-          .prepare('UPDATE _angarika_admin_users SET password_hash = ? WHERE id = ?')
-          .run(upgraded, activeUser.id);
-      } catch {
-        // Перехеширование — оптимизация: вход уже подтверждён текущим хешем.
-      }
-    }
-    // Успех сбрасывает только пару «IP + логин»: общий лимит по IP остаётся,
-    // иначе вход своим аккаунтом обнулял бы защиту перебора чужого.
-    await this.#rateLimiter.reset(pairKey);
-    this.#auditBestEffort(
-      auditNow,
-      activeUser.id,
-      'session.login',
-      ctx.requestId,
-      'ok',
-      undefined,
-      {
-        username,
-        mfa: activeUser.totp_enabled_at !== null,
-      },
-    );
-
-    if (activeUser.totp_enabled_at !== null) {
-      const challenge = this.#createMfaChallenge(nowMs, activeUser.id);
-      const view: AdminMfaChallenge = {
-        authenticated: false,
-        mfaRequired: true,
-        challengeToken: challenge.token,
-        expiresAt: challenge.expiresAt,
-      };
-      return this.#success(ctx, view);
-    }
-
-    const { session, headers } = this.#createSession(ctx, nowMs, activeUser.id);
-    return this.#success(ctx, session, headers);
+    return this.#auth.handleLogin(ctx);
   }
 
   /** @internal HTTP-обработчик POST /api/session/mfa: второй шаг входа. */
   async handleMfa(ctx: Context): Promise<Response> {
-    if (!this.#isAllowedOrigin(ctx)) {
-      return this.#error(ctx, 'origin_failed', MESSAGES.origin_failed);
-    }
-    const nowMs = this.#now().getTime();
-    const auditNow = new Date(nowMs);
-    const mfaIp = rateIpKey(ctx.ip ?? 'unknown');
-    const ipKey = `mfa-ip:${mfaIp}`;
-    const blockedForMs = await this.#rateBlockedFor(ipKey);
-    if (blockedForMs > 0) {
-      this.#auditBestEffort(
-        auditNow,
-        'anonymous',
-        'session.mfa',
-        ctx.requestId,
-        'error',
-        'rate_limited',
-      );
-      return this.#rateLimited(ctx, blockedForMs);
-    }
-
-    let raw: unknown;
-    try {
-      raw = await ctx.parseBody();
-    } catch {
-      return this.#error(ctx, 'invalid_input', MESSAGES.invalid_input);
-    }
-    if (
-      !isPlainRecord(raw) ||
-      typeof raw.challengeToken !== 'string' ||
-      !/^[A-Za-z0-9_-]{20,200}$/u.test(raw.challengeToken) ||
-      typeof raw.code !== 'string' ||
-      raw.code.length === 0 ||
-      raw.code.length > 64
-    ) {
-      return this.#error(ctx, 'invalid_input', 'Ожидается JSON с полями challengeToken и code');
-    }
-
-    const tokenHash = hashToken(raw.challengeToken);
-    const challenge = this.#mfa.find(tokenHash);
-    if (challenge === undefined) {
-      this.#auditBestEffort(
-        auditNow,
-        'anonymous',
-        'session.mfa',
-        ctx.requestId,
-        'error',
-        'unauthenticated',
-      );
-      return this.#error(ctx, 'unauthenticated', 'Код больше не действует — войдите заново');
-    }
-    if (Date.parse(challenge.expires_at) <= nowMs) {
-      this.#auditBestEffort(
-        auditNow,
-        challenge.actor_id,
-        'session.mfa',
-        ctx.requestId,
-        'error',
-        'session_expired',
-      );
-      this.#mfa.delete(tokenHash);
-      return this.#error(ctx, 'session_expired', 'Время на ввод кода истекло — войдите заново');
-    }
-    if (challenge.attempts >= MFA_MAX_ATTEMPTS) {
-      this.#auditBestEffort(
-        auditNow,
-        challenge.actor_id,
-        'session.mfa',
-        ctx.requestId,
-        'error',
-        'rate_limited',
-      );
-      this.#mfa.delete(tokenHash);
-      return this.#error(ctx, 'rate_limited', MESSAGES.rate_limited);
-    }
-
-    const challengeUser = this.#readUser(challenge.actor_id);
-    if (challengeUser?.disabled_at !== null) {
-      this.#auditBestEffort(
-        auditNow,
-        challenge.actor_id,
-        'session.mfa',
-        ctx.requestId,
-        'error',
-        'unauthenticated',
-      );
-      this.#mfa.delete(tokenHash);
-      return this.#error(ctx, 'unauthenticated', 'Пользователь недоступен');
-    }
-    const secret = challengeUser.totp_secret;
-    const attemptKey = `mfa:${mfaIp}:${challengeUser.id}`;
-    const attemptBlockedForMs = await this.#rateBlockedFor(attemptKey);
-    if (attemptBlockedForMs > 0) {
-      this.#auditBestEffort(
-        auditNow,
-        challengeUser.id,
-        'session.mfa',
-        ctx.requestId,
-        'error',
-        'rate_limited',
-      );
-      return this.#rateLimited(ctx, attemptBlockedForMs);
-    }
-    const totpStep = secret === null ? null : findTotpStep(secret, raw.code, nowMs);
-    // Шаг «занимается» до выдачи сессии: повторный код в том же окне не пройдёт.
-    const totpValid = totpStep !== null && this.#mfa.claimTotpStep(challengeUser.id, totpStep);
-    const recoveryValid =
-      !totpValid &&
-      this.#mfa.consumeRecoveryCode(raw.code, new Date(nowMs).toISOString(), challengeUser.id);
-    if (!totpValid && !recoveryValid) {
-      this.#mfa.incrementAttempts(tokenHash);
-      await this.#recordRateFailure(attemptKey);
-      await this.#recordRateFailure(ipKey);
-      this.#auditBestEffort(
-        auditNow,
-        challengeUser.id,
-        'session.mfa',
-        ctx.requestId,
-        'error',
-        'invalid_credentials',
-      );
-      return this.#error(ctx, 'invalid_credentials', 'Неверный код подтверждения');
-    }
-
-    this.#mfa.delete(tokenHash);
-    this.#auditBestEffort(
-      auditNow,
-      challengeUser.id,
-      'session.mfa',
-      ctx.requestId,
-      'ok',
-      undefined,
-      {
-        username: challengeUser.username,
-      },
-    );
-    const { session, headers } = this.#createSession(ctx, nowMs, challengeUser.id);
-    return this.#success(ctx, session, headers);
+    return this.#auth.handleMfa(ctx);
   }
 
   /** @internal HTTP-обработчик DELETE /api/session. */
   handleLogout(ctx: Context): Response {
-    if (!this.#isAllowedOrigin(ctx)) {
-      return this.#error(ctx, 'origin_failed', MESSAGES.origin_failed);
-    }
-    const lookup = this.#lookupSession(ctx);
-    if (lookup.kind !== 'valid') {
-      return this.#unauthorized(ctx, lookup);
-    }
-    if (!this.#csrfMatches(ctx, lookup.csrfToken)) {
-      return this.#error(ctx, 'csrf_failed', MESSAGES.csrf_failed);
-    }
-    this.#auditBestEffort(this.#now(), lookup.actorId, 'session.logout', ctx.requestId, 'ok');
-    this.#sessions.delete(lookup.tokenHash);
-    const anonymous: AdminSessionView = { authenticated: false };
-    return this.#success(ctx, anonymous, [['set-cookie', this.#sessions.clearCookie()]]);
+    return this.#auth.handleLogout(ctx);
   }
 
   /** @internal HTTP-обработчик GET /api/manifest. */
@@ -1435,37 +1106,6 @@ export class Admin {
     const provided = ctx.header(ADMIN_CSRF_HEADER);
     if (provided === null) return false;
     return safeEqual(provided, expected);
-  }
-
-  /** Сколько миллисекунд ключ ещё заблокирован; 0 — можно пробовать. */
-  async #rateBlockedFor(key: string): Promise<number> {
-    const result = await this.#rateLimiter.peek(key, {
-      limit: this.#rateMaxAttempts,
-      windowMs: this.#rateWindowMs,
-    });
-    if (result.allowed) return 0;
-    // Минимум 1 мс: у порта могут быть свои часы (Redis TIME, внешний stub),
-    // и «заблокировано, но resetAt в прошлом» не должно открывать вход.
-    // Верхняя граница — окно: расхождение часов не должно давать Retry-After
-    // в часы или заставлять клиента ретраить каждую секунду.
-    return Math.min(this.#rateWindowMs, Math.max(1, result.resetAt - this.#now().getTime()));
-  }
-
-  /** 429 с Retry-After в секундах; ms уже ограничены окном политики. */
-  #rateLimited(ctx: Context, blockedForMs: number): Response {
-    const clamped = Math.min(this.#rateWindowMs, Math.max(1, blockedForMs));
-    const retryAfter = Math.max(1, Math.ceil(clamped / 1000));
-    return this.#error(ctx, 'rate_limited', MESSAGES.rate_limited, {
-      headers: [['retry-after', String(retryAfter)]],
-    });
-  }
-
-  /** Неудачная попытка: счётчик ключа растёт, отказ не сбрасывает окно. */
-  async #recordRateFailure(key: string): Promise<void> {
-    await this.#rateLimiter.consume(key, {
-      limit: this.#rateMaxAttempts,
-      windowMs: this.#rateWindowMs,
-    });
   }
 
   #audit(
