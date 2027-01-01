@@ -1,5 +1,14 @@
 # @angarika/postgres
 
+## 3.37.0
+
+### Minor Changes
+
+- a321978: `PostgresAdminStorage` — готовое `AdminStoragePort` для `AdminOptions.storage`:
+  пользователи, сессии, аудит, MFA-челленджи и резервные коды в PostgreSQL.
+  Вместе с `createPostgresUnitOfWork` даёт полноценный PostgreSQL-профиль
+  админки (проверено на PGlite: вход, сессия, команды, аудит).
+
 ## 3.36.0
 
 ### Minor Changes
