@@ -1,0 +1,166 @@
+import type { Context } from '@angarika/core';
+import {
+  AdminCommandError,
+  type AdminActor,
+  type AdminAuditDetails,
+  type AdminCommandDefinition,
+  type AdminErrorCode,
+  type AdminIssue,
+  type AdminSchemaIssue,
+} from '../index.js';
+import type { SessionLookup } from './sessions.js';
+import { MESSAGES } from './messages.js';
+
+type ResponseHeader = readonly [string, string];
+
+export interface CommandExecutorErrorOptions {
+  readonly issues?: readonly AdminIssue[];
+  readonly headers?: readonly ResponseHeader[];
+}
+
+/** Порты Admin, нужные исполнителю команд; HTTP и сессии остаются снаружи. */
+export interface CommandExecutorDeps {
+  now(): Date;
+  isAllowedOrigin(ctx: Context): boolean;
+  lookupSession(ctx: Context): SessionLookup;
+  unauthorized(ctx: Context, lookup: Exclude<SessionLookup, { readonly kind: 'valid' }>): Response;
+  actorFor(actorId: string): AdminActor;
+  can(actor: AdminActor, capability: string | undefined): boolean;
+  csrfMatches(ctx: Context, expected: string): boolean;
+  reportError(error: unknown, requestId: string): void;
+  audit(
+    now: Date,
+    actorId: string,
+    commandId: string,
+    requestId: string,
+    result: 'ok' | 'error',
+    errorCode?: AdminErrorCode,
+    details?: AdminAuditDetails,
+  ): void;
+  internalError(
+    ctx: Context,
+    error: unknown,
+    now: Date,
+    actorId: string,
+    command: AdminCommandDefinition<unknown>,
+    audited: boolean,
+  ): Response;
+  success(ctx: Context, data: unknown): Response;
+  error(
+    ctx: Context,
+    code: AdminErrorCode,
+    message: string,
+    options?: CommandExecutorErrorOptions,
+  ): Response;
+}
+
+/**
+ * Выполнение зарегистрированной команды: capability, CSRF, разбор body,
+ * валидация схемы, аудит и маппинг ошибок. Не знает, откуда взялась команда.
+ */
+export class AdminCommandExecutor {
+  readonly #deps: CommandExecutorDeps;
+
+  constructor(deps: CommandExecutorDeps) {
+    this.#deps = deps;
+  }
+
+  async execute(ctx: Context, command: AdminCommandDefinition<unknown>): Promise<Response> {
+    const deps = this.#deps;
+    if (!deps.isAllowedOrigin(ctx)) {
+      return deps.error(ctx, 'origin_failed', MESSAGES.origin_failed);
+    }
+    const lookup = deps.lookupSession(ctx);
+    if (lookup.kind !== 'valid') return deps.unauthorized(ctx, lookup);
+
+    const mutates = command.mutates !== false;
+    const audited = mutates || command.auditRead === true;
+    const actor = deps.actorFor(lookup.actorId);
+    const now = deps.now();
+
+    if (!deps.can(actor, command.capability)) {
+      if (audited) deps.audit(now, actor.id, command.id, ctx.requestId, 'error', 'forbidden');
+      return deps.error(ctx, 'forbidden', MESSAGES.forbidden);
+    }
+    if (mutates && !deps.csrfMatches(ctx, lookup.csrfToken)) {
+      deps.audit(now, actor.id, command.id, ctx.requestId, 'error', 'csrf_failed');
+      return deps.error(ctx, 'csrf_failed', MESSAGES.csrf_failed);
+    }
+
+    let raw: unknown;
+    try {
+      raw = await ctx.parseBody();
+    } catch {
+      if (audited) deps.audit(now, actor.id, command.id, ctx.requestId, 'error', 'invalid_input');
+      return deps.error(ctx, 'invalid_input', MESSAGES.invalid_input);
+    }
+
+    let input: unknown;
+    if (command.input !== undefined) {
+      let result;
+      try {
+        result = await command.input['~standard'].validate(raw);
+      } catch (error) {
+        return deps.internalError(ctx, error, now, actor.id, command, audited);
+      }
+      if ('issues' in result) {
+        const issues = toAdminIssues(result.issues);
+        if (audited) {
+          deps.audit(now, actor.id, command.id, ctx.requestId, 'error', 'validation_error');
+        }
+        return deps.error(ctx, 'validation_error', MESSAGES.validation_error, { issues });
+      }
+      input = result.value;
+    }
+
+    try {
+      const output = await command.run(input, {
+        actor,
+        requestId: ctx.requestId,
+        now,
+        sessionId: lookup.sessionId,
+      });
+      if (audited) {
+        let details: AdminAuditDetails | undefined;
+        if (command.auditDetails !== undefined) {
+          try {
+            details = command.auditDetails(output);
+          } catch (error) {
+            deps.reportError(error, ctx.requestId);
+          }
+        }
+        try {
+          deps.audit(now, actor.id, command.id, ctx.requestId, 'ok', undefined, details);
+        } catch (error) {
+          deps.reportError(error, ctx.requestId);
+          return deps.error(ctx, 'internal_error', MESSAGES.internal_error);
+        }
+      }
+      return deps.success(ctx, output);
+    } catch (error) {
+      if (error instanceof AdminCommandError) {
+        if (audited) {
+          deps.audit(now, actor.id, command.id, ctx.requestId, 'error', error.code);
+        }
+        const options: { readonly issues?: readonly AdminIssue[] } =
+          error.issues === undefined ? {} : { issues: error.issues };
+        return deps.error(ctx, error.code, error.message, options);
+      }
+      return deps.internalError(ctx, error, now, actor.id, command, audited);
+    }
+  }
+}
+
+export function toAdminIssues(issues: readonly AdminSchemaIssue[]): AdminIssue[] {
+  return issues.map((issue) => ({
+    path: (issue.path ?? []).flatMap((segment) => {
+      if (typeof segment === 'string' || typeof segment === 'number') return [segment];
+      if (typeof segment === 'object') {
+        const key = segment.key;
+        if (typeof key === 'string' || typeof key === 'number') return [key];
+      }
+      return [];
+    }),
+    message: issue.message,
+  }));
+}

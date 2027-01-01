@@ -19,7 +19,6 @@ import {
   type AdminManifest,
   type AdminPanelDescriptor,
   type AdminResourceDefinition,
-  type AdminSchemaIssue,
   type AdminSessionSummary,
   type AdminSessionView,
   type AdminSystemInfo,
@@ -50,6 +49,8 @@ import { hashToken } from './tokens.js';
 import { AdminMfaStore, MFA_MAX_ATTEMPTS } from './mfa.js';
 import { AdminUserStore, isAdminRole, type UserRow } from './user-store.js';
 import { AdminDeclarations, type AdminResourcePanelOptions } from './declarations.js';
+import { AdminCommandExecutor, toAdminIssues } from './command-executor.js';
+import { MESSAGES } from './messages.js';
 
 export type { AdminResourcePanelOptions } from './declarations.js';
 
@@ -222,23 +223,6 @@ const STATUS_BY_CODE: Record<AdminErrorCode, number> = {
   internal_error: 500,
 };
 
-const MESSAGES: Record<AdminErrorCode, string> = {
-  invalid_credentials: 'Неверный пароль',
-  unauthenticated: 'Требуется вход в админку',
-  session_expired: 'Сессия истекла — войдите снова',
-  forbidden: 'Недостаточно прав',
-  csrf_failed: 'Неверный CSRF-токен',
-  origin_failed: 'Источник запроса не разрешён',
-  validation_error: 'Проверьте поля',
-  invalid_input: 'Некорректный вход',
-  conflict: 'Данные уже изменены',
-  command_failed: 'Команда не выполнена',
-  not_found: 'Не найдено',
-  method_not_allowed: 'Метод не поддерживается',
-  rate_limited: 'Слишком много попыток — попробуйте позже',
-  internal_error: 'Внутренняя ошибка сервера',
-};
-
 type ResponseHeader = readonly [string, string];
 
 /**
@@ -270,6 +254,7 @@ export class Admin {
   readonly #sessions: AdminSessionStore;
   readonly #mfa: AdminMfaStore;
   readonly #users: AdminUserStore;
+  readonly #executor: AdminCommandExecutor;
   #closed = false;
 
   constructor(options: AdminOptions) {
@@ -374,6 +359,25 @@ export class Admin {
     this.#buildTime = options.app?.buildTime;
     this.#now = options.now ?? (() => new Date());
     this.#onError = options.onError;
+    this.#executor = new AdminCommandExecutor({
+      now: () => this.#now(),
+      isAllowedOrigin: (ctx) => this.#isAllowedOrigin(ctx),
+      lookupSession: (ctx) => this.#lookupSession(ctx),
+      unauthorized: (ctx, lookup) => this.#unauthorized(ctx, lookup),
+      actorFor: (actorId) => this.#actorFor(actorId),
+      can: (actor, capability) => this.#can(actor, capability),
+      csrfMatches: (ctx, expected) => this.#csrfMatches(ctx, expected),
+      reportError: (error, requestId) => {
+        this.#reportError(error, requestId);
+      },
+      audit: (now, actorId, commandId, requestId, result, errorCode, details) => {
+        this.#audit(now, actorId, commandId, requestId, result, errorCode, details);
+      },
+      internalError: (ctx, error, now, actorId, command, audited) =>
+        this.#internalError(ctx, error, now, actorId, command, audited),
+      success: (ctx, data) => this.#success(ctx, data),
+      error: (ctx, code, message, errorOptions) => this.#error(ctx, code, message, errorOptions),
+    });
     const now = this.#now();
     this.#startedMs = now.getTime();
     this.#startedAt = now.toISOString();
@@ -1303,92 +1307,12 @@ export class Admin {
 
   /** @internal HTTP-обработчик POST /api/commands/:id. */
   async handleCommand(ctx: Context): Promise<Response> {
-    if (!this.#isAllowedOrigin(ctx)) {
-      return this.#error(ctx, 'origin_failed', MESSAGES.origin_failed);
-    }
-    const lookup = this.#lookupSession(ctx);
-    if (lookup.kind !== 'valid') return this.#unauthorized(ctx, lookup);
-
     const commandId = ctx.params.id ?? '';
     const command = this.#declarations.command(commandId);
     if (command === undefined) {
       return this.#error(ctx, 'not_found', `Неизвестная команда ${commandId}`);
     }
-    const mutates = command.mutates !== false;
-    const audited = mutates || command.auditRead === true;
-    const actor = this.#actorFor(lookup.actorId);
-    const now = this.#now();
-
-    if (!this.#can(actor, command.capability)) {
-      if (audited) this.#audit(now, actor.id, command.id, ctx.requestId, 'error', 'forbidden');
-      return this.#error(ctx, 'forbidden', MESSAGES.forbidden);
-    }
-    if (mutates && !this.#csrfMatches(ctx, lookup.csrfToken)) {
-      this.#audit(now, actor.id, command.id, ctx.requestId, 'error', 'csrf_failed');
-      return this.#error(ctx, 'csrf_failed', MESSAGES.csrf_failed);
-    }
-
-    let raw: unknown;
-    try {
-      raw = await ctx.parseBody();
-    } catch {
-      if (audited) this.#audit(now, actor.id, command.id, ctx.requestId, 'error', 'invalid_input');
-      return this.#error(ctx, 'invalid_input', MESSAGES.invalid_input);
-    }
-
-    let input: unknown;
-    if (command.input !== undefined) {
-      let result;
-      try {
-        result = await command.input['~standard'].validate(raw);
-      } catch (error) {
-        return this.#internalError(ctx, error, now, actor.id, command, audited);
-      }
-      if ('issues' in result) {
-        const issues = toAdminIssues(result.issues);
-        if (audited) {
-          this.#audit(now, actor.id, command.id, ctx.requestId, 'error', 'validation_error');
-        }
-        return this.#error(ctx, 'validation_error', MESSAGES.validation_error, { issues });
-      }
-      input = result.value;
-    }
-
-    try {
-      const output = await command.run(input, {
-        actor,
-        requestId: ctx.requestId,
-        now,
-        sessionId: lookup.sessionId,
-      });
-      if (audited) {
-        let details: AdminAuditDetails | undefined;
-        if (command.auditDetails !== undefined) {
-          try {
-            details = command.auditDetails(output);
-          } catch (error) {
-            this.#reportError(error, ctx.requestId);
-          }
-        }
-        try {
-          this.#audit(now, actor.id, command.id, ctx.requestId, 'ok', undefined, details);
-        } catch (error) {
-          this.#reportError(error, ctx.requestId);
-          return this.#error(ctx, 'internal_error', MESSAGES.internal_error);
-        }
-      }
-      return this.#success(ctx, output);
-    } catch (error) {
-      if (error instanceof AdminCommandError) {
-        if (audited) {
-          this.#audit(now, actor.id, command.id, ctx.requestId, 'error', error.code);
-        }
-        const options: { readonly issues?: readonly AdminIssue[] } =
-          error.issues === undefined ? {} : { issues: error.issues };
-        return this.#error(ctx, error.code, error.message, options);
-      }
-      return this.#internalError(ctx, error, now, actor.id, command, audited);
-    }
+    return this.#executor.execute(ctx, command);
   }
 
   /** @internal HTTP-обработчик POST /api/resources/:id/list. */
@@ -1695,20 +1619,6 @@ function safeEqual(left: string, right: string): boolean {
   const rightBytes = Buffer.from(right, 'utf8');
   if (leftBytes.length !== rightBytes.length) return false;
   return timingSafeEqual(leftBytes, rightBytes);
-}
-
-function toAdminIssues(issues: readonly AdminSchemaIssue[]): AdminIssue[] {
-  return issues.map((issue) => ({
-    path: (issue.path ?? []).flatMap((segment) => {
-      if (typeof segment === 'string' || typeof segment === 'number') return [segment];
-      if (typeof segment === 'object') {
-        const key = segment.key;
-        if (typeof key === 'string' || typeof key === 'number') return [key];
-      }
-      return [];
-    }),
-    message: issue.message,
-  }));
 }
 
 function toHeaders(pairs: readonly (readonly [string, string])[]): [string, string][] {
