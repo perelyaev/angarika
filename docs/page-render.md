@@ -758,15 +758,15 @@ x-angarika-rsc: 1
 после API-роутов: `GET /products` выигрывает у `/*`, а `GET /products/9` уходит
 странице. Сценарий закреплён тестом в `@angarika/render`.
 
-## Границы MVP
+## Границы текущего среза
 
-- только SSR HTML, без hydration/client bundle;
-- без streaming/Suspense;
-- без дискового/распределённого ISR — только in-memory;
-- layouts — только разметка, без `loading`/`error`/template и layout-данных;
-- без MDX и frontmatter;
-- без RSC; server actions — через POST-формы;
-- один React-рендер на запрос; кэш данных — ответственность `data`;
+- RSC/Flight — экспериментальный opt-in (`rsc: true`); клиентские компоненты
+  в RSC рендерятся на клиенте, SSR-разметки внутри Flight-дерева нет;
+- markdown — только `page.md` без MDX/frontmatter; server actions на
+  markdown-страницах недоступны;
+- ISR in-memory по умолчанию, дисковый — opt-in через `revalidateDir`;
+- layouts — разметка + `data()` для навигации; `loading.tsx` работает через
+  `streaming: true`;
 - заголовки безопасности остаются в транспорте/`@angarika/core`.
 
 ## Проверка

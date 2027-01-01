@@ -2,8 +2,8 @@
 
 Server-side React rendering for Angarika pages: `app/**/page.tsx` and
 `app/**/page.md` → HTML on every request, wrapped in optional `layout.tsx`
-chains. No hydration, no client bundle, no streaming — the MVP is a single
-`renderToString` per request.
+chains. HTML can stream with `loading.tsx`, pages can ship `'use client'`
+bundles, and an experimental Flight/RSC path exists.
 
 - **Peer-only React**: `react` and `react-dom` (`>=19 <20`) are peers; the
   backend never depends on them.
@@ -27,7 +27,8 @@ chains. No hydration, no client bundle, no streaming — the MVP is a single
 - **Server action refs**: `serverAction('save')` crosses the boundary as a
   tagged ref and becomes a `POST $action` function on the client.
 - **Automatic boundary**: default and named imports of `'use client'` modules
-  are replaced at server build time with placeholder proxies.
+  are replaced at server build time: SSR proxy for HTML, client reference for
+  the experimental RSC build.
 
 ## Install
 
@@ -243,16 +244,19 @@ ISR is opt-in: `export const revalidate = 60` caches the HTML in memory and
 serves stale-while-revalidate; `Cookie`/`Authorization` bypass it.
 `revalidateDir` persists the cache to disk and hydrates it on handler start.
 `tags` + `revalidateTag`/`revalidatePath` invalidate ISR entries and disk files.
-`error.tsx` is supported as a nearest error boundary; `loading.tsx` is not
-(no streaming). No hydration/client bundle, no Suspense, layout data, RSC or
-Server Actions.
+`error.tsx` is supported as a nearest error boundary; `loading.tsx` works with
+`streaming: true`. Client modules hydrate through `mountClientModules`, client
+navigation swaps fragments, server actions are reachable from client
+components via `serverAction()`, and RSC/Flight is available as an opt-in
+experimental path.
 A root `not-found.tsx` renders unknown paths with status 404; `notFound`
 option wins when set.
 Pages may export `metadata`/`generateMetadata`; the result is passed to layouts
 as `metadata` and used by the default shell (`<title>`, description).
 Layouts may export `metadata` as defaults; page metadata overrides them.
 `streaming: true` enables React 19 Streaming SSR with the nearest
-`loading.tsx` as fallback (always `no-store`, no ISR).
+`loading.tsx` as fallback (always `no-store`, no ISR). RSC client components
+render on the client; SSR markup inside the Flight tree is not implemented.
 `notFound()` and `redirect(location, status?)` from `@angarika/render` provide
 404/3xx control flow from `data()` or render.
 Layouts are markup-only chains. One React render per request; data caching is
