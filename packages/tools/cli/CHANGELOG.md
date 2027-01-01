@@ -1,5 +1,12 @@
 # @angarika/cli
 
+## 3.35.2
+
+### Patch Changes
+
+- Updated dependencies [a777811]
+  - create-angarika@3.34.2
+
 ## 3.35.1
 
 ### Patch Changes
