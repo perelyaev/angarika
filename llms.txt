@@ -1,6 +1,6 @@
 # Angarika
 
-> An open TypeScript backend framework built around explicit contracts:
+> An open-source TypeScript framework for **contract-first APIs and full-stack web
 
 ## Documentation
 

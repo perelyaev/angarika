@@ -13,8 +13,9 @@
 | `@angarika/render` | `react`, `react-dom >=18.2 <20` | `>=19 <20` |
 | `@angarika/blocks` | `react >=18.2 <20`              | `>=19 <20` |
 
-Остальные пакеты (`core`, `node`, `admin`, `console`, `cli`, …) не требуют
-изменений.
+`@angarika/admin` тоже меняется в 4.x — см. раздел «Admin: async API и
+внешнее хранилище» ниже. Остальные пакеты (`core`, `node`, `console`, `cli`, …)
+не требуют изменений.
 
 ## Почему
 
@@ -60,6 +61,56 @@
 5. Прогоните тесты приложения. Если есть собственные копии UI-компонентов
    (`angarika add ui`), обновите их командой `angarika add ui --force` или
    сравните с `@angarika/ui@4`.
+
+## Admin: async API и внешнее хранилище
+
+`@angarika/admin` меняется в двух шагах: 4.0 переводит публичный API на
+Promise, 4.1 выносит SQLite-хранилище в `@angarika/sqlite`.
+
+### Публичный API стал асинхронным (4.0)
+
+Методы, которые раньше возвращали значение, теперь возвращают Promise:
+`listAudit`, `listSessions`, `revokeSession`, `revokeAllSessions`,
+`listUsers`, `setUserRole`, `setUserDisabled`, `mfaStatus`,
+`startMfaEnrollment`, `confirmMfaEnrollment`, `pruneAudit`, `exportAudit`.
+Обработчики `handleSession`, `handleManifest`, `handleSystem` и `handleLogout`
+тоже async. Семантика, ошибки и типы результатов не изменились — нужен
+`await`:
+
+```ts
+// было
+const users = admin.listUsers();
+// стало
+const users = await admin.listUsers();
+```
+
+`createAdmin` и `Admin.close()` остались синхронными.
+
+### SQLite-хранилище переехало в `@angarika/sqlite` (4.1)
+
+`@angarika/admin` больше не импортирует `node:sqlite` и не держит собственную
+схему: `SqliteAdminStorage`, `createSqliteAdminStorage`, `openAdminDatabase` и
+`ADMIN_SCHEMA_VERSION` живут в `@angarika/sqlite`. Схема и миграции
+`user_version` (v1→v6) не менялись — существующие базы открываются как раньше.
+
+`@angarika/sqlite` — необязательный peer admin. Если он установлен,
+`createAdmin({ databasePath })` работает без изменений в коде приложения.
+Если пакета нет, передайте хранилище явно:
+
+```ts
+import { createAdmin } from '@angarika/admin/feature';
+import { createSqliteAdminStorage } from '@angarika/sqlite';
+
+const admin = createAdmin({
+  allowedOrigins: ['https://admin.example'],
+  passwordHash,
+  sqliteStorage: createSqliteAdminStorage,
+  databasePath: './data/admin.sqlite',
+});
+```
+
+Для PostgreSQL используйте `createPostgresAdminStorage` из
+`@angarika/postgres` через `AdminOptions.storage` — см. `docs/admin.md`.
 
 ## Что осталось на 4.x
 
