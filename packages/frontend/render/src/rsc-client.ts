@@ -58,6 +58,22 @@ function loadClientParser(): Promise<typeof import('react-server-dom-webpack/cli
   return clientParser;
 }
 
+type ClientParser = typeof import('react-server-dom-webpack/client.browser');
+
+/**
+ * esbuild-бандл CJS-пакета может отдать `createFromFetch` в `default`;
+ * поддерживаем оба вида.
+ */
+async function getCreateFromFetch(): Promise<ClientParser['createFromFetch']> {
+  const module = await loadClientParser();
+  const fallback = (module as unknown as { default?: Partial<ClientParser> }).default;
+  const create = module.createFromFetch ?? fallback?.createFromFetch;
+  if (typeof create !== 'function') {
+    throw new Error('RSC-навигация: client.browser без createFromFetch');
+  }
+  return create;
+}
+
 export function mountRscNavigation(options: RscNavigationOptions): RscNavigationHandle {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     throw new Error('mountRscNavigation: нужен браузер');
@@ -185,7 +201,7 @@ export function mountRscNavigation(options: RscNavigationOptions): RscNavigation
         throw new Error(`RSC-навигация: неожиданный ответ ${String(response.status)}`);
       }
       await preloadClientChunks();
-      const { createFromFetch } = await loadClientParser();
+      const createFromFetch = await getCreateFromFetch();
       const element = await createFromFetch(Promise.resolve(response));
       if (cacheEnabled) {
         cache.set(url, element);

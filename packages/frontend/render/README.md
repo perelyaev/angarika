@@ -255,8 +255,9 @@ Pages may export `metadata`/`generateMetadata`; the result is passed to layouts
 as `metadata` and used by the default shell (`<title>`, description).
 Layouts may export `metadata` as defaults; page metadata overrides them.
 `streaming: true` enables React 19 Streaming SSR with the nearest
-`loading.tsx` as fallback (always `no-store`, no ISR). RSC client components
-render on the client; SSR markup inside the Flight tree is not implemented.
+`loading.tsx` as fallback (always `no-store`, no ISR). Initial HTML for RSC
+pages SSRs client components (and hydrates them); Flight navigations render
+those components on the client.
 `notFound()` and `redirect(location, status?)` from `@angarika/render` provide
 404/3xx control flow from `data()` or render.
 Layouts are markup-only chains. One React render per request; data caching is

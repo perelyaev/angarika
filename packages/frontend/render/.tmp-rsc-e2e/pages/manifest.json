@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "generator": "@angarika/render",
+  "generatorVersion": "4.26.1",
+  "hash": "797cdc317684c5c18267acc1a0959b48c71d7500cb1b614c0dd75e97fa165a5c",
+  "pages": [
+    {
+      "source": "app/counter.tsx",
+      "file": "counter.tsx",
+      "output": "counter.js",
+      "kind": "module",
+      "hash": "1b1618d35d3b785d4cc696465863389255419f93916f549336ad4e1d3cad9ad5",
+      "client": true
+    },
+    {
+      "source": "app/layout.tsx",
+      "file": "layout.tsx",
+      "output": "layout.js",
+      "kind": "layout",
+      "hash": "cf4a86514f3c895fe45da858de2985c8de1550291f9df28cc658a85fe78b3d04"
+    },
+    {
+      "source": "app/other/page.tsx",
+      "file": "other/page.tsx",
+      "output": "other/page.js",
+      "kind": "page",
+      "hash": "f96bcef2fd9ad01045381f2ca83a253a19fc338d5c84501dec25f78f3bef35fe",
+      "route": "/other"
+    },
+    {
+      "source": "app/page.tsx",
+      "file": "page.tsx",
+      "output": "page.js",
+      "kind": "page",
+      "hash": "84be74056259d6fdeda7f41a2dc465ea3a7856eef2b54b042617e63038059672",
+      "route": "/"
+    }
+  ],
+  "client": {
+    "clientDir": "public/client",
+    "modules": [
+      {
+        "id": "counter",
+        "source": "app/counter.tsx",
+        "output": "counter.js"
+      }
+    ],
+    "hash": "c35a9926971af835c3c5d40db217ec0fabaca7df19fcb4712d62ade7e38fbffb"
+  }
+}

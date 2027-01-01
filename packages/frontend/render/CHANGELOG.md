@@ -1,5 +1,13 @@
 # @angarika/render
 
+## 4.26.2
+
+### Patch Changes
+
+- RSC-router поддерживает CJS-interop `react-server-dom-webpack/client.browser`
+  в esbuild-бандле: `createFromFetch` может приходить в `default`, а не только
+  именованным экспортом.
+
 ## 4.26.1
 
 ### Patch Changes

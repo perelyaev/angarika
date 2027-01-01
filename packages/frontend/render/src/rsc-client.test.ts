@@ -13,6 +13,7 @@ vi.mock('react-dom/client', () => ({
 
 vi.mock('react-server-dom-webpack/client.browser', () => ({
   createFromFetch: mocks.createFromFetch,
+  default: { createFromFetch: mocks.createFromFetch },
 }));
 
 import { mountRscNavigation } from './rsc-client.js';
