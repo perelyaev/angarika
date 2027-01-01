@@ -33,11 +33,11 @@ export interface IdempotencyCompleteInput {
 }
 
 export interface IdempotencyStorePort {
-  begin(input: IdempotencyBeginInput): IdempotencyBegin;
-  complete(input: IdempotencyCompleteInput): void;
-  fail(scope: string, key: string): void;
-  get(scope: string, key: string): IdempotencyRecord | undefined;
-  prune(now?: number): number;
+  begin(input: IdempotencyBeginInput): Promise<IdempotencyBegin>;
+  complete(input: IdempotencyCompleteInput): Promise<void>;
+  fail(scope: string, key: string): Promise<void>;
+  get(scope: string, key: string): Promise<IdempotencyRecord | undefined>;
+  prune(now?: number): Promise<number>;
 }
 
 /**
@@ -52,7 +52,7 @@ export class MemoryIdempotencyStore implements IdempotencyStorePort {
     this.#now = options.now ?? Date.now;
   }
 
-  begin(input: IdempotencyBeginInput): IdempotencyBegin {
+  async begin(input: IdempotencyBeginInput): Promise<IdempotencyBegin> {
     const now = input.now ?? this.#now();
     const existing = this.#records.get(recordKey(input.scope, input.key));
     if (existing !== undefined) {
@@ -81,7 +81,7 @@ export class MemoryIdempotencyStore implements IdempotencyStorePort {
     return { kind: 'started' };
   }
 
-  complete(input: IdempotencyCompleteInput): void {
+  async complete(input: IdempotencyCompleteInput): Promise<void> {
     const key = recordKey(input.scope, input.key);
     const record = this.#records.get(key);
     if (record === undefined) return;
@@ -92,17 +92,17 @@ export class MemoryIdempotencyStore implements IdempotencyStorePort {
     });
   }
 
-  fail(scope: string, key: string): void {
+  async fail(scope: string, key: string): Promise<void> {
     const record = this.#records.get(recordKey(scope, key));
     if (record === undefined) return;
     this.#records.set(recordKey(scope, key), { ...record, status: 'failed' });
   }
 
-  get(scope: string, key: string): IdempotencyRecord | undefined {
+  async get(scope: string, key: string): Promise<IdempotencyRecord | undefined> {
     return this.#records.get(recordKey(scope, key));
   }
 
-  prune(now = this.#now()): number {
+  async prune(now = this.#now()): Promise<number> {
     let removed = 0;
     for (const [key, record] of this.#records) {
       if (record.expiresAt <= now) {

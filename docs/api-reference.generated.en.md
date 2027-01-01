@@ -110,7 +110,7 @@ hand; regenerate with `node scripts/api-reference.mjs --update`.
 
 | Subpath | Runtime | Types |
 | --- | --- | --- |
-| `.` | `CannotRequeueError`, `DlqNotFoundError`, `MIGRATIONS_TABLE`, `PostgresMigrationStore`, `PostgresQueue`, `PostgresStorage`, `createPostgresMigrationStore`, `createPostgresQueue`, `createPostgresStorage` | `PostgresMigrationStoreOptions`, `PostgresQueryable`, `PostgresQueueOptions`, `PostgresQueueStats`, `PostgresStorageOptions`, `PostgresTransactionalPool` |
+| `.` | `CannotRequeueError`, `DlqNotFoundError`, `MIGRATIONS_TABLE`, `PostgresIdempotencyStore`, `PostgresMigrationStore`, `PostgresOutbox`, `PostgresQueue`, `PostgresStorage`, `createPostgresIdempotencyStore`, `createPostgresMigrationStore`, `createPostgresOutbox`, `createPostgresQueue`, `createPostgresStorage` | `PostgresIdempotencyOptions`, `PostgresMigrationStoreOptions`, `PostgresOutboxOptions`, `PostgresQueryable`, `PostgresQueueOptions`, `PostgresQueueStats`, `PostgresStorageOptions`, `PostgresTransactionalPool` |
 
 ## @angarika/pwa
 

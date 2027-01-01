@@ -61,7 +61,7 @@ export class SqliteOutbox implements OutboxStorePort {
     `);
   }
 
-  enqueue(input: OutboxMessageInput, now = this.#now()): OutboxMessage {
+  async enqueue(input: OutboxMessageInput, now = this.#now()): Promise<OutboxMessage> {
     if (input.topic.trim() === '') throw new TypeError('outbox: topic не может быть пустым');
     const maxAttempts = input.maxAttempts ?? this.#defaultMaxAttempts;
     if (!Number.isSafeInteger(maxAttempts) || maxAttempts <= 0) {
@@ -94,7 +94,7 @@ export class SqliteOutbox implements OutboxStorePort {
     };
   }
 
-  claim(limit: number, now = this.#now()): readonly OutboxMessage[] {
+  async claim(limit: number, now = this.#now()): Promise<readonly OutboxMessage[]> {
     if (!Number.isSafeInteger(limit) || limit <= 0) return [];
     this.#db.exec('BEGIN IMMEDIATE');
     try {
@@ -130,11 +130,11 @@ export class SqliteOutbox implements OutboxStorePort {
     }
   }
 
-  complete(id: string): void {
+  async complete(id: string): Promise<void> {
     this.#db.prepare('DELETE FROM _angarika_outbox WHERE id = ?').run(id);
   }
 
-  fail(id: string, error: string, retryAt: number): void {
+  async fail(id: string, error: string, retryAt: number): Promise<void> {
     this.#db
       .prepare(
         `UPDATE _angarika_outbox
@@ -144,7 +144,7 @@ export class SqliteOutbox implements OutboxStorePort {
       .run(error, retryAt, id);
   }
 
-  listDead(limit: number): readonly OutboxMessage[] {
+  async listDead(limit: number): Promise<readonly OutboxMessage[]> {
     if (!Number.isSafeInteger(limit) || limit <= 0) return [];
     const rows = this.#db
       .prepare(
@@ -159,7 +159,7 @@ export class SqliteOutbox implements OutboxStorePort {
     return rows.map(rowToMessage);
   }
 
-  stats(now = this.#now()): OutboxStats {
+  async stats(now = this.#now()): Promise<OutboxStats> {
     const row = this.#db
       .prepare(
         `SELECT

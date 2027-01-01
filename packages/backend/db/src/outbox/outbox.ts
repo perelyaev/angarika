@@ -31,14 +31,14 @@ export interface OutboxStats {
  * доставляется at-least-once, после `maxAttempts` уходит в dead.
  */
 export interface OutboxStorePort {
-  enqueue(input: OutboxMessageInput, now?: number): OutboxMessage;
+  enqueue(input: OutboxMessageInput, now?: number): Promise<OutboxMessage>;
   /** Резервирует до `limit` готовых сообщений; повторный claim не отдаёт их. */
-  claim(limit: number, now?: number): readonly OutboxMessage[];
-  complete(id: string): void;
+  claim(limit: number, now?: number): Promise<readonly OutboxMessage[]>;
+  complete(id: string): Promise<void>;
   /** Ошибка обработки: увеличивает попытки и откладывает retry. */
-  fail(id: string, error: string, retryAt: number): void;
-  listDead(limit: number): readonly OutboxMessage[];
-  stats(now?: number): OutboxStats;
+  fail(id: string, error: string, retryAt: number): Promise<void>;
+  listDead(limit: number): Promise<readonly OutboxMessage[]>;
+  stats(now?: number): Promise<OutboxStats>;
 }
 
 export interface MemoryOutboxOptions {
@@ -78,7 +78,7 @@ export class MemoryOutbox implements OutboxStorePort {
     this.#now = options.now ?? Date.now;
   }
 
-  enqueue(input: OutboxMessageInput, now = this.#now()): OutboxMessage {
+  async enqueue(input: OutboxMessageInput, now = this.#now()): Promise<OutboxMessage> {
     if (input.topic.trim() === '') throw new TypeError('outbox: topic не может быть пустым');
     const maxAttempts = input.maxAttempts ?? this.#defaultMaxAttempts;
     if (!Number.isSafeInteger(maxAttempts) || maxAttempts <= 0) {
@@ -101,7 +101,7 @@ export class MemoryOutbox implements OutboxStorePort {
     return publicMessage(message);
   }
 
-  claim(limit: number, now = this.#now()): readonly OutboxMessage[] {
+  async claim(limit: number, now = this.#now()): Promise<readonly OutboxMessage[]> {
     if (!Number.isSafeInteger(limit) || limit <= 0) return [];
     const ready = [...this.#messages.values()]
       .filter(
@@ -122,14 +122,14 @@ export class MemoryOutbox implements OutboxStorePort {
     return ready.map(publicMessage);
   }
 
-  complete(id: string): void {
+  async complete(id: string): Promise<void> {
     const message = this.#messages.get(id);
     if (message === undefined) return;
     message.completed = true;
     this.#messages.delete(id);
   }
 
-  fail(id: string, error: string, retryAt: number): void {
+  async fail(id: string, error: string, retryAt: number): Promise<void> {
     const message = this.#messages.get(id);
     if (message === undefined) return;
     message.lastError = error;
@@ -137,7 +137,7 @@ export class MemoryOutbox implements OutboxStorePort {
     message.claimedUntil = 0;
   }
 
-  listDead(limit: number): readonly OutboxMessage[] {
+  async listDead(limit: number): Promise<readonly OutboxMessage[]> {
     if (!Number.isSafeInteger(limit) || limit <= 0) return [];
     return [...this.#messages.values()]
       .filter((message) => !message.completed && message.attempts >= message.maxAttempts)
@@ -146,7 +146,7 @@ export class MemoryOutbox implements OutboxStorePort {
       .map(publicMessage);
   }
 
-  stats(now = this.#now()): OutboxStats {
+  async stats(now = this.#now()): Promise<OutboxStats> {
     let pending = 0;
     let ready = 0;
     let dead = 0;

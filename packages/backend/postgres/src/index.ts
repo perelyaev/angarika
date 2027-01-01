@@ -19,3 +19,9 @@ export {
   type PostgresQueueOptions,
   type PostgresQueueStats,
 } from './queue.js';
+export { PostgresOutbox, createPostgresOutbox, type PostgresOutboxOptions } from './outbox.js';
+export {
+  PostgresIdempotencyStore,
+  createPostgresIdempotencyStore,
+  type PostgresIdempotencyOptions,
+} from './idempotency.js';

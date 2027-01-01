@@ -48,7 +48,7 @@ export class SqliteIdempotencyStore implements IdempotencyStorePort {
     `);
   }
 
-  begin(input: IdempotencyBeginInput): IdempotencyBegin {
+  async begin(input: IdempotencyBeginInput): Promise<IdempotencyBegin> {
     const now = input.now ?? this.#now();
     this.#db.exec('BEGIN IMMEDIATE');
     try {
@@ -103,7 +103,7 @@ export class SqliteIdempotencyStore implements IdempotencyStorePort {
     }
   }
 
-  complete(input: IdempotencyCompleteInput): void {
+  async complete(input: IdempotencyCompleteInput): Promise<void> {
     this.#db
       .prepare(
         `UPDATE _angarika_idempotency
@@ -113,13 +113,13 @@ export class SqliteIdempotencyStore implements IdempotencyStorePort {
       .run(JSON.stringify(input.response), input.scope, input.key);
   }
 
-  fail(scope: string, key: string): void {
+  async fail(scope: string, key: string): Promise<void> {
     this.#db
       .prepare("UPDATE _angarika_idempotency SET status = 'failed' WHERE scope = ? AND key = ?")
       .run(scope, key);
   }
 
-  get(scope: string, key: string): IdempotencyRecord | undefined {
+  async get(scope: string, key: string): Promise<IdempotencyRecord | undefined> {
     const row = this.#db
       .prepare(
         `SELECT scope, key, request_hash, status, response, created_at, expires_at
@@ -138,7 +138,7 @@ export class SqliteIdempotencyStore implements IdempotencyStorePort {
     };
   }
 
-  prune(now = this.#now()): number {
+  async prune(now = this.#now()): Promise<number> {
     return Number(
       this.#db.prepare('DELETE FROM _angarika_idempotency WHERE expires_at <= ?').run(now).changes,
     );
