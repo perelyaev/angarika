@@ -8,6 +8,7 @@ import {
 } from './totp.js';
 import type { UserRow } from './user-store.js';
 import type { AdminMfaStore } from './mfa.js';
+import type { MaybePromise } from './maybe-promise.js';
 
 type SecurityMfaStore = Pick<
   AdminMfaStore,
@@ -26,14 +27,14 @@ export interface SecurityServiceDeps {
   readonly totpKey: Buffer | undefined;
   readonly mfa: SecurityMfaStore;
   now(): Date;
-  requireUser(id: string): UserRow;
+  requireUser(id: string): MaybePromise<UserRow>;
   checkNewPassword(newPassword: string, currentPassword: string): string | null;
   verifyPassword(password: string, hash: string): Promise<boolean>;
   hashPassword(password: string): Promise<string>;
-  updatePasswordHash(id: string, passwordHash: string): void;
-  revokeOtherSessions(actorId: string, sessionId?: string): number;
-  deleteMfaChallenges(actorId: string): number;
-  transaction<T>(work: () => T): T;
+  updatePasswordHash(id: string, passwordHash: string): MaybePromise<void>;
+  revokeOtherSessions(actorId: string, sessionId?: string): MaybePromise<number>;
+  deleteMfaChallenges(actorId: string): MaybePromise<number>;
+  transaction<T>(work: () => MaybePromise<T>): Promise<T>;
 }
 
 /**
@@ -52,7 +53,7 @@ export class AdminSecurityService {
     options: { readonly sessionId?: string | undefined; readonly actorId: string },
   ): Promise<{ readonly sessionsRevoked: number; readonly updatedAt: string }> {
     const deps = this.#deps;
-    const user = deps.requireUser(options.actorId);
+    const user = await deps.requireUser(options.actorId);
     const currentValid = await deps.verifyPassword(input.currentPassword, user.password_hash);
     if (!currentValid) {
       throw new AdminCommandError('invalid_input', 'Текущий пароль неверен');
@@ -66,17 +67,17 @@ export class AdminSecurityService {
 
     const nextHash = await deps.hashPassword(input.newPassword);
     const updatedAt = deps.now().toISOString();
-    deps.updatePasswordHash(user.id, nextHash);
-    const sessionsRevoked = deps.revokeOtherSessions(user.id, options.sessionId);
-    deps.deleteMfaChallenges(user.id);
+    await deps.updatePasswordHash(user.id, nextHash);
+    const sessionsRevoked = await deps.revokeOtherSessions(user.id, options.sessionId);
+    await deps.deleteMfaChallenges(user.id);
     return { sessionsRevoked, updatedAt };
   }
 
   /** Состояние второго фактора: включён, ожидает подтверждения или выключен. */
-  mfaStatus(actorId: string): AdminMfaStatus {
+  async mfaStatus(actorId: string): Promise<AdminMfaStatus> {
     const deps = this.#deps;
-    const user = deps.requireUser(actorId);
-    const recoveryCodesLeft = deps.mfa.countRecoveryCodes(user.id);
+    const user = await deps.requireUser(actorId);
+    const recoveryCodesLeft = await deps.mfa.countRecoveryCodes(user.id);
     return {
       enabled: user.totp_enabled_at !== null,
       enabledAt: user.totp_enabled_at,
@@ -86,14 +87,16 @@ export class AdminSecurityService {
   }
 
   /** Создаёт секрет и возвращает otpauth-ссылку; включение — после confirm. */
-  startMfaEnrollment(actorId: string): { readonly secret: string; readonly otpauthUrl: string } {
+  async startMfaEnrollment(
+    actorId: string,
+  ): Promise<{ readonly secret: string; readonly otpauthUrl: string }> {
     const deps = this.#deps;
-    const user = deps.requireUser(actorId);
+    const user = await deps.requireUser(actorId);
     if (user.totp_enabled_at !== null) {
       throw new AdminCommandError('conflict', 'Двухфакторный вход уже включён');
     }
     const secret = generateTotpSecret();
-    deps.mfa.setPendingSecret(user.id, this.#protect(secret));
+    await deps.mfa.setPendingSecret(user.id, this.#protect(secret));
     return {
       secret,
       otpauthUrl: buildOtpauthUrl({
@@ -105,14 +108,14 @@ export class AdminSecurityService {
   }
 
   /** Подтверждает секрет кодом из приложения и выдаёт резервные коды. */
-  confirmMfaEnrollment(
+  async confirmMfaEnrollment(
     input: { readonly code: string },
     now: Date,
     actorId: string,
     sessionId?: string,
-  ): { readonly recoveryCodes: readonly string[]; readonly enabledAt: string } {
+  ): Promise<{ readonly recoveryCodes: readonly string[]; readonly enabledAt: string }> {
     const deps = this.#deps;
-    const user = deps.requireUser(actorId);
+    const user = await deps.requireUser(actorId);
     if (user.totp_secret === null) {
       throw new AdminCommandError('conflict', 'Сначала начните подключение 2FA');
     }
@@ -128,11 +131,11 @@ export class AdminSecurityService {
     }
     const recoveryCodes = generateRecoveryCodes(10);
     const enabledAt = now.toISOString();
-    deps.transaction(() => {
-      deps.mfa.enable(user.id, enabledAt);
-      deps.mfa.replaceRecoveryCodes(user.id, recoveryCodes, enabledAt);
-      deps.deleteMfaChallenges(user.id);
-      deps.revokeOtherSessions(user.id, sessionId);
+    await deps.transaction(async () => {
+      await deps.mfa.enable(user.id, enabledAt);
+      await deps.mfa.replaceRecoveryCodes(user.id, recoveryCodes, enabledAt);
+      await deps.deleteMfaChallenges(user.id);
+      await deps.revokeOtherSessions(user.id, sessionId);
     });
     return { recoveryCodes, enabledAt };
   }
@@ -145,7 +148,7 @@ export class AdminSecurityService {
     sessionId?: string,
   ): Promise<{ readonly disabled: true }> {
     const deps = this.#deps;
-    const user = deps.requireUser(actorId);
+    const user = await deps.requireUser(actorId);
     if (user.totp_enabled_at === null) {
       throw new AdminCommandError('conflict', 'Двухфакторный вход не включён');
     }
@@ -158,17 +161,17 @@ export class AdminSecurityService {
     const totpValid =
       user.totp_secret !== null && verifyTotp(user.totp_secret, input.code, now.getTime());
     const recoveryValid =
-      !totpValid && deps.mfa.consumeRecoveryCode(input.code, now.toISOString(), user.id);
+      !totpValid && (await deps.mfa.consumeRecoveryCode(input.code, now.toISOString(), user.id));
     if (!totpValid && !recoveryValid) {
       throw new AdminCommandError('validation_error', 'Код не подошёл', {
         issues: [{ path: ['code'], message: 'Проверьте код или резервный код' }],
       });
     }
-    deps.transaction(() => {
-      deps.mfa.disable(user.id);
-      deps.mfa.clearRecoveryCodes(user.id);
-      deps.deleteMfaChallenges(user.id);
-      deps.revokeOtherSessions(user.id, sessionId);
+    await deps.transaction(async () => {
+      await deps.mfa.disable(user.id);
+      await deps.mfa.clearRecoveryCodes(user.id);
+      await deps.deleteMfaChallenges(user.id);
+      await deps.revokeOtherSessions(user.id, sessionId);
     });
     return { disabled: true };
   }

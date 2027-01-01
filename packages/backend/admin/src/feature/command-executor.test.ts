@@ -99,4 +99,58 @@ describe('AdminCommandExecutor: idempotency и outbox', () => {
     expect(response.status).toBe(400);
     expect(run).not.toHaveBeenCalled();
   });
+
+  it('принимает async-зависимости и дожидается их результата', async () => {
+    const calls: string[] = [];
+    const executor = new AdminCommandExecutor(
+      deps({
+        isAllowedOrigin: () => Promise.resolve(true),
+        lookupSession: () =>
+          Promise.resolve({
+            kind: 'valid',
+            actorId: 'owner',
+            sessionId: 's1',
+            csrfToken: 'csrf',
+            expiresAt: '2099-01-01T00:00:00.000Z',
+            tokenHash: 'hash',
+          }),
+        actorFor: () => Promise.resolve({ id: 'owner', capabilities: ['*'] }),
+        can: () => {
+          calls.push('can');
+          return Promise.resolve(true);
+        },
+        csrfMatches: () => {
+          calls.push('csrf');
+          return Promise.resolve(true);
+        },
+        audit: () => {
+          calls.push('audit');
+          return Promise.resolve();
+        },
+        success: (_ctx, data) => {
+          calls.push('success');
+          return Promise.resolve(
+            new Response(JSON.stringify({ ok: true, data }), {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            }),
+          );
+        },
+        error: () => Promise.resolve(new Response(null, { status: 400 })),
+        reportError: () => Promise.resolve(),
+      }),
+    );
+
+    const response = await executor.execute(context({}, { title: 'a' }), {
+      ...COMMAND,
+      run: () => Promise.resolve({ saved: 'async' }),
+    });
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      ok: true,
+      data: { saved: 'async' },
+    });
+    // Аудит и успешный ответ ждутся до возврата из execute.
+    expect(calls).toEqual(['can', 'csrf', 'audit', 'success']);
+  });
 });

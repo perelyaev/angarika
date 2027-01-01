@@ -7,6 +7,7 @@ import {
 } from '../index.js';
 import type { AdminAuditRetentionOptions } from './admin.js';
 import { isPlainRecord } from './records.js';
+import type { MaybePromise } from './maybe-promise.js';
 
 /** Каждый N-й аудит-писец запускает очистку по retention. */
 const AUDIT_PRUNE_EVERY = 50;
@@ -66,7 +67,7 @@ export class AdminAuditStore {
   }
 
   /** Пишет событие; сбой фоновой очистки не отменяет уже записанное. */
-  append(input: AdminAuditAppendInput): void {
+  append(input: AdminAuditAppendInput): MaybePromise<void> {
     const detailsJson =
       input.details === undefined
         ? null
@@ -85,7 +86,7 @@ export class AdminAuditStore {
     this.#writes += 1;
     if (this.#writes % AUDIT_PRUNE_EVERY !== 0) return;
     try {
-      this.prune();
+      this.#pruneNow();
     } catch {
       // Сбой фоновой очистки не должен отменять уже записанное событие.
     }
@@ -95,7 +96,13 @@ export class AdminAuditStore {
    * Удаляет старые записи аудита: по возрасту и/или оставляя N последних.
    * Без аргументов применяет retention из настроек.
    */
-  prune(options: { readonly olderThanDays?: number; readonly maxRows?: number } = {}): number {
+  prune(
+    options: { readonly olderThanDays?: number; readonly maxRows?: number } = {},
+  ): MaybePromise<number> {
+    return this.#pruneNow(options);
+  }
+
+  #pruneNow(options: { readonly olderThanDays?: number; readonly maxRows?: number } = {}): number {
     const olderThanDays = options.olderThanDays ?? this.#retention?.maxAgeDays;
     const maxRows = options.maxRows ?? this.#retention?.maxRows;
     if (
@@ -142,7 +149,7 @@ export class AdminAuditStore {
       readonly commandId?: string;
       readonly actorUsername?: string;
     } = {},
-  ): AdminAuditPage {
+  ): MaybePromise<AdminAuditPage> {
     const limit = options.limit ?? 50;
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
       throw new RangeError('Admin: limit аудита должен быть целым от 1 до 100');
@@ -205,7 +212,7 @@ export class AdminAuditStore {
       readonly actorUsername?: string;
       readonly limit?: number;
     } = {},
-  ): readonly AdminAuditEvent[] {
+  ): MaybePromise<readonly AdminAuditEvent[]> {
     const limit = options.limit ?? 1000;
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 5000) {
       throw new RangeError('Admin: limit выгрузки должен быть целым от 1 до 5000');

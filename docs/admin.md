@@ -14,6 +14,16 @@
 Имя пакета — одно слово по [ADR 0009](adr/0009-api-naming.md); границу
 «контракт/сервер» задают точки входа, а не отдельные имена пакетов.
 
+## Асинхронный API
+
+Публичные методы `Admin` возвращают Promise и требуют `await`:
+`listAudit`, `listSessions`, `revokeSession`, `revokeAllSessions`, `listUsers`,
+`setUserRole`, `setUserDisabled`, `mfaStatus`, `startMfaEnrollment`,
+`confirmMfaEnrollment`, `pruneAudit`, `exportAudit`, а также ранее async
+`changePassword`, `createUser`, `resetUserPassword`, `disableMfa`. Ошибки
+публичных методов приходят rejection'ом с теми же кодами и сообщениями, что и
+раньше. `createAdmin` и `admin.close()` синхронны.
+
 ## Быстрый старт
 
 ```ts
@@ -202,10 +212,11 @@ registerAuditAdmin(admin);
 (логин на момент записи), `commandId`, `result` (badge с подписями
 «успех»/«ошибка»), `errorCode`, `requestId`, `details` и фильтры `result`
 (select), `commandId` и `actorUsername` (точное совпадение по логину).
-Страницы идут по `nextCursor`; новые записи первыми. `admin.listAudit({ limit,
-before, result?, commandId?, actorUsername? })` остаётся низкоуровневым доступом для тестов и
-будущих экранов. Консоль рисует такой ресурс универсальной таблицей с
-серверной пагинацией и фильтрами — без доменных типов в UI.
+Страницы идут по `nextCursor`; новые записи первыми.
+`await admin.listAudit({ limit, before, result?, commandId?, actorUsername? })`
+остаётся низкоуровневым доступом для тестов и будущих экранов. Консоль рисует
+такой ресурс универсальной таблицей с серверной пагинацией и фильтрами — без
+доменных типов в UI.
 
 ## Контентный слой
 
@@ -259,7 +270,7 @@ URL вида `/preview?token=…&blocks=…`, а публичный сервер
   `requestId`, `result`, `errorCode?`, `details?`. Логин пишется в событие,
   поэтому журнал читается и после удаления учётки; для анонимных попыток
   (неудачный вход) `actorUsername` отсутствует. Схема БД v6 добавляет колонку
-  аддитивно. `admin.listAudit({ limit?, before? })`
+  аддитивно. `await admin.listAudit({ limit?, before? })`
   отдаёт новые записи первыми (limit 1–100, по умолчанию 50), поддерживает
   фильтры `result`/`commandId`; журнал доступен как `AdminResource` `audit`.
 - `createAdminFeature()` владеет только lifecycle/маршрутами; `admin.close()`
@@ -375,7 +386,7 @@ multipart-парсер не нужен. Хост сам проверяет си�
 
 `auditRetention: { maxAgeDays, maxRows }` в `createAdmin` ограничивает журнал:
 очистка выполняется на старте и раз в 50 записей, поэтому файл не растёт
-бесконечно. Вручную — `admin.pruneAudit({ olderThanDays?, maxRows? })`.
+бесконечно. Вручную — `await admin.pruneAudit({ olderThanDays?, maxRows? })`.
 
 `registerAuditAdmin(admin)` добавляет к read-only ресурсу `audit` две команды:
 
@@ -423,10 +434,24 @@ curl -fsS http://127.0.0.1:3003/api/system   # health после восстан�
 `@angarika/db` также есть порты Session/Audit/User/Credential/Media и
 `UnitOfWorkPort` с адаптерами для всех трёх хранилищ.
 
-Runtime admin по-прежнему использует синхронные SQLite-сервисы. Перевод
-`Admin` на async-порты и PostgreSQL-профиль — отдельный этап: текущие
-обработчики и хранилища синхронны, тогда как драйвер PostgreSQL async.
-См. `docs/design/admin-refactor-plan.md`.
+Публичный API `Admin` асинхронен: `listAudit`, `listSessions`, `revokeSession`,
+`revokeAllSessions`, `listUsers`, `setUserRole`, `setUserDisabled`, `mfaStatus`,
+`startMfaEnrollment`, `confirmMfaEnrollment`, `pruneAudit`, `exportAudit`, а
+также `changePassword`, `createUser`, `resetUserPassword` и `disableMfa`
+возвращают Promise. Обработчики `handleSession`, `handleLogin`, `handleMfa`,
+`handleLogout`, `handleManifest`, `handleSystem`, `handleCommand` и
+`handleResourceList` тоже async. Сервисы runtime принимают зависимости,
+которые возвращают значение или Promise (`MaybePromise`), и `await`-ят их:
+так подключаются будущие async-порты без немедленной замены хранилищ.
+
+Текущие SQLite-хранилища (`AdminUserStore`, `AdminAuditStore`,
+`AdminSessionStore`, `AdminMfaStore`) пока синхронны, поэтому `createAdmin` и
+`Admin.close()` остаются синхронными: bootstrap владельца и стартовая очистка
+аудита выполняются в конструкторе, пока хранилища синхронны. Для будущих
+async-портов готовность инициализации хранится в `#ready` и ожидается каждым
+публичным методом. Следующий этап — заменить синхронные SQLite-хранилища на
+async-порты Session/Audit/User/Credential/Media и добавить в `AdminOptions`
+выбор адаптера (PostgreSQL). См. `docs/design/admin-refactor-plan.md`.
 
 ## Границы этапа
 

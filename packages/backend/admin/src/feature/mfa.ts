@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { hashRecoveryCode } from './totp.js';
 import { hashToken } from './tokens.js';
+import type { MaybePromise } from './maybe-promise.js';
 
 /** Время на ввод кода второго фактора после пароля. */
 export const MFA_CHALLENGE_TTL_MS = 5 * 60 * 1000;
@@ -70,7 +71,10 @@ export class AdminMfaStore {
   }
 
   /** Новый challenge: просроченные строки удаляются, токен живёт только в cookie-обмене. */
-  create(actorId: string, nowMs: number = this.#now().getTime()): CreatedMfaChallenge {
+  create(
+    actorId: string,
+    nowMs: number = this.#now().getTime(),
+  ): MaybePromise<CreatedMfaChallenge> {
     const token = randomBytes(32).toString('base64url');
     const createdAt = new Date(nowMs).toISOString();
     const expiresAt = new Date(nowMs + MFA_CHALLENGE_TTL_MS).toISOString();
@@ -79,24 +83,24 @@ export class AdminMfaStore {
     return { token, expiresAt };
   }
 
-  find(tokenHash: string): MfaChallengeRow | undefined {
+  find(tokenHash: string): MaybePromise<MfaChallengeRow | undefined> {
     return this.#find.get(tokenHash) as MfaChallengeRow | undefined;
   }
 
-  incrementAttempts(tokenHash: string): void {
+  incrementAttempts(tokenHash: string): MaybePromise<void> {
     this.#incrementAttempts.run(tokenHash);
   }
 
-  delete(tokenHash: string): void {
+  delete(tokenHash: string): MaybePromise<void> {
     this.#deleteByHash.run(tokenHash);
   }
 
-  deleteForActor(actorId: string): number {
+  deleteForActor(actorId: string): MaybePromise<number> {
     return Number(this.#deleteForActor.run(actorId).changes);
   }
 
   /** Начало подключения: секрет сохранён, но вход ещё без второго фактора. */
-  setPendingSecret(userId: string, storedSecret: string): void {
+  setPendingSecret(userId: string, storedSecret: string): MaybePromise<void> {
     this.#db
       .prepare(
         'UPDATE _angarika_admin_users SET totp_secret = ?, totp_enabled_at = NULL WHERE id = ?',
@@ -105,7 +109,7 @@ export class AdminMfaStore {
   }
 
   /** Подтверждение подключения: MFA включён, шаг сбрасывается. */
-  enable(userId: string, enabledAt: string): void {
+  enable(userId: string, enabledAt: string): MaybePromise<void> {
     this.#db
       .prepare(
         'UPDATE _angarika_admin_users SET totp_enabled_at = ?, totp_last_used_step = NULL WHERE id = ?',
@@ -114,7 +118,7 @@ export class AdminMfaStore {
   }
 
   /** Полное выключение: секрет, отметка включения и последний шаг. */
-  disable(userId: string): void {
+  disable(userId: string): MaybePromise<void> {
     this.#db
       .prepare(
         `UPDATE _angarika_admin_users
@@ -125,7 +129,7 @@ export class AdminMfaStore {
   }
 
   /** Атомарно «занимает» шаг TOTP: повторный код в том же окне не пройдёт. */
-  claimTotpStep(userId: string, step: number): boolean {
+  claimTotpStep(userId: string, step: number): MaybePromise<boolean> {
     const changed = Number(
       this.#db
         .prepare(
@@ -140,7 +144,7 @@ export class AdminMfaStore {
   }
 
   /** Сколько резервных кодов ещё не использовано. */
-  countRecoveryCodes(userId: string): number {
+  countRecoveryCodes(userId: string): MaybePromise<number> {
     const row = this.#db
       .prepare(
         'SELECT COUNT(*) AS count FROM _angarika_admin_recovery_codes WHERE used_at IS NULL AND user_id = ?',
@@ -150,7 +154,11 @@ export class AdminMfaStore {
   }
 
   /** Перевыпускает резервные коды: старые гасятся вместе с историей использования. */
-  replaceRecoveryCodes(userId: string, codes: readonly string[], createdAt: string): void {
+  replaceRecoveryCodes(
+    userId: string,
+    codes: readonly string[],
+    createdAt: string,
+  ): MaybePromise<void> {
     this.#db.prepare('DELETE FROM _angarika_admin_recovery_codes WHERE user_id = ?').run(userId);
     const insert = this.#db.prepare(
       'INSERT INTO _angarika_admin_recovery_codes (code_hash, created_at, used_at, user_id) VALUES (?, ?, NULL, ?)',
@@ -159,12 +167,12 @@ export class AdminMfaStore {
   }
 
   /** Выключение/сброс 2FA: резервные коды больше не должны работать. */
-  clearRecoveryCodes(userId: string): void {
+  clearRecoveryCodes(userId: string): MaybePromise<void> {
     this.#db.prepare('DELETE FROM _angarika_admin_recovery_codes WHERE user_id = ?').run(userId);
   }
 
   /** Одноразовое использование резервного кода. */
-  consumeRecoveryCode(code: string, at: string, userId: string): boolean {
+  consumeRecoveryCode(code: string, at: string, userId: string): MaybePromise<boolean> {
     const hash = hashRecoveryCode(code);
     const row = this.#db
       .prepare(

@@ -36,6 +36,7 @@ import { MESSAGES } from './messages.js';
 import { AdminResourceExecutor, type ResourceExecutorDeps } from './resource-executor.js';
 import { AdminAuthService, USERNAME_PATTERN } from './auth-service.js';
 import { AdminSecurityService } from './security-service.js';
+import { isPromiseLike, type MaybePromise } from './maybe-promise.js';
 
 export type { AdminResourcePanelOptions } from './declarations.js';
 
@@ -201,6 +202,12 @@ export class Admin {
   readonly #resourceExecutor: AdminResourceExecutor;
   readonly #auth: AdminAuthService;
   readonly #security: AdminSecurityService;
+  /**
+   * Готовность стартовой инициализации (владелец + prune по retention).
+   * При синхронных SQLite-хранилищах она завершается ещё в конструкторе,
+   * при будущих async-портах — до первого публичного вызова.
+   */
+  readonly #ready: Promise<void>;
   #closed = false;
 
   constructor(options: AdminOptions) {
@@ -321,9 +328,8 @@ export class Admin {
       reportError: (error, requestId) => {
         this.#reportError(error, requestId);
       },
-      audit: (now, actorId, commandId, requestId, result, errorCode, details) => {
-        this.#audit(now, actorId, commandId, requestId, result, errorCode, details);
-      },
+      audit: (now, actorId, commandId, requestId, result, errorCode, details) =>
+        this.#audit(now, actorId, commandId, requestId, result, errorCode, details),
       internalError: (ctx, error, now, actorId, command, audited) =>
         this.#internalError(ctx, error, now, actorId, command, audited),
       success: (ctx, data) => this.#success(ctx, data),
@@ -372,18 +378,13 @@ export class Admin {
       csrfMatches: (ctx, expected) => this.#csrfMatches(ctx, expected),
       readUser: (id) => this.#readUser(id),
       readUserByName: (username) => this.#readUserByName(username),
-      updatePasswordHash: (id, passwordHash) => {
-        this.#users.updatePasswordHash(id, passwordHash);
-      },
-      deleteSession: (tokenHash) => {
-        this.#sessions.delete(tokenHash);
-      },
+      updatePasswordHash: (id, passwordHash) => this.#users.updatePasswordHash(id, passwordHash),
+      deleteSession: (tokenHash) => this.#sessions.delete(tokenHash),
       clearSessionCookie: () => this.#sessions.clearCookie(),
       createSession: (ctx, nowMs, actorId) => this.#createSession(ctx, nowMs, actorId),
       createMfaChallenge: (nowMs, actorId) => this.#createMfaChallenge(nowMs, actorId),
-      auditBestEffort: (now, actorId, commandId, requestId, result, errorCode, details) => {
-        this.#auditBestEffort(now, actorId, commandId, requestId, result, errorCode, details);
-      },
+      auditBestEffort: (now, actorId, commandId, requestId, result, errorCode, details) =>
+        this.#auditBestEffort(now, actorId, commandId, requestId, result, errorCode, details),
       success: (ctx, data, headers) => this.#success(ctx, data, headers),
       error: (ctx, code, message, errorOptions) => this.#error(ctx, code, message, errorOptions),
     });
@@ -398,20 +399,12 @@ export class Admin {
         this.#checkNewPassword(newPassword, currentPassword),
       verifyPassword: (password, hash) => verifyAdminPassword(password, hash),
       hashPassword: (password) => hashAdminPassword(password),
-      updatePasswordHash: (id, passwordHash) => {
-        this.#users.updatePasswordHash(id, passwordHash);
-      },
+      updatePasswordHash: (id, passwordHash) => this.#users.updatePasswordHash(id, passwordHash),
       revokeOtherSessions: (actorId, sessionId) => this.#sessions.revokeOthers(actorId, sessionId),
-      deleteMfaChallenges: (actorId) => this.#mfa.deleteForActor(actorId),
+      deleteMfaChallenges: (actorId) => this.#deleteMfaChallenges(actorId),
       transaction: (work) => this.#transaction(work),
     });
-    try {
-      this.#bootstrapOwner(options.passwordHash);
-      if (auditRetention !== undefined) this.pruneAudit();
-    } catch (error) {
-      this.#db.close();
-      throw error;
-    }
+    this.#ready = this.#initializeSafely(options.passwordHash, auditRetention);
 
     this.registerPanel({
       kind: 'system',
@@ -464,7 +457,7 @@ export class Admin {
   }
 
   /** Последние записи аудита, новые первыми; фильтры и cursor применяются в SQL. */
-  listAudit(
+  async listAudit(
     options: {
       readonly limit?: number;
       readonly before?: number;
@@ -472,8 +465,9 @@ export class Admin {
       readonly commandId?: string;
       readonly actorUsername?: string;
     } = {},
-  ): AdminAuditPage {
+  ): Promise<AdminAuditPage> {
     this.#assertOpen();
+    await this.#ready;
     return this.#auditStore.list(options);
   }
 
@@ -484,11 +478,12 @@ export class Admin {
   }
 
   /** Активные сессии пользователя, новые первыми; `current` — сессия запроса. */
-  listSessions(
+  async listSessions(
     actorId: string | undefined,
     currentSessionId?: string,
-  ): readonly AdminSessionSummary[] {
+  ): Promise<readonly AdminSessionSummary[]> {
     this.#assertOpen();
+    await this.#ready;
     return this.#sessions.list(actorId, currentSessionId);
   }
 
@@ -496,15 +491,17 @@ export class Admin {
    * Отзывает одну сессию по публичному id. `actorId` ограничивает отзыв
    * своими сессиями; владелец может отозвать любую (`actorId = undefined`).
    */
-  revokeSession(sessionId: string, actorId?: string): { readonly removed: number } {
+  async revokeSession(sessionId: string, actorId?: string): Promise<{ readonly removed: number }> {
     this.#assertOpen();
-    return { removed: this.#sessions.revokeOne(sessionId, actorId) };
+    await this.#ready;
+    return { removed: await this.#sessions.revokeOne(sessionId, actorId) };
   }
 
   /** Завершает все сессии пользователя, включая текущую. */
-  revokeAllSessions(actorId: string): { readonly removed: number } {
+  async revokeAllSessions(actorId: string): Promise<{ readonly removed: number }> {
     this.#assertOpen();
-    return { removed: this.#sessions.revokeAll(actorId) };
+    await this.#ready;
+    return { removed: await this.#sessions.revokeAll(actorId) };
   }
 
   /**
@@ -520,6 +517,7 @@ export class Admin {
     options: { readonly sessionId?: string | undefined; readonly actorId: string },
   ): Promise<{ readonly sessionsRevoked: number; readonly updatedAt: string }> {
     this.#assertOpen();
+    await this.#ready;
     return this.#security.changePassword(input, options);
   }
 
@@ -529,9 +527,11 @@ export class Admin {
   }
 
   /** Все пользователи консоли: владелец, редакторы и наблюдатели. */
-  listUsers(): readonly AdminUserSummary[] {
+  async listUsers(): Promise<readonly AdminUserSummary[]> {
     this.#assertOpen();
-    return this.#users.list().map((row) => this.#users.summary(row));
+    await this.#ready;
+    const rows = await this.#users.list();
+    return rows.map((row) => this.#users.summary(row));
   }
 
   /** Создаёт пользователя с ролью; пароль сразу хешируется. */
@@ -540,6 +540,7 @@ export class Admin {
     actorId: string,
   ): Promise<AdminUserSummary> {
     this.#assertOpen();
+    await this.#ready;
     const username = input.username.trim().toLowerCase();
     if (!USERNAME_PATTERN.test(username)) {
       throw new AdminCommandError('validation_error', 'Проверьте логин', {
@@ -557,7 +558,7 @@ export class Admin {
         issues: [{ path: ['role'], message: 'Допустимо: owner, editor, viewer' }],
       });
     }
-    if (this.#readUserByName(username) !== undefined) {
+    if ((await this.#readUserByName(username)) !== undefined) {
       throw new AdminCommandError('conflict', `Логин ${username} уже занят`);
     }
     const problem = this.#checkNewPassword(input.password, '');
@@ -568,7 +569,7 @@ export class Admin {
     }
     const passwordHash = await hashAdminPassword(input.password);
     const id = randomBytes(12).toString('base64url');
-    this.#users.insert({
+    await this.#users.insert({
       id,
       username,
       passwordHash,
@@ -576,50 +577,52 @@ export class Admin {
       createdAt: this.#now().toISOString(),
       createdBy: actorId,
     });
-    return this.#users.summary(this.#requireUser(id));
+    return this.#users.summary(await this.#requireUser(id));
   }
 
   /** Меняет роль; последнего владельца разжаловать нельзя. */
-  setUserRole(
+  async setUserRole(
     input: { readonly id: string; readonly role: string },
     actorId: string,
-  ): AdminUserSummary {
+  ): Promise<AdminUserSummary> {
     this.#assertOpen();
-    const user = this.#requireUser(input.id);
+    await this.#ready;
+    const user = await this.#requireUser(input.id);
     if (!isAdminRole(input.role)) {
       throw new AdminCommandError('validation_error', 'Неизвестная роль', {
         issues: [{ path: ['role'], message: 'Допустимо: owner, editor, viewer' }],
       });
     }
-    if (user.role === 'owner' && input.role !== 'owner' && this.#users.ownerCount() <= 1) {
+    if (user.role === 'owner' && input.role !== 'owner' && (await this.#users.ownerCount()) <= 1) {
       throw new AdminCommandError('conflict', 'Нельзя снять роль с последнего владельца');
     }
-    if (user.id === actorId && input.role !== 'owner' && this.#users.ownerCount() <= 1) {
+    if (user.id === actorId && input.role !== 'owner' && (await this.#users.ownerCount()) <= 1) {
       throw new AdminCommandError('conflict', 'Нельзя понизить себя: вы последний владелец');
     }
-    this.#users.updateRole(user.id, input.role);
-    return this.#users.summary(this.#requireUser(user.id));
+    await this.#users.updateRole(user.id, input.role);
+    return this.#users.summary(await this.#requireUser(user.id));
   }
 
   /** Включает и выключает пользователя; выключение сразу гасит его сессии. */
-  setUserDisabled(
+  async setUserDisabled(
     input: { readonly id: string; readonly disabled: boolean },
     actorId: string,
-  ): AdminUserSummary {
+  ): Promise<AdminUserSummary> {
     this.#assertOpen();
-    const user = this.#requireUser(input.id);
+    await this.#ready;
+    const user = await this.#requireUser(input.id);
     if (user.id === actorId && input.disabled) {
       throw new AdminCommandError('conflict', 'Нельзя отключить себя');
     }
-    if (user.role === 'owner' && input.disabled && this.#users.ownerCount() <= 1) {
+    if (user.role === 'owner' && input.disabled && (await this.#users.ownerCount()) <= 1) {
       throw new AdminCommandError('conflict', 'Нельзя отключить последнего владельца');
     }
-    this.#users.updateDisabled(user.id, input.disabled ? this.#now().toISOString() : null);
+    await this.#users.updateDisabled(user.id, input.disabled ? this.#now().toISOString() : null);
     if (input.disabled) {
-      this.#db.prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ?').run(user.id);
+      await this.#sessions.revokeAll(user.id);
     }
-    this.#deleteMfaChallenges(user.id);
-    return this.#users.summary(this.#requireUser(user.id));
+    await this.#deleteMfaChallenges(user.id);
+    return this.#users.summary(await this.#requireUser(user.id));
   }
 
   /** Сбрасывает пароль другого пользователя и завершает его сессии. */
@@ -628,7 +631,8 @@ export class Admin {
     actorId: string,
   ): Promise<{ readonly revoked: number }> {
     this.#assertOpen();
-    const user = this.#requireUser(input.id);
+    await this.#ready;
+    const user = await this.#requireUser(input.id);
     if (user.id === actorId) {
       throw new AdminCommandError(
         'conflict',
@@ -642,35 +646,37 @@ export class Admin {
       });
     }
     const passwordHash = await hashAdminPassword(input.password);
-    this.#users.updatePasswordHash(user.id, passwordHash);
-    const revoked = Number(
-      this.#db.prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ?').run(user.id)
-        .changes,
-    );
-    this.#deleteMfaChallenges(user.id);
+    await this.#users.updatePasswordHash(user.id, passwordHash);
+    const revoked = await this.#sessions.revokeAll(user.id);
+    await this.#deleteMfaChallenges(user.id);
     return { revoked };
   }
 
   /** Состояние второго фактора: включён, ожидает подтверждения или выключен. */
-  mfaStatus(actorId: string): AdminMfaStatus {
+  async mfaStatus(actorId: string): Promise<AdminMfaStatus> {
     this.#assertOpen();
+    await this.#ready;
     return this.#security.mfaStatus(actorId);
   }
 
   /** Создаёт секрет и возвращает otpauth-ссылку; включение — после confirm. */
-  startMfaEnrollment(actorId: string): { readonly secret: string; readonly otpauthUrl: string } {
+  async startMfaEnrollment(
+    actorId: string,
+  ): Promise<{ readonly secret: string; readonly otpauthUrl: string }> {
     this.#assertOpen();
+    await this.#ready;
     return this.#security.startMfaEnrollment(actorId);
   }
 
   /** Подтверждает секрет кодом из приложения и выдаёт резервные коды. */
-  confirmMfaEnrollment(
+  async confirmMfaEnrollment(
     input: { readonly code: string },
     now: Date,
     actorId: string,
     sessionId?: string,
-  ): { readonly recoveryCodes: readonly string[]; readonly enabledAt: string } {
+  ): Promise<{ readonly recoveryCodes: readonly string[]; readonly enabledAt: string }> {
     this.#assertOpen();
+    await this.#ready;
     return this.#security.confirmMfaEnrollment(input, now, actorId, sessionId);
   }
 
@@ -682,6 +688,7 @@ export class Admin {
     sessionId?: string,
   ): Promise<{ readonly disabled: true }> {
     this.#assertOpen();
+    await this.#ready;
     return this.#security.disableMfa(input, now, actorId, sessionId);
   }
 
@@ -689,13 +696,16 @@ export class Admin {
    * Удаляет старые записи аудита: по возрасту и/или оставляя N последних.
    * Без аргументов применяет `auditRetention` из настроек.
    */
-  pruneAudit(options: { readonly olderThanDays?: number; readonly maxRows?: number } = {}): number {
+  async pruneAudit(
+    options: { readonly olderThanDays?: number; readonly maxRows?: number } = {},
+  ): Promise<number> {
     this.#assertOpen();
+    await this.#ready;
     return this.#auditStore.prune(options);
   }
 
   /** Выгрузка аудита по фильтрам, по возрастанию id; лимит до 5000 записей. */
-  exportAudit(
+  async exportAudit(
     options: {
       readonly since?: string;
       readonly until?: string;
@@ -704,8 +714,9 @@ export class Admin {
       readonly actorUsername?: string;
       readonly limit?: number;
     } = {},
-  ): readonly AdminAuditEvent[] {
+  ): Promise<readonly AdminAuditEvent[]> {
     this.#assertOpen();
+    await this.#ready;
     return this.#auditStore.export(options);
   }
 
@@ -721,33 +732,33 @@ export class Admin {
     return null;
   }
 
-  #readUser(id: string): UserRow | undefined {
-    const row = this.#users.read(id);
-    return row === undefined ? undefined : this.#openUser(row);
+  async #readUser(id: string): Promise<UserRow | undefined> {
+    const row = await this.#users.read(id);
+    return row === undefined ? undefined : await this.#openUser(row);
   }
 
-  #readUserByName(username: string): UserRow | undefined {
-    const row = this.#users.readByName(username);
-    return row === undefined ? undefined : this.#openUser(row);
+  async #readUserByName(username: string): Promise<UserRow | undefined> {
+    const row = await this.#users.readByName(username);
+    return row === undefined ? undefined : await this.#openUser(row);
   }
 
   /**
    * Секрет TOTP хранится зашифрованным, если задан ключ. Открытый текст из
    * старых баз шифруется лениво при первом чтении; без ключа всё как раньше.
    */
-  #openUser(row: UserRow): UserRow {
+  async #openUser(row: UserRow): Promise<UserRow> {
     const stored = row.totp_secret;
     if (stored === null) return row;
     if (!isEncryptedTotpSecret(stored)) {
       if (this.#totpKey === undefined) return row;
-      const result = this.#db
-        .prepare(
-          'UPDATE _angarika_admin_users SET totp_secret = ? WHERE id = ? AND totp_secret = ?',
-        )
-        .run(encryptTotpSecret(stored, this.#totpKey), row.id, stored);
+      const changes = await this.#users.replaceTotpSecretIfUnchanged(
+        row.id,
+        stored,
+        encryptTotpSecret(stored, this.#totpKey),
+      );
       // Между SELECT и UPDATE другой процесс мог выключить/перезаписать MFA:
       // не воскрешаем старый секрет, а перечитываем строку.
-      if (result.changes === 0) return this.#readUser(row.id) ?? { ...row, totp_secret: null };
+      if (changes === 0) return (await this.#readUser(row.id)) ?? { ...row, totp_secret: null };
       return row;
     }
     if (this.#totpKey === undefined) {
@@ -768,23 +779,26 @@ export class Admin {
     return { ...row, totp_secret: plain };
   }
 
-  #requireUser(actorId: string): UserRow {
-    const user = this.#readUser(actorId);
+  async #requireUser(actorId: string): Promise<UserRow> {
+    const user = await this.#readUser(actorId);
     if (user === undefined) throw new AdminCommandError('not_found', 'Пользователь не найден');
     return user;
   }
 
-  #deleteMfaChallenges(actorId: string): number {
-    return this.#mfa.deleteForActor(actorId);
+  async #deleteMfaChallenges(actorId: string): Promise<number> {
+    return await this.#mfa.deleteForActor(actorId);
   }
 
-  #createSession(
+  async #createSession(
     ctx: Context,
     nowMs: number,
     actorId: string,
-  ): { readonly session: AdminAuthenticatedSession; readonly headers: readonly ResponseHeader[] } {
-    const prior = this.#lookupSession(ctx);
-    const created = this.#sessions.create({
+  ): Promise<{
+    readonly session: AdminAuthenticatedSession;
+    readonly headers: readonly ResponseHeader[];
+  }> {
+    const prior = await this.#lookupSession(ctx);
+    const created = await this.#sessions.create({
       actorId,
       nowMs,
       ...(prior.kind === 'valid' ? { priorTokenHash: prior.tokenHash } : {}),
@@ -794,7 +808,7 @@ export class Admin {
     return {
       session: {
         authenticated: true,
-        actor: this.#actorFor(actorId),
+        actor: await this.#actorFor(actorId),
         csrfToken: created.csrfToken,
         expiresAt: created.expiresAt,
       },
@@ -802,19 +816,22 @@ export class Admin {
     };
   }
 
-  #createMfaChallenge(
+  async #createMfaChallenge(
     nowMs: number,
     actorId: string,
-  ): { readonly token: string; readonly expiresAt: string } {
-    return this.#mfa.create(actorId, nowMs);
+  ): Promise<{ readonly token: string; readonly expiresAt: string }> {
+    return await this.#mfa.create(actorId, nowMs);
   }
 
-  #transaction<T>(work: () => T): T {
+  async #transaction<T>(work: () => MaybePromise<T>): Promise<T> {
     this.#db.exec('BEGIN IMMEDIATE');
     try {
       const result = work();
+      // Синхронная работа фиксируется без лишнего yield: пока SQLite остаётся
+      // синхронным, между BEGIN и COMMIT не может вклиниться другой запрос.
+      const value = isPromiseLike(result) ? await result : result;
       this.#db.exec('COMMIT');
-      return result;
+      return value;
     } catch (error) {
       try {
         this.#db.exec('ROLLBACK');
@@ -825,14 +842,58 @@ export class Admin {
     }
   }
 
-  #bootstrapOwner(passwordHash: string | undefined): void {
-    if (this.#users.count() > 0) return;
+  #initializeSafely(
+    passwordHash: string | undefined,
+    auditRetention: AdminAuditRetentionOptions | undefined,
+  ): Promise<void> {
+    try {
+      const ready = Promise.resolve(this.#initialize(passwordHash, auditRetention)).then(
+        () => undefined,
+      );
+      // Ошибка асинхронной инициализации не должна стать unhandled rejection,
+      // если хост после неё не вызовет ни одного метода.
+      void ready.catch(() => undefined);
+      return ready;
+    } catch (error) {
+      this.#db.close();
+      throw error;
+    }
+  }
+
+  #initialize(
+    passwordHash: string | undefined,
+    auditRetention: AdminAuditRetentionOptions | undefined,
+  ): MaybePromise<void> {
+    const bootstrapped = this.#bootstrapOwner(passwordHash);
+    if (isPromiseLike(bootstrapped)) {
+      return bootstrapped.then(() => this.#pruneAtStartup(auditRetention));
+    }
+    return this.#pruneAtStartup(auditRetention);
+  }
+
+  #pruneAtStartup(auditRetention: AdminAuditRetentionOptions | undefined): MaybePromise<void> {
+    if (auditRetention === undefined) return;
+    const pruned = this.#auditStore.prune();
+    if (isPromiseLike(pruned)) return pruned.then(() => undefined);
+    return;
+  }
+
+  #bootstrapOwner(passwordHash: string | undefined): MaybePromise<void> {
+    const count = this.#users.count();
+    if (isPromiseLike(count)) {
+      return count.then((usersCount) => this.#insertOwnerIfEmpty(usersCount, passwordHash));
+    }
+    return this.#insertOwnerIfEmpty(count, passwordHash);
+  }
+
+  #insertOwnerIfEmpty(usersCount: number, passwordHash: string | undefined): MaybePromise<void> {
+    if (usersCount > 0) return;
     if (passwordHash === undefined) {
       throw new Error(
         'createAdmin: в базе нет пользователей — передайте passwordHash для первого запуска',
       );
     }
-    this.#users.insert({
+    return this.#users.insert({
       id: this.#ownerId,
       username: this.#ownerUsername,
       passwordHash,
@@ -843,37 +904,43 @@ export class Admin {
   }
 
   /** @internal HTTP-обработчик GET /api/session. */
-  handleSession(ctx: Context): Response {
+  async handleSession(ctx: Context): Promise<Response> {
+    await this.#ready;
     return this.#auth.handleSession(ctx);
   }
 
   /** @internal HTTP-обработчик POST /api/session. */
   async handleLogin(ctx: Context): Promise<Response> {
+    await this.#ready;
     return this.#auth.handleLogin(ctx);
   }
 
   /** @internal HTTP-обработчик POST /api/session/mfa: второй шаг входа. */
   async handleMfa(ctx: Context): Promise<Response> {
+    await this.#ready;
     return this.#auth.handleMfa(ctx);
   }
 
   /** @internal HTTP-обработчик DELETE /api/session. */
-  handleLogout(ctx: Context): Response {
+  async handleLogout(ctx: Context): Promise<Response> {
+    await this.#ready;
     return this.#auth.handleLogout(ctx);
   }
 
   /** @internal HTTP-обработчик GET /api/manifest. */
-  handleManifest(ctx: Context): Response {
-    const lookup = this.#lookupSession(ctx);
+  async handleManifest(ctx: Context): Promise<Response> {
+    await this.#ready;
+    const lookup = await this.#lookupSession(ctx);
     if (lookup.kind !== 'valid') return this.#unauthorized(ctx, lookup);
-    return this.#success(ctx, this.#manifestFor(this.#actorFor(lookup.actorId)));
+    return this.#success(ctx, this.#manifestFor(await this.#actorFor(lookup.actorId)));
   }
 
   /** @internal HTTP-обработчик GET /api/system. */
-  handleSystem(ctx: Context): Response {
-    const lookup = this.#lookupSession(ctx);
+  async handleSystem(ctx: Context): Promise<Response> {
+    await this.#ready;
+    const lookup = await this.#lookupSession(ctx);
     if (lookup.kind !== 'valid') return this.#unauthorized(ctx, lookup);
-    const actor = this.#actorFor(lookup.actorId);
+    const actor = await this.#actorFor(lookup.actorId);
     if (!this.#can(actor, 'system.read')) {
       return this.#error(ctx, 'forbidden', MESSAGES.forbidden);
     }
@@ -894,6 +961,7 @@ export class Admin {
 
   /** @internal HTTP-обработчик POST /api/commands/:id. */
   async handleCommand(ctx: Context): Promise<Response> {
+    await this.#ready;
     const commandId = ctx.params.id ?? '';
     const command = this.#declarations.command(commandId);
     if (command === undefined) {
@@ -904,6 +972,7 @@ export class Admin {
 
   /** @internal HTTP-обработчик POST /api/resources/:id/list. */
   async handleResourceList(ctx: Context): Promise<Response> {
+    await this.#ready;
     return this.#resourceExecutor.execute(ctx);
   }
 
@@ -923,18 +992,18 @@ export class Admin {
     return this.#error(ctx, 'not_found', MESSAGES.not_found);
   }
 
-  #internalError(
+  async #internalError(
     ctx: Context,
     error: unknown,
     now: Date,
     actorId: string,
     command: AdminCommandDefinition<unknown>,
     mutates: boolean,
-  ): Response {
+  ): Promise<Response> {
     this.#reportError(error, ctx.requestId);
     if (mutates) {
       try {
-        this.#audit(now, actorId, command.id, ctx.requestId, 'error', 'internal_error');
+        await this.#audit(now, actorId, command.id, ctx.requestId, 'error', 'internal_error');
       } catch (auditError) {
         this.#reportError(auditError, ctx.requestId);
       }
@@ -961,8 +1030,8 @@ export class Admin {
     return this.#error(ctx, code, MESSAGES[code], { headers });
   }
 
-  #actorFor(actorId: string): AdminActor {
-    const user = this.#readUser(actorId);
+  async #actorFor(actorId: string): Promise<AdminActor> {
+    const user = await this.#readUser(actorId);
     if (user?.disabled_at !== null) {
       return { id: actorId, capabilities: [] };
     }
@@ -996,13 +1065,13 @@ export class Admin {
     );
   }
 
-  #lookupSession(ctx: Context): SessionLookup {
-    const lookup = this.#sessions.lookupFromCookieHeader(ctx.header('cookie'));
+  async #lookupSession(ctx: Context): Promise<SessionLookup> {
+    const lookup = await this.#sessions.lookupFromCookieHeader(ctx.header('cookie'));
     if (lookup.kind !== 'valid') return lookup;
-    const user = this.#readUser(lookup.actorId);
+    const user = await this.#readUser(lookup.actorId);
     if (user?.disabled_at !== null) {
       // Отключённый пользователь теряет доступ немедленно.
-      this.#sessions.delete(lookup.tokenHash);
+      await this.#sessions.delete(lookup.tokenHash);
       return { kind: 'invalid' };
     }
     return lookup;
@@ -1019,7 +1088,7 @@ export class Admin {
     return safeEqual(provided, expected);
   }
 
-  #audit(
+  async #audit(
     now: Date,
     actorId: string,
     commandId: string,
@@ -1027,8 +1096,8 @@ export class Admin {
     result: 'ok' | 'error',
     errorCode?: AdminErrorCode,
     details?: AdminAuditDetails,
-  ): void {
-    this.#auditStore.append({
+  ): Promise<void> {
+    await this.#auditStore.append({
       at: now,
       actorId,
       commandId,
@@ -1040,7 +1109,7 @@ export class Admin {
   }
 
   /** Аудит не должен ломать вход: ошибка записи уходит в onError. */
-  #auditBestEffort(
+  async #auditBestEffort(
     now: Date,
     actorId: string,
     commandId: string,
@@ -1048,9 +1117,9 @@ export class Admin {
     result: 'ok' | 'error',
     errorCode?: AdminErrorCode,
     details?: AdminAuditDetails,
-  ): void {
+  ): Promise<void> {
     try {
-      this.#audit(now, actorId, commandId, requestId, result, errorCode, details);
+      await this.#audit(now, actorId, commandId, requestId, result, errorCode, details);
     } catch (error) {
       this.#reportError(error, requestId);
     }

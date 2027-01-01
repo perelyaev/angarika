@@ -12,6 +12,7 @@ import {
 } from '../index.js';
 import type { SessionLookup } from './sessions.js';
 import { MESSAGES } from './messages.js';
+import type { MaybePromise } from './maybe-promise.js';
 
 type ResponseHeader = readonly [string, string];
 
@@ -26,13 +27,16 @@ export interface CommandExecutorDeps {
   readonly idempotency?: AdminIdempotencyPort | undefined;
   readonly idempotencyTtlMs?: number;
   now(): Date;
-  isAllowedOrigin(ctx: Context): boolean;
-  lookupSession(ctx: Context): SessionLookup;
-  unauthorized(ctx: Context, lookup: Exclude<SessionLookup, { readonly kind: 'valid' }>): Response;
-  actorFor(actorId: string): AdminActor;
-  can(actor: AdminActor, capability: string | undefined): boolean;
-  csrfMatches(ctx: Context, expected: string): boolean;
-  reportError(error: unknown, requestId: string): void;
+  isAllowedOrigin(ctx: Context): MaybePromise<boolean>;
+  lookupSession(ctx: Context): MaybePromise<SessionLookup>;
+  unauthorized(
+    ctx: Context,
+    lookup: Exclude<SessionLookup, { readonly kind: 'valid' }>,
+  ): MaybePromise<Response>;
+  actorFor(actorId: string): MaybePromise<AdminActor>;
+  can(actor: AdminActor, capability: string | undefined): MaybePromise<boolean>;
+  csrfMatches(ctx: Context, expected: string): MaybePromise<boolean>;
+  reportError(error: unknown, requestId: string): MaybePromise<void>;
   audit(
     now: Date,
     actorId: string,
@@ -41,7 +45,7 @@ export interface CommandExecutorDeps {
     result: 'ok' | 'error',
     errorCode?: AdminErrorCode,
     details?: AdminAuditDetails,
-  ): void;
+  ): MaybePromise<void>;
   internalError(
     ctx: Context,
     error: unknown,
@@ -49,14 +53,14 @@ export interface CommandExecutorDeps {
     actorId: string,
     command: AdminCommandDefinition<unknown>,
     audited: boolean,
-  ): Response;
-  success(ctx: Context, data: unknown): Response;
+  ): MaybePromise<Response>;
+  success(ctx: Context, data: unknown): MaybePromise<Response>;
   error(
     ctx: Context,
     code: AdminErrorCode,
     message: string,
     options?: CommandExecutorErrorOptions,
-  ): Response;
+  ): MaybePromise<Response>;
 }
 
 /**
@@ -72,23 +76,25 @@ export class AdminCommandExecutor {
 
   async execute(ctx: Context, command: AdminCommandDefinition<unknown>): Promise<Response> {
     const deps = this.#deps;
-    if (!deps.isAllowedOrigin(ctx)) {
+    if (!(await deps.isAllowedOrigin(ctx))) {
       return deps.error(ctx, 'origin_failed', MESSAGES.origin_failed);
     }
-    const lookup = deps.lookupSession(ctx);
+    const lookup = await deps.lookupSession(ctx);
     if (lookup.kind !== 'valid') return deps.unauthorized(ctx, lookup);
 
     const mutates = command.mutates !== false;
     const audited = mutates || command.auditRead === true;
-    const actor = deps.actorFor(lookup.actorId);
+    const actor = await deps.actorFor(lookup.actorId);
     const now = deps.now();
 
-    if (!deps.can(actor, command.capability)) {
-      if (audited) deps.audit(now, actor.id, command.id, ctx.requestId, 'error', 'forbidden');
+    if (!(await deps.can(actor, command.capability))) {
+      if (audited) {
+        await deps.audit(now, actor.id, command.id, ctx.requestId, 'error', 'forbidden');
+      }
       return deps.error(ctx, 'forbidden', MESSAGES.forbidden);
     }
-    if (mutates && !deps.csrfMatches(ctx, lookup.csrfToken)) {
-      deps.audit(now, actor.id, command.id, ctx.requestId, 'error', 'csrf_failed');
+    if (mutates && !(await deps.csrfMatches(ctx, lookup.csrfToken))) {
+      await deps.audit(now, actor.id, command.id, ctx.requestId, 'error', 'csrf_failed');
       return deps.error(ctx, 'csrf_failed', MESSAGES.csrf_failed);
     }
 
@@ -96,7 +102,9 @@ export class AdminCommandExecutor {
     try {
       raw = await ctx.parseBody();
     } catch {
-      if (audited) deps.audit(now, actor.id, command.id, ctx.requestId, 'error', 'invalid_input');
+      if (audited) {
+        await deps.audit(now, actor.id, command.id, ctx.requestId, 'error', 'invalid_input');
+      }
       return deps.error(ctx, 'invalid_input', MESSAGES.invalid_input);
     }
 
@@ -106,12 +114,12 @@ export class AdminCommandExecutor {
       try {
         result = await command.input['~standard'].validate(raw);
       } catch (error) {
-        return deps.internalError(ctx, error, now, actor.id, command, audited);
+        return await deps.internalError(ctx, error, now, actor.id, command, audited);
       }
       if ('issues' in result) {
         const issues = toAdminIssues(result.issues);
         if (audited) {
-          deps.audit(now, actor.id, command.id, ctx.requestId, 'error', 'validation_error');
+          await deps.audit(now, actor.id, command.id, ctx.requestId, 'error', 'validation_error');
         }
         return deps.error(ctx, 'validation_error', MESSAGES.validation_error, { issues });
       }
@@ -157,14 +165,14 @@ export class AdminCommandExecutor {
           try {
             details = command.auditDetails(output);
           } catch (error) {
-            deps.reportError(error, ctx.requestId);
+            await deps.reportError(error, ctx.requestId);
           }
         }
         try {
-          deps.audit(now, actor.id, command.id, ctx.requestId, 'ok', undefined, details);
+          await deps.audit(now, actor.id, command.id, ctx.requestId, 'ok', undefined, details);
         } catch (error) {
-          deps.reportError(error, ctx.requestId);
-          return deps.error(ctx, 'internal_error', MESSAGES.internal_error);
+          await deps.reportError(error, ctx.requestId);
+          return await deps.error(ctx, 'internal_error', MESSAGES.internal_error);
         }
       }
       if (idempotency !== undefined && deps.idempotency !== undefined) {
@@ -174,11 +182,11 @@ export class AdminCommandExecutor {
         });
       }
       await enqueueOutbox(deps.outbox, command.id, actor.id, ctx.requestId, output);
-      return deps.success(ctx, output);
+      return await deps.success(ctx, output);
     } catch (error) {
       if (error instanceof AdminCommandError) {
         if (audited) {
-          deps.audit(now, actor.id, command.id, ctx.requestId, 'error', error.code);
+          await deps.audit(now, actor.id, command.id, ctx.requestId, 'error', error.code);
         }
         const options: { readonly issues?: readonly AdminIssue[] } =
           error.issues === undefined ? {} : { issues: error.issues };
@@ -190,7 +198,7 @@ export class AdminCommandExecutor {
       if (idempotency !== undefined && deps.idempotency !== undefined) {
         await deps.idempotency.fail(idempotency.scope, idempotency.key);
       }
-      return deps.internalError(ctx, error, now, actor.id, command, audited);
+      return await deps.internalError(ctx, error, now, actor.id, command, audited);
     }
   }
 }

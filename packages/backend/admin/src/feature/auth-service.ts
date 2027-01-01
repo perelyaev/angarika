@@ -16,6 +16,7 @@ import { hashToken } from './tokens.js';
 import { findTotpStep } from './totp.js';
 import { MFA_MAX_ATTEMPTS, type MfaChallengeRow } from './mfa.js';
 import { MESSAGES } from './messages.js';
+import type { MaybePromise } from './maybe-promise.js';
 import type { UserRow } from './user-store.js';
 
 const DUMMY_PASSWORD_HASH =
@@ -29,11 +30,11 @@ interface ErrorOptions {
 }
 
 interface AuthMfaStore {
-  find(tokenHash: string): MfaChallengeRow | undefined;
-  delete(tokenHash: string): void;
-  incrementAttempts(tokenHash: string): void;
-  claimTotpStep(userId: string, step: number): boolean;
-  consumeRecoveryCode(code: string, at: string, userId: string): boolean;
+  find(tokenHash: string): MaybePromise<MfaChallengeRow | undefined>;
+  delete(tokenHash: string): MaybePromise<void>;
+  incrementAttempts(tokenHash: string): MaybePromise<void>;
+  claimTotpStep(userId: string, step: number): MaybePromise<boolean>;
+  consumeRecoveryCode(code: string, at: string, userId: string): MaybePromise<boolean>;
 }
 
 export interface AuthServiceDeps {
@@ -43,25 +44,31 @@ export interface AuthServiceDeps {
   readonly rateLimiter: RateLimitPort;
   readonly mfa: AuthMfaStore;
   now(): Date;
-  isAllowedOrigin(ctx: Context): boolean;
-  lookupSession(ctx: Context): SessionLookup;
-  unauthorized(ctx: Context, lookup: Exclude<SessionLookup, { readonly kind: 'valid' }>): Response;
-  actorFor(actorId: string): AdminActor;
-  csrfMatches(ctx: Context, expected: string): boolean;
-  readUser(id: string): UserRow | undefined;
-  readUserByName(username: string): UserRow | undefined;
-  updatePasswordHash(id: string, passwordHash: string): void;
-  deleteSession(tokenHash: string): void;
-  clearSessionCookie(): string;
+  isAllowedOrigin(ctx: Context): MaybePromise<boolean>;
+  lookupSession(ctx: Context): MaybePromise<SessionLookup>;
+  unauthorized(
+    ctx: Context,
+    lookup: Exclude<SessionLookup, { readonly kind: 'valid' }>,
+  ): MaybePromise<Response>;
+  actorFor(actorId: string): MaybePromise<AdminActor>;
+  csrfMatches(ctx: Context, expected: string): MaybePromise<boolean>;
+  readUser(id: string): MaybePromise<UserRow | undefined>;
+  readUserByName(username: string): MaybePromise<UserRow | undefined>;
+  updatePasswordHash(id: string, passwordHash: string): MaybePromise<void>;
+  deleteSession(tokenHash: string): MaybePromise<void>;
+  clearSessionCookie(): MaybePromise<string>;
   createSession(
     ctx: Context,
     nowMs: number,
     actorId: string,
-  ): { readonly session: AdminAuthenticatedSession; readonly headers: readonly ResponseHeader[] };
+  ): MaybePromise<{
+    readonly session: AdminAuthenticatedSession;
+    readonly headers: readonly ResponseHeader[];
+  }>;
   createMfaChallenge(
     nowMs: number,
     actorId: string,
-  ): { readonly token: string; readonly expiresAt: string };
+  ): MaybePromise<{ readonly token: string; readonly expiresAt: string }>;
   auditBestEffort(
     now: Date,
     actorId: string,
@@ -70,9 +77,18 @@ export interface AuthServiceDeps {
     result: 'ok' | 'error',
     errorCode?: AdminErrorCode,
     details?: AdminAuditDetails,
-  ): void;
-  success(ctx: Context, data: unknown, extraHeaders?: readonly ResponseHeader[]): Response;
-  error(ctx: Context, code: AdminErrorCode, message: string, options?: ErrorOptions): Response;
+  ): MaybePromise<void>;
+  success(
+    ctx: Context,
+    data: unknown,
+    extraHeaders?: readonly ResponseHeader[],
+  ): MaybePromise<Response>;
+  error(
+    ctx: Context,
+    code: AdminErrorCode,
+    message: string,
+    options?: ErrorOptions,
+  ): MaybePromise<Response>;
 }
 
 /** Ключ лимитера: IPv6 агрегируется до /64, иначе ротация адресов растит Map. */
@@ -126,13 +142,13 @@ export class AdminAuthService {
   }
 
   /** @internal HTTP-обработчик GET /api/session. */
-  handleSession(ctx: Context): Response {
+  async handleSession(ctx: Context): Promise<Response> {
     const deps = this.#deps;
-    const lookup = deps.lookupSession(ctx);
+    const lookup = await deps.lookupSession(ctx);
     if (lookup.kind === 'valid') {
       const session: AdminAuthenticatedSession = {
         authenticated: true,
-        actor: deps.actorFor(lookup.actorId),
+        actor: await deps.actorFor(lookup.actorId),
         csrfToken: lookup.csrfToken,
         expiresAt: lookup.expiresAt,
       };
@@ -143,7 +159,7 @@ export class AdminAuthService {
       ctx,
       anonymous,
       lookup.kind === 'invalid' || lookup.kind === 'expired'
-        ? [['set-cookie', deps.clearSessionCookie()]]
+        ? [['set-cookie', await deps.clearSessionCookie()]]
         : [],
     );
   }
@@ -151,7 +167,7 @@ export class AdminAuthService {
   /** @internal HTTP-обработчик POST /api/session. */
   async handleLogin(ctx: Context): Promise<Response> {
     const deps = this.#deps;
-    if (!deps.isAllowedOrigin(ctx)) {
+    if (!(await deps.isAllowedOrigin(ctx))) {
       return deps.error(ctx, 'origin_failed', MESSAGES.origin_failed);
     }
     const nowMs = deps.now().getTime();
@@ -160,7 +176,7 @@ export class AdminAuthService {
     const ipKey = `login-ip:${rateIpKey(ip)}`;
     const blockedForMs = await this.#rateBlockedFor(ipKey);
     if (blockedForMs > 0) {
-      deps.auditBestEffort(
+      await deps.auditBestEffort(
         auditNow,
         'anonymous',
         'session.login',
@@ -183,7 +199,7 @@ export class AdminAuthService {
       raw.password.length === 0 ||
       raw.password.length > 1024
     ) {
-      deps.auditBestEffort(
+      await deps.auditBestEffort(
         auditNow,
         'anonymous',
         'session.login',
@@ -207,7 +223,7 @@ export class AdminAuthService {
       windowMs: deps.rateWindowMs,
     });
     if (!reservation.allowed) {
-      deps.auditBestEffort(
+      await deps.auditBestEffort(
         auditNow,
         'anonymous',
         'session.login',
@@ -220,7 +236,7 @@ export class AdminAuthService {
     if (!USERNAME_PATTERN.test(username)) {
       // Пара уже зарезервирована; дополнительно считаем только IP.
       await this.#recordRateFailure(ipKey);
-      deps.auditBestEffort(
+      await deps.auditBestEffort(
         auditNow,
         'anonymous',
         'session.login',
@@ -230,7 +246,7 @@ export class AdminAuthService {
       );
       return deps.error(ctx, 'invalid_credentials', MESSAGES.invalid_credentials);
     }
-    const user = deps.readUserByName(username);
+    const user = await deps.readUserByName(username);
     const activeUser = user?.disabled_at === null ? user : undefined;
     const passwordHash = activeUser?.password_hash ?? DUMMY_PASSWORD_HASH;
     const passwordMatches = await verifyAdminPassword(password, passwordHash);
@@ -238,7 +254,7 @@ export class AdminAuthService {
     if (!valid) {
       // Пара зарезервирована до scrypt; считаем IP отдельно.
       await this.#recordRateFailure(ipKey);
-      deps.auditBestEffort(
+      await deps.auditBestEffort(
         auditNow,
         'anonymous',
         'session.login',
@@ -251,7 +267,7 @@ export class AdminAuthService {
     if (needsAdminPasswordRehash(activeUser.password_hash)) {
       try {
         const upgraded = await hashAdminPassword(password);
-        deps.updatePasswordHash(activeUser.id, upgraded);
+        await deps.updatePasswordHash(activeUser.id, upgraded);
       } catch {
         // Перехеширование — оптимизация: вход уже подтверждён текущим хешем.
       }
@@ -259,13 +275,21 @@ export class AdminAuthService {
     // Успех сбрасывает только пару «IP + логин»: общий лимит по IP остаётся,
     // иначе вход своим аккаунтом обнулял бы защиту перебора чужого.
     await deps.rateLimiter.reset(pairKey);
-    deps.auditBestEffort(auditNow, activeUser.id, 'session.login', ctx.requestId, 'ok', undefined, {
-      username,
-      mfa: activeUser.totp_enabled_at !== null,
-    });
+    await deps.auditBestEffort(
+      auditNow,
+      activeUser.id,
+      'session.login',
+      ctx.requestId,
+      'ok',
+      undefined,
+      {
+        username,
+        mfa: activeUser.totp_enabled_at !== null,
+      },
+    );
 
     if (activeUser.totp_enabled_at !== null) {
-      const challenge = deps.createMfaChallenge(nowMs, activeUser.id);
+      const challenge = await deps.createMfaChallenge(nowMs, activeUser.id);
       const view: AdminMfaChallenge = {
         authenticated: false,
         mfaRequired: true,
@@ -275,14 +299,14 @@ export class AdminAuthService {
       return deps.success(ctx, view);
     }
 
-    const { session, headers } = deps.createSession(ctx, nowMs, activeUser.id);
+    const { session, headers } = await deps.createSession(ctx, nowMs, activeUser.id);
     return deps.success(ctx, session, headers);
   }
 
   /** @internal HTTP-обработчик POST /api/session/mfa: второй шаг входа. */
   async handleMfa(ctx: Context): Promise<Response> {
     const deps = this.#deps;
-    if (!deps.isAllowedOrigin(ctx)) {
+    if (!(await deps.isAllowedOrigin(ctx))) {
       return deps.error(ctx, 'origin_failed', MESSAGES.origin_failed);
     }
     const nowMs = deps.now().getTime();
@@ -291,7 +315,7 @@ export class AdminAuthService {
     const ipKey = `mfa-ip:${mfaIp}`;
     const blockedForMs = await this.#rateBlockedFor(ipKey);
     if (blockedForMs > 0) {
-      deps.auditBestEffort(
+      await deps.auditBestEffort(
         auditNow,
         'anonymous',
         'session.mfa',
@@ -320,9 +344,9 @@ export class AdminAuthService {
     }
 
     const tokenHash = hashToken(raw.challengeToken);
-    const challenge = deps.mfa.find(tokenHash);
+    const challenge = await deps.mfa.find(tokenHash);
     if (challenge === undefined) {
-      deps.auditBestEffort(
+      await deps.auditBestEffort(
         auditNow,
         'anonymous',
         'session.mfa',
@@ -333,7 +357,7 @@ export class AdminAuthService {
       return deps.error(ctx, 'unauthenticated', 'Код больше не действует — войдите заново');
     }
     if (Date.parse(challenge.expires_at) <= nowMs) {
-      deps.auditBestEffort(
+      await deps.auditBestEffort(
         auditNow,
         challenge.actor_id,
         'session.mfa',
@@ -341,11 +365,11 @@ export class AdminAuthService {
         'error',
         'session_expired',
       );
-      deps.mfa.delete(tokenHash);
+      await deps.mfa.delete(tokenHash);
       return deps.error(ctx, 'session_expired', 'Время на ввод кода истекло — войдите заново');
     }
     if (challenge.attempts >= MFA_MAX_ATTEMPTS) {
-      deps.auditBestEffort(
+      await deps.auditBestEffort(
         auditNow,
         challenge.actor_id,
         'session.mfa',
@@ -353,13 +377,13 @@ export class AdminAuthService {
         'error',
         'rate_limited',
       );
-      deps.mfa.delete(tokenHash);
+      await deps.mfa.delete(tokenHash);
       return deps.error(ctx, 'rate_limited', MESSAGES.rate_limited);
     }
 
-    const challengeUser = deps.readUser(challenge.actor_id);
+    const challengeUser = await deps.readUser(challenge.actor_id);
     if (challengeUser?.disabled_at !== null) {
-      deps.auditBestEffort(
+      await deps.auditBestEffort(
         auditNow,
         challenge.actor_id,
         'session.mfa',
@@ -367,14 +391,14 @@ export class AdminAuthService {
         'error',
         'unauthenticated',
       );
-      deps.mfa.delete(tokenHash);
+      await deps.mfa.delete(tokenHash);
       return deps.error(ctx, 'unauthenticated', 'Пользователь недоступен');
     }
     const secret = challengeUser.totp_secret;
     const attemptKey = `mfa:${mfaIp}:${challengeUser.id}`;
     const attemptBlockedForMs = await this.#rateBlockedFor(attemptKey);
     if (attemptBlockedForMs > 0) {
-      deps.auditBestEffort(
+      await deps.auditBestEffort(
         auditNow,
         challengeUser.id,
         'session.mfa',
@@ -386,15 +410,20 @@ export class AdminAuthService {
     }
     const totpStep = secret === null ? null : findTotpStep(secret, raw.code, nowMs);
     // Шаг «занимается» до выдачи сессии: повторный код в том же окне не пройдёт.
-    const totpValid = totpStep !== null && deps.mfa.claimTotpStep(challengeUser.id, totpStep);
+    const totpValid =
+      totpStep !== null && (await deps.mfa.claimTotpStep(challengeUser.id, totpStep));
     const recoveryValid =
       !totpValid &&
-      deps.mfa.consumeRecoveryCode(raw.code, new Date(nowMs).toISOString(), challengeUser.id);
+      (await deps.mfa.consumeRecoveryCode(
+        raw.code,
+        new Date(nowMs).toISOString(),
+        challengeUser.id,
+      ));
     if (!totpValid && !recoveryValid) {
-      deps.mfa.incrementAttempts(tokenHash);
+      await deps.mfa.incrementAttempts(tokenHash);
       await this.#recordRateFailure(attemptKey);
       await this.#recordRateFailure(ipKey);
-      deps.auditBestEffort(
+      await deps.auditBestEffort(
         auditNow,
         challengeUser.id,
         'session.mfa',
@@ -405,8 +434,8 @@ export class AdminAuthService {
       return deps.error(ctx, 'invalid_credentials', 'Неверный код подтверждения');
     }
 
-    deps.mfa.delete(tokenHash);
-    deps.auditBestEffort(
+    await deps.mfa.delete(tokenHash);
+    await deps.auditBestEffort(
       auditNow,
       challengeUser.id,
       'session.mfa',
@@ -417,27 +446,27 @@ export class AdminAuthService {
         username: challengeUser.username,
       },
     );
-    const { session, headers } = deps.createSession(ctx, nowMs, challengeUser.id);
+    const { session, headers } = await deps.createSession(ctx, nowMs, challengeUser.id);
     return deps.success(ctx, session, headers);
   }
 
   /** @internal HTTP-обработчик DELETE /api/session. */
-  handleLogout(ctx: Context): Response {
+  async handleLogout(ctx: Context): Promise<Response> {
     const deps = this.#deps;
-    if (!deps.isAllowedOrigin(ctx)) {
+    if (!(await deps.isAllowedOrigin(ctx))) {
       return deps.error(ctx, 'origin_failed', MESSAGES.origin_failed);
     }
-    const lookup = deps.lookupSession(ctx);
+    const lookup = await deps.lookupSession(ctx);
     if (lookup.kind !== 'valid') {
       return deps.unauthorized(ctx, lookup);
     }
-    if (!deps.csrfMatches(ctx, lookup.csrfToken)) {
+    if (!(await deps.csrfMatches(ctx, lookup.csrfToken))) {
       return deps.error(ctx, 'csrf_failed', MESSAGES.csrf_failed);
     }
-    deps.auditBestEffort(deps.now(), lookup.actorId, 'session.logout', ctx.requestId, 'ok');
-    deps.deleteSession(lookup.tokenHash);
+    await deps.auditBestEffort(deps.now(), lookup.actorId, 'session.logout', ctx.requestId, 'ok');
+    await deps.deleteSession(lookup.tokenHash);
     const anonymous: AdminSessionView = { authenticated: false };
-    return deps.success(ctx, anonymous, [['set-cookie', deps.clearSessionCookie()]]);
+    return deps.success(ctx, anonymous, [['set-cookie', await deps.clearSessionCookie()]]);
   }
 
   /** Сколько миллисекунд ключ ещё заблокирован; 0 — можно пробовать. */
@@ -456,11 +485,11 @@ export class AdminAuthService {
   }
 
   /** 429 с Retry-After в секундах; ms уже ограничены окном политики. */
-  #rateLimited(ctx: Context, blockedForMs: number): Response {
+  async #rateLimited(ctx: Context, blockedForMs: number): Promise<Response> {
     const deps = this.#deps;
     const clamped = Math.min(deps.rateWindowMs, Math.max(1, blockedForMs));
     const retryAfter = Math.max(1, Math.ceil(clamped / 1000));
-    return deps.error(ctx, 'rate_limited', MESSAGES.rate_limited, {
+    return await deps.error(ctx, 'rate_limited', MESSAGES.rate_limited, {
       headers: [['retry-after', String(retryAfter)]],
     });
   }

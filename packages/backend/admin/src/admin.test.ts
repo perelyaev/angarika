@@ -245,7 +245,7 @@ describe('смена пароля и управление сессиями', () 
       session: { authenticated: true },
     });
 
-    const audit = admin.listAudit({ commandId: 'security.changePassword' });
+    const audit = await admin.listAudit({ commandId: 'security.changePassword' });
     expect(audit.items.map((item) => item.result)).toEqual(['ok', 'error', 'error']);
     const auditText = JSON.stringify(audit.items);
     expect(auditText).not.toContain(nextPassword);
@@ -280,7 +280,7 @@ describe('смена пароля и управление сессиями', () 
       401,
     );
     expect((await app.fetch(request('/api/manifest', { cookie: other.cookie }))).status).toBe(401);
-    expect(admin.listSessions(undefined)).toHaveLength(0);
+    await expect(admin.listSessions(undefined)).resolves.toHaveLength(0);
   });
 
   it('сессии не отзываются чужой cookie и требуют CSRF', async () => {
@@ -388,7 +388,9 @@ describe('аудит: пределы хранения и выгрузка', () =
         }),
       );
     }
-    expect(admin.listAudit({ commandId: 'notes.touch' }).items.length).toBeGreaterThanOrEqual(4);
+    expect(
+      (await admin.listAudit({ commandId: 'notes.touch' })).items.length,
+    ).toBeGreaterThanOrEqual(4);
 
     const pruned = await app.fetch(
       request('/api/commands/audit.prune', {
@@ -402,7 +404,7 @@ describe('аудит: пределы хранения и выгрузка', () =
     // В журнале 5 записей (вход + 4 заметки): maxRows=2 оставляет две новые.
     await expect(readJson(pruned)).resolves.toMatchObject({ ok: true, data: { removed: 3 } });
     // После prune сама команда тоже пишет запись: 2 оставшихся + prune.
-    expect(admin.listAudit().items).toHaveLength(3);
+    expect((await admin.listAudit()).items).toHaveLength(3);
 
     const manifest = await app.fetch(request('/api/manifest', { cookie: loggedIn.cookie }));
     const manifestBody = await readJson<AdminManifest>(manifest);
@@ -446,16 +448,16 @@ describe('аудит: пределы хранения и выгрузка', () =
         body: {},
       }),
     );
-    expect(admin.listAudit({ commandId: 'notes.touch' }).items).toHaveLength(1);
+    expect((await admin.listAudit({ commandId: 'notes.touch' })).items).toHaveLength(1);
 
     nowMs += 40 * 24 * 60 * 60 * 1000;
-    expect(admin.pruneAudit()).toBe(2);
-    expect(admin.listAudit().items).toHaveLength(0);
+    await expect(admin.pruneAudit()).resolves.toBe(2);
+    expect((await admin.listAudit()).items).toHaveLength(0);
   });
 });
 
 describe('миграция схемы', () => {
-  it('доводит базу версии 1 до v2, сохраняя старые сессии', () => {
+  it('доводит базу версии 1 до v2, сохраняя старые сессии', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'angarika-admin-migrate-'));
     const databasePath = join(dir, 'admin.sqlite');
     cleanup.push(() => {
@@ -491,10 +493,10 @@ describe('миграция схемы', () => {
     cleanup.push(() => {
       admin.close();
     });
-    expect(admin.listSessions(undefined)).toEqual([
+    await expect(admin.listSessions(undefined)).resolves.toEqual([
       expect.objectContaining({ createdAt: '2026-01-01T00:00:00.000Z', current: false }),
     ]);
-    expect(admin.listSessions(undefined)[0]?.id).toMatch(/^[0-9a-f]{32}$/u);
+    expect((await admin.listSessions(undefined))[0]?.id).toMatch(/^[0-9a-f]{32}$/u);
 
     const checked = new DatabaseSync(databasePath);
     const version = checked.prepare('PRAGMA user_version').get() as {
@@ -504,7 +506,7 @@ describe('миграция схемы', () => {
     expect(version.user_version).toBe(6);
   });
 
-  it('переносит владельца, 2FA и резервные коды из базы v2 и доезжает до v6', () => {
+  it('переносит владельца, 2FA и резервные коды из базы v2 и доезжает до v6', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'angarika-admin-migrate-v2-'));
     const databasePath = join(dir, 'admin.sqlite');
     cleanup.push(() => {
@@ -559,10 +561,10 @@ describe('миграция схемы', () => {
     cleanup.push(() => {
       admin.close();
     });
-    expect(admin.listUsers()).toEqual([
+    await expect(admin.listUsers()).resolves.toEqual([
       expect.objectContaining({ username: 'owner', role: 'owner', mfaEnabled: true }),
     ]);
-    expect(admin.mfaStatus('owner')).toMatchObject({
+    await expect(admin.mfaStatus('owner')).resolves.toMatchObject({
       enabled: true,
       enabledAt: '2026-01-02T00:00:00.000Z',
       recoveryCodesLeft: 1,
@@ -1107,7 +1109,7 @@ describe('команды, CSRF и аудит', () => {
     expect(okBody).toMatchObject({ ok: true, apiVersion: 1, data: { saved: 'hello' } });
     expect(calls).toBe(1);
 
-    const audit = admin.listAudit({ commandId: 'notes.add' });
+    const audit = await admin.listAudit({ commandId: 'notes.add' });
     expect(audit.items).toHaveLength(1);
     expect(audit.items[0]).toMatchObject({
       actorId: 'owner',
@@ -1156,7 +1158,7 @@ describe('команды, CSRF и аудит', () => {
     expectErrorCode(await readJson(noSession), 'unauthenticated');
     expect(calls).toBe(1);
 
-    const auditAfterRejects = admin.listAudit({ commandId: 'notes.add' });
+    const auditAfterRejects = await admin.listAudit({ commandId: 'notes.add' });
     expect(auditAfterRejects.items.map((item) => item.errorCode)).toEqual([
       'csrf_failed',
       undefined,
@@ -1191,7 +1193,7 @@ describe('команды, CSRF и аудит', () => {
     expect(body.error.issues).toEqual([{ path: ['text'], message: 'Ожидается текстовое поле' }]);
     expect(body.error.requestId).toBe(response.headers.get('x-request-id'));
     expect(calls).toBe(0);
-    expect(admin.listAudit({ commandId: 'notes.add' }).items[0]).toMatchObject({
+    expect((await admin.listAudit({ commandId: 'notes.add' })).items[0]).toMatchObject({
       commandId: 'notes.add',
       result: 'error',
       errorCode: 'validation_error',
@@ -1244,7 +1246,7 @@ describe('команды, CSRF и аудит', () => {
     expect(forbidden.status).toBe(403);
     expectErrorCode(await readJson(forbidden), 'forbidden');
     expect(calls).toBe(0);
-    expect(admin.listAudit({ commandId: 'notes.add' }).items[0]).toMatchObject({
+    expect((await admin.listAudit({ commandId: 'notes.add' })).items[0]).toMatchObject({
       result: 'error',
       errorCode: 'forbidden',
       actorId: 'owner',
@@ -1285,7 +1287,7 @@ describe('команды, CSRF и аудит', () => {
       data: { items: ['a'] },
     });
     expect(calls).toBe(1);
-    expect(admin.listAudit({ commandId: 'notes.list' }).items).toEqual([]);
+    expect((await admin.listAudit({ commandId: 'notes.list' })).items).toEqual([]);
   });
 
   it('различает доменную ошибку, внутренний сбой и неизвестный маршрут', async () => {
@@ -1358,9 +1360,8 @@ describe('команды, CSRF и аудит', () => {
     expectErrorCode(await readJson(unknownApi), 'not_found');
 
     expect(
-      admin
-        .listAudit()
-        .items.filter((item) => item.commandId.startsWith('notes.'))
+      (await admin.listAudit()).items
+        .filter((item) => item.commandId.startsWith('notes.'))
         .map((item) => [item.commandId, item.result, item.errorCode]),
     ).toEqual([
       ['notes.crash', 'error', 'internal_error'],
@@ -1620,7 +1621,7 @@ describe('интеграция settings', () => {
         updatedAt: null,
       },
     });
-    expect(admin.listAudit({ commandId: 'settings.update' }).items).toEqual([]);
+    expect((await admin.listAudit({ commandId: 'settings.update' })).items).toEqual([]);
 
     const update = await command('settings.update', {
       expectedVersion: 0,
@@ -1643,7 +1644,7 @@ describe('интеграция settings', () => {
     expect(await settings.get('siteTitle')).toBe('Новый заголовок');
     expect(await settings.get('announcement')).toBe('');
 
-    let audit = admin.listAudit({ commandId: 'settings.update' }).items;
+    let audit = (await admin.listAudit({ commandId: 'settings.update' })).items;
     expect(audit[0]).toMatchObject({
       commandId: 'settings.update',
       result: 'ok',
@@ -1694,7 +1695,7 @@ describe('интеграция settings', () => {
     expectErrorCode(await readJson(noCsrf), 'csrf_failed');
     expect(await settings.get('siteTitle')).toBe('Новый заголовок');
 
-    audit = admin.listAudit({ commandId: 'settings.update' }).items;
+    audit = (await admin.listAudit({ commandId: 'settings.update' })).items;
     expect(audit.map((item) => [item.commandId, item.result, item.errorCode])).toEqual([
       ['settings.update', 'error', 'csrf_failed'],
       ['settings.update', 'error', 'validation_error'],
@@ -1769,7 +1770,7 @@ describe('SQLite-персистентность', () => {
     expect(await secondSettings.get('siteTitle')).toBe('После перезапуска');
     const manifest = await secondApp.fetch(request('/api/manifest', { cookie: loggedIn.cookie }));
     expect(manifest.status).toBe(200);
-    const audit = secondAdmin.listAudit({ commandId: 'settings.update' });
+    const audit = await secondAdmin.listAudit({ commandId: 'settings.update' });
     expect(audit.items[0]).toMatchObject({
       commandId: 'settings.update',
       result: 'ok',
@@ -1869,7 +1870,10 @@ describe('двухфакторный вход', () => {
       ok: true,
       data: { enabled: true, pending: false, recoveryCodesLeft: 10 },
     });
-    expect(admin.mfaStatus('owner')).toMatchObject({ enabled: true, pending: false });
+    await expect(admin.mfaStatus('owner')).resolves.toMatchObject({
+      enabled: true,
+      pending: false,
+    });
 
     const challenge = await challengeFor(app);
     const bad = await submitCode(app, challenge, '000000');
@@ -1906,7 +1910,10 @@ describe('двухфакторный вход', () => {
       data: { disabled: true },
     });
     await expect(login(app)).resolves.toMatchObject({ session: { authenticated: true } });
-    expect(admin.mfaStatus('owner')).toMatchObject({ enabled: false, pending: false });
+    await expect(admin.mfaStatus('owner')).resolves.toMatchObject({
+      enabled: false,
+      pending: false,
+    });
   });
 
   it('ограничивает попытки ввода кода и гасит челлендж', async () => {
@@ -2075,9 +2082,9 @@ describe('пользователи и роли', () => {
       }),
     );
     expect(canWrite.status).toBe(200);
-    const editorAudit = admin
-      .listAudit({ commandId: 'notes.write' })
-      .items.find((item) => item.actorId === editor.id);
+    const editorAudit = (await admin.listAudit({ commandId: 'notes.write' })).items.find(
+      (item) => item.actorId === editor.id,
+    );
     expect(editorAudit?.actorUsername).toBe('editor');
 
     const cannotCreateUser = await app.fetch(
@@ -2091,7 +2098,7 @@ describe('пользователи и роли', () => {
     expect(cannotCreateUser.status).toBe(403);
     expectErrorCode(await readJson(cannotCreateUser), 'forbidden');
 
-    const audit = admin.listAudit({ commandId: 'notes.write' });
+    const audit = await admin.listAudit({ commandId: 'notes.write' });
     expect(audit.items[0]?.actorId).toBe(editor.id);
   });
 
@@ -2161,7 +2168,7 @@ describe('пользователи и роли', () => {
   it('защищает последнего владельца и запрещает менять свою роль', async () => {
     const { admin, app } = await withUsers();
     const owner = await login(app);
-    const users = admin.listUsers();
+    const users = await admin.listUsers();
     const ownerUser = users.find((user) => user.role === 'owner');
     if (ownerUser === undefined) throw new Error('нет владельца');
 
@@ -2286,6 +2293,61 @@ describe('пользователи и роли', () => {
       expect.arrayContaining(['content.read', 'content.write']),
     );
     expect(editor.id).toBe(editorSession.session.actor.id);
+  });
+});
+
+describe('async Admin API', () => {
+  it('публичные методы возвращают Promise, а ошибки приходят rejection-ом', async () => {
+    const { admin } = await setup();
+    const now = new Date('2026-12-30T10:00:00.000Z');
+
+    expect(admin.listAudit()).toBeInstanceOf(Promise);
+    await expect(admin.listAudit()).resolves.toEqual({ items: [] });
+    await expect(admin.listSessions(undefined)).resolves.toEqual([]);
+    await expect(admin.revokeSession('missing-session-id')).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    await expect(admin.revokeAllSessions('owner')).resolves.toEqual({ removed: 0 });
+    await expect(admin.listUsers()).resolves.toEqual([
+      expect.objectContaining({ id: 'owner', role: 'owner' }),
+    ]);
+    await expect(admin.setUserRole({ id: 'owner', role: 'viewer' }, 'owner')).rejects.toMatchObject(
+      { code: 'conflict' },
+    );
+    await expect(
+      admin.setUserDisabled({ id: 'owner', disabled: true }, 'owner'),
+    ).rejects.toMatchObject({ code: 'conflict' });
+    await expect(admin.mfaStatus('owner')).resolves.toMatchObject({
+      enabled: false,
+      pending: false,
+    });
+    const enrollment = await admin.startMfaEnrollment('owner');
+    expect(enrollment.otpauthUrl).toContain('otpauth://totp/');
+    await expect(
+      admin.confirmMfaEnrollment({ code: '000000' }, now, 'owner'),
+    ).rejects.toMatchObject({ code: 'validation_error' });
+    await expect(admin.pruneAudit()).resolves.toBe(0);
+    await expect(admin.exportAudit()).resolves.toEqual([]);
+
+    // Ранее async методы остаются async и принимают те же ошибки.
+    await expect(
+      admin.changePassword(
+        { currentPassword: 'неверный пароль', newPassword: 'достаточно длинный пароль' },
+        { actorId: 'owner' },
+      ),
+    ).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(
+      admin.createUser(
+        { username: 'bad name', password: 'достаточно длинный пароль', role: 'viewer' },
+        'owner',
+      ),
+    ).rejects.toMatchObject({ code: 'validation_error' });
+    await expect(
+      admin.resetUserPassword({ id: 'owner', password: 'достаточно длинный пароль' }, 'owner'),
+    ).rejects.toMatchObject({ code: 'conflict' });
+    await expect(
+      admin.disableMfa({ password: TEST_PASSWORD, code: '000000' }, now, 'owner'),
+    ).rejects.toMatchObject({ code: 'conflict' });
   });
 });
 

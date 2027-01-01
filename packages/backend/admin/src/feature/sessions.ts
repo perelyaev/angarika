@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { ADMIN_SESSION_COOKIE, AdminCommandError, type AdminSessionSummary } from '../index.js';
 import { hashToken } from './tokens.js';
+import type { MaybePromise } from './maybe-promise.js';
 
 interface SessionRow {
   readonly id_hash: string;
@@ -94,7 +95,7 @@ export class AdminSessionStore {
   }
 
   /** Сессия из cookie запроса; истёкшие и битые строки удаляются сразу. */
-  lookupFromCookieHeader(header: string | null): SessionLookup {
+  lookupFromCookieHeader(header: string | null): MaybePromise<SessionLookup> {
     const token = readCookie(header, ADMIN_SESSION_COOKIE);
     if (token === null) return { kind: 'none' };
     if (!/^[A-Za-z0-9_-]{20,200}$/u.test(token)) return { kind: 'invalid' };
@@ -122,7 +123,7 @@ export class AdminSessionStore {
   }
 
   /** Новая сессия: удаляет прежнюю сессию запроса и просроченные строки. */
-  create(input: CreateSessionInput): CreatedSession {
+  create(input: CreateSessionInput): MaybePromise<CreatedSession> {
     const now = new Date(input.nowMs);
     if (input.priorTokenHash !== undefined) this.#stmtDelete.run(input.priorTokenHash);
     this.#stmtDeleteExpired.run(now.toISOString());
@@ -144,12 +145,15 @@ export class AdminSessionStore {
     return { csrfToken, expiresAt, cookie: this.cookie(token) };
   }
 
-  delete(tokenHash: string): void {
+  delete(tokenHash: string): MaybePromise<void> {
     this.#stmtDelete.run(tokenHash);
   }
 
   /** Активные сессии пользователя, новые первыми; `current` — сессия запроса. */
-  list(actorId: string | undefined, currentSessionId?: string): readonly AdminSessionSummary[] {
+  list(
+    actorId: string | undefined,
+    currentSessionId?: string,
+  ): MaybePromise<readonly AdminSessionSummary[]> {
     this.#stmtDeleteExpired.run(this.#now().toISOString());
     const rows = this.#db
       .prepare(
@@ -175,7 +179,7 @@ export class AdminSessionStore {
   }
 
   /** Отзыв по публичному id; `actorId` ограничивает отзыв своими сессиями. */
-  revokeOne(sessionId: string, actorId?: string): number {
+  revokeOne(sessionId: string, actorId?: string): MaybePromise<number> {
     if (typeof sessionId !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/u.test(sessionId)) {
       throw new AdminCommandError('invalid_input', 'Некорректный id сессии');
     }
@@ -194,7 +198,7 @@ export class AdminSessionStore {
   }
 
   /** Завершает все сессии пользователя. */
-  revokeAll(actorId: string): number {
+  revokeAll(actorId: string): MaybePromise<number> {
     return Number(
       this.#db.prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ?').run(actorId)
         .changes,
@@ -205,7 +209,7 @@ export class AdminSessionStore {
    * Завершает сессии пользователя; текущую можно сохранить. Используется после
    * смены пароля/2FA: остальные устройства должны потерять доступ.
    */
-  revokeOthers(actorId: string, sessionId?: string): number {
+  revokeOthers(actorId: string, sessionId?: string): MaybePromise<number> {
     return Number(
       sessionId === undefined
         ? this.#db.prepare('DELETE FROM _angarika_admin_sessions WHERE actor_id = ?').run(actorId)

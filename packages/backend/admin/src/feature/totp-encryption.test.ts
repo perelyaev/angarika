@@ -55,12 +55,15 @@ describe('шифрование секрета TOTP', () => {
     const databasePath = workspace();
     const admin = await setup(databasePath, KEY);
     const now = new Date('2026-12-30T10:00:00.000Z');
-    const { secret } = admin.startMfaEnrollment('owner');
-    admin.confirmMfaEnrollment({ code: totpCode(secret, now.getTime()) }, now, 'owner');
+    const { secret } = await admin.startMfaEnrollment('owner');
+    await admin.confirmMfaEnrollment({ code: totpCode(secret, now.getTime()) }, now, 'owner');
 
     expect(storedSecret(databasePath)).toMatch(/^enc:v1:/u);
     expect(storedSecret(databasePath)).not.toContain(secret);
-    expect(admin.mfaStatus('owner')).toMatchObject({ enabled: true, pending: false });
+    await expect(admin.mfaStatus('owner')).resolves.toMatchObject({
+      enabled: true,
+      pending: false,
+    });
 
     const disabled = await admin.disableMfa(
       { password: PASSWORD, code: totpCode(secret, now.getTime()) },
@@ -74,13 +77,13 @@ describe('шифрование секрета TOTP', () => {
     const databasePath = workspace();
     const plain = await setup(databasePath);
     const now = new Date('2026-12-30T10:00:00.000Z');
-    const { secret } = plain.startMfaEnrollment('owner');
-    plain.confirmMfaEnrollment({ code: totpCode(secret, now.getTime()) }, now, 'owner');
+    const { secret } = await plain.startMfaEnrollment('owner');
+    await plain.confirmMfaEnrollment({ code: totpCode(secret, now.getTime()) }, now, 'owner');
     plain.close();
     expect(storedSecret(databasePath)).toBe(secret);
 
     const encrypted = await setup(databasePath, KEY);
-    expect(encrypted.mfaStatus('owner')).toMatchObject({ enabled: true });
+    await expect(encrypted.mfaStatus('owner')).resolves.toMatchObject({ enabled: true });
     expect(storedSecret(databasePath)).toMatch(/^enc:v1:/u);
     await expect(
       encrypted.disableMfa(
@@ -95,8 +98,8 @@ describe('шифрование секрета TOTP', () => {
     const databasePath = workspace();
     const admin = await setup(databasePath, KEY);
     const now = new Date('2026-12-30T10:00:00.000Z');
-    const { secret } = admin.startMfaEnrollment('owner');
-    const { recoveryCodes } = admin.confirmMfaEnrollment(
+    const { secret } = await admin.startMfaEnrollment('owner');
+    const { recoveryCodes } = await admin.confirmMfaEnrollment(
       { code: totpCode(secret, now.getTime()) },
       now,
       'owner',
@@ -104,7 +107,7 @@ describe('шифрование секрета TOTP', () => {
     admin.close();
 
     const wrong = await setup(databasePath, WRONG_KEY);
-    expect(wrong.mfaStatus('owner')).toMatchObject({ enabled: true });
+    await expect(wrong.mfaStatus('owner')).resolves.toMatchObject({ enabled: true });
     await expect(
       wrong.disableMfa({ password: PASSWORD, code: totpCode(secret, now.getTime()) }, now, 'owner'),
     ).rejects.toMatchObject({ code: 'validation_error' });
