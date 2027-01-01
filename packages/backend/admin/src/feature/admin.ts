@@ -49,8 +49,9 @@ import { hashToken } from './tokens.js';
 import { AdminMfaStore, MFA_MAX_ATTEMPTS } from './mfa.js';
 import { AdminUserStore, isAdminRole, type UserRow } from './user-store.js';
 import { AdminDeclarations, type AdminResourcePanelOptions } from './declarations.js';
-import { AdminCommandExecutor, toAdminIssues } from './command-executor.js';
+import { AdminCommandExecutor } from './command-executor.js';
 import { MESSAGES } from './messages.js';
+import { AdminResourceExecutor, type ResourceExecutorDeps } from './resource-executor.js';
 
 export type { AdminResourcePanelOptions } from './declarations.js';
 
@@ -255,6 +256,7 @@ export class Admin {
   readonly #mfa: AdminMfaStore;
   readonly #users: AdminUserStore;
   readonly #executor: AdminCommandExecutor;
+  readonly #resourceExecutor: AdminResourceExecutor;
   #closed = false;
 
   constructor(options: AdminOptions) {
@@ -359,7 +361,7 @@ export class Admin {
     this.#buildTime = options.app?.buildTime;
     this.#now = options.now ?? (() => new Date());
     this.#onError = options.onError;
-    this.#executor = new AdminCommandExecutor({
+    const executorDeps: ResourceExecutorDeps = {
       now: () => this.#now(),
       isAllowedOrigin: (ctx) => this.#isAllowedOrigin(ctx),
       lookupSession: (ctx) => this.#lookupSession(ctx),
@@ -377,7 +379,10 @@ export class Admin {
         this.#internalError(ctx, error, now, actorId, command, audited),
       success: (ctx, data) => this.#success(ctx, data),
       error: (ctx, code, message, errorOptions) => this.#error(ctx, code, message, errorOptions),
-    });
+      resourceFor: (id) => this.#declarations.resource(id),
+    };
+    this.#executor = new AdminCommandExecutor(executorDeps);
+    this.#resourceExecutor = new AdminResourceExecutor(executorDeps);
     const now = this.#now();
     this.#startedMs = now.getTime();
     this.#startedAt = now.toISOString();
@@ -1317,60 +1322,7 @@ export class Admin {
 
   /** @internal HTTP-обработчик POST /api/resources/:id/list. */
   async handleResourceList(ctx: Context): Promise<Response> {
-    if (!this.#isAllowedOrigin(ctx)) {
-      return this.#error(ctx, 'origin_failed', MESSAGES.origin_failed);
-    }
-    const lookup = this.#lookupSession(ctx);
-    if (lookup.kind !== 'valid') return this.#unauthorized(ctx, lookup);
-
-    const resourceId = ctx.params.id ?? '';
-    const resource = this.#declarations.resource(resourceId);
-    if (resource === undefined) {
-      return this.#error(ctx, 'not_found', `Неизвестный ресурс ${resourceId}`);
-    }
-    const actor = this.#actorFor(lookup.actorId);
-    if (!this.#can(actor, resource.readCapability)) {
-      return this.#error(ctx, 'forbidden', MESSAGES.forbidden);
-    }
-    const now = this.#now();
-
-    let raw: unknown;
-    try {
-      raw = await ctx.parseBody();
-    } catch {
-      return this.#error(ctx, 'invalid_input', MESSAGES.invalid_input);
-    }
-
-    let query: unknown;
-    try {
-      const result = await resource.list.input['~standard'].validate(raw);
-      if ('issues' in result) {
-        return this.#error(ctx, 'validation_error', MESSAGES.validation_error, {
-          issues: toAdminIssues(result.issues),
-        });
-      }
-      query = result.value;
-    } catch (error) {
-      this.#reportError(error, ctx.requestId);
-      return this.#error(ctx, 'internal_error', MESSAGES.internal_error);
-    }
-
-    try {
-      const page = await resource.list.run(query, {
-        actor,
-        requestId: ctx.requestId,
-        now,
-      });
-      return this.#success(ctx, page);
-    } catch (error) {
-      if (error instanceof AdminCommandError) {
-        const options: { readonly issues?: readonly AdminIssue[] } =
-          error.issues === undefined ? {} : { issues: error.issues };
-        return this.#error(ctx, error.code, error.message, options);
-      }
-      this.#reportError(error, ctx.requestId);
-      return this.#error(ctx, 'internal_error', MESSAGES.internal_error);
-    }
+    return this.#resourceExecutor.execute(ctx);
   }
 
   /** @internal JSON 404/405 для неизвестных /api/* маршрутов. */
