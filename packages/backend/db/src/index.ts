@@ -58,6 +58,26 @@ export {
   type AuditStorePort,
   type MemoryAuditStoreOptions,
 } from './audit/audit.js';
+export {
+  MemoryUserStore,
+  type MemoryUserStoreOptions,
+  type UserInsert,
+  type UserRecord,
+  type UserRole,
+  type UserStorePort,
+} from './user/user.js';
+export {
+  MemoryMediaStore,
+  type MediaQuery,
+  type MediaRecord,
+  type MediaStorePort,
+} from './media/media.js';
+export {
+  MemoryCredentialStore,
+  type CredentialRecord,
+  type CredentialStorePort,
+  type CredentialUpdate,
+} from './credential/credential.js';
 export { discoverMigrations, discoverSeeds } from './migrations/discover.js';
 export {
   ChecksumMismatchError,

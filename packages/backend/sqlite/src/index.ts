@@ -28,3 +28,6 @@ export {
   type SqliteSessionStoreOptions,
 } from './session.js';
 export { SqliteAuditStore, createSqliteAuditStore, type SqliteAuditStoreOptions } from './audit.js';
+export { SqliteUserStore, createSqliteUserStore, type SqliteUserStoreOptions } from './user.js';
+export { SqliteCredentialStore } from './user.js';
+export { SqliteMediaStore, createSqliteMediaStore, type SqliteMediaStoreOptions } from './media.js';

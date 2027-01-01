@@ -35,3 +35,14 @@ export {
   createPostgresAuditStore,
   type PostgresAuditStoreOptions,
 } from './audit.js';
+export {
+  PostgresUserStore,
+  createPostgresUserStore,
+  type PostgresUserStoreOptions,
+} from './user.js';
+export {
+  PostgresMediaStore,
+  createPostgresMediaStore,
+  type PostgresMediaStoreOptions,
+} from './media.js';
+export { PostgresCredentialStore } from './user.js';

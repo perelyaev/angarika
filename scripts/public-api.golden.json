@@ -88,11 +88,14 @@
         "ChecksumMismatchError",
         "DuplicateMigrationError",
         "MemoryAuditStore",
+        "MemoryCredentialStore",
         "MemoryIdempotencyStore",
+        "MemoryMediaStore",
         "MemoryOutbox",
         "MemoryQueue",
         "MemorySessionStore",
         "MemoryStorage",
+        "MemoryUserStore",
         "MigrationError",
         "MigrationExecutionError",
         "MigrationFileError",
@@ -175,19 +178,24 @@
         "DlqNotFoundError",
         "MIGRATIONS_TABLE",
         "PostgresAuditStore",
+        "PostgresCredentialStore",
         "PostgresIdempotencyStore",
+        "PostgresMediaStore",
         "PostgresMigrationStore",
         "PostgresOutbox",
         "PostgresQueue",
         "PostgresSessionStore",
         "PostgresStorage",
+        "PostgresUserStore",
         "createPostgresAuditStore",
         "createPostgresIdempotencyStore",
+        "createPostgresMediaStore",
         "createPostgresMigrationStore",
         "createPostgresOutbox",
         "createPostgresQueue",
         "createPostgresSessionStore",
-        "createPostgresStorage"
+        "createPostgresStorage",
+        "createPostgresUserStore"
       ]
     },
     "@angarika/redis": {
@@ -222,18 +230,23 @@
         "DlqNotFoundError",
         "MIGRATIONS_TABLE",
         "SqliteAuditStore",
+        "SqliteCredentialStore",
         "SqliteIdempotencyStore",
+        "SqliteMediaStore",
         "SqliteMigrationStore",
         "SqliteOutbox",
         "SqliteQueue",
         "SqliteSessionStore",
         "SqliteStorage",
+        "SqliteUserStore",
         "createMigrationStore",
         "createQueue",
         "createSqliteAuditStore",
         "createSqliteIdempotencyStore",
+        "createSqliteMediaStore",
         "createSqliteOutbox",
         "createSqliteSessionStore",
+        "createSqliteUserStore",
         "createStorage"
       ]
     },
@@ -247,15 +260,18 @@
         "createMemoryMigrationStore",
         "describeAtLeastOnceQueueContract",
         "describeAuditContract",
+        "describeCredentialContract",
         "describeDeadLetterQueueContract",
         "describeIdempotencyContract",
         "describeMailContract",
+        "describeMediaContract",
         "describeMigrationStoreContract",
         "describeOutboxContract",
         "describeQueuePortContract",
         "describeRateLimitContract",
         "describeSessionContract",
-        "describeStorageContract"
+        "describeStorageContract",
+        "describeUserContract"
       ]
     },
     "@angarika/blocks": {
@@ -658,6 +674,9 @@
         "AuditPruneOptions",
         "AuditQuery",
         "AuditStorePort",
+        "CredentialRecord",
+        "CredentialStorePort",
+        "CredentialUpdate",
         "DeadLetter",
         "DeadLetterListOptions",
         "DeadLetterPage",
@@ -669,11 +688,15 @@
         "IdempotencyStatus",
         "IdempotencyStorePort",
         "JsonValue",
+        "MediaQuery",
+        "MediaRecord",
+        "MediaStorePort",
         "MemoryAuditStoreOptions",
         "MemoryOutboxOptions",
         "MemoryQueueOptions",
         "MemorySessionStoreOptions",
         "MemoryStorageOptions",
+        "MemoryUserStoreOptions",
         "MigrateOptions",
         "MigrateResult",
         "Migration",
@@ -708,7 +731,11 @@
         "SessionStorePort",
         "SessionSummaryRecord",
         "StoragePort",
-        "StorageSetOptions"
+        "StorageSetOptions",
+        "UserInsert",
+        "UserRecord",
+        "UserRole",
+        "UserStorePort"
       ],
       "./feature": [
         "QueueWorkerFeatureDeps"
@@ -792,6 +819,7 @@
       ".": [
         "PostgresAuditStoreOptions",
         "PostgresIdempotencyOptions",
+        "PostgresMediaStoreOptions",
         "PostgresMigrationStoreOptions",
         "PostgresOutboxOptions",
         "PostgresQueryable",
@@ -799,7 +827,8 @@
         "PostgresQueueStats",
         "PostgresSessionStoreOptions",
         "PostgresStorageOptions",
-        "PostgresTransactionalPool"
+        "PostgresTransactionalPool",
+        "PostgresUserStoreOptions"
       ]
     },
     "@angarika/redis": {
@@ -846,12 +875,14 @@
         "DeadLetterPage",
         "SqliteAuditStoreOptions",
         "SqliteIdempotencyOptions",
+        "SqliteMediaStoreOptions",
         "SqliteMigrationStoreOptions",
         "SqliteOutboxOptions",
         "SqliteQueueOptions",
         "SqliteQueueStats",
         "SqliteSessionStoreOptions",
-        "SqliteStorageOptions"
+        "SqliteStorageOptions",
+        "SqliteUserStoreOptions"
       ]
     },
     "@angarika/testing": {
@@ -861,6 +892,7 @@
         "AuditContractOptions",
         "ClockLike",
         "CreateOptions",
+        "CredentialContractOptions",
         "DeadLetterEntryLike",
         "DeadLetterPageLike",
         "DeadLetterQueueHarness",
@@ -870,6 +902,7 @@
         "MailContractHarness",
         "MailMessageLike",
         "MailPortLike",
+        "MediaContractOptions",
         "MemoryMailOptions",
         "MigrationDriverLike",
         "MigrationRecordLike",
@@ -886,7 +919,8 @@
         "RateLimitContractOptions",
         "SessionContractOptions",
         "StorageContractOptions",
-        "UpgradeResult"
+        "UpgradeResult",
+        "UserContractOptions"
       ]
     },
     "@angarika/blocks": {
@@ -1123,18 +1157,18 @@
     "@angarika/auth": "3d98117361af50f75022c87978e409859ccb518f5f85e35fb2494eb74af0b3f6",
     "@angarika/client": "fb9fc3a2817b425fb333495cf6d3739b08af8f51d8905aae652fe342268b5423",
     "@angarika/core": "9f827e2ddbdca4361b279210f85d99a58001d964015e31bdc25a28befcb77e9e",
-    "@angarika/db": "1c176cc0c3d9c74025427c4517514c91cdace8c8c7cd9d968b62399b1e6c5280",
+    "@angarika/db": "555ad7b42587d4885825575241d74f4313da3cf143ced7dbe091014ea65b8d82",
     "@angarika/hub": "d5fa76548a5989ebeede847d305b5ea9f6b8b4c453623c0258f9c680af385da3",
     "@angarika/mail": "766426dfe4f402d7848eb4392d544b33983ac58ee06d31a3051d03197be3993f",
     "@angarika/mcp": "bc1e75e21503aa253f15cad39516429a0d511e9ef812f1ab9033a200eb3c8084",
     "@angarika/node": "fc4e4a9fc34653869c1dceefef23dadc0560f56a7054d380382fb099949d23c6",
     "@angarika/websocket": "d147cd489396d8c9071f2d07bb6a632b9b8619680af563872bc2ef11078f3bc5",
     "@angarika/openapi": "04c81affffc40f07719848acbcf4d10301200e6e2494ad10897df6cb06ee52d5",
-    "@angarika/postgres": "1c733dce493b1f0a7ef5342785128515452e8dd49cebfb9aa5c76f1e2210032c",
+    "@angarika/postgres": "7aad6ad74233852e2c1a557fd0367821d3981a17b424495a182252256347388f",
     "@angarika/redis": "9ac815862001259981092a736fc0e410df861a74e53303b361873aa28a7e10ef",
     "@angarika/settings": "89897dd45332db7539d341513a77c8643790293abf356ca88390fa24b186a826",
-    "@angarika/sqlite": "fbe400958f786763cafa8e51b772dc68d679f408b886b58355926344dded43d8",
-    "@angarika/testing": "e86edbab9939d96d3c500ce96f1f2b3c900da06ad7d9d1243923749dda3c21be",
+    "@angarika/sqlite": "171406b2b5da7663396d0c0bbe079f5e7ef1e101f8a3fbf8b937815b1c243625",
+    "@angarika/testing": "5492251570e8ccdd0d2a12604ac1737c5c6ec7907e6e6a0e88812477cfda3a26",
     "@angarika/blocks": "0736793f9c5428f295854380bdf79e7190a875523a5468f88e6802b7afec59f9",
     "@angarika/console": "ce647b47eb48ad8d16e0d90909f25a237b888f5ccd5fa7a14de9a9d52f861d9e",
     "@angarika/html": "726cda10cdde36c4099d139a7ec04d461c7a8c836f181baaaba48a6a2136e288",

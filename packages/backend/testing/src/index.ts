@@ -24,6 +24,12 @@ export {
 } from './idempotency-contract.js';
 export { describeSessionContract, type SessionContractOptions } from './session-contract.js';
 export { describeAuditContract, type AuditContractOptions } from './audit-contract.js';
+export { describeUserContract, type UserContractOptions } from './user-contract.js';
+export { describeMediaContract, type MediaContractOptions } from './media-contract.js';
+export {
+  describeCredentialContract,
+  type CredentialContractOptions,
+} from './credential-contract.js';
 export {
   describeDeadLetterQueueContract,
   describeQueuePortContract,
