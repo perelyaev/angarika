@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { describeIdempotencyContract } from '@angarika/testing';
 import { MemoryIdempotencyStore } from './idempotency.js';
+
+describeIdempotencyContract('MemoryIdempotencyStore', {
+  create: () => new MemoryIdempotencyStore(),
+});
 
 describe('MemoryIdempotencyStore', () => {
   it('стартует запись, сохраняет ответ и отдаёт replay для того же hash', async () => {

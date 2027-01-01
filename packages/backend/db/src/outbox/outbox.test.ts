@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { describeOutboxContract } from '@angarika/testing';
 import { MemoryOutbox } from './outbox.js';
+
+describeOutboxContract('MemoryOutbox', { create: () => new MemoryOutbox() });
 
 function clock(start = 1_000) {
   let value = start;

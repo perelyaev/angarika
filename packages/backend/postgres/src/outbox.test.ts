@@ -1,6 +1,14 @@
 import { PGlite } from '@electric-sql/pglite';
+import { describeOutboxContract } from '@angarika/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPostgresOutbox, type PostgresOutbox } from './outbox.js';
+
+describeOutboxContract('PostgresOutbox', {
+  create: async () => {
+    const db = new PGlite();
+    return createPostgresOutbox(db, { leaseMs: 100 });
+  },
+});
 
 const TABLE = 'outbox_contract';
 

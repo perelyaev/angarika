@@ -1,6 +1,19 @@
 import { DatabaseSync } from 'node:sqlite';
+import { describeOutboxContract } from '@angarika/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SqliteOutbox } from './outbox.js';
+
+let contractDb: DatabaseSync | undefined;
+describeOutboxContract('SqliteOutbox', {
+  create: () => {
+    contractDb = new DatabaseSync(':memory:');
+    return new SqliteOutbox({ db: contractDb, leaseMs: 100 });
+  },
+  cleanup: () => {
+    contractDb?.close();
+    contractDb = undefined;
+  },
+});
 
 function clock(start = 1_000) {
   let value = start;

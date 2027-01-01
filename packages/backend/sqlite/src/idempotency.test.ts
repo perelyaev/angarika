@@ -1,6 +1,19 @@
 import { DatabaseSync } from 'node:sqlite';
+import { describeIdempotencyContract } from '@angarika/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SqliteIdempotencyStore } from './idempotency.js';
+
+let contractDb: DatabaseSync | undefined;
+describeIdempotencyContract('SqliteIdempotencyStore', {
+  create: () => {
+    contractDb = new DatabaseSync(':memory:');
+    return new SqliteIdempotencyStore({ db: contractDb });
+  },
+  cleanup: () => {
+    contractDb?.close();
+    contractDb = undefined;
+  },
+});
 
 describe('SqliteIdempotencyStore', () => {
   let db: DatabaseSync;

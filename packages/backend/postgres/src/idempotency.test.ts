@@ -1,6 +1,14 @@
 import { PGlite } from '@electric-sql/pglite';
+import { describeIdempotencyContract } from '@angarika/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPostgresIdempotencyStore, type PostgresIdempotencyStore } from './idempotency.js';
+
+describeIdempotencyContract('PostgresIdempotencyStore', {
+  create: async () => {
+    const db = new PGlite();
+    return createPostgresIdempotencyStore(db);
+  },
+});
 
 const TABLE = 'idempotency_contract';
 

@@ -17,6 +17,11 @@ export {
 export { createMemoryMigrationStore, MemoryMigrationStore } from './memory-migration-store.js';
 export { describeStorageContract, type StorageContractOptions } from './storage-contract.js';
 export { describeRateLimitContract, type RateLimitContractOptions } from './rate-limit-contract.js';
+export { describeOutboxContract, type OutboxContractOptions } from './outbox-contract.js';
+export {
+  describeIdempotencyContract,
+  type IdempotencyContractOptions,
+} from './idempotency-contract.js';
 export {
   describeDeadLetterQueueContract,
   describeQueuePortContract,
