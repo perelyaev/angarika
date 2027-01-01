@@ -35,6 +35,8 @@ export interface ClientNavigationOptions {
   readonly prefetch?: boolean;
   /** Предзагружать ссылки, попавшие во viewport; по умолчанию нет. */
   readonly prefetchViewport?: boolean;
+  /** Сколько миллисекунд держать фрагмент в кеше; по умолчанию 30 секунд. */
+  readonly cacheTtlMs?: number;
   /** Использовать View Transitions, если браузер умеет; по умолчанию да. */
   readonly viewTransition?: boolean;
   /** Переводить фокус на заголовок/`main` после перехода; по умолчанию да. */
@@ -79,6 +81,8 @@ interface NavigationResult {
   readonly document: boolean;
   readonly client: { readonly modules: readonly ClientPlaceholder[] };
   readonly head: readonly HeadTag[];
+  /** Время попадания в кеш (ms epoch). */
+  readonly cachedAt: number;
 }
 
 interface HistoryState {
@@ -134,6 +138,7 @@ export function mountClientNavigation(
   const linkSelector = options.linkSelector ?? 'a[href]';
   const prefetchEnabled = options.prefetch !== false;
   const viewportPrefetchEnabled = options.prefetchViewport === true;
+  const cacheTtlMs = options.cacheTtlMs ?? 30_000;
   const viewTransitionEnabled = options.viewTransition !== false;
   const focusEnabled = options.focus !== false;
   const announceEnabled = options.announce !== false;
@@ -215,7 +220,10 @@ export function mountClientNavigation(
 
   async function load(url: string): Promise<NavigationResult> {
     const cached = cache.get(url);
-    if (cached !== undefined) return cached;
+    if (cached !== undefined) {
+      if (Date.now() - cached.cachedAt <= cacheTtlMs) return cached;
+      cache.delete(url);
+    }
 
     const pending = inFlight.get(url);
     if (pending !== undefined) return pending;
@@ -251,6 +259,7 @@ export function mountClientNavigation(
         document: Boolean(data.document),
         client: readClient(data.client),
         head: readHead(data.head),
+        cachedAt: Date.now(),
       };
       cache.set(url, result);
       if (cache.size > CACHE_LIMIT) {

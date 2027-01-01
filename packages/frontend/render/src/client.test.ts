@@ -399,6 +399,28 @@ describe('клиентская навигация', () => {
     }
   });
 
+  it('cacheTtlMs: 0 не переиспользует кеш фрагмента', async () => {
+    const fetchMock = vi.spyOn(window, 'fetch').mockResolvedValue(
+      jsonResponse({
+        ok: true,
+        data: { pathname: '/ttl', html: '<main>ttl</main>', title: 'T', document: false },
+      }),
+    );
+
+    const navigation = mountClientNavigation({
+      viewTransition: false,
+      focus: false,
+      cacheTtlMs: 0,
+    });
+    try {
+      await navigation.navigate('/ttl');
+      await navigation.navigate('/ttl');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      navigation.destroy();
+    }
+  });
+
   it('скроллит к hash-цели после перехода', async () => {
     const scrollIntoView = vi.fn();
     HTMLElement.prototype.scrollIntoView = scrollIntoView;
