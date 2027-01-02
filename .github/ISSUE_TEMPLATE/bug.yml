@@ -1,0 +1,62 @@
+name: Bug report
+description: Something in Angarika does not work as documented
+labels: ['bug', 'needs triage']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо за отчёт. Пожалуйста, сначала проверьте, что проблема не в
+        вашем коде: `npx angarika doctor` и [документация](https://angarika.ru/docs).
+
+  - type: input
+    id: package
+    attributes:
+      label: Пакет и версия
+      description: Например `@angarika/core@3.36.0` или `@angarika/render@4.26.4`
+      placeholder: '@angarika/core@3.36.0'
+    validations:
+      required: true
+
+  - type: input
+    id: node
+    attributes:
+      label: Node.js и ОС
+      placeholder: 'Node 24.23.0, Windows 11'
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Что ожидалось
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Что произошло
+      description: Полный текст ошибки и стек, если есть
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Минимальное воспроизведение
+      description: |
+        Самый маленький проект или фрагмент кода, который воспроизводит
+        проблему. Без него отчёт трудно проверить.
+      render: ts
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Проверки
+      options:
+        - label: Я проверил(а) актуальную документацию и `angarika doctor`
+          required: true
+        - label: В отчёте нет секретов, токенов и персональных данных
+          required: true

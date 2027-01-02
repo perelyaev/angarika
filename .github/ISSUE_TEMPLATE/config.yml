@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Документация
+    url: https://angarika.ru/docs
+    about: Руководства, справочник API и миграционные гиды
+  - name: Вопросы и обсуждения
+    url: https://github.com/perelyaev/angarika/discussions
+    about: Как сделать что-то, идеи, показ проектов
+  - name: Уязвимость в безопасности
+    url: https://github.com/perelyaev/angarika/security/policy
+    about: Не открывайте публичный issue — см. SECURITY.md

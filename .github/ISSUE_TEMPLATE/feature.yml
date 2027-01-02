@@ -1,0 +1,57 @@
+name: Feature request
+description: Suggest a capability or a change in behaviour
+labels: ['enhancement', 'needs triage']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Перед предложением прочитайте [что Angarika делает и чего не
+        делает](https://angarika.ru/docs/what-is) и
+        [CONTRIBUTING](../blob/main/CONTRIBUTING.md): PR без обсуждения
+        рамки не рассматривается.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Какую задачу вы решаете
+      description: Опишите проблему, а не готовое решение — так проще найти общий путь.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Предлагаемое решение
+      description: API, поведение, пример использования
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Что уже пробовали
+      description: Другие пакеты, обходные пути, почему не подошли
+
+  - type: dropdown
+    id: layer
+    attributes:
+      label: Слой
+      description: Куда, по-вашему, относится изменение
+      options:
+        - Ядро (контракты, IR, порты)
+        - Адаптер (SQLite/PostgreSQL/Redis/Prisma)
+        - Рендер, страницы, SSR
+        - Админка и консоль
+        - CLI и стартер
+        - Документация
+        - Не знаю
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Проверки
+      options:
+        - label: Я искал(а) похожие issue и обсуждения
+          required: true

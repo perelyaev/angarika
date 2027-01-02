@@ -1,0 +1,35 @@
+# Владельцы путей. GitHub запрашивает ревью у этих владельцев автоматически.
+#
+# Проект пока ведёт один мейнтейнер; файл фиксирует границы, чтобы ревью
+# запрашивалось у того, кто отвечает за слой, когда владельцев станет больше.
+
+# Всё — по умолчанию мейнтейнеру.
+* @perelyaev
+
+# Ядро и контракты: публичный API заморожен, изменения требуют особого ревью.
+/packages/backend/core/ @perelyaev
+/packages/backend/db/ @perelyaev
+
+# Адаптеры данных: схема и миграции должны совпадать между адаптерами.
+/packages/backend/sqlite/ @perelyaev
+/packages/backend/postgres/ @perelyaev
+/packages/backend/redis/ @perelyaev
+
+# Безопасность и админка: сессии, аудит, MFA, CSRF.
+/packages/backend/admin/ @perelyaev
+/packages/frontend/console/ @perelyaev
+/SECURITY.md @perelyaev
+
+# Рендер и SSR.
+/packages/frontend/render/ @perelyaev
+/packages/tools/approuter/ @perelyaev
+
+# Релизная инфраструктура: версии и публикация не правятся руками.
+/scripts/release.mjs @perelyaev
+/scripts/publish-packages.mjs @perelyaev
+/.github/workflows/ @perelyaev
+/.changeset/ @perelyaev
+
+# Документация и примеры — часть публичного контракта.
+/docs/ @perelyaev
+/examples/ @perelyaev
