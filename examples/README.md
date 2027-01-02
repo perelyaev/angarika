@@ -9,6 +9,8 @@ instructions.
   outbox and a transaction boundary for "command + message".
 - [`prisma-admin/`](./prisma-admin/README.md) — Prisma + admin on PostgreSQL:
   sessions, audit and users in the database, `tx` in the unit-of-work context.
+- [`agent/`](./agent/README.md) — one app, two interfaces: HTTP and MCP tools
+  generated from the same routes.
 
 The examples use the published `@angarika/*` packages and do not require the
 monorepo build. `hello-api` and `postgres` run with nothing but Node;

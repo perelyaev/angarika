@@ -100,6 +100,34 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  examples/agent:
+    dependencies:
+      '@angarika/core':
+        specifier: ^3.36.0
+        version: 3.36.0
+      '@angarika/db':
+        specifier: ^3.36.0
+        version: 3.36.0(@angarika/core@3.36.0)
+      '@angarika/mcp':
+        specifier: ^3.34.0
+        version: 3.34.0(@angarika/core@3.36.0)
+      '@angarika/node':
+        specifier: ^3.34.0
+        version: 3.34.0(@angarika/core@3.36.0)
+      zod:
+        specifier: ^4.1.0
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      tsx:
+        specifier: ^4.23.18
+        version: 4.23.18
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   examples/hello-api:
     dependencies:
       '@angarika/core':
@@ -837,6 +865,12 @@ packages:
     peerDependenciesMeta:
       '@angarika/core':
         optional: true
+
+  '@angarika/mcp@3.34.0':
+    resolution: {integrity: sha512-bQgXs7SYzt8JCY5ligEf6OwJTLiI+5azS0Ar72iyZ6J1KCU3DUOHMkY7bkLfoLIa3MCDZp1qN74c6ztMr041aw==}
+    engines: {node: '>=24'}
+    peerDependencies:
+      '@angarika/core': ^3.34.0
 
   '@angarika/node@3.34.0':
     resolution: {integrity: sha512-f/RN22f9beal88Cto3uxY/fd96ZAo6sI0DVbj43QjrNC5pMKDxt4xIY8Iwb54DrHNlnOt+4cUoIX/xLNDzWrhg==}
@@ -4242,6 +4276,10 @@ snapshots:
 
   '@angarika/db@3.36.0(@angarika/core@3.36.0)':
     optionalDependencies:
+      '@angarika/core': 3.36.0
+
+  '@angarika/mcp@3.34.0(@angarika/core@3.36.0)':
+    dependencies:
       '@angarika/core': 3.36.0
 
   '@angarika/node@3.34.0(@angarika/core@3.36.0)':

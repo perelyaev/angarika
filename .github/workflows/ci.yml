@@ -104,3 +104,4 @@ jobs:
           pnpm --filter angarika-example-hello-api typecheck
           pnpm --filter angarika-example-postgres typecheck
           pnpm --filter angarika-example-prisma-admin typecheck
+          pnpm --filter angarika-example-agent typecheck

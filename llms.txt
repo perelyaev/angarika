@@ -93,6 +93,7 @@
 
 ## Examples
 
+- [Agent example](https://github.com/perelyaev/angarika/blob/main/examples/agent/README.md): One application, two interfaces: HTTP for people and MCP for agents. Routes are described once; `@angarika/mcp` turns them into tools, so nothing is duplicated by hand.
 - [Hello API](https://github.com/perelyaev/angarika/blob/main/examples/hello-api/README.md): Minimal HTTP API on Angarika with two routes and graceful shutdown.
 - [PostgreSQL example](https://github.com/perelyaev/angarika/blob/main/examples/postgres/README.md): Angarika with a real PostgreSQL: `StoragePort` with TTL, an outbox, and a transaction boundary that keeps "command + message" atomic.
 - [Prisma + admin example](https://github.com/perelyaev/angarika/blob/main/examples/prisma-admin/README.md): Angarika with Prisma on PostgreSQL: the admin stores sessions, audit, users and MFA in PostgreSQL through ports, and a domain command commits together with its outbox message in one Prisma transaction.

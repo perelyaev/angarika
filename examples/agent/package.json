@@ -1,0 +1,24 @@
+{
+  "name": "angarika-example-agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/server.ts",
+    "start": "tsx src/mcp.ts",
+    "mcp": "tsx src/mcp.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@angarika/core": "^3.36.0",
+    "@angarika/db": "^3.36.0",
+    "@angarika/mcp": "^3.34.0",
+    "@angarika/node": "^3.34.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.18",
+    "typescript": "^5.9.3"
+  }
+}
