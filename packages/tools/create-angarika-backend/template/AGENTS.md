@@ -36,9 +36,28 @@ app.get('/users/:id', {
 ```ts
 app.post('/users', {
   body: createUserSchema,
-  handler: (ctx) => ({ created: ctx.input.body }),
+  handler: (ctx) => ({ created: ctx.body }),
 });
 ```
+
+После валидации `ctx.body` типизирован по схеме, `ctx.input.query` и
+`ctx.input.headers` — по схемам `query`/`headers`. Валидация выполняется после
+middleware и до обработчика: при ошибке хендлер не вызывается, клиент получает
+`400` с `issues` и `requestId`.
+
+## Артефакты из одного IR
+
+Маршруты — единственный источник правды. Из них генерируются OpenAPI,
+типизированный клиент и MCP-инструменты; руками эти файлы не правятся:
+
+```bash
+npx angarika generate:openapi   # openapi.json
+npx angarika generate:client    # src/generated/client: client.ts, types.ts, errors.ts
+npx angarika generate:mcp       # mcp-tools.json — MCP-инструменты из тех же роутов
+```
+
+Конвертер схем в JSON Schema — `z.toJSONSchema` для zod; другой валидатор
+подключается через `generators.toJsonSchema` в `angarika.config.ts`.
 
 Guards подключаются на маршрут; auth-порт передаётся в `createApp`.
 

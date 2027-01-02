@@ -77,6 +77,10 @@ serve(app, { publicOrigin: 'https://api.example.com' });
 // ctx.request.url → https://api.example.com/me
 ```
 
+`ctx.query` is the raw `URLSearchParams`. When a route declares a `query`
+schema, read the validated object from `ctx.input.query` (and `body` from
+`ctx.body`, `headers` from `ctx.input.headers`).
+
 ## Storage
 
 `StoragePort` is async and JSON-based; swap memory for SQLite without changing
