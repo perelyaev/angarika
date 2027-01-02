@@ -76,7 +76,7 @@ const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: '
 
 // Dossier — единственные docs-файлы в bundle: без них ссылка в шапке ведёт
 // в пустоту для внешнего ревьюера.
-const dossierFiles = execFileSync('git', ['ls-files', 'docs/reviews'], {
+const dossierFiles = execFileSync('git', ['ls-files', 'internal-docs/reviews'], {
   cwd: ROOT,
   encoding: 'utf8',
 })
@@ -93,13 +93,13 @@ const header = `# Angarika ${VERSION} — полный исходный текс
 
 Собрано из репозитория Angarika. Релиз \`v${VERSION}\` — коммит \`${TAG_COMMIT.slice(0, 7)}\`;
 рабочее дерево на момент сборки — \`${HEAD}\`.
-Включены tracked-файлы кода и конфигов плюс \`docs/reviews/external-review-3.19.md\`;
+Включены tracked-файлы кода и конфигов плюс \`internal-docs/reviews/external-review-3.19.md\`;
 исключены остальные \`docs/\`, \`node_modules\`, \`dist\`, lockfile и сгенерированные копии.
 
 Файлов: ${String(files.length)}. Строк: ${String(totalLines)}.
 
 Этот файл — материал для внешнего ревью, не документация. Обзор, риски и
-вопросы ревьюеру: \`docs/reviews/external-review-3.19.md\`.
+вопросы ревьюеру: \`internal-docs/reviews/external-review-3.19.md\`.
 
 ## Как читать
 

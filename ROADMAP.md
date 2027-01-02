@@ -27,10 +27,10 @@
 [docs/design/ecosystem.md](docs/design/ecosystem.md).
 
 Площадки для блога и продвижения:
-[docs/marketing/blog-channels.md](docs/marketing/blog-channels.md).
+[internal-docs/marketing/blog-channels.md](internal-docs/marketing/blog-channels.md).
 
 Календарь запуска:
-[docs/marketing/launch-timing.md](docs/marketing/launch-timing.md).
+[internal-docs/marketing/launch-timing.md](internal-docs/marketing/launch-timing.md).
 
 ## 1. Принципы — правила гейтов, не пожелания
 

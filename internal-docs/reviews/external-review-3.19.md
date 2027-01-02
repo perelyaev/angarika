@@ -75,7 +75,7 @@ Key invariants:
 - Adapters depend on contracts, not on each other; `check:layers` parses
   `dist` imports and rejects forbidden directions.
 - `RouteInfo` is the single route model; file conventions are build-time
-  projections (see [route-model.md](../design/route-model.md)).
+  projections (see [route-model.md](../../docs/design/route-model.md)).
 - Feature lifecycle is `start → health → stop`; queue-worker exposes health
   and dead-letter degradation through `app.health()`.
 
@@ -294,13 +294,13 @@ Tools (2): `cli`, `create-angarika`.
 ## 12. Appendix: documentation map
 
 - [README](../../README.md) — entry point and package table.
-- [api-reference.md](../api-reference.md) — public entry points.
-- [adapter-matrix.md](../adapter-matrix.md) — adapter guarantees.
-- [design/composable-architecture.md](../design/composable-architecture.md) —
+- [api-reference.md](../../docs/api-reference.md) — public entry points.
+- [adapter-matrix.md](../../docs/adapter-matrix.md) — adapter guarantees.
+- [design/composable-architecture.md](../../docs/design/composable-architecture.md) —
   boundaries and replacement proof.
-- [design/framework-finish.md](../design/framework-finish.md) — 1.x finish
+- [design/framework-finish.md](../../docs/design/framework-finish.md) — 1.x finish
   criteria.
-- [design/route-model.md](../design/route-model.md) — canonical route model.
-- [adr-routing.md](../adr-routing.md) — R1–R5 decisions.
-- [page-render.md](../page-render.md) — handler, SSG, layouts, islands limits.
-- [release-review.md](../release-review.md) — release gates.
+- [design/route-model.md](../../docs/design/route-model.md) — canonical route model.
+- [adr-routing.md](../../docs/adr-routing.md) — R1–R5 decisions.
+- [page-render.md](../../docs/page-render.md) — handler, SSG, layouts, islands limits.
+- [release-review.md](../../docs/release-review.md) — release gates.
