@@ -39,6 +39,11 @@ export default tseslint.config(
       // Интеграционный сценарий Prisma — Node ESM вне tsconfig пакета
       // (импортирует сгенерированный клиент, которого нет до prisma:generate).
       'packages/backend/postgres/test/**',
+      // Пример prisma-admin импортирует сгенерированный клиент: до
+      // `pnpm prisma:generate` типов нет, и type-aware линт падает на
+      // unresolved типах. Типы проверяет отдельный шаг CI после генерации.
+      'examples/prisma-admin/src/generated/**',
+      'examples/prisma-admin/src/server.ts',
     ],
   },
   js.configs.recommended,
