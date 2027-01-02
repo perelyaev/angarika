@@ -75,7 +75,13 @@ export default tseslint.config(
   {
     // Демо, сайт и docs-site — приложения-витрины: console.log в server.ts —
     // штатный вывод.
-    files: ['demo/**/*.ts', 'site/**/*.ts', 'docs-site/**/*.ts', 'docs-site/**/*.tsx'],
+    files: [
+      'demo/**/*.ts',
+      'site/**/*.ts',
+      'docs-site/**/*.ts',
+      'docs-site/**/*.tsx',
+      'examples/**/*.ts',
+    ],
     rules: {
       'no-console': 'off',
     },

@@ -9,7 +9,7 @@ app.get('/hello/:name', (ctx) => ({ hello: ctx.params.name }));
 const port = Number(process.env.PORT ?? 3000);
 const server = serve(app, { port });
 await server.ready();
-console.log(`Hello API is ready at http://localhost:${port}`);
+console.log(`Hello API is ready at http://localhost:${String(port)}`);
 
 const stop = async (): Promise<void> => {
   const result = await server.shutdown();

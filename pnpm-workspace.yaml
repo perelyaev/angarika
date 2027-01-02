@@ -1,6 +1,7 @@
 packages:
   - 'packages/*/*'
   - 'bench'
+  - 'examples/*'
 
 allowBuilds:
   esbuild: true

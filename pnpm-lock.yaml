@@ -100,6 +100,25 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  examples/hello-api:
+    dependencies:
+      '@angarika/core':
+        specifier: ^3.36.0
+        version: 3.36.0
+      '@angarika/node':
+        specifier: ^3.34.0
+        version: 3.34.0(@angarika/core@3.36.0)
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.5
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   packages/backend/admin:
     devDependencies:
       '@angarika/core':
@@ -686,6 +705,15 @@ importers:
         version: 3.2.7(@types/node@26.6.12)(jsdom@31.3.0)(supports-color@8.1.1)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)
 
 packages:
+
+  '@angarika/core@3.36.0':
+    resolution: {integrity: sha512-UrCB3LWYXgZGf7nE4O1RXdsc3E8qfEzixRq0W2G4+0MhgwC9UoDrJd5ZV33cUuGLyOlgPxuzd1bKMwY+Ukz2iA==}
+
+  '@angarika/node@3.34.0':
+    resolution: {integrity: sha512-f/RN22f9beal88Cto3uxY/fd96ZAo6sI0DVbj43QjrNC5pMKDxt4xIY8Iwb54DrHNlnOt+4cUoIX/xLNDzWrhg==}
+    engines: {node: '>=24'}
+    peerDependencies:
+      '@angarika/core': ^3.34.0
 
   '@assemblyscript/loader@0.19.23':
     resolution: {integrity: sha512-ulkCYfFbYj01ie1MDOyxv2F6SpRN1TOj7fQxbP07D6HmeR+gr2JLSmINKjga2emB+b1L2KGrFKBTc+e00p54nw==}
@@ -1700,6 +1728,9 @@ packages:
 
   '@types/json-schema@7.0.15':
     resolution: {integrity: sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==}
+
+  '@types/node@24.19.5':
+    resolution: {integrity: sha512-ec/rFZqAUZi/EC7ULlCz+5PA1LhVyJRuKosNWxIwxqmTBl2s3HrNfHePxJboPKzzjPl4POoSp1b0bSyrjz2sRQ==}
 
   '@types/node@26.6.12':
     resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
@@ -3324,6 +3355,9 @@ packages:
   underscore@1.13.9:
     resolution: {integrity: sha512-y2RkMDBH2wfhXRMqposfjiR3ne+4MgNPEjyDYMjIdKwUv3WAjC9GrX+XMcKdZyI/GIGeXxHs530FHjERpQfuRA==}
 
+  undici-types@7.24.6:
+    resolution: {integrity: sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg==}
+
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
@@ -3519,6 +3553,12 @@ packages:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
 snapshots:
+
+  '@angarika/core@3.36.0': {}
+
+  '@angarika/node@3.34.0(@angarika/core@3.36.0)':
+    dependencies:
+      '@angarika/core': 3.36.0
 
   '@assemblyscript/loader@0.19.23': {}
 
@@ -4494,6 +4534,10 @@ snapshots:
   '@types/jsesc@3.0.3': {}
 
   '@types/json-schema@7.0.15': {}
+
+  '@types/node@24.19.5':
+    dependencies:
+      undici-types: 7.24.6
 
   '@types/node@26.6.12':
     dependencies:
@@ -6203,6 +6247,8 @@ snapshots:
   typescript@5.9.3: {}
 
   underscore@1.13.9: {}
+
+  undici-types@7.24.6: {}
 
   undici-types@8.9.0: {}
 
