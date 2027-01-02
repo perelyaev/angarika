@@ -25,7 +25,7 @@
     "check:links": "node scripts/check-links.mjs",
     "check:llms": "node scripts/llms-txt.mjs --check",
     "check:tarballs": "node scripts/smoke-tarballs.mjs",
-    "verify": "pnpm build && pnpm check:packages && pnpm check:naming && pnpm check:layers && pnpm check:public-api && pnpm check:api-reference && pnpm check:generators && pnpm check:links && pnpm check:llms && pnpm check:private-leaks && pnpm check:tarballs && pnpm check:node-sqlite && pnpm format:check && pnpm lint && pnpm typecheck && pnpm -r --workspace-concurrency=1 test",
+    "verify": "pnpm build && pnpm check:packages && pnpm check:naming && pnpm check:layers && pnpm check:public-api && pnpm check:api-reference && pnpm check:generators && pnpm check:links && pnpm check:docs-drift && pnpm check:llms && pnpm check:private-leaks && pnpm check:tarballs && pnpm check:node-sqlite && pnpm format:check && pnpm lint && pnpm typecheck && pnpm -r --workspace-concurrency=1 test",
     "check:node-sqlite": "node scripts/check-node-sqlite.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -39,7 +39,8 @@
     "review:ai": "node scripts/release-ai-prompt.mjs",
     "llms": "node scripts/llms-txt.mjs",
     "scaffold": "node scripts/scaffold.mjs",
-    "check:private-leaks": "node scripts/check-private-leaks.mjs"
+    "check:private-leaks": "node scripts/check-private-leaks.mjs",
+    "check:docs-drift": "node scripts/check-docs-drift.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^3.2.0",
