@@ -5,7 +5,7 @@ import type { PostgresQueryable } from './storage.js';
 export const MIGRATIONS_TABLE = '_angarika_migrations';
 const TABLE_NAME = /^[a-z_][a-z0-9_]{0,62}$/u;
 
-interface PostgresClient extends PostgresQueryable {
+export interface PostgresClient extends PostgresQueryable {
   /** `pg.PoolClient.release(err)` уничтожает соединение при ошибке. */
   release?: (error?: Error) => void;
 }

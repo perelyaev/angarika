@@ -207,6 +207,8 @@
         "createPrismaIdempotencyStore",
         "createPrismaOutbox",
         "createPrismaUnitOfWork",
+        "postgresIdempotencyOnClient",
+        "postgresOutboxOnClient",
         "prismaIdempotencyInTransaction",
         "prismaOutboxInTransaction"
       ]
@@ -860,6 +862,7 @@
       ".": [
         "PostgresAdminStorageOptions",
         "PostgresAuditStoreOptions",
+        "PostgresClient",
         "PostgresIdempotencyOptions",
         "PostgresMediaStoreOptions",
         "PostgresMigrationStoreOptions",
@@ -1218,7 +1221,7 @@
     "@angarika/node": "fc4e4a9fc34653869c1dceefef23dadc0560f56a7054d380382fb099949d23c6",
     "@angarika/websocket": "d147cd489396d8c9071f2d07bb6a632b9b8619680af563872bc2ef11078f3bc5",
     "@angarika/openapi": "04c81affffc40f07719848acbcf4d10301200e6e2494ad10897df6cb06ee52d5",
-    "@angarika/postgres": "108f83cd59f6bf913f2caede0f4fcaa79fc1c4838d2295ffa2e91e1534afcd8f",
+    "@angarika/postgres": "4df1c5b3cc443debfdaf5134151f13c52b906f9f6ac899727daf353b1d76293f",
     "@angarika/redis": "9ac815862001259981092a736fc0e410df861a74e53303b361873aa28a7e10ef",
     "@angarika/settings": "89897dd45332db7539d341513a77c8643790293abf356ca88390fa24b186a826",
     "@angarika/sqlite": "11fe9675c0c387d012fe5581bda47000f99b300ae87eaea2bb28efb53f10a54a",

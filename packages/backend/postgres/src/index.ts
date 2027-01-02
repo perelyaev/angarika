@@ -8,6 +8,7 @@ export {
   MIGRATIONS_TABLE,
   PostgresMigrationStore,
   createPostgresMigrationStore,
+  type PostgresClient,
   type PostgresMigrationStoreOptions,
   type PostgresTransactionalPool,
 } from './migration-store.js';
@@ -19,10 +20,16 @@ export {
   type PostgresQueueOptions,
   type PostgresQueueStats,
 } from './queue.js';
-export { PostgresOutbox, createPostgresOutbox, type PostgresOutboxOptions } from './outbox.js';
+export {
+  PostgresOutbox,
+  createPostgresOutbox,
+  postgresOutboxOnClient,
+  type PostgresOutboxOptions,
+} from './outbox.js';
 export {
   PostgresIdempotencyStore,
   createPostgresIdempotencyStore,
+  postgresIdempotencyOnClient,
   type PostgresIdempotencyOptions,
 } from './idempotency.js';
 export {

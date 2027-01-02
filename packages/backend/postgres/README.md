@@ -5,7 +5,7 @@ PostgreSQL-адаптеры Angarika: `StoragePort`, `MigrationStore` и оче�
 принимает любой пул со структурным `query(text, values)` — `pg.Pool`,
 `PGlite`, обёртка над существующим клиентом.
 
-```ts
+`````ts
 import pg from 'pg';
 import { createPostgresStorage } from '@angarika/postgres';
 
@@ -18,7 +18,7 @@ await storage.get('session:1'); // { userId: 'u1' }
 
 Журнал миграций:
 
-```ts
+````ts
 import { MigrationRunner } from '@angarika/db';
 import { createPostgresMigrationStore } from '@angarika/postgres';
 
@@ -35,7 +35,7 @@ await runner.migrate();
 
 Очередь:
 
-```ts
+````ts
 import { createPostgresQueue } from '@angarika/postgres';
 
 const queue = createPostgresQueue(pool, { visibilityTimeoutMs: 30_000 });
@@ -65,7 +65,7 @@ PostgreSQL-адаптерами, оба набора могут работать
 Поддерживаются Prisma 7 и 8: адаптер принимает структурный
 `PrismaClientLike` (`$transaction`), а не конкретную версию клиента.
 
-```ts
+````ts
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from './generated/prisma/client.js';
 import {
@@ -109,6 +109,26 @@ await unitOfWork.run(async ({ tx, outbox, idempotency }) => {
 (нужен `DATABASE_URL` и `pnpm prisma:generate`); в CI он идёт отдельным job
 с сервисом `postgres`.
 
+## UnitOfWork
+
+```ts
+import pg from 'pg';
+import { createPostgresUnitOfWork } from '@angarika/postgres';
+
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const unitOfWork = createPostgresUnitOfWork({ pool });
+
+await unitOfWork.run(async ({ outbox, idempotency }) => {
+  await idempotency.begin({ scope: 'order', key, requestHash, expiresAt });
+  await outbox.enqueue({ topic: 'order.created', payload: { id } });
+});
+```
+
+На `pg.Pool` транзакция берёт выделенное соединение и отпускает его в конце:
+иначе `BEGIN`/`COMMIT` уходят на разные соединения и откат не убирает
+outbox-сообщение. Outbox и idempotency внутри `run` создаются на соединении
+транзакции автоматически.
+
 ## Гарантии
 
 - значения — JSON round-trip (как у `@angarika/sqlite`): `Date` станет строкой,
@@ -124,6 +144,11 @@ await unitOfWork.run(async ({ tx, outbox, idempotency }) => {
 
 ## Ограничения
 
-- пул принадлежит приложению: пакет не закрывает его. Транзакцией управляет
-  только `PostgresMigrationStore.transaction()`; очередь и журнал миграций
-  используют соединения пула.
+- пул принадлежит приложению: пакет не закрывает его. Транзакциями управляют
+  `PostgresMigrationStore.transaction()` и `PostgresUnitOfWork.run()`; очередь
+  и журнал миграций используют соединения пула.
+- `pool.query(...)` внутри `run` берёт **другое** соединение и в транзакцию не
+  попадает. Прикладные записи в транзакции — через Prisma-путь (`tx` в
+  контексте) или до/после `run`.
+
+`````

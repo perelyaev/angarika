@@ -162,6 +162,21 @@ export async function createPostgresOutbox(
   return outbox;
 }
 
+/**
+ * Outbox, привязанный к конкретному соединению.
+ *
+ * `PostgresUnitOfWork` обязан передавать `work` именно такой outbox: обычный
+ * `PostgresOutbox` держит пул и на каждый запрос берёт новое соединение, а
+ * значит его записи уходят вне открытой транзакции и не откатываются вместе
+ * с ней. Схема таблицы та же, `init` не нужен — таблицу создаёт пул-версия.
+ */
+export function postgresOutboxOnClient(
+  client: PostgresQueryable,
+  options: PostgresOutboxOptions = {},
+): PostgresOutbox {
+  return new PostgresOutbox(client, options);
+}
+
 function rowToMessage(row: Record<string, unknown>): OutboxMessage {
   return {
     id: String(row.id),

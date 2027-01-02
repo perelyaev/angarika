@@ -143,6 +143,42 @@ await unitOfWork.run(async ({ tx, outbox, idempotency }) => {
 Воркер использует `createPrismaOutbox`/`createPrismaIdempotencyStore` вне
 транзакции: он забирает сообщения отдельными короткими транзакциями.
 
+## UnitOfWork
+
+`PostgresUnitOfWork` даёт транзакционную границу «команда + outbox +
+idempotency» без ORM:
+
+```ts
+import pg from 'pg';
+import { createPostgresUnitOfWork } from '@angarika/postgres';
+
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const unitOfWork = createPostgresUnitOfWork({ pool });
+
+await unitOfWork.run(async ({ outbox, idempotency }) => {
+  await idempotency.begin({ scope: 'order', key, requestHash, expiresAt });
+  await pool.query('INSERT INTO orders (id) VALUES ($1)', [id]); // в той же транзакции?
+  await outbox.enqueue({ topic: 'order.created', payload: { id } });
+});
+```
+
+Две вещи, которые легко сделать неправильно:
+
+1. **Соединение.** Если пул умеет `connect()` (`pg.Pool`), транзакция берёт
+   выделенное соединение и отпускает его в конце. Без этого `BEGIN`/`COMMIT`
+   уходят на разные соединения пула, и откат не убирает outbox-сообщение.
+   PGlite — одна сессия, `connect` не нужен.
+2. **Свои запросы.** `pool.query(...)` внутри `run` берёт **другое**
+   соединение и в транзакцию не попадает. Для собственных команд нужен
+   клиент транзакции — сейчас он доступен только через
+   `postgresOutboxOnClient`/`postgresIdempotencyOnClient`, то есть для
+   прикладных запросов используйте Prisma-путь (`tx` в контексте) или
+   выполняйте их до/после `run`.
+
+Outbox и idempotency внутри `run` создаются на соединении транзакции
+автоматически; опции `{ outbox: { table }, idempotency: { table } }` задают
+имена таблиц. Схема создаётся лениво при первом `run` (или явным `init()`).
+
 ## Тесты
 
 Контракты `describeStorageContract`, `describeMigrationStoreContract`,

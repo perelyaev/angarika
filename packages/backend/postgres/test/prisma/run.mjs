@@ -10,11 +10,15 @@
  */
 import { randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
+import pg from 'pg';
 import { PrismaClient } from '../../src/generated/prisma/client.js';
 import {
   createPrismaIdempotencyStore,
   createPrismaOutbox,
   createPrismaUnitOfWork,
+  createPostgresIdempotencyStore,
+  createPostgresOutbox,
+  createPostgresUnitOfWork,
   prismaIdempotencyInTransaction,
   prismaOutboxInTransaction,
 } from '../../src/index.js';
@@ -149,6 +153,64 @@ async function main() {
     deadList.some((item) => item.id === dead.id),
     JSON.stringify(deadList),
   );
+
+  // 7. PostgresUnitOfWork на настоящем pg.Pool: транзакция обязана идти на
+  // одном соединении. Если BEGIN/COMMIT разъезжаются по соединениям пула,
+  // откат не убирает outbox-сообщение — проверяем именно это.
+  const pool = new pg.Pool({ connectionString: url, max: 4 });
+  const poolOutboxTable = `t_pool_outbox_${suffix}`;
+  const poolIdemTable = `t_pool_idem_${suffix}`;
+  try {
+    const poolOutbox = await createPostgresOutbox(pool, { table: poolOutboxTable });
+    const poolIdempotency = await createPostgresIdempotencyStore(pool, { table: poolIdemTable });
+    const poolUnitOfWork = createPostgresUnitOfWork({
+      pool,
+      outbox: { table: poolOutboxTable },
+      idempotency: { table: poolIdemTable },
+    });
+
+    await poolUnitOfWork.run(async ({ outbox: tx }) => {
+      await tx.enqueue({ topic: 'pool.commit', payload: {} });
+    });
+    const afterPoolCommit = await poolOutbox.stats();
+    check(
+      'pg.Pool: commit сохраняет сообщение',
+      afterPoolCommit.pending === 1,
+      JSON.stringify(afterPoolCommit),
+    );
+
+    let poolThrew = false;
+    try {
+      await poolUnitOfWork.run(async ({ outbox: tx }) => {
+        await tx.enqueue({ topic: 'pool.rollback', payload: {} });
+        throw new Error('boom');
+      });
+    } catch {
+      poolThrew = true;
+    }
+    check('pg.Pool: ошибка проброшена', poolThrew);
+    const afterPoolRollback = await poolOutbox.stats();
+    check(
+      'pg.Pool: откат не оставляет сообщение',
+      afterPoolRollback.pending === 1,
+      JSON.stringify(afterPoolRollback),
+    );
+
+    // Соединение вернулось в пул рабочим: следующая транзакция проходит.
+    await poolUnitOfWork.run(async ({ outbox: tx }) => {
+      await tx.enqueue({ topic: 'pool.after', payload: {} });
+    });
+    const afterPoolRecovery = await poolOutbox.stats();
+    check(
+      'pg.Pool: пул рабочих соединений',
+      afterPoolRecovery.pending === 2,
+      JSON.stringify(afterPoolRecovery),
+    );
+  } finally {
+    await pool.query(`DROP TABLE IF EXISTS ${poolOutboxTable}`);
+    await pool.query(`DROP TABLE IF EXISTS ${poolIdemTable}`);
+    await pool.end();
+  }
 
   await prisma.$executeRawUnsafe(`DROP TABLE IF EXISTS ${notesTable}`);
   await prisma.$executeRawUnsafe(`DROP TABLE IF EXISTS ${outboxTable}`);

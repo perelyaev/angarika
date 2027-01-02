@@ -153,3 +153,16 @@ export async function createPostgresIdempotencyStore(
   await store.init();
   return store;
 }
+
+/**
+ * Idempotency-хранилище, привязанное к конкретному соединению.
+ *
+ * Как и `postgresOutboxOnClient`: без привязки к соединению транзакции записи
+ * уходят в пул и не откатываются вместе с командой.
+ */
+export function postgresIdempotencyOnClient(
+  client: PostgresQueryable,
+  options: PostgresIdempotencyOptions = {},
+): PostgresIdempotencyStore {
+  return new PostgresIdempotencyStore(client, options);
+}

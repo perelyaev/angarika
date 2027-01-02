@@ -5,7 +5,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPostgresAdminStorage, type PostgresAdminStorage } from './admin-storage.js';
 import type { AdminStoragePort } from '@angarika/admin/feature';
 import { createPostgresUnitOfWork } from './unit-of-work.js';
-import { MemoryIdempotencyStore, MemoryOutbox } from '@angarika/db';
 
 const ORIGIN = 'https://admin.example';
 const PASSWORD = 'correct horse battery staple';
@@ -29,11 +28,7 @@ describe('Admin на PostgreSQL', () => {
       allowedOrigins: [ORIGIN],
       storage,
       passwordHash,
-      transaction: createPostgresUnitOfWork({
-        pool: db,
-        outbox: new MemoryOutbox(),
-        idempotency: new MemoryIdempotencyStore(),
-      }),
+      transaction: createPostgresUnitOfWork({ pool: db }),
     });
     const app = createApp().mount(createAdminFeature(), { admin });
     await app.start();
