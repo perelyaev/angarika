@@ -95,3 +95,14 @@ jobs:
 
       - name: Run Prisma integration scenario
         run: pnpm --filter @angarika/postgres test:prisma
+
+      # Примеры — часть публичного golden path: они должны собираться из
+      # чистого клона, иначе гниют незаметно.
+      - name: Generate example Prisma client
+        run: pnpm --filter angarika-example-prisma-admin prisma:generate
+
+      - name: Typecheck examples
+        run: |
+          pnpm --filter angarika-example-hello-api typecheck
+          pnpm --filter angarika-example-postgres typecheck
+          pnpm --filter angarika-example-prisma-admin typecheck
