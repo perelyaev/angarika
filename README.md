@@ -17,6 +17,10 @@ Repository: **https://github.com/perelyaev/angarika**
 New here? Start with the [English quick start](./docs/quick-start.en.md) or the
 [documentation](https://angarika.ru/docs).
 
+[Examples](./examples/README.md) · [Documentation map](./docs/README.md) ·
+[Contributing](./CONTRIBUTING.md) · [Security](./SECURITY.md) ·
+[Code of conduct](./CODE_OF_CONDUCT.md)
+
 Public API entry points: [docs/api-reference.md](./docs/api-reference.md) ·
 adapter guarantees: [docs/adapter-matrix.md](./docs/adapter-matrix.md)
 Migration guides: [docs/migration-3.0.md](./docs/migration-3.0.md) ·

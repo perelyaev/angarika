@@ -4,6 +4,7 @@
 
 ## Documentation
 
+- [Документация Angarika](https://github.com/perelyaev/angarika/blob/main/docs/README.md): README
 - [Adapter capability matrix](https://github.com/perelyaev/angarika/blob/main/docs/adapter-matrix.md): adapter-matrix
 - [Admin API и серверная основа `@angarika/admin`](https://github.com/perelyaev/angarika/blob/main/docs/admin.md): admin
 - [ADR: CLI и цикл схемы (MVP)](https://github.com/perelyaev/angarika/blob/main/docs/adr-cli.md): adr-cli

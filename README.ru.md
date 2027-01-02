@@ -17,6 +17,10 @@
 Новичок? Начните с [быстрого старта](./docs/quick-start.en.md) или
 [документации](https://angarika.ru/docs).
 
+[Примеры](./examples/README.md) · [Карта документации](./docs/README.md) ·
+[Участие](./CONTRIBUTING.md) · [Безопасность](./SECURITY.md) ·
+[Кодекс поведения](./CODE_OF_CONDUCT.md)
+
 Публичные точки входа: [docs/api-reference.md](./docs/api-reference.md) ·
 гарантии адаптеров: [docs/adapter-matrix.md](./docs/adapter-matrix.md)
 Гиды по миграции: [docs/migration-3.0.md](./docs/migration-3.0.md) ·
