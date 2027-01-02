@@ -36,6 +36,9 @@ export default tseslint.config(
       'packages/frontend/ui/scripts/**',
       'packages/frontend/console/scripts/**',
       'packages/frontend/render/scripts/**',
+      // Интеграционный сценарий Prisma — Node ESM вне tsconfig пакета
+      // (импортирует сгенерированный клиент, которого нет до prisma:generate).
+      'packages/backend/postgres/test/**',
     ],
   },
   js.configs.recommended,

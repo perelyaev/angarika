@@ -1,0 +1,16 @@
+// Схема для интеграционных тестов Prisma-адаптера. Приложение пользователя
+// описывает свои модели; адаптер работает через raw SQL и этот файл не импортирует.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Note {
+  id        String   @id
+  text      String
+  createdAt DateTime @default(now())
+}

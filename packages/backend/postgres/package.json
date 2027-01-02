@@ -25,7 +25,9 @@
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prisma:generate": "prisma generate",
+    "test:prisma": "node test/prisma/run.mjs"
   },
   "dependencies": {
     "@angarika/db": "workspace:^"
@@ -35,7 +37,12 @@
     "@angarika/core": "workspace:^",
     "@angarika/testing": "workspace:^",
     "@electric-sql/pglite": "^0.6.4",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.15.6",
+    "pg": "^8.23.1",
+    "prisma": "7.10.1",
     "typescript": "5.9.3",
     "vitest": "3.2.7"
   },

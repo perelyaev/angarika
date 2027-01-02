@@ -56,3 +56,26 @@ export {
   createPostgresAdminStorage,
   type PostgresAdminStorageOptions,
 } from './admin-storage.js';
+export {
+  PrismaUnitOfWork,
+  createPrismaUnitOfWork,
+  type PrismaClientLike,
+  type PrismaScopedIdempotency,
+  type PrismaScopedOutbox,
+  type PrismaTransactionLike,
+  type PrismaTransactionOptions,
+  type PrismaUnitOfWorkContext,
+  type PrismaUnitOfWorkOptions,
+} from './prisma-unit-of-work.js';
+export {
+  PrismaOutbox,
+  createPrismaOutbox,
+  prismaOutboxInTransaction,
+  type PrismaOutboxOptions,
+} from './prisma-outbox.js';
+export {
+  PrismaIdempotencyStore,
+  createPrismaIdempotencyStore,
+  prismaIdempotencyInTransaction,
+  type PrismaIdempotencyOptions,
+} from './prisma-idempotency.js';

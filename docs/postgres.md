@@ -93,9 +93,71 @@ await queue.close();
 Опции: `queue`, `visibilityTimeoutMs`, `maxAttempts`, `pollIntervalMs`,
 `batchSize`, `drainTimeoutMs`, `failedTtlMs`, `now` (для тестов).
 
+## Prisma
+
+Тот же пакет даёт адаптеры поверх Prisma Client: `PrismaOutbox`,
+`PrismaIdempotencyStore`, `PrismaUnitOfWork`. Они работают через raw SQL, а
+значит **не требуют ваших моделей и `prisma generate`** — достаточно клиента.
+Схема таблиц совпадает с PostgreSQL-адаптерами, поэтому оба набора можно
+держать на одной базе.
+
+Поддерживаются Prisma 7 и 8: адаптер принимает структурный `PrismaClientLike`
+(`$transaction`), а не конкретную версию сгенерированного клиента.
+
+```ts
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from './generated/prisma/client.js';
+import {
+  createPrismaIdempotencyStore,
+  createPrismaOutbox,
+  createPrismaUnitOfWork,
+  prismaIdempotencyInTransaction,
+  prismaOutboxInTransaction,
+} from '@angarika/postgres';
+
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+});
+
+await createPrismaOutbox(prisma); // создаёт таблицу один раз
+await createPrismaIdempotencyStore(prisma);
+
+const unitOfWork = createPrismaUnitOfWork({
+  prisma,
+  outbox: prismaOutboxInTransaction(),
+  idempotency: prismaIdempotencyInTransaction(),
+});
+
+await unitOfWork.run(async ({ tx, outbox, idempotency }) => {
+  await idempotency.begin({ scope: 'order', key, requestHash, expiresAt });
+  await tx.order.create({ data: { id } }); // своя модель — в той же транзакции
+  await outbox.enqueue({ topic: 'order.created', payload: { id } });
+});
+```
+
+`tx` в контексте обязателен: без него записи приложения уходили бы вне
+`$transaction`, и откат команды оставлял бы их в базе. Outbox и idempotency
+внутри `run` пишут в ту же транзакцию — «команда + сообщение» фиксируются или
+откатываются вместе.
+
+Воркер использует `createPrismaOutbox`/`createPrismaIdempotencyStore` вне
+транзакции: он забирает сообщения отдельными короткими транзакциями.
+
 ## Тесты
 
 Контракты `describeStorageContract`, `describeMigrationStoreContract`,
 `describeQueuePortContract`, `describeAtLeastOnceQueueContract` и
 `describeDeadLetterQueueContract` из `@angarika/testing` прогоняются на PGlite
 (WASM PostgreSQL) в тестах пакета — внешний сервер для тестов не нужен.
+
+Prisma-адаптер так проверить нельзя: PGlite не даёт интерактивных транзакций
+Prisma, а именно откат и есть предмет проверки. Для него есть отдельный
+сценарий на настоящем PostgreSQL:
+
+```bash
+cd packages/backend/postgres
+DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/angarika_test \
+  pnpm prisma:generate && pnpm test:prisma
+```
+
+В CI это отдельный job `prisma` с сервисом `postgres:16-alpine`.

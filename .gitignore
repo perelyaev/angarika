@@ -19,3 +19,6 @@ docs/backend-source.md
 docs/full-source.md
 docs/full-source-parts/
 packages/frontend/ui/copy
+# Клиент Prisma генерируется `pnpm prisma:generate` в @angarika/postgres —
+# артефакт сборки, не исходник.
+packages/backend/postgres/src/generated/

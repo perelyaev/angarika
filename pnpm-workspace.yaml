@@ -5,3 +5,7 @@ packages:
 
 allowBuilds:
   esbuild: true
+  # Prisma CLI/engine download native binaries; нужны только для генерации
+  # клиента и интеграционных тестов Prisma, не для runtime адаптера.
+  prisma: true
+  '@prisma/engines': true

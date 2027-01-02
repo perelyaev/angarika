@@ -48,3 +48,46 @@ jobs:
           else
             echo "::error title=verify failed::verify.log отсутствует — см. шаг install"
           fi
+
+  # Prisma-адаптер проверяется на настоящем PostgreSQL: PGlite не умеет
+  # интерактивные транзакции Prisma, а откат «команда + outbox» — именно то,
+  # что проверяет UnitOfWork. Отдельный job, потому что service-контейнеры
+  # доступны только на Linux-раннерах.
+  prisma:
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: angarika_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/angarika_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.28.5
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm --filter @angarika/postgres prisma:generate
+
+      - name: Run Prisma integration scenario
+        run: pnpm --filter @angarika/postgres test:prisma
