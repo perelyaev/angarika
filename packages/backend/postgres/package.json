@@ -27,7 +27,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "prisma:generate": "prisma generate",
-    "test:prisma": "node test/prisma/run.mjs"
+    "test:prisma": "tsx test/prisma/run.mjs"
   },
   "dependencies": {
     "@angarika/db": "workspace:^"
@@ -43,6 +43,7 @@
     "@types/pg": "^8.15.6",
     "pg": "^8.23.1",
     "prisma": "7.10.1",
+    "tsx": "^4.23.18",
     "typescript": "5.9.3",
     "vitest": "3.2.7"
   },
