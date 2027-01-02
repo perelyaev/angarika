@@ -119,6 +119,86 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
+  examples/postgres:
+    dependencies:
+      '@angarika/core':
+        specifier: ^3.36.0
+        version: 3.36.0
+      '@angarika/db':
+        specifier: ^3.36.0
+        version: 3.36.0(@angarika/core@3.36.0)
+      '@angarika/node':
+        specifier: ^3.34.0
+        version: 3.34.0(@angarika/core@3.36.0)
+      '@angarika/postgres':
+        specifier: ^3.39.0
+        version: 3.39.0(@angarika/core@3.36.0)
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+      zod:
+        specifier: ^4.1.0
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      '@types/pg':
+        specifier: ^8.15.6
+        version: 8.23.1
+      tsx:
+        specifier: ^4.23.18
+        version: 4.23.18
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
+  examples/prisma-admin:
+    dependencies:
+      '@angarika/admin':
+        specifier: ^4.1.0
+        version: 4.1.0(@angarika/core@3.36.0)(@angarika/db@3.36.0(@angarika/core@3.36.0))(@angarika/settings@3.34.0)(@angarika/sqlite@3.37.0(@angarika/core@3.36.0))
+      '@angarika/console':
+        specifier: ^3.37.0
+        version: 3.37.0
+      '@angarika/core':
+        specifier: ^3.36.0
+        version: 3.36.0
+      '@angarika/node':
+        specifier: ^3.34.0
+        version: 3.34.0(@angarika/core@3.36.0)
+      '@angarika/postgres':
+        specifier: ^3.39.0
+        version: 3.39.0(@angarika/core@3.36.0)
+      '@prisma/adapter-pg':
+        specifier: 7.10.1
+        version: 7.10.1
+      '@prisma/client':
+        specifier: 7.10.1
+        version: 7.10.1(prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3))(typescript@5.9.3)
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+      zod:
+        specifier: ^4.1.0
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      '@types/pg':
+        specifier: ^8.15.6
+        version: 8.23.1
+      prisma:
+        specifier: 7.10.1
+        version: 7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+      tsx:
+        specifier: ^4.23.18
+        version: 4.23.18
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   packages/backend/admin:
     devDependencies:
       '@angarika/core':
@@ -724,14 +804,57 @@ importers:
 
 packages:
 
+  '@angarika/admin@4.1.0':
+    resolution: {integrity: sha512-PdQ5KtNkU+MOr3iE6SQ1S7bV1oWbEoUV5Fn8HJUaQqL461fk1czjnP55CWPvyMc0jYp+AQnixCJOanqbiB8dZw==}
+    engines: {node: '>=24'}
+    peerDependencies:
+      '@angarika/core': ^3.36.0
+      '@angarika/db': '*'
+      '@angarika/settings': ^3.34.0
+      '@angarika/sqlite': ^3.37.0
+    peerDependenciesMeta:
+      '@angarika/core':
+        optional: true
+      '@angarika/db':
+        optional: true
+      '@angarika/settings':
+        optional: true
+      '@angarika/sqlite':
+        optional: true
+
+  '@angarika/console@3.37.0':
+    resolution: {integrity: sha512-tmLuJYmI2I+wFNaawg40B3n3unqCklRt+O4s9iEh+SOmHzIskNc4I23wqTBqWYXh7naIfp2lfTycBf4qcCeC3w==}
+    engines: {node: '>=24'}
+
   '@angarika/core@3.36.0':
     resolution: {integrity: sha512-UrCB3LWYXgZGf7nE4O1RXdsc3E8qfEzixRq0W2G4+0MhgwC9UoDrJd5ZV33cUuGLyOlgPxuzd1bKMwY+Ukz2iA==}
+
+  '@angarika/db@3.36.0':
+    resolution: {integrity: sha512-4ZPEgqMT4I6kd/ojAmuMpiGzhjpGaZX/cTcyM4/TV3NOk4Gj8B2nSXG9cki4oXfgMMVXBE6sUjtPQh2SxcLcsA==}
+    engines: {node: '>=24'}
+    peerDependencies:
+      '@angarika/core': ^3.36.0
+    peerDependenciesMeta:
+      '@angarika/core':
+        optional: true
 
   '@angarika/node@3.34.0':
     resolution: {integrity: sha512-f/RN22f9beal88Cto3uxY/fd96ZAo6sI0DVbj43QjrNC5pMKDxt4xIY8Iwb54DrHNlnOt+4cUoIX/xLNDzWrhg==}
     engines: {node: '>=24'}
     peerDependencies:
       '@angarika/core': ^3.34.0
+
+  '@angarika/postgres@3.39.0':
+    resolution: {integrity: sha512-PGj6oK5k5wK4yM74g3ArMdQfe40eFRHWaeiYEFx7EEFejMJuTxY3QetX6tYm5Msm7BISLnjKmfgR2xBauHLbzw==}
+    engines: {node: '>=24'}
+
+  '@angarika/settings@3.34.0':
+    resolution: {integrity: sha512-MhRlXE6zQGEArtFAesiKgiqERhEjrU7DsYlfjpIsLba9U+1ebpURfh13feLZM8TOs/y4TM4KFtOW3439s9XQcw==}
+    engines: {node: '>=24'}
+
+  '@angarika/sqlite@3.37.0':
+    resolution: {integrity: sha512-HjyzTRRh/zvVDZSnLzs6pMsYrmh0BDKSjHJvIPegpKlBqxob93lF8scmqWNNC1HiJeS5DFRAp4goQo3zTSBf/A==}
+    engines: {node: '>=24'}
 
   '@assemblyscript/loader@0.19.23':
     resolution: {integrity: sha512-ulkCYfFbYj01ie1MDOyxv2F6SpRN1TOj7fQxbP07D6HmeR+gr2JLSmINKjga2emB+b1L2KGrFKBTc+e00p54nw==}
@@ -4106,11 +4229,40 @@ packages:
 
 snapshots:
 
+  '@angarika/admin@4.1.0(@angarika/core@3.36.0)(@angarika/db@3.36.0(@angarika/core@3.36.0))(@angarika/settings@3.34.0)(@angarika/sqlite@3.37.0(@angarika/core@3.36.0))':
+    optionalDependencies:
+      '@angarika/core': 3.36.0
+      '@angarika/db': 3.36.0(@angarika/core@3.36.0)
+      '@angarika/settings': 3.34.0
+      '@angarika/sqlite': 3.37.0(@angarika/core@3.36.0)
+
+  '@angarika/console@3.37.0': {}
+
   '@angarika/core@3.36.0': {}
+
+  '@angarika/db@3.36.0(@angarika/core@3.36.0)':
+    optionalDependencies:
+      '@angarika/core': 3.36.0
 
   '@angarika/node@3.34.0(@angarika/core@3.36.0)':
     dependencies:
       '@angarika/core': 3.36.0
+
+  '@angarika/postgres@3.39.0(@angarika/core@3.36.0)':
+    dependencies:
+      '@angarika/db': 3.36.0(@angarika/core@3.36.0)
+    transitivePeerDependencies:
+      - '@angarika/core'
+
+  '@angarika/settings@3.34.0':
+    optional: true
+
+  '@angarika/sqlite@3.37.0(@angarika/core@3.36.0)':
+    dependencies:
+      '@angarika/db': 3.36.0(@angarika/core@3.36.0)
+    transitivePeerDependencies:
+      - '@angarika/core'
+    optional: true
 
   '@assemblyscript/loader@0.19.23': {}
 

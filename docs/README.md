@@ -11,8 +11,9 @@
   установка, пакеты, позиционирование.
 - [API reference](./api-reference.md) — публичные точки входа и экспорты.
 - [Гарантии адаптеров](./adapter-matrix.md) — что именно обещают адаптеры.
-- [examples/hello-api](../examples/hello-api/README.md) — минимальный
-  запускаемый пример.
+- Примеры: [hello-api](../examples/hello-api/README.md) — минимальный API;
+  [postgres](../examples/postgres/README.md) — PostgreSQL, outbox и
+  транзакционная граница.
 
 ## По задачам
 

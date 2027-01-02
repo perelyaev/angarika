@@ -1,0 +1,25 @@
+{
+  "name": "angarika-example-postgres",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/server.ts",
+    "start": "tsx src/server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@angarika/core": "^3.36.0",
+    "@angarika/db": "^3.36.0",
+    "@angarika/node": "^3.34.0",
+    "@angarika/postgres": "^3.39.0",
+    "pg": "^8.23.1",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.15.6",
+    "tsx": "^4.23.18",
+    "typescript": "^5.9.3"
+  }
+}

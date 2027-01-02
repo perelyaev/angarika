@@ -1,0 +1,16 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Доменная модель приложения. Админка и outbox живут в своих таблицах
+/// (`angarika_admin_*`, `angarika_outbox`) и не требуют моделей Prisma.
+model Note {
+  id        String   @id
+  text      String
+  createdAt DateTime @default(now())
+}

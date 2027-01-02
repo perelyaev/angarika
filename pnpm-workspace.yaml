@@ -9,3 +9,9 @@ allowBuilds:
   # клиента и интеграционных тестов Prisma, не для runtime адаптера.
   prisma: true
   '@prisma/engines': true
+
+minimumReleaseAgeExclude:
+  - '@angarika/db@3.36.0'
+  - '@angarika/postgres@3.39.0'
+  - '@angarika/admin@4.1.0'
+  - '@angarika/sqlite@3.37.0'
