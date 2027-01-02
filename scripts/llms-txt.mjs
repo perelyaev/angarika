@@ -22,22 +22,36 @@ function firstHeading(text) {
   return match?.[1]?.trim() ?? null;
 }
 
+/**
+ * Первый абзац целиком, одной строкой.
+ *
+ * Раньше бралась только первая строка, и `> An open-source TypeScript
+ * framework for **contract-first APIs and full-stack web` обрывалось на
+ * середине фразы: для LLM-агента это выглядело как битый текст.
+ */
 function firstParagraph(text) {
   const lines = text.split('\n');
+  const collected = [];
 
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index]?.trim() ?? '';
 
-    if (line === '' || line.startsWith('#') || line.startsWith('>')) continue;
+    if (line === '') {
+      // Абзац закончился: дальше начинается следующий раздел.
+      if (collected.length > 0) break;
+      continue;
+    }
+    if (line.startsWith('#') || line.startsWith('>')) continue;
     if (line.startsWith('- ') || line.startsWith('```') || line.startsWith('|')) continue;
     if (line.startsWith('[![') || line.startsWith('![')) continue;
     // Языковой переключатель — не описание проекта.
     if (/^\*\*English\*\*\s*\||^\[English\]/u.test(line)) continue;
 
-    return line;
+    collected.push(line);
   }
 
-  return null;
+  if (collected.length === 0) return null;
+  return collected.join(' ').replace(/\s+/gu, ' ');
 }
 
 function docEntries() {
@@ -85,6 +99,26 @@ const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
 const summary =
   firstParagraph(readme.replace(/^#\s+.+\n+/u, '')) ?? 'Открытый бэкенд-фреймворк на TypeScript.';
 
+/**
+ * Примеры — часть golden path: агент должен знать, что запускаемый код есть
+ * в репозитории, а не только в документации.
+ */
+function exampleEntries() {
+  const directory = join(ROOT, 'examples');
+  if (!existsSync(directory)) return [];
+
+  return readdirSync(directory)
+    .filter((name) => statSync(join(directory, name)).isDirectory())
+    .sort()
+    .map((name) => {
+      const readmePath = join(directory, name, 'README.md');
+      const text = existsSync(readmePath) ? readFileSync(readmePath, 'utf8') : '';
+      const title = firstHeading(text) ?? name;
+      const description = firstParagraph(text.replace(/^#\s+.+\n+/u, '')) ?? '';
+      return { name, title, description, url: `${BLOB}/examples/${name}/README.md` };
+    });
+}
+
 const lines = [
   '# Angarika',
   '',
@@ -97,6 +131,12 @@ const lines = [
   '## Packages',
   '',
   ...packageEntries().map((pkg) => `- [${pkg.name}](${pkg.url}): ${pkg.description}`),
+  '',
+  '## Examples',
+  '',
+  ...exampleEntries().map(
+    (example) => `- [${example.title}](${example.url}): ${example.description}`,
+  ),
   '',
   '## Links',
   '',

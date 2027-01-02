@@ -1,6 +1,6 @@
 # Angarika
 
-> An open-source TypeScript framework for **contract-first APIs and full-stack web
+> An open-source TypeScript framework for **contract-first APIs and full-stack web apps**. Describe a route once and get validation, OpenAPI, a typed client and an MCP server from the same IR. The core stays dependency-free; validation speaks Standard Schema, while UI, rendering, admin and data are optional layers connected through explicit ports.
 
 ## Documentation
 
@@ -90,6 +90,12 @@
 - [@angarika/ui](https://www.npmjs.com/package/@angarika/ui): React UI-кит Angarika: доступные компоненты и CSS-токены без runtime-зависимостей
 - [@angarika/websocket](https://www.npmjs.com/package/@angarika/websocket): WebSocket-транспорт Angarika для Node на основе ws
 - [create-angarika](https://www.npmjs.com/package/create-angarika): Создание приложения Angarika: npm create angarika
+
+## Examples
+
+- [Hello API](https://github.com/perelyaev/angarika/blob/main/examples/hello-api/README.md): Minimal HTTP API on Angarika with two routes and graceful shutdown.
+- [PostgreSQL example](https://github.com/perelyaev/angarika/blob/main/examples/postgres/README.md): Angarika with a real PostgreSQL: `StoragePort` with TTL, an outbox, and a transaction boundary that keeps "command + message" atomic.
+- [Prisma + admin example](https://github.com/perelyaev/angarika/blob/main/examples/prisma-admin/README.md): Angarika with Prisma on PostgreSQL: the admin stores sessions, audit, users and MFA in PostgreSQL through ports, and a domain command commits together with its outbox message in one Prisma transaction.
 
 ## Links
 
