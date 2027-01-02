@@ -107,3 +107,11 @@ export {
   type FormControlProps,
   type FormFieldProps,
 } from './form.js';
+export {
+  Disclosure,
+  SidebarNav,
+  type DisclosureProps,
+  type SidebarNavGroup,
+  type SidebarNavItem,
+  type SidebarNavProps,
+} from './sidebar-nav.js';

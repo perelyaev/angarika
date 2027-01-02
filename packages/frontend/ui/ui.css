@@ -862,3 +862,99 @@
   border-top: 1px solid var(--ui-border);
   padding-top: 1rem;
 }
+
+/* Сворачиваемый раздел: нативный <details>, поэтому работает без JS. */
+.ui-disclosure {
+  border: 0;
+}
+
+.ui-disclosure__summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  list-style: none;
+  padding: 0.35rem 0;
+  font-weight: 600;
+  color: var(--ui-foreground);
+  border-radius: var(--ui-radius-sm);
+}
+
+/* Убираем штатный маркер: своя стрелка ниже, одинаково во всех браузерах. */
+.ui-disclosure__summary::-webkit-details-marker {
+  display: none;
+}
+
+.ui-disclosure__summary::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 120ms ease;
+  flex: none;
+}
+
+.ui-disclosure[open] > .ui-disclosure__summary::before {
+  transform: rotate(45deg);
+}
+
+.ui-disclosure__summary:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 3px var(--ui-ring);
+}
+
+.ui-disclosure__content {
+  padding-left: 1rem;
+}
+
+/* Навигация по разделам: открыта только группа текущей страницы. */
+.ui-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.9rem;
+}
+
+.ui-sidebar-nav__group + .ui-sidebar-nav__group {
+  border-top: 1px solid var(--ui-border);
+}
+
+.ui-sidebar-nav__title {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ui-muted-foreground);
+}
+
+.ui-sidebar-nav__list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.ui-sidebar-nav__list a {
+  display: block;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--ui-radius-sm);
+  color: inherit;
+  text-decoration: none;
+}
+
+.ui-sidebar-nav__list a:hover {
+  background: var(--ui-muted);
+}
+
+.ui-sidebar-nav__list a[aria-current='page'] {
+  background: var(--ui-muted);
+  font-weight: 600;
+}
+
+.ui-sidebar-nav__list a:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 3px var(--ui-ring);
+}
