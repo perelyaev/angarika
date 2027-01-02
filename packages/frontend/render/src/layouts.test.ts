@@ -32,6 +32,18 @@ export default function HtmlLayout({ children }) {
 }
 `;
 
+/**
+ * Layout, который падает при рендере. Проверяет, что ошибка не утекает в
+ * HTML и что handler отдаёт 500, а не пустой ответ или стек.
+ */
+const THROWING_LAYOUT = `
+import { createElement } from 'react';
+
+export default function ThrowingLayout() {
+  throw new Error('LAYOUT-SECRET');
+}
+`;
+
 const PAGE = `
 import { createElement } from 'react';
 
@@ -64,6 +76,8 @@ describe('layouts и markdown в handler', () => {
   let withoutLayouts: ReturnType<typeof createPageHandler>;
   let nestedHtml: ReturnType<typeof createPageHandler>;
   let nestedHtmlWithoutRoot: ReturnType<typeof createPageHandler>;
+  let throwingLayout: ReturnType<typeof createPageHandler>;
+  let layoutErrors: unknown[] = [];
   let debug: PageDebugInfo[] = [];
 
   beforeAll(async () => {
@@ -124,6 +138,20 @@ describe('layouts и markdown в handler', () => {
       root: join(tempRoot, 'app'),
       buildDir: orphanHtmlDir,
       pages: [{ route: '/docs', file: 'app/docs/page.tsx' }],
+    });
+
+    const throwingDir = join(tempRoot, 'throwing-layout');
+    await writeFileTree(throwingDir, {
+      'layout.js': THROWING_LAYOUT,
+      'page/page.js': PAGE,
+    });
+    throwingLayout = createPageHandler({
+      root: join(tempRoot, 'app'),
+      buildDir: throwingDir,
+      pages: [{ route: '/page', file: 'app/page/page.tsx' }],
+      onError: (error) => {
+        layoutErrors.push(error);
+      },
     });
   });
 
@@ -209,6 +237,19 @@ describe('layouts и markdown в handler', () => {
     expect(response.status).toBe(500);
     expect(body).toContain('layout вернул <html> внутри обёртки');
     expect(body).toContain('app/layout.tsx');
+  });
+
+  it('500 без утечки текста, если layout падает при рендере', async () => {
+    layoutErrors = [];
+    const response = await throwingLayout(new Request('http://localhost/page'));
+    const body = await response.text();
+
+    expect(response.status).toBe(500);
+    expect(body).not.toContain('LAYOUT-SECRET');
+    expect(body).not.toContain('at ');
+    // Диагностика уходит в onError, а не в тело ответа.
+    expect(layoutErrors).toHaveLength(1);
+    expect(String(layoutErrors[0])).toContain('LAYOUT-SECRET');
   });
 
   it('debug сообщает цепочку layout и markdown/title', async () => {

@@ -29,9 +29,28 @@ cp /var/backups/angarika/backup-*.sqlite /tmp/restore.sqlite
 node scripts/backup-sqlite.mjs /tmp/restore.sqlite /tmp/restore-check
 ```
 
-Дополнительно поднять приложение с `DEMO_DATA_DIR=/tmp/restore-data`,
-проверить `/readyz` = 200 и одну операцию чтения. Без этого restore не
-считается проверенным.
+Дополнительно поднять приложение на восстановленной копии и проверить
+`/readyz` = 200 и одну операцию чтения. Без этого restore не считается
+проверенным.
+
+Пути задаются переменными окружения приложения, а не общим `DEMO_DATA_DIR`:
+
+- demo: `BILLING_DB` (по умолчанию `.data/billing.sqlite`) и
+  `BILLING_QUEUE_DB` (`.data/billing-queue.sqlite`); остальное состояние —
+  в памяти;
+- docs-site: `ANGARIKA_ADMIN_DB` (по умолчанию `data/admin.sqlite`) для админки
+  и путь к контентной базе.
+
+```bash
+BILLING_DB=/tmp/restore-data/billing.sqlite \
+BILLING_QUEUE_DB=/tmp/restore-data/billing-queue.sqlite \
+PORT=8790 node dist/backend/server.js &
+curl -fsS http://127.0.0.1:8790/readyz   # {"ok":true,"ready":true}
+```
+
+`/readyz` отвечает 200, только когда `readyCheck` приложения прошёл; `/livez`
+проверяет только живость процесса. `/health` в demo нет — это не ошибка
+восстановления.
 
 ## Расписание
 
