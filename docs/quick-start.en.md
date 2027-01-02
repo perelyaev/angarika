@@ -1,8 +1,10 @@
 # Quick start
 
-Angarika is a TypeScript backend framework with schema-first routes and
-explicit ports for storage, queues, mail, and WebSockets. Node.js **24+** is
-required.
+Angarika is a contract-first TypeScript framework for **APIs and full-stack web
+apps**. Describe a route once and get validation, OpenAPI, a typed client and an
+MCP server from the same IR. UI, rendering, admin and data are optional layers
+connected through explicit ports for storage, queues, mail, and WebSockets.
+Node.js **24+** is required.
 
 ## Scaffold or install
 
